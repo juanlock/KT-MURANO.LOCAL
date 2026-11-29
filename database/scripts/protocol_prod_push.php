@@ -113,12 +113,17 @@ $companyCol = function (string $t) use (&$hasCompanyCol, $colsOf, $d) { return $
 $refTable = function (string $t, string $col) use ($devTables) {
     if ($col === 'parent_id') return $t;
     if ($col === 'id' || ! str_ends_with($col, '_id')) return null;
+    // IT Admin's columns whose name is not their table's (2026-11-29: a live company's demo MACs / ISP IPs were about to go up).
+    $itRefs = ['isp_id' => 'it_isp_connections', 'scan_id' => 'it_network_scans', 'location_scan_id' => 'it_location_scans', 'article_id' => 'it_kb_articles',
+        'network_id' => 'it_networks', 'vpn_id' => 'it_vpn_tunnels'];
+    if (str_starts_with($t, 'it_') && isset($itRefs[$col]) && in_array($itRefs[$col], $devTables, true)) return $itRefs[$col];
     $rt = \Illuminate\Support\Str::plural(substr($col, 0, -3));
-    // Also with the table's own prefix (2026-11-03): acc_journal_entry_lines.journal_entry_id ->
-    // acc_journal_entries -- without it a live company's journal lines went up on their own.
-    $cands = [$rt];
+    // With the table's own prefix FIRST (2026-11-03: acc_journal_entry_lines.journal_entry_id -> acc_journal_entries;
+    // 2026-11-29: it_asset_macs.asset_id -> it_assets, not Murano's assets), the longest prefix first, then the plain name.
+    $cands = [];
     $parts = explode('_', $t);
-    for ($i = 1; $i < count($parts); $i++) $cands[] = implode('_', array_slice($parts, 0, $i)).'_'.$rt;
+    for ($i = count($parts) - 1; $i >= 1; $i--) $cands[] = implode('_', array_slice($parts, 0, $i)).'_'.$rt;
+    $cands[] = $rt;
     foreach ($cands as $c) if (in_array($c, $devTables, true)) return $c;
     return null;
 };
