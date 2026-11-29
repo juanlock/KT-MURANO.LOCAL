@@ -44,6 +44,8 @@ class DemoModules
         Modules\SchoolModule::class,
         // Listings for sale / rent and buyers' inquiries (2026-10-21).
         Modules\RealEstateModule::class,
+        // IT Admin (2026-11-29): two locations' network, providers, licenses, vault, knowledge base and a scan to review.
+        Modules\ItAdminModule::class,
     ];
 
     /** @return DemoModule[] keyed by module key */

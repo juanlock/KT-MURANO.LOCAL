@@ -1100,9 +1100,9 @@ export const MENU = [
         label: 'IT_Admin',
         permissions: ['itadmin_view'],
         children: [
-            { label: 'IT_Dashboard', to: '/app/itadmin/soon/dashboard', permissions: ['itadmin_view'] },
-            { label: 'IT_KnowledgeBase', to: '/app/itadmin/soon/knowledge-base', permissions: ['itadmin_view'] },
-            { label: 'IT_Applications', to: '/app/itadmin/soon/applications', permissions: ['itadmin_view'] },
+            { label: 'IT_Dashboard', to: '/app/itadmin/dashboard', permissions: ['itadmin_view'] },
+            { label: 'IT_KnowledgeBase', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
+            { label: 'IT_Applications', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },
             { label: 'Employees', to: '/app/itadmin/employees', permissions: ['view_employee'] },
             {
                 key: 'itadmin_admin',
@@ -1114,16 +1114,16 @@ export const MENU = [
                         label: 'IT_Menu_Networks',
                         permissions: ['itadmin_view'],
                         children: [
-                            { label: 'IT_NetworkMap', to: '/app/itadmin/soon/network-map', permissions: ['itadmin_view'] },
+                            { label: 'IT_NetworkMap', to: '/app/itadmin/network-map', permissions: ['itadmin_view'] },
                             { label: 'IT_Locations', to: '/app/itadmin/locations', permissions: ['itadmin_view'] },
                             {
                                 key: 'itadmin_net_internet',
                                 label: 'IT_Net_1_Internet',
                                 permissions: ['itadmin_view'],
                                 children: [
-                                    { label: 'IT_ISP', to: '/app/itadmin/soon/isp', permissions: ['itadmin_view'] },
+                                    { label: 'IT_ISP', to: '/app/itadmin/isp', permissions: ['itadmin_view'] },
                                     { label: 'IT_Cat_firewalls', to: '/app/itadmin/internet/firewalls', permissions: ['itadmin_view'] },
-                                    { label: 'IT_VPN', to: '/app/itadmin/soon/vpn', permissions: ['itadmin_view'] },
+                                    { label: 'IT_VPN', to: '/app/itadmin/vpn', permissions: ['itadmin_view'] },
                                 ],
                             },
                             {
@@ -1133,7 +1133,7 @@ export const MENU = [
                                 children: [
                                     { label: 'IT_Cat_phones', to: '/app/itadmin/telephony/phones', permissions: ['itadmin_view'] },
                                     { label: 'IT_Cat_mobiles', to: '/app/itadmin/telephony/mobiles', permissions: ['itadmin_view'] },
-                                    { label: 'IT_TelephonyServices', to: '/app/itadmin/soon/telephony-services', permissions: ['itadmin_view'] },
+                                    { label: 'IT_TelephonyServices', to: '/app/itadmin/services/telephony', permissions: ['itadmin_view'] },
                                 ],
                             },
                             {
@@ -1144,9 +1144,9 @@ export const MENU = [
                                     { label: 'IT_Networks', to: '/app/itadmin/networks', permissions: ['itadmin_view'] },
                                     { label: 'IT_Cat_network', to: '/app/itadmin/systems/network', permissions: ['itadmin_view'] },
                                     { label: 'IT_Cat_servers', to: '/app/itadmin/systems/servers', permissions: ['itadmin_view'] },
-                                    { label: 'IT_HomeNetworks', to: '/app/itadmin/soon/home-networks', permissions: ['itadmin_view'] },
+                                    { label: 'IT_HomeNetworks', to: '/app/itadmin/home-networks', permissions: ['itadmin_view'] },
                                     { label: 'IT_Scans', to: '/app/itadmin/scans', permissions: ['itadmin_view'] },
-                                    { label: 'IT_SystemsServices', to: '/app/itadmin/soon/systems-services', permissions: ['itadmin_view'] },
+                                    { label: 'IT_SystemsServices', to: '/app/itadmin/services/systems', permissions: ['itadmin_view'] },
                                 ],
                             },
                             {
@@ -1154,12 +1154,12 @@ export const MENU = [
                                 label: 'IT_Net_4_Services',
                                 permissions: ['itadmin_view'],
                                 children: [
-                                    { label: 'IT_Rooms', to: '/app/itadmin/soon/rooms', permissions: ['itadmin_view'] },
-                                    { label: 'IT_Gallery', to: '/app/itadmin/soon/gallery', permissions: ['itadmin_view'] },
-                                    { label: 'IT_BuildingServices', to: '/app/itadmin/soon/building-services', permissions: ['itadmin_view'] },
+                                    { label: 'IT_Rooms', to: '/app/itadmin/rooms', permissions: ['itadmin_view'] },
+                                    { label: 'IT_Gallery', to: '/app/itadmin/gallery', permissions: ['itadmin_view'] },
+                                    { label: 'IT_BuildingServices', to: '/app/itadmin/services/building', permissions: ['itadmin_view'] },
                                 ],
                             },
-                            { label: 'IT_AllServices', to: '/app/itadmin/soon/it-services', permissions: ['itadmin_view'] },
+                            { label: 'IT_AllServices', to: '/app/itadmin/services', permissions: ['itadmin_view'] },
                         ],
                     },
                     {
@@ -1174,12 +1174,12 @@ export const MENU = [
                             { label: 'IT_Cat_mobiles', to: '/app/itadmin/assets/mobiles', permissions: ['itadmin_view'] },
                             { label: 'IT_Cat_devices', to: '/app/itadmin/assets/devices', permissions: ['itadmin_view'] },
                             { label: 'IT_Cat_servers', to: '/app/itadmin/assets/servers', permissions: ['itadmin_view'] },
-                            { label: 'IT_Purchases', to: '/app/itadmin/soon/purchases', permissions: ['itadmin_view'] },
+                            { label: 'IT_Purchases', to: '/app/itadmin/purchases', permissions: ['itadmin_view'] },
                         ],
                     },
-                    { label: 'IT_Providers', to: '/app/itadmin/soon/providers', permissions: ['itadmin_view'] },
-                    { label: 'IT_Licenses', to: '/app/itadmin/soon/licenses', permissions: ['itadmin_view'] },
-                    { label: 'IT_Passwords', to: '/app/itadmin/soon/passwords', permissions: ['itadmin_view'] },
+                    { label: 'IT_Providers', to: '/app/itadmin/providers', permissions: ['itadmin_view'] },
+                    { label: 'IT_Licenses', to: '/app/itadmin/licenses', permissions: ['itadmin_view'] },
+                    { label: 'IT_Passwords', to: '/app/itadmin/passwords', permissions: ['itadmin_passwords'] },
                 ],
             },
         ],

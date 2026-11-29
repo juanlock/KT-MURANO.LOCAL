@@ -99,6 +99,136 @@ class NetworkScanController extends ItAdminController
         return response()->json(['success' => true, 'found' => NetworkScanner::ingest($s, $payload, null)]);
     }
 
+    // ---------- Whole location (2026-11-29): one-use command + nightly task ----------
+
+    private function location(Request $request, int $id): object
+    {
+        $l = DB::table('it_locations')->where('company_id', $this->company($request))->where('id', $id)->first();
+        abort_unless($l, 404);
+
+        return $l;
+    }
+
+    /** The location's networks, its active nightly task and the command to install it again. */
+    public function locationInfo(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_scan');
+        $cid = $this->company($request);
+        $l = $this->location($request, $id);
+        $agent = DB::table('it_location_scans')->where('company_id', $cid)->where('location_id', $l->id)->where('kind', 'agent')->where('status', 'active')->latest('id')->first();
+
+        return response()->json([
+            'networks' => NetworkScanner::locationNetworks($cid, $l->id)->map(fn ($n) => ['id' => $n->id, 'name' => $n->name, 'cidr' => "{$n->network_address}/{$n->cidr}"]),
+            'agent' => $agent ? ['last_seen_at' => $agent->last_seen_at, 'last_upload_at' => $agent->last_upload_at, 'last_result' => $agent->last_result, 'computer' => $agent->computer,
+                'command' => $agent->token_enc ? $this->agentInstallCommand(Crypt::decryptString($agent->token_enc)) : null] : null,
+        ]);
+    }
+
+    public function locationStart(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_scan');
+        $cid = $this->company($request);
+        $l = $this->location($request, $id);
+        $token = Str::random(48);
+        $command = NetworkScanner::locationCommand($cid, $l, $token, PublicUrl::server() . '/api/itadmin-scan/location-upload');
+        abort_unless($command, 422, __('This location has no network to scan (office networks up to a /16).'));
+        $lsid = DB::table('it_location_scans')->insertGetId(['company_id' => $cid, 'location_id' => $l->id, 'kind' => 'manual', 'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addHours(2), 'status' => 'waiting', 'created_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['id' => $lsid, 'command' => $command]);
+    }
+
+    public function locationStatus(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $ls = DB::table('it_location_scans')->where('company_id', $this->company($request))->where('id', $id)->first();
+        abort_unless($ls, 404);
+
+        return response()->json(['status' => $ls->status, 'result' => $ls->last_result, 'expired' => $ls->status === 'waiting' && $ls->expires_at && now()->gte($ls->expires_at)]);
+    }
+
+    /** Nightly scan: a new agent token (the previous one stops working) and the command that installs the Windows task. */
+    public function agentInstall(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_scan');
+        $cid = $this->company($request);
+        $l = $this->location($request, $id);
+        DB::table('it_location_scans')->where('company_id', $cid)->where('location_id', $l->id)->where('kind', 'agent')->where('status', 'active')
+            ->update(['status' => 'revoked', 'token_hash' => null, 'token_enc' => null, 'updated_at' => now()]);
+        $token = Str::random(48);
+        DB::table('it_location_scans')->insert(['company_id' => $cid, 'location_id' => $l->id, 'kind' => 'agent', 'token_hash' => hash('sha256', $token),
+            'token_enc' => Crypt::encryptString($token), 'status' => 'active', 'created_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['command' => $this->agentInstallCommand($token)]);
+    }
+
+    public function agentRevoke(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_scan');
+        $l = $this->location($request, $id);
+        DB::table('it_location_scans')->where('company_id', $this->company($request))->where('location_id', $l->id)->where('kind', 'agent')->where('status', 'active')
+            ->update(['status' => 'revoked', 'token_hash' => null, 'token_enc' => null, 'updated_at' => now()]);
+
+        return response()->json(['success' => true]);
+    }
+
+    /** The Windows scheduled task (every night 02:00, as SYSTEM) that downloads the current batch and runs it; then runs it once now. */
+    private function agentInstallCommand(string $token): string
+    {
+        $url = PublicUrl::server() . '/api/itadmin-scan/agent';
+
+        return 'mkdir C:\temp 2>nul & schtasks /create /tn ITAdmin-Network-Scan /sc daily /st 02:00 /ru SYSTEM /rl HIGHEST /f /tr "cmd /c curl -s -m 60 -H X-Scan-Token:'
+            . $token . ' ' . $url . ' -o C:\temp\itadmin-scan.cmd && C:\temp\itadmin-scan.cmd" & schtasks /run /tn ITAdmin-Network-Scan';
+    }
+
+    private function locationScanByToken(Request $request): ?object
+    {
+        $token = (string) $request->header('X-Scan-Token');
+        if (strlen($token) !== 48) {
+            return null;
+        }
+        $ls = DB::table('it_location_scans')->where('token_hash', hash('sha256', $token))->first();
+        if (! $ls) {
+            return null;
+        }
+
+        return ($ls->kind === 'agent' && $ls->status === 'active') || ($ls->kind === 'manual' && $ls->status === 'waiting' && now()->lt($ls->expires_at)) ? $ls : null;
+    }
+
+    /** Public: what the nightly task downloads on every run (agent token in a header). */
+    public function agentScript(Request $request)
+    {
+        $ls = $this->locationScanByToken($request);
+        if (! $ls || $ls->kind !== 'agent') {
+            return response("echo This nightly scan was stopped on the web page.\r\n", 403, ['Content-Type' => 'text/plain']);
+        }
+        DB::table('it_location_scans')->where('id', $ls->id)->update(['last_seen_at' => now()]);
+        $l = DB::table('it_locations')->where('id', $ls->location_id)->first();
+
+        return response(NetworkScanner::agentBatch((int) $ls->company_id, $l, (string) $request->header('X-Scan-Token'), PublicUrl::server() . '/api/itadmin-scan/location-upload'),
+            200, ['Content-Type' => 'text/plain']);
+    }
+
+    /** Public: the files of a location scan (one-use command or nightly task). Plain-text answer for the scan window. */
+    public function locationUpload(Request $request)
+    {
+        $ls = $this->locationScanByToken($request);
+        if (! $ls) {
+            return response('This scan is not valid any more: open the scan page again.', 403);
+        }
+        $texts = [];
+        foreach ($request->allFiles() as $file) {
+            if ($file instanceof \Illuminate\Http\UploadedFile && $file->isValid() && $file->getSize() <= 20 * 1024 * 1024) {
+                $texts[] = (string) file_get_contents($file->getRealPath());   // read, never stored
+            }
+        }
+        if (! $texts) {
+            return response('No scan files in the upload.', 422);
+        }
+
+        return response(NetworkScanner::ingestLocation($ls, $texts, $request->header('X-Scan-Computer'), $request->ip()), 200, ['Content-Type' => 'text/plain']);
+    }
+
     public function index(Request $request)
     {
         $this->allow($request, 'itadmin_view');

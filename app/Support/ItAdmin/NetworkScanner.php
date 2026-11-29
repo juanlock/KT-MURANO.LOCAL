@@ -66,6 +66,125 @@ class NetworkScanner
             . " ^& for /f %t in ('powershell -NoProfile -Command Get-Date -Format yyyyMMdd-HHmmss 2^^^>nul ^^^|^^^| echo scan-%RANDOM%') do @(($inner) ^& ping -n 9 127.0.0.1 ^>nul ^& arp -a ^> $file ^& echo Devices listed, reading their names... ^& ($names) ^& $join ^& echo Finished: $file ^& ping -n 4 127.0.0.1 ^>nul)\"";
     }
 
+    // ---------- Whole location (2026-11-29): one command that uploads by itself, and the nightly task ----------
+
+    /** Networks a location scan covers: its office networks (no WAN / VPN / home), small enough to sweep (up to a /16). */
+    public static function locationNetworks(int $companyId, int $locationId)
+    {
+        return DB::table('it_networks')->where('company_id', $companyId)->where('location_id', $locationId)
+            ->whereNotIn('type', ['WAN', 'VPN', 'LAN-HOME'])->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Inactive'))
+            ->orderBy('name')->get()->filter(fn ($n) => self::sweep($n) !== null)->values();
+    }
+
+    /** [first octets "a.b.", from 3rd, to 3rd, from 4th, to 4th, literal prefix for findstr]; null above a /16. */
+    private static function sweep(object $n): ?array
+    {
+        $f = explode('.', (string) IpCalc::firstHost($n->network_address, (int) $n->cidr));
+        $l = explode('.', (string) IpCalc::lastHost($n->network_address, (int) $n->cidr));
+        if (count($f) !== 4 || count($l) !== 4 || $f[0] !== $l[0] || $f[1] !== $l[1]) {
+            return null;
+        }
+
+        return ["{$f[0]}.{$f[1]}.", $f[2], $l[2], $f[3], $l[3], $f[2] === $l[2] ? "{$f[0]}.{$f[1]}.{$f[2]}." : "{$f[0]}.{$f[1]}."];
+    }
+
+    /**
+     * Every network of a location in ONE cmd line: the same Windows tools as arpCommand, one file per network, then curl (built into
+     * Windows) uploads them with the one-use token in a header; the window closes by itself. Null when it has nothing to sweep.
+     */
+    public static function locationCommand(int $companyId, object $location, string $token, string $uploadUrl): ?string
+    {
+        $nets = self::locationNetworks($companyId, $location->id);
+        if ($nets->isEmpty()) {
+            return null;
+        }
+        $sweeps = $files = $splits = [];
+        $prefixes = '';
+        foreach ($nets as $i => $n) {
+            [$ab, $c1, $c2, $d1, $d2, $prefix] = self::sweep($n);
+            $ping = fn ($c) => "@start /b ping -n 1 -w 500 $ab$c.%i ^>nul";
+            $sweeps[] = '(' . ($c1 === $c2 ? "for /L %i in ($d1,1,$d2) do " . $ping($c1) : "for /L %c in ($c1,1,$c2) do @for /L %i in (1,1,254) do " . $ping('%c')) . ') ^& ping -n 3 127.0.0.1 ^>nul';
+            $file = 'C:\temp\%t-' . self::fileTag($n) . '-%COMPUTERNAME%.scan';
+            $prefixes .= " /c:$prefix";
+            $splits[] = "(findstr /l /c:$prefix C:\\temp\\%t-arp.tmp ^> $file) ^& (type C:\\temp\\%t-$prefix*.name ^>^> $file 2^>nul)";
+            $files[] = '-F f' . ($i + 1) . "=@$file";
+        }
+        $names = "(for /f %a in ('type C:\\temp\\%t-arp.tmp ^^^| findstr /l$prefixes ^^^| findstr /v :') do @start /b cmd /c ping -a -n 1 -w 300 %a ^^^| findstr /l /c:[ ^^^> C:\\temp\\%t-%a.name)";
+        $upload = 'curl -s -f -m 120 -H X-Scan-Token:' . $token . ' -H X-Scan-Computer:%COMPUTERNAME% ' . implode(' ', $files) . ' ' . $uploadUrl;
+        $label = preg_replace('/[^A-Za-z0-9\- ]/', '', $location->name);
+
+        return "cmd /c \"start cmd /c title IT Admin network scan ^& echo Scanning $label: {$nets->count()} networks - this window closes by itself when it finishes. ^& (if not exist C:\\temp mkdir C:\\temp) ^& (if not exist C:\\temp\\ (echo ERROR - the folder C:\\temp could not be created on this computer. ^& pause))"
+            . " ^& for /f %t in ('powershell -NoProfile -Command Get-Date -Format yyyyMMdd-HHmmss 2^^^>nul ^^^|^^^| echo scan-%RANDOM%') do @(" . implode(' ^& ', $sweeps)
+            . " ^& ping -n 9 127.0.0.1 ^>nul ^& arp -a ^> C:\\temp\\%t-arp.tmp ^& (findstr /l$prefixes C:\\temp\\%t-arp.tmp ^>nul ^|^| (echo WARNING - no device of $label answered: run this on a computer that is IN the office - over VPN the devices are not seen. ^& pause)) ^& echo Devices listed, reading their names... ^& $names ^& ping -n 13 127.0.0.1 ^>nul ^& "
+            . implode(' ^& ', $splits) . " ^& (del /q C:\\temp\\%t-*.name C:\\temp\\%t-arp.tmp 2^>nul) ^& echo Uploading... ^& ($upload ^&^& echo Uploaded - the page shows the result. ^|^| (echo UPLOAD FAILED - the scan files are in C:\\temp: upload them on the page. ^& pause)) ^& ping -n 7 127.0.0.1 ^>nul)\"";
+    }
+
+    /** The nightly task's batch file (downloaded fresh on every run, so a new network is included without reinstalling). */
+    public static function agentBatch(int $companyId, object $location, string $token, string $uploadUrl): string
+    {
+        $nets = self::locationNetworks($companyId, $location->id);
+        $L = ['@echo off', 'title IT Admin network scan - ' . preg_replace('/[^A-Za-z0-9\- ]/', '', $location->name), 'if not exist C:\temp mkdir C:\temp',
+            "for /f %%t in ('powershell -NoProfile -Command Get-Date -Format yyyyMMdd-HHmmss 2^>nul ^|^| echo scan-%RANDOM%') do set T=%%t"];
+        $files = [];
+        $prefixes = '';
+        foreach ($nets as $n) {
+            [$ab, $c1, $c2, $d1, $d2, $prefix] = self::sweep($n);
+            $L[] = $c1 === $c2 ? "for /L %%i in ($d1,1,$d2) do start /b ping -n 1 -w 500 $ab$c1.%%i >nul"
+                : "for /L %%c in ($c1,1,$c2) do for /L %%i in (1,1,254) do start /b ping -n 1 -w 500 $ab%%c.%%i >nul";
+            $L[] = 'ping -n 3 127.0.0.1 >nul';
+            $prefixes .= " /c:$prefix";
+        }
+        $L[] = 'ping -n 9 127.0.0.1 >nul';
+        $L[] = 'arp -a > C:\temp\%T%-arp.tmp';
+        $L[] = "for /f %%a in ('type C:\\temp\\%T%-arp.tmp ^| findstr /l$prefixes ^| findstr /v :') do start /b cmd /c \"ping -a -n 1 -w 300 %%a | findstr /l /c:[ > C:\\temp\\%T%-%%a.name\"";
+        $L[] = 'ping -n 13 127.0.0.1 >nul';
+        foreach ($nets as $i => $n) {
+            $prefix = self::sweep($n)[5];
+            $file = 'C:\temp\%T%-' . self::fileTag($n) . '-%COMPUTERNAME%.scan';
+            $L[] = "findstr /l /c:$prefix C:\\temp\\%T%-arp.tmp > $file";
+            $L[] = "type C:\\temp\\%T%-$prefix*.name >> $file 2>nul";
+            $files[] = '-F f' . ($i + 1) . "=@$file";
+        }
+        $L[] = 'del /q C:\temp\%T%-*.name C:\temp\%T%-arp.tmp 2>nul';
+        $L[] = 'curl -s -m 120 -H X-Scan-Token:' . $token . ' -H X-Scan-Computer:%COMPUTERNAME% ' . implode(' ', $files) . ' ' . $uploadUrl;
+
+        return implode("\r\n", $L) . "\r\n";
+    }
+
+    /** A location upload: one scan per network of the location where devices were found (they wait in Scan imports). */
+    public static function ingestLocation(object $ls, array $texts, ?string $computer, ?string $uploaderIp): string
+    {
+        $text = '';
+        foreach ($texts as $t) {
+            if (str_starts_with($t, "\xFF\xFE") || str_starts_with($t, "\xFE\xFF")) {
+                $t = mb_convert_encoding($t, 'UTF-8', 'UTF-16');
+            }
+            $text .= $t . "\n";
+        }
+        $computer = mb_substr(preg_replace('/[^A-Za-z0-9.\-_]/', '', (string) $computer), 0, 120) ?: null;
+        $location = DB::table('it_locations')->where('id', $ls->location_id)->first();
+        $found = [];
+        $total = 0;
+        foreach (self::locationNetworks((int) $ls->company_id, (int) $ls->location_id) as $n) {
+            $payload = self::parseArp($text, $n);
+            if (! $payload) {
+                continue;
+            }
+            $payload['computer'] = $computer;
+            $sid = DB::table('it_network_scans')->insertGetId(['company_id' => $ls->company_id, 'network_id' => $n->id, 'location_scan_id' => $ls->id,
+                'created_by' => $ls->created_by, 'status' => 'waiting', 'created_at' => now(), 'updated_at' => now()]);
+            $count = self::ingest(DB::table('it_network_scans')->where('id', $sid)->first(), $payload, $uploaderIp);
+            $total += $count;
+            $found[] = $n->name . ': ' . $count;
+        }
+        $result = $found ? "Received: $total devices in " . count($found) . ' network(s) (' . implode(', ', $found) . ').'
+            : 'Nothing found: this PC has no network card on ' . ($location->name ?? 'the location') . "'s networks.";
+        DB::table('it_location_scans')->where('id', $ls->id)->update(['last_upload_at' => now(), 'last_result' => mb_substr($result, 0, 500),
+            'computer' => $computer ?? $ls->computer, 'updated_at' => now()] + ($ls->kind === 'manual' ? ['status' => 'received', 'token_hash' => null, 'token_enc' => null] : []));
+
+        return $result;
+    }
+
     /** The text of "arp -a" (+ "ping -a" names) => the payload the script sends. Only entries inside the network. */
     public static function parseArp(string $text, object $n): ?array
     {

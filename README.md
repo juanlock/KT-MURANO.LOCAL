@@ -203,7 +203,26 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
-### 2026-11-28 (Optimum) — not in production yet
+### 2026-11-29 (Optimum)
+
+- **IT Admin, complete** (module taken from HTD-IT; off by default, turned on per company in Modules). HTD-IT's whole menu:
+  IT Dashboard, Knowledge Base, Applications, Employees, IT Admin -> Networks (1 Internet, 2 Telephony, 3 Network & Systems,
+  4 Services / Providers), Assets, Providers, Licenses, Passwords.
+  - **Networks:** ISP lines (equipment, WAN addressing, public IPs in use, contract), VPN tunnels and VPN users, IT services
+    by area with contacts, rooms, a private photo gallery per location, home networks, and the **network map** of a location
+    (Internet -> firewalls -> networks -> network devices).
+  - **Scans:** "Scan the whole location" (one cmd line sweeps every office network and uploads by itself) and the
+    **nightly scan** (a Windows task at 02:00 that downloads the current script every night).
+  - **Providers** with contract, account rep, accounts per location and contacts; **Licenses** (key encrypted, seats used /
+    total, who has them); **Purchases** linked to devices (fills their purchase date and provider).
+  - **Passwords vault:** its own permission (the company's IT Admin); never a password in a list, every reveal and change
+    logged, the old password kept in the history, attached files private.
+  - **IT Dashboard** (indicators, devices per location, internet per location, renewals of the next 12 months, health per
+    location), **Knowledge Base** (numbered articles with steps, files and encrypted secrets) and **Applications**.
+  - **Demo data:** Settings -> Demo Data -> "IT Admin": two locations' network with everything above and a scan to review.
+- Setup: `php artisan migrate`, `npm run build`.
+
+### 2026-11-28 (Optimum)
 
 - **RRHH (Turismo Cautivo):** RRHH is its own menu group for Director and Administración, with every HRM screen
   (departments, designations, shifts, attendance, leaves, holidays, payroll, contracts); Operaciones still doesn't see it.
@@ -283,25 +302,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Forms dashboard:** Contactos (first contact: messages by topic and by day, a "Motivo" choice with suggested automatic
   replies the form's admin turns on) and Reclamos (grouped, click a row = its complaints; latest complaints in columns;
   a complaint opens in a window without leaving the board); the "Envíos" tab is gone; coloured block titles.
-
-Setup: `php artisan migrate`, `npm run build`.
-
-### 2026-11-23 (Thundera)
-
-- **Turismo -> Integración -> Producción AuraSoft** (AuraSoft = the ticket system once called Jelaf): the Manager uploads
-  AuraSoft's "Reporte producción por bus" Excel (a day, a week or a month). Every file is kept and shows what it brought:
-  each departure new, changed or already there; overlapping date ranges never count a departure twice (the latest file's
-  figures win). Seats by seller, tickets, parcels, excess and production; "Quitar" undoes an import. Manager and IT Admin.
-- **SuperAdmin menu group** with every SuperAdmin-only screen; new **Company status** screen (every company's type,
-  production / demo, logins, last change and record counts).
-- **Manage Menu:** "Solo SuperAdmin" per item (warns which companies use it), name filter, Ordenar A-Z, and a per-company
-  "Menú propio" switch so the SuperAdmin's order never reaches the companies in production.
-- **Project questions:** a PREGUNTAS button (red while questions wait) and a window at sign-in for project members;
-  questions are made from a task or from the project's Preguntas view.
-- **Turismo dashboards** in Power BI style: areas instead of bars, KPI cards with change and trend, waterfall, route
-  bubbles and treemaps. Real pilots and agency staff created.
-- **Hordex:** last prices from the earlier system, invoice states, invoicing from guides, supplier invoices like Facturas
-  (XML import, PENDIENTE at 30 days), "Agregar" buttons, products by Tipo.
 
 Setup: `php artisan migrate`, `npm run build`.
 

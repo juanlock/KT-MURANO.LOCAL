@@ -830,6 +830,24 @@ const routes = [
             { path: 'itadmin/systems/:category(network|servers)', name: 'itadmin-systems-assets', component: () => import('../pages/itadmin/ItAssets.vue'), meta: { title: 'IT_Assets', permission: 'itadmin_view' } },
             // HTD-IT's "Employees" entry: HRM's Employees screen under IT Admin's own address (a menu entry is keyed by its link).
             { path: 'itadmin/employees', name: 'itadmin-employees', component: Employees, meta: { title: 'Employees', permission: 'view_employee' } },
+            // Phase 2 (2026-11-29): one screen (ItCatalog) for the list + form kinds; the gallery, the network map, home networks.
+            { path: 'itadmin/providers', name: 'itadmin-providers', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Providers', permission: 'itadmin_view', kind: 'providers' } },
+            { path: 'itadmin/rooms', name: 'itadmin-rooms', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Rooms', permission: 'itadmin_view', kind: 'rooms' } },
+            { path: 'itadmin/isp', name: 'itadmin-isp', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_ISP', permission: 'itadmin_view', kind: 'isp' } },
+            { path: 'itadmin/vpn', name: 'itadmin-vpn', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_VPN', permission: 'itadmin_view', kind: 'vpn' } },
+            { path: 'itadmin/vpn-users', name: 'itadmin-vpn-users', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_VPN', permission: 'itadmin_view', kind: 'vpn-users' } },
+            { path: 'itadmin/services/:area(internet|telephony|systems|building)?', name: 'itadmin-services', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_AllServices', permission: 'itadmin_view', kind: 'services' } },
+            { path: 'itadmin/gallery', name: 'itadmin-gallery', component: () => import('../pages/itadmin/ItGallery.vue'), meta: { title: 'IT_Gallery', permission: 'itadmin_view' } },
+            { path: 'itadmin/network-map', name: 'itadmin-network-map', component: () => import('../pages/itadmin/ItNetworkMap.vue'), meta: { title: 'IT_NetworkMap', permission: 'itadmin_view' } },
+            { path: 'itadmin/home-networks', name: 'itadmin-home-networks', component: () => import('../pages/itadmin/ItNetworks.vue'), meta: { title: 'IT_HomeNetworks', permission: 'itadmin_view', home: true } },
+            // Phase 3 (2026-11-29): licenses, purchases (ItCatalog) and the passwords vault.
+            { path: 'itadmin/licenses', name: 'itadmin-licenses', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Licenses', permission: 'itadmin_view', kind: 'licenses' } },
+            { path: 'itadmin/purchases', name: 'itadmin-purchases', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Purchases', permission: 'itadmin_view', kind: 'purchases' } },
+            { path: 'itadmin/passwords', name: 'itadmin-passwords', component: () => import('../pages/itadmin/ItVault.vue'), meta: { title: 'IT_Passwords', permission: 'itadmin_passwords' } },
+            // Phase 4 (2026-11-29): IT Dashboard, Knowledge Base, Applications.
+            { path: 'itadmin/dashboard', name: 'itadmin-dashboard', component: () => import('../pages/itadmin/ItDashboard.vue'), meta: { title: 'IT_Dashboard', permission: 'itadmin_view' } },
+            { path: 'itadmin/knowledge-base', name: 'itadmin-kb', component: () => import('../pages/itadmin/ItKb.vue'), meta: { title: 'IT_KnowledgeBase', permission: 'itadmin_view' } },
+            { path: 'itadmin/applications', name: 'itadmin-applications', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Applications', permission: 'itadmin_view', kind: 'applications' } },
             { path: 'itadmin/soon/:key', name: 'itadmin-soon', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_Admin', permission: 'itadmin_view' } },
             { path: 'b2b/dashboard', name: 'b2b-dashboard', component: () => import('../pages/b2b/B2bDashboard.vue'), meta: { title: 'B2B_Board', permission: 'b2b_view' } },
             { path: 'b2b/guides', name: 'b2b-guides', component: () => import('../pages/b2b/B2bGuides.vue'), meta: { title: 'B2B_Menu_Guides', permission: ['b2b_guides', 'b2b_invoice'] } },

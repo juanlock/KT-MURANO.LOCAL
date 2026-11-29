@@ -12,6 +12,11 @@
           <a @click="openIps(record)"><b>{{ record.name }}</b></a>
           <div class="it-muted">{{ record.location || '—' }}</div>
         </template>
+        <template v-else-if="column.key === 'home'">
+          <b>{{ record.home_employee || '—' }}</b>
+          <div class="it-muted">{{ [record.home_isp, record.home_phone].filter(Boolean).join(' · ') }}</div>
+          <div class="it-muted">{{ record.home_address }}</div>
+        </template>
         <template v-else-if="column.key === 'network'">
           <span class="it-mono">{{ record.network_address }}/{{ record.cidr }}</span>
           <div class="it-muted it-mono">{{ record.mask }}</div>
@@ -61,6 +66,13 @@
           <a-col :span="6"><a-form-item label="DNS 1"><a-input v-model:value="form.d.dns1" class="it-mono" /></a-form-item></a-col>
           <a-col :span="6"><a-form-item label="DNS 2"><a-input v-model:value="form.d.dns2" class="it-mono" /></a-form-item></a-col>
           <a-col :span="6"><a-form-item :label="L('Device linked', 'Equipo que la sirve')"><a-select v-model:value="form.d.linked_asset_id" allow-clear show-search option-filter-prop="label" :options="deviceOptions" /></a-form-item></a-col>
+          <a-col v-if="form.d.type === 'WAN'" :span="8"><a-form-item :label="L('ISP line it rides on', 'Línea ISP')"><a-select v-model:value="form.d.isp_id" allow-clear :options="ispOptions" /></a-form-item></a-col>
+          <template v-if="form.d.type === 'LAN-HOME'">
+            <a-col :span="8"><a-form-item :label="L('Whose home', 'De quién es la casa')"><a-select v-model:value="form.d.home_employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" /></a-form-item></a-col>
+            <a-col :span="8"><a-form-item :label="L('Home ISP', 'ISP de la casa')"><a-auto-complete v-model:value="form.d.home_isp" :options="(opts.lists?.home_isp || []).map(v => ({ value: v }))" style="width: 100%" /></a-form-item></a-col>
+            <a-col :span="8"><a-form-item :label="L('Home phone', 'Teléfono de la casa')"><PhoneInput v-model:value="form.d.home_phone" /></a-form-item></a-col>
+            <a-col :span="24"><a-form-item :label="L('Home address', 'Dirección de la casa')"><a-input v-model:value="form.d.home_address" /></a-form-item></a-col>
+          </template>
           <a-col :span="6"><a-form-item label="DHCP"><a-switch v-model:checked="form.d.dhcp_enabled" /></a-form-item></a-col>
           <template v-if="form.d.dhcp_enabled">
             <a-col :span="9"><a-form-item :label="L('DHCP from', 'DHCP desde')"><a-input v-model:value="form.d.dhcp_start" class="it-mono" /></a-form-item></a-col>
@@ -144,7 +156,7 @@
  * Networks IP (itadmin/networks, ItAdminController): list, form with the live subnet calculator, the IP list (assign / take off,
  * each IP's history) and the scan (ItScanModal). The acting company only.
  */
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined, EditOutlined, HistoryOutlined, PlusOutlined, ScanOutlined, UnorderedListOutlined, WifiOutlined } from '@ant-design/icons-vue';
@@ -159,19 +171,23 @@ import { useTr } from '../../lib/useTr';
 import ItScanModal from './ItScanModal.vue';
 
 const L = useTr();
-useBarTitle(() => L('Networks IP', 'Redes IP'));
 const { dateTime } = useFormat();
 const isPhone = useIsPhone();
 const route = useRoute();
+// Home Networks (HTD-IT's menu, 2026-11-29) = this screen on the LAN-HOME networks: whose home, address, ISP.
+const home = computed(() => !!route.meta.home);
+useBarTitle(() => (home.value ? L('Home Networks', 'Redes de casa') : L('Networks IP', 'Redes IP')));
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
 
 const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, type: undefined });
-const crud = useCrudTable('itadmin/networks', { rowsKey: 'networks', sortField: 'location', sortType: 'asc', params: () => ({ ...filters }) });
+const crud = useCrudTable('itadmin/networks', { rowsKey: 'networks', sortField: 'location', sortType: 'asc',
+  params: () => ({ ...filters, type: home.value ? 'LAN-HOME' : filters.type, exclude_home: home.value ? undefined : 1 }) });
 const opts = ref({});
 const assetsAll = ref([]);
 
 const columns = computed(() => [
   { title: L('Network', 'Red'), key: 'name', dataIndex: 'name', sorter: true },
+  ...(home.value ? [{ title: L('Home of', 'Casa de'), key: 'home' }] : []),
   { title: L('Address', 'Dirección'), key: 'network', dataIndex: 'network_address', sorter: true },
   { title: L('Type', 'Tipo'), key: 'type', dataIndex: 'type', sorter: true },
   { title: 'VLAN', dataIndex: 'vlan', key: 'vlan', sorter: true },
@@ -182,6 +198,8 @@ const columns = computed(() => [
 ]);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const typeOptions = computed(() => (opts.value.network_types || []).map(t => ({ value: t, label: t })));
+const ispOptions = computed(() => sortByLabel((opts.value.isps || []).filter(i => !form.d.location_id || i.location_id === form.d.location_id).map(i => ({ value: i.id, label: i.name }))));
+const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
 const deviceOptions = computed(() => sortByLabel(assetsAll.value.filter(a => !form.d.location_id || a.location_id === form.d.location_id)
   .filter(a => ['Firewall', 'Router', 'Switch', 'Access Point', 'Server'].includes(a.type)).map(a => ({ value: a.id, label: `${a.asset_tag} (${a.type})` }))));
 
@@ -193,8 +211,9 @@ async function loadOptions() {
 }
 
 // ---- form
-const blank = () => ({ name: '', location_id: filters.location_id, network: '', type: 'LAN', is_wired: true, is_wifi: false, vlan: '', gateway: '', dns1: '', dns2: '',
+const blank = () => ({ name: '', location_id: filters.location_id, network: '', type: home.value ? 'LAN-HOME' : 'LAN', is_wired: true, is_wifi: false, vlan: '', gateway: '', dns1: '', dns2: '',
   dhcp_enabled: false, dhcp_start: '', dhcp_end: '', linked_asset_id: null, notes: '', status: 'Active',
+  isp_id: null, home_employee_id: null, home_address: '', home_phone: '', home_isp: '',
   wifi24_enabled: false, wifi24_ssid: '', wifi24_password: '', wifi5_enabled: false, wifi5_ssid: '', wifi5_password: '', wifi6_enabled: false, wifi6_ssid: '', wifi6_password: '' });
 const form = reactive({ open: false, id: null, saving: false, d: blank(), calc: null, has: {} });
 async function openForm(r) {
@@ -281,6 +300,7 @@ const histCols = computed(() => [
 const scan = reactive({ open: false, network: null });
 function openScan(r) { scan.network = r; scan.open = true; }
 
+watch(home, () => crud.reload());
 onMounted(() => { loadOptions(); crud.fetchRows(); });
 </script>
 

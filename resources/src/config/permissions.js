@@ -1396,6 +1396,17 @@ export const PERMISSION_GROUPS = [
         ]
     },
     {
+        // IT Admin (2026-11-28/29, from HTD-IT).
+        "label": "IT_Admin",
+        "raw": true,
+        "items": [
+            { "v": "itadmin_view", "l": "Perm_ITAdmin_View", "f": "See locations, networks and devices" },
+            { "v": "itadmin_manage", "l": "Perm_ITAdmin_Manage", "f": "Add, edit and delete" },
+            { "v": "itadmin_scan", "l": "Perm_ITAdmin_Scan", "f": "Scan networks and apply the scans" },
+            { "v": "itadmin_passwords", "l": "Perm_ITAdmin_Passwords", "f": "Passwords vault: see, reveal and edit credentials" },
+        ]
+    },
+    {
         "label": "CallCenter",
         "raw": true,
         "items": [

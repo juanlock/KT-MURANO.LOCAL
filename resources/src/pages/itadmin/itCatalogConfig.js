@@ -1,0 +1,253 @@
+/**
+ * IT Admin phase 2 (2026-11-29, from HTD-IT): what ItCatalog.vue shows for each kind -- title, list columns and the form's
+ * sections (same fields as App\Support\ItAdmin\ItCatalog). Labels are [English, Spanish]. Field types: text, textarea, number,
+ * money, date, switch, email, ip, select (options: a static list, or a source of /itadmin/options: locations, providers, devices
+ * (filtered by `types`), isps, employees, networks), multinet (several networks of the side's location), children (rows).
+ */
+const status = { key: 'status', label: ['Status', 'Estado'], type: 'select', options: 'status', span: 6 };
+const notes = { key: 'notes', label: ['Notes', 'Notas'], type: 'textarea', span: 24 };
+const location = (required = true) => ({ key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', required, span: 8 });
+
+export const KINDS = {
+  providers: {
+    title: ['Providers', 'Proveedores'],
+    columns: [
+      { key: 'name', label: ['Provider', 'Proveedor'], sort: true, main: true, sub: 'service_type' },
+      { key: 'phone', label: ['Phone', 'Teléfono'] }, { key: 'email', label: ['Email', 'Correo'] },
+      { key: 'support_phone', label: ['Support', 'Soporte'] }, { key: 'used', label: ['Lines / services', 'Líneas / servicios'], align: 'center' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 12 },
+        { key: 'service_type', label: ['Service type', 'Tipo de servicio'], type: 'select', options: 'provider_types', span: 12 },
+        { key: 'phone', label: ['Phone', 'Teléfono'], span: 8 }, { key: 'email', label: ['Email', 'Correo'], type: 'email', span: 8 },
+        { key: 'website', label: ['Website', 'Sitio web'], span: 8 }, { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 8 },
+        { key: 'support_email', label: ['Support email', 'Correo de soporte'], type: 'email', span: 8 }, { key: 'portal_url', label: ['Portal', 'Portal'], span: 8 },
+        { key: 'service_description', label: ['Service', 'Servicio'], type: 'textarea', span: 24 },
+        { key: 'address', label: ['Address', 'Dirección'], type: 'textarea', span: 18 }, status,
+      ] },
+      { title: ['Account and contract', 'Cuenta y contrato'], fields: [
+        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 6 }, { key: 'account_rep', label: ['Account rep', 'Ejecutivo de cuenta'], span: 6 },
+        { key: 'rep_phone', label: ['Rep phone', 'Teléfono del ejecutivo'], span: 6 }, { key: 'sla', label: ['SLA', 'SLA'], span: 6 },
+        { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 }, { key: 'contract_start', label: ['Starts', 'Inicio'], type: 'date', span: 6 },
+        { key: 'contract_end', label: ['Ends', 'Fin'], type: 'date', span: 6 }, { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 3 },
+        { key: 'all_locations', label: ['Every location', 'Todas las ubicaciones'], type: 'switch', span: 3 },
+      ] },
+      { title: ['Per location', 'Por ubicación'], fields: [
+        { key: 'branches', label: ['Accounts per location', 'Cuentas por ubicación'], type: 'children', span: 24, fields: [
+          { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 5 }, { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 4 },
+          { key: 'circuit_id', label: ['Circuit', 'Circuito'], span: 4 }, { key: 'bandwidth', label: ['Bandwidth', 'Velocidad'], span: 3 },
+          { key: 'monthly_cost', label: ['Monthly', 'Mensual'], span: 3 }, { key: 'support_phone', label: ['Support', 'Soporte'], span: 4 }] },
+        { key: 'contacts', label: ['Contacts', 'Contactos'], type: 'children', span: 24, fields: [
+          { key: 'name', label: ['Name', 'Nombre'], span: 5 }, { key: 'role', label: ['Role', 'Cargo'], span: 4 }, { key: 'phone', label: ['Phone', 'Teléfono'], span: 4 },
+          { key: 'mobile', label: ['Mobile', 'Celular'], span: 4 }, { key: 'email', label: ['Email', 'Correo'], span: 6 }] },
+        notes,
+      ] },
+    ],
+  },
+  licenses: {
+    title: ['Licenses', 'Licencias'],
+    columns: [
+      { key: 'product', label: ['Product', 'Producto'], sort: true, main: true, sub: 'type' }, { key: 'provider', label: ['Provider', 'Proveedor'] },
+      { key: 'seats_used', label: ['Seats', 'Puestos'], align: 'center' }, { key: 'people_names', label: ['Assigned to', 'Asignada a'] },
+      { key: 'expiration_date', label: ['Expires', 'Vence'], date: true, sort: true }, { key: 'monthly_cost', label: ['Monthly', 'Mensual'], money: true, align: 'right' },
+      { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [
+        { key: 'product', label: ['Product', 'Producto'], required: true, span: 10 }, { key: 'type', label: ['Type', 'Tipo'], type: 'select', options: 'license_types', free: true, span: 8 },
+        { key: 'status', label: ['Status', 'Estado'], type: 'select', options: [['Active', ['Active', 'Activa']], ['Inactive', ['Inactive', 'Inactiva']], ['Expired', ['Expired', 'Vencida']]], span: 6 },
+        { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 }, { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
+        { key: 'account', label: ['Account', 'Cuenta'], span: 8 },
+        { key: 'application_id', label: ['Application', 'Aplicación'], type: 'select', options: 'applications', span: 8 },
+        { key: 'serial_number', label: ['Key / serial (encrypted)', 'Clave / serie (cifrada)'], type: 'secret', span: 16 }, { key: 'seats', label: ['Seats', 'Puestos'], type: 'number', span: 8 },
+      ] },
+      { title: ['Renewal', 'Renovación'], fields: [
+        { key: 'date_added', label: ['Added', 'Alta'], type: 'date', span: 6 }, { key: 'expiration_date', label: ['Expires', 'Vence'], type: 'date', span: 6 },
+        { key: 'cancel_by', label: ['Cancel by', 'Cancelar antes de'], type: 'date', span: 6 }, { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 },
+        { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 6 },
+      ] },
+      { title: ['Who has it', 'Quién la tiene'], fields: [
+        { key: 'people', label: ['People / devices', 'Personas / equipos'], type: 'children', span: 24, fields: [
+          { key: 'employee_id', label: ['Employee', 'Empleado'], type: 'select', options: 'employees', span: 9 },
+          { key: 'asset_id', label: ['Device', 'Equipo'], type: 'select', options: 'devices', span: 8 }, { key: 'assigned_on', label: ['Since (yyyy-mm-dd)', 'Desde (aaaa-mm-dd)'], span: 6 }] },
+        notes,
+      ] },
+    ],
+  },
+  applications: {
+    title: ['Applications', 'Aplicaciones'],
+    columns: [
+      { key: 'name', label: ['Application', 'Aplicación'], sort: true, main: true, sub: 'category', logo: true }, { key: 'used_by', label: ['Used by', 'La usan'] },
+      { key: 'provider', label: ['Provider', 'Proveedor'] }, { key: 'support', label: ['Support', 'Soporte'] },
+      { key: 'licenses', label: ['Licenses', 'Licencias'], align: 'center' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 }, { key: 'category', label: ['Category', 'Categoría'], type: 'select', options: 'app_categories', free: true, span: 8 },
+        status, { key: 'used_by', label: ['Used by (area / team)', 'La usan (área / equipo)'], span: 10 }, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
+        { key: 'sort_order', label: ['Order', 'Orden'], type: 'number', span: 6 }, { key: 'url', label: ['Address', 'Dirección'], span: 24 },
+        { key: 'description', label: ['Description', 'Descripción'], type: 'textarea', span: 24 },
+      ] },
+      { title: ['Support', 'Soporte'], fields: [
+        { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 8 }, { key: 'support_email', label: ['Support email', 'Correo de soporte'], type: 'email', span: 8 },
+        { key: 'support_url', label: ['Support site', 'Sitio de soporte'], span: 8 },
+        { key: 'contacts', label: ['Contacts', 'Contactos'], type: 'children', span: 24, fields: [
+          { key: 'kind', label: ['Kind', 'Tipo'], type: 'select', options: [['Support', ['Support', 'Soporte']], ['Sales', ['Sales', 'Ventas']], ['Account', ['Account', 'Cuenta']]], span: 4 },
+          { key: 'name', label: ['Name', 'Nombre'], span: 5 }, { key: 'phone', label: ['Phone', 'Teléfono'], span: 4 }, { key: 'ivr', label: ['IVR / ext.', 'IVR / anexo'], span: 4 },
+          { key: 'email', label: ['Email', 'Correo'], span: 6 }] },
+        { key: 'links', label: ['Links', 'Enlaces'], type: 'children', span: 24, fields: [
+          { key: 'label', label: ['Label', 'Nombre'], span: 8 }, { key: 'url', label: ['Address', 'Dirección'], span: 15 }] },
+        notes,
+      ] },
+    ],
+  },
+  purchases: {
+    title: ['Purchases', 'Compras'],
+    columns: [
+      { key: 'title', label: ['Item', 'Artículo'], main: true, sub: 'order_id' }, { key: 'provider', label: ['Provider', 'Proveedor'] },
+      { key: 'order_date', label: ['Ordered', 'Pedido'], date: true, sort: true }, { key: 'quantity', label: ['Qty', 'Cant.'], align: 'center' },
+      { key: 'total', label: ['Total', 'Total'], money: true, align: 'right' }, { key: 'linked', label: ['Devices', 'Equipos'] }, { key: 'state', label: ['State', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [
+        { key: 'title', label: ['Item', 'Artículo'], required: true, span: 24 }, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
+        { key: 'order_id', label: ['Order #', 'N.º de pedido'], span: 8 }, { key: 'order_date', label: ['Ordered', 'Pedido'], type: 'date', span: 8 },
+        { key: 'brand', label: ['Brand', 'Marca'], span: 6 }, { key: 'model', label: ['Model', 'Modelo'], span: 6 }, { key: 'part_number', label: ['Part #', 'N.º de parte'], span: 6 },
+        { key: 'category', label: ['Category', 'Categoría'], span: 6 }, { key: 'quantity', label: ['Quantity', 'Cantidad'], type: 'number', span: 6 },
+        { key: 'unit_price', label: ['Unit price', 'Precio unitario'], type: 'money', span: 6 }, { key: 'total', label: ['Total', 'Total'], type: 'money', span: 6 },
+        { key: 'buyer', label: ['Bought by', 'Comprado por'], span: 6 }, { key: 'received_date', label: ['Received', 'Recibido'], type: 'date', span: 6 },
+        { key: 'state', label: ['State', 'Estado'], type: 'select', options: [['pending', ['To review', 'Por revisar']], ['assets', ['Devices', 'Equipos']], ['non_inventory', ['Non-inventory', 'No inventariable']]], span: 6 },
+      ] },
+      { title: ['Devices it bought', 'Equipos que compró'], fields: [
+        { key: 'assets', label: ['Linked devices (fill their purchase date and provider)', 'Equipos ligados (completa su fecha de compra y proveedor)'], type: 'children', span: 24,
+          fields: [{ key: 'asset_id', label: ['Device', 'Equipo'], type: 'select', options: 'devices', span: 20 }] },
+        notes,
+      ] },
+    ],
+  },
+  rooms: {
+    title: ['Rooms', 'Salas'],
+    columns: [
+      { key: 'name', label: ['Room', 'Sala'], sort: true, main: true }, { key: 'location', label: ['Location', 'Ubicación'] },
+      { key: 'kind', label: ['Kind', 'Tipo'], map: 'room_kinds' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [{ fields: [location(), { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 },
+      { key: 'kind', label: ['Kind', 'Tipo'], type: 'select', options: 'room_kinds', span: 6 }, status, notes] }],
+  },
+  isp: {
+    title: ['ISP Connections', 'Conexiones ISP'],
+    columns: [
+      { key: 'name', label: ['Line', 'Línea'], sort: true, main: true, sub: 'provider' }, { key: 'location', label: ['Location', 'Ubicación'] },
+      { key: 'role', label: ['Role', 'Rol'], tag: true }, { key: 'speed', label: ['Down / up (Mbps)', 'Bajada / subida (Mbps)'] },
+      { key: 'public', label: ['Public IP / WAN', 'IP pública / WAN'], mono: true }, { key: 'firewall', label: ['Firewall', 'Firewall'] },
+      { key: 'contract_end', label: ['Contract ends', 'Fin de contrato'], date: true }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { title: ['Line', 'Línea'], fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 8 }, location(), { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
+        { key: 'role', label: ['Role', 'Rol'], type: 'select', options: 'isp_roles', span: 6 }, { key: 'connection_type', label: ['Type', 'Tipo'], type: 'select', options: 'connection_types', span: 6 },
+        { key: 'bandwidth_down', label: ['Download (Mbps)', 'Bajada (Mbps)'], type: 'number', span: 6 }, { key: 'bandwidth_up', label: ['Upload (Mbps)', 'Subida (Mbps)'], type: 'number', span: 6 },
+      ] },
+      { title: ['Equipment', 'Equipos'], fields: [
+        { key: 'firewall_asset_id', label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], byLocation: true, span: 8 },
+        { key: 'router_asset_id', label: ['ISP router / modem', 'Router / módem del ISP'], type: 'select', options: 'devices', types: ['Router'], byLocation: true, span: 8 },
+        { key: 'handoff_mode', label: ['Hand-off', 'Entrega'], type: 'select', options: [['direct', ['Straight to the firewall', 'Directo al firewall']], ['router', ['Through the ISP router', 'Por el router del ISP']]], span: 8 },
+      ] },
+      { title: ['Addressing', 'Direccionamiento'], fields: [
+        { key: 'dynamic_ip', label: ['Dynamic IP', 'IP dinámica'], type: 'switch', span: 4 },
+        { key: 'wan_ip', label: ['WAN IP', 'IP WAN'], type: 'ip', span: 6 }, { key: 'wan_cidr', label: ['Prefix (/)', 'Prefijo (/)'], type: 'number', span: 4 },
+        { key: 'wan_gateway', label: ['Gateway', 'Puerta de enlace'], type: 'ip', span: 5 }, { key: 'public_ip', label: ['Public IP', 'IP pública'], type: 'ip', span: 5 },
+        { key: 'static_block', label: ['Static block', 'Bloque estático'], type: 'ip', span: 6 }, { key: 'static_block_cidr', label: ['Block prefix', 'Prefijo del bloque'], type: 'number', span: 4 },
+        { key: 'dns1', label: ['DNS 1', 'DNS 1'], type: 'ip', span: 5 }, { key: 'dns2', label: ['DNS 2', 'DNS 2'], type: 'ip', span: 5 },
+        { key: 'ips', label: ['Public IPs in use', 'IPs públicas en uso'], type: 'children', span: 24,
+          fields: [{ key: 'ip', label: ['IP', 'IP'], type: 'ip', span: 7 }, { key: 'label', label: ['Used for', 'Uso'], span: 9 },
+            { key: 'asset_id', label: ['Device', 'Equipo'], type: 'select', options: 'devices', span: 7 }] },
+      ] },
+      { title: ['Account and contract', 'Cuenta y contrato'], fields: [
+        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 6 }, { key: 'circuit_id', label: ['Circuit ID', 'ID de circuito'], span: 6 },
+        { key: 'account_phone', label: ['Account phone', 'Teléfono de la cuenta'], span: 6 }, { key: 'account_email', label: ['Account email', 'Correo de la cuenta'], type: 'email', span: 6 },
+        { key: 'portal_url', label: ['Portal', 'Portal'], span: 12 }, { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 },
+        { key: 'install_date', label: ['Installed', 'Instalada'], type: 'date', span: 6 }, { key: 'contract_term', label: ['Term', 'Plazo'], span: 6 },
+        { key: 'contract_end', label: ['Contract ends', 'Fin de contrato'], type: 'date', span: 6 }, status, notes,
+      ] },
+    ],
+  },
+  vpn: {
+    title: ['VPN tunnels', 'Túneles VPN'],
+    columns: [
+      { key: 'name', label: ['Tunnel', 'Túnel'], sort: true, main: true, sub: 'tunnel_type' },
+      { key: 'side_a', label: ['Side A', 'Extremo A'] }, { key: 'side_b', label: ['Side B', 'Extremo B'] },
+      { key: 'phase1', label: ['Phase 1', 'Fase 1'] }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [{ key: 'name', label: ['Name', 'Nombre'], required: true, span: 12 }, { key: 'tunnel_type', label: ['Type', 'Tipo'], type: 'select', options: 'tunnel_types', span: 8 }, status] },
+      ...['a', 'b'].map(s => ({ title: [`Side ${s.toUpperCase()}`, `Extremo ${s.toUpperCase()}`], fields: [
+        { key: `${s}_location_id`, label: ['Our location', 'Nuestra ubicación'], type: 'select', options: 'locations', span: 8, clearSide: s },
+        { key: `${s}_firewall_asset_id`, label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], byLocation: `${s}_location_id`, span: 8 },
+        { key: `${s}_isp_id`, label: ['ISP line', 'Línea ISP'], type: 'select', options: 'isps', byLocation: `${s}_location_id`, span: 8 },
+        { key: `${s}_public_ip`, label: ['Public IP', 'IP pública'], type: 'ip', span: 8 },
+        { key: `${s}_label`, label: ['Or: the other party', 'O: la otra parte'], span: 8 },
+        { key: `${s}_network_ids`, label: ['Networks behind it', 'Redes detrás'], type: 'multinet', byLocation: `${s}_location_id`, span: 8 },
+        { key: `${s}_networks_text`, label: ['Networks (other party)', 'Redes (otra parte)'], span: 24 },
+      ] })),
+      { title: ['Phase 1 / Phase 2', 'Fase 1 / Fase 2'], fields: [
+        { key: 'p1_encryption', label: ['P1 encryption', 'F1 cifrado'], type: 'select', options: 'encryption', free: true, span: 6 },
+        { key: 'p1_hash', label: ['P1 hash', 'F1 hash'], type: 'select', options: 'hash', free: true, span: 6 },
+        { key: 'p1_dh_group', label: ['P1 DH group', 'F1 grupo DH'], type: 'select', options: 'dh', free: true, span: 6 },
+        { key: 'p1_lifetime', label: ['P1 lifetime (s)', 'F1 vida (s)'], type: 'select', options: 'lifetime', free: true, span: 6 },
+        { key: 'p2_encryption', label: ['P2 encryption', 'F2 cifrado'], type: 'select', options: 'encryption', free: true, span: 6 },
+        { key: 'p2_hash', label: ['P2 hash', 'F2 hash'], type: 'select', options: 'hash', free: true, span: 6 },
+        { key: 'p2_pfs', label: ['P2 PFS', 'F2 PFS'], type: 'select', options: 'dh', free: true, span: 6 },
+        { key: 'p2_lifetime', label: ['P2 lifetime (s)', 'F2 vida (s)'], type: 'select', options: 'lifetime', free: true, span: 6 }, notes,
+      ] },
+    ],
+  },
+  'vpn-users': {
+    title: ['VPN users', 'Usuarios VPN'],
+    columns: [
+      { key: 'username', label: ['User', 'Usuario'], sort: true, main: true, sub: 'name' }, { key: 'employee', label: ['Employee', 'Empleado'] },
+      { key: 'firewall', label: ['Firewall', 'Firewall'] }, { key: 'ip', label: ['IP', 'IP'], mono: true }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [{ fields: [
+      { key: 'firewall_asset_id', label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], required: true, span: 8 },
+      { key: 'username', label: ['Username', 'Usuario'], required: true, span: 8 }, { key: 'employee_id', label: ['Employee', 'Empleado'], type: 'select', options: 'employees', span: 8 },
+      { key: 'name', label: ['Name (if not an employee)', 'Nombre (si no es empleado)'], span: 8 },
+      { key: 'ip_mode', label: ['IP', 'IP'], type: 'select', options: [['dhcp', ['From the pool (DHCP)', 'Del pool (DHCP)']], ['static', ['Fixed', 'Fija']]], span: 6 },
+      { key: 'ip_address', label: ['Fixed IP', 'IP fija'], type: 'ip', span: 6 }, status, notes,
+    ] }],
+  },
+  services: {
+    title: ['IT Services', 'Servicios IT'],
+    columns: [
+      { key: 'name', label: ['Service', 'Servicio'], sort: true, main: true, sub: 'category' }, { key: 'area', label: ['Area', 'Área'], map: 'areas' },
+      { key: 'provider', label: ['Provider', 'Proveedor'] }, { key: 'location', label: ['Location', 'Ubicación'], empty: ['All', 'Todas'] },
+      { key: 'support', label: ['Support', 'Soporte'] }, { key: 'cost', label: ['Cost', 'Costo'], money: true, align: 'right' },
+      { key: 'contract_end', label: ['Contract ends', 'Fin de contrato'], date: true }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+    ],
+    sections: [
+      { fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 }, { key: 'category', label: ['Category (sets the area)', 'Categoría (define el área)'], type: 'select', options: 'service_categories', span: 8 },
+        status, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
+        { key: 'location_id', label: ['Location (empty = all)', 'Ubicación (vacío = todas)'], type: 'select', options: 'locations', span: 8 },
+        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 8 }, { key: 'description', label: ['Description', 'Descripción'], type: 'textarea', span: 24 },
+      ] },
+      { title: ['Support', 'Soporte'], fields: [
+        { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 6 }, { key: 'support_email', label: ['Support email', 'Correo de soporte'], type: 'email', span: 6 },
+        { key: 'ticket_url', label: ['Tickets', 'Tickets'], span: 6 }, { key: 'portal_url', label: ['Portal', 'Portal'], span: 6 },
+        { key: 'contacts', label: ['Contacts', 'Contactos'], type: 'children', span: 24, fields: [
+          { key: 'name', label: ['Name', 'Nombre'], span: 5 }, { key: 'role', label: ['Role', 'Cargo'], span: 4 }, { key: 'phone', label: ['Phone', 'Teléfono'], span: 4 },
+          { key: 'ivr', label: ['IVR / extension', 'IVR / anexo'], span: 4 }, { key: 'email', label: ['Email', 'Correo'], span: 6 }] },
+      ] },
+      { title: ['Contract', 'Contrato'], fields: [
+        { key: 'cost', label: ['Cost', 'Costo'], type: 'money', span: 6 }, { key: 'billing_frequency', label: ['Billing', 'Facturación'], type: 'select', options: 'billing', span: 6 },
+        { key: 'contract_number', label: ['Contract #', 'N.º de contrato'], span: 6 }, { key: 'contract_term', label: ['Term', 'Plazo'], span: 6 },
+        { key: 'contract_start', label: ['Starts', 'Inicio'], type: 'date', span: 6 }, { key: 'contract_end', label: ['Ends', 'Fin'], type: 'date', span: 6 },
+        { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 6 }, { key: 'cancellation_notice', label: ['Cancellation notice', 'Aviso de cancelación'], span: 6 }, notes,
+      ] },
+    ],
+  },
+};
+
+export const ROOM_KINDS = { main: ['Main', 'Principal'], it: ['IT room', 'Cuarto de TI'], storage: ['Storage', 'Almacén'], other: ['Other', 'Otra'] };
+export const AREA_ES = { internet: '1 · Acceso a Internet', telephony: '2 · Telefonía', systems: '3 · Red y Sistemas', building: '4 · Servicios / Proveedores' };

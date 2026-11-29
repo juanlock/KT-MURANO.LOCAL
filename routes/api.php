@@ -75,6 +75,9 @@ Route::match(['get', 'post'], '/cc-hook/{token}', [\App\Http\Controllers\CallCen
 
 // IT Admin (2026-11-28): the network-scan script's upload. Public; its one-use token (X-Scan-Token header) is the permission.
 Route::post('/itadmin-scan/upload', [\App\Http\Controllers\ItAdmin\NetworkScanController::class, 'upload'])->middleware('throttle:20,1');
+// Whole-location scans (2026-11-29): the one-use command / nightly task upload, and the task's batch download (token in a header).
+Route::post('/itadmin-scan/location-upload', [\App\Http\Controllers\ItAdmin\NetworkScanController::class, 'locationUpload'])->middleware('throttle:20,1');
+Route::get('/itadmin-scan/agent', [\App\Http\Controllers\ItAdmin\NetworkScanController::class, 'agentScript'])->middleware('throttle:20,1');
 
 // --------------------------- Reset Password  ---------------------------
 
@@ -1143,6 +1146,51 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('scans/{id}/upload-file', [$sc, 'uploadFile'])->whereNumber('id');
         Route::post('scans/{id}/{action}', [$sc, 'act'])->whereNumber('id')->whereIn('action', ['apply', 'use-new', 'ignore']);
         Route::post('scans/{id}/close/{action}', [$sc, 'close'])->whereNumber('id')->whereIn('action', ['reviewed', 'discard']);
+        // Phase 2 (2026-11-29): providers, rooms, ISP, VPN tunnels / users, IT services; gallery; network map.
+        $ct = \App\Http\Controllers\ItAdmin\ItCatalogController::class;
+        $kinds = 'providers|rooms|isp|vpn|vpn-users|services|licenses|purchases|applications';
+        Route::get('c/{kind}', [$ct, 'index'])->where('kind', $kinds);
+        Route::get('c/{kind}/{id}', [$ct, 'show'])->where('kind', $kinds)->whereNumber('id');
+        Route::post('c/{kind}', [$ct, 'save'])->where('kind', $kinds);
+        Route::put('c/{kind}/{id}', [$ct, 'save'])->where('kind', $kinds)->whereNumber('id');
+        Route::delete('c/{kind}/{id}', [$ct, 'destroy'])->where('kind', $kinds)->whereNumber('id');
+        Route::get('photos', [$ct, 'photos']);
+        Route::post('photos', [$ct, 'uploadPhotos']);
+        Route::put('photos/{id}', [$ct, 'updatePhoto'])->whereNumber('id');
+        Route::delete('photos/{id}', [$ct, 'deletePhoto'])->whereNumber('id');
+        Route::get('photos/{id}/file', [$ct, 'photoFile'])->whereNumber('id');
+        Route::get('network-map', [$ct, 'networkMap']);
+        // Phase 3 (2026-11-29): the passwords vault (its own permission itadmin_passwords).
+        $vt = \App\Http\Controllers\ItAdmin\ItVaultController::class;
+        Route::get('vault', [$vt, 'index']);
+        Route::get('vault-log', [$vt, 'log_']);
+        Route::get('vault/{id}', [$vt, 'show'])->whereNumber('id');
+        Route::post('vault', [$vt, 'save']);
+        Route::put('vault/{id}', [$vt, 'save'])->whereNumber('id');
+        Route::delete('vault/{id}', [$vt, 'destroy'])->whereNumber('id');
+        Route::post('vault/{id}/reveal', [$vt, 'reveal'])->whereNumber('id');
+        Route::get('vault/{id}/history', [$vt, 'history'])->whereNumber('id');
+        Route::post('vault/{id}/files', [$vt, 'uploadFile'])->whereNumber('id');
+        Route::get('vault/files/{fid}', [$vt, 'downloadFile'])->whereNumber('fid');
+        Route::delete('vault/files/{fid}', [$vt, 'deleteFile'])->whereNumber('fid');
+        // Phase 4 (2026-11-29): knowledge base, application logo, IT dashboard.
+        $kb = \App\Http\Controllers\ItAdmin\ItKbController::class;
+        Route::get('kb', [$kb, 'index']);
+        Route::get('kb/{id}', [$kb, 'show'])->whereNumber('id');
+        Route::post('kb', [$kb, 'save']);
+        Route::put('kb/{id}', [$kb, 'save'])->whereNumber('id');
+        Route::delete('kb/{id}', [$kb, 'destroy'])->whereNumber('id');
+        Route::post('kb/{id}/files', [$kb, 'uploadFile'])->whereNumber('id');
+        Route::get('kb/files/{fid}', [$kb, 'downloadFile'])->whereNumber('fid');
+        Route::delete('kb/files/{fid}', [$kb, 'deleteFile'])->whereNumber('fid');
+        Route::post('kb/secrets/{sid}/reveal', [$kb, 'revealSecret'])->whereNumber('sid');
+        Route::post('c/applications/{id}/logo', [$ct, 'appLogo'])->whereNumber('id');
+        Route::get('dashboard', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'index']);
+        Route::get('locations/{id}/scan', [$sc, 'locationInfo'])->whereNumber('id');
+        Route::post('locations/{id}/scan', [$sc, 'locationStart'])->whereNumber('id');
+        Route::get('location-scans/{id}/status', [$sc, 'locationStatus'])->whereNumber('id');
+        Route::post('locations/{id}/agent', [$sc, 'agentInstall'])->whereNumber('id');
+        Route::post('locations/{id}/agent-revoke', [$sc, 'agentRevoke'])->whereNumber('id');
     });
     // Daily attendance sheet + absence calendar (2026-11-28, from HTD-IT).
     Route::get('hrm/attendance-sheet', 'hrm\AttendanceSheetController@show');

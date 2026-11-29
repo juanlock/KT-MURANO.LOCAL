@@ -53,6 +53,7 @@
             <a-col :span="8"><a-form-item :label="L('Serial number', 'N.º de serie')"><a-input v-model:value="form.d.serial_number" /></a-form-item></a-col>
             <a-col :span="8"><a-form-item :label="L('Assigned to', 'Asignado a')"><a-select v-model:value="form.d.employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" /></a-form-item></a-col>
             <a-col :span="8"><a-form-item :label="L('Work mode', 'Modalidad')"><a-select v-model:value="form.d.work_mode" :options="(opts.work_modes || []).map(v => ({ value: v, label: v }))" /></a-form-item></a-col>
+            <a-col :span="8"><a-form-item :label="L('Room', 'Sala')"><a-select v-model:value="form.d.room_id" allow-clear :options="roomOptions" /></a-form-item></a-col>
           </a-row>
 
           <div class="as-sub">{{ L('Network', 'Red') }}</div>
@@ -161,6 +162,7 @@ const statusOptions = computed(() => (opts.value.statuses || []).map(s => ({ val
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
 const typeOptions = computed(() => (opts.value.types || []).map(t => ({ value: t.type, label: t.type })));
+const roomOptions = computed(() => sortByLabel((opts.value.rooms || []).filter(r => r.location_id === form.d.location_id).map(r => ({ value: r.id, label: r.name }))));
 const typeFields = computed(() => (opts.value.types || []).find(t => t.type === form.d.type)?.fields || []);
 const IPROWS = [{ ip: 'ip_address', net: 'ip_network_id', label: 'LAN', kind: 'lan' }, { ip: 'wifi_ip_address', net: 'wifi_network_id', label: 'Wi-Fi', kind: 'wifi' },
   { ip: 'wan_ip_address', net: 'wan_network_id', label: 'WAN / ISP', kind: 'wan' }, { ip: 'mgmt_ip_address', net: 'mgmt_network_id', label: 'MGMT', kind: 'lan' }];
@@ -175,7 +177,7 @@ const uplinkOptions = computed(() => sortByLabel(allAssets.value.filter(a => a.i
 const blank = () => ({ asset_tag: '', type: (opts.value.categories || []).find(c => c.key === category.value)?.types?.[0] || 'Computer', status: 'Active',
   location_id: filters.location_id, manufacturer: '', model: '', serial_number: '', employee_id: null, work_mode: 'Office',
   ip_address: '', ip_network_id: null, wifi_ip_address: '', wifi_network_id: null, wan_ip_address: '', wan_network_id: null, mgmt_ip_address: '', mgmt_network_id: null,
-  no_ip: false, uplink_asset_id: null, uplink_medium: null, purchase_date: null, warranty_end: null, assigned_note: '', notes: '', details: {}, macs: [], extra_ips: [] });
+  no_ip: false, uplink_asset_id: null, uplink_medium: null, room_id: null, purchase_date: null, warranty_end: null, assigned_note: '', notes: '', details: {}, macs: [], extra_ips: [] });
 const form = reactive({ open: false, id: null, saving: false, d: blank(), source: '' });
 async function openForm(r, prefill = null) {
   form.id = r?.id || null;

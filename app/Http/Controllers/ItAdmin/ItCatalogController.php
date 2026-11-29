@@ -1,0 +1,471 @@
+<?php
+
+namespace App\Http\Controllers\ItAdmin;
+
+use App\Support\CompanyFiles;
+use App\Support\ItAdmin\IpCalc;
+use App\Support\ItAdmin\ItCatalog;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * IT Admin phase 2 (2026-11-29, from HTD-IT): the list + form kinds of ItCatalog (providers, rooms, ISP connections, VPN tunnels,
+ * VPN users, IT services by area), the gallery of each location (private photos) and the network map of a location. The acting
+ * company only; itadmin_view to read, itadmin_manage to write.
+ *
+ *  GET itadmin/c/{kind}?location_id&area&status&search   GET itadmin/c/{kind}/{id}   POST / PUT / DELETE itadmin/c/{kind}[/{id}]
+ *  GET itadmin/photos?location_id   POST itadmin/photos (files[])   PUT / DELETE itadmin/photos/{id}   GET itadmin/photos/{id}/file
+ *  GET itadmin/network-map?location_id
+ */
+class ItCatalogController extends ItAdminController
+{
+    private function kind(string $kind): array
+    {
+        $k = ItCatalog::kinds()[$kind] ?? null;
+        abort_unless($k, 404);
+
+        return $k;
+    }
+
+    /** Laravel rules without our 'ref:' rule, and the ref columns => table. */
+    private function rules(array $fields, string $prefix = ''): array
+    {
+        $rules = $refs = [];
+        foreach ($fields as $f => $r) {
+            $parts = array_map(function ($p) use (&$refs, $f) {
+                if (str_starts_with($p, 'ref:')) {
+                    $refs[$f] = substr($p, 4);
+
+                    return 'integer';
+                }
+
+                return $p;
+            }, explode('|', $r));
+            $rules[$prefix . $f] = implode('|', $parts);
+        }
+
+        return [$rules, $refs];
+    }
+
+    private function checkRefs(int $cid, array $refs, array $data, string $prefix = ''): void
+    {
+        foreach ($refs as $f => $table) {
+            if (! empty($data[$f]) && ! DB::table($table)->where('company_id', $cid)->where('id', $data[$f])->exists()) {
+                throw ValidationException::withMessages([$prefix . $f => __('Not found in this company.')]);
+            }
+        }
+    }
+
+    public function index(Request $request, string $kind)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        $t = $k['table'];
+        $q = DB::table("$t as r")->where('r.company_id', $cid)
+            ->when($request->filled('status'), fn ($q) => $q->where('r.status', $request->status))
+            ->when($request->filled('search'), fn ($q) => $q->where(function ($w) use ($k, $request) {
+                foreach ($k['search'] as $c) {
+                    $w->orWhere("r.$c", 'like', "%{$request->search}%");
+                }
+            }));
+        if ($request->filled('location_id')) {
+            $loc = (int) $request->location_id;
+            $kind === 'vpn' ? $q->where(fn ($w) => $w->where('r.a_location_id', $loc)->orWhere('r.b_location_id', $loc))
+                : (isset($k['fields']['location_id']) ? $q->where('r.location_id', $loc) : null);
+        }
+        if ($kind === 'services' && $request->filled('area')) {
+            $q->where('r.area', $request->area);
+        }
+        if ($kind === 'vpn-users' && $request->filled('firewall_asset_id')) {
+            $q->where('r.firewall_asset_id', (int) $request->firewall_asset_id);
+        }
+        $total = (clone $q)->count();
+        $sortable = array_merge(array_keys($k['fields']), ['id']);
+        $sort = in_array($request->SortField, $sortable, true) ? 'r.' . $request->SortField : 'r.' . $k['order'];
+        $limit = (int) ($request->limit ?: 20);
+        $rows = $q->orderBy($sort, $request->SortType === 'desc' ? 'desc' : 'asc')
+            ->offset(max(0, ((int) $request->page - 1) * $limit))->limit($limit > 0 ? $limit : 100000)->get(['r.*']);
+        $this->labels($cid, $kind, $rows);
+        $extra = [];
+        if ($kind === 'services') {
+            $extra['area_counts'] = DB::table('it_services')->where('company_id', $cid)->select('area', DB::raw('count(*) c'))->groupBy('area')->pluck('c', 'area');
+        }
+
+        return response()->json(['rows' => $rows, 'totalRows' => $total] + $extra);
+    }
+
+    /** Names for the ids of the rows (location, provider, devices, employee...). */
+    private function labels(int $cid, string $kind, $rows): void
+    {
+        $ids = fn ($col) => $rows->pluck($col)->filter()->unique()->values()->all();
+        $locs = DB::table('it_locations')->where('company_id', $cid)->pluck('name', 'id');
+        $provs = DB::table('it_providers')->where('company_id', $cid)->whereIn('id', array_merge($ids('provider_id')))->pluck('name', 'id');
+        $assetCols = array_values(array_intersect(['firewall_asset_id', 'router_asset_id', 'a_firewall_asset_id', 'b_firewall_asset_id'], array_keys((array) ($rows->first() ?? []))));
+        $assetIds = collect($assetCols)->flatMap(fn ($c) => $ids($c))->unique()->all();
+        $assets = DB::table('it_assets')->where('company_id', $cid)->whereIn('id', $assetIds ?: [0])->pluck('asset_tag', 'id');
+        $emps = DB::table('employees')->whereIn('id', $ids('employee_id') ?: [0])->get(['id', 'firstname', 'lastname'])->mapWithKeys(fn ($e) => [$e->id => trim($e->firstname . ' ' . $e->lastname)]);
+        $isps = DB::table('it_isp_connections')->where('company_id', $cid)->pluck('name', 'id');
+        foreach ($rows as $r) {
+            foreach (['location_id' => 'location', 'a_location_id' => 'a_location', 'b_location_id' => 'b_location'] as $c => $as) {
+                if (property_exists($r, $c)) {
+                    $r->$as = $locs[$r->$c] ?? null;
+                }
+            }
+            if (property_exists($r, 'provider_id')) {
+                $r->provider = $provs[$r->provider_id] ?? null;
+            }
+            foreach ($assetCols as $c) {
+                $r->{str_replace('_asset_id', '', $c)} = $assets[$r->$c] ?? null;
+            }
+            if (property_exists($r, 'employee_id')) {
+                $r->employee = $emps[$r->employee_id] ?? null;
+            }
+            foreach (['a_isp_id' => 'a_isp', 'b_isp_id' => 'b_isp'] as $c => $as) {
+                if (property_exists($r, $c)) {
+                    $r->$as = $isps[$r->$c] ?? null;
+                }
+            }
+            foreach (['a_network_ids', 'b_network_ids'] as $c) {
+                if (property_exists($r, $c)) {
+                    $r->$c = json_decode((string) $r->$c, true) ?: [];
+                }
+            }
+            if ($kind === 'isp') {
+                $r->ips = DB::table('it_isp_ips')->where('isp_id', $r->id)->orderBy('id')->get(['id', 'ip', 'label', 'asset_id']);
+                $r->wan_mask = $r->wan_cidr !== null ? IpCalc::mask((int) $r->wan_cidr) : null;
+            }
+            if ($kind === 'services') {
+                $r->contacts = DB::table('it_service_contacts')->where('service_id', $r->id)->orderBy('sort_order')->get(['id', 'name', 'role', 'phone', 'ivr', 'email']);
+            }
+            if ($kind === 'providers') {
+                $r->used = DB::table('it_isp_connections')->where('provider_id', $r->id)->count() + DB::table('it_services')->where('provider_id', $r->id)->count();
+                $r->branches = DB::table('it_provider_branches')->where('provider_id', $r->id)->orderBy('id')->get(['id', 'location_id', 'account_number', 'circuit_id', 'bandwidth', 'monthly_cost', 'contract_end', 'support_phone', 'notes']);
+                $r->contacts = DB::table('it_provider_contacts')->where('provider_id', $r->id)->orderBy('id')->get(['id', 'location_id', 'name', 'role', 'phone', 'ext', 'mobile', 'email', 'notes']);
+            }
+            if ($kind === 'licenses') {
+                $r->people = DB::table('it_license_people')->where('license_id', $r->id)->orderBy('id')->get(['id', 'employee_id', 'asset_id', 'assigned_on']);
+                $r->used_seats = count($r->people);
+                $names = DB::table('employees')->whereIn('id', $r->people->pluck('employee_id')->filter()->all() ?: [0])->get(['firstname', 'lastname'])
+                    ->map(fn ($e) => trim($e->firstname . ' ' . $e->lastname));
+                $r->people_names = $names->implode(', ');
+            }
+            if ($kind === 'applications') {
+                $r->links = json_decode((string) $r->links, true) ?: [];
+                $r->contacts = DB::table('it_application_contacts')->where('application_id', $r->id)->orderBy('sort_order')->get(['id', 'kind', 'name', 'role', 'phone', 'ivr', 'email']);
+                $r->licenses = DB::table('it_licenses')->where('company_id', $cid)->where('application_id', $r->id)->count();
+                $r->logo_url = $r->logo ? '/' . ltrim($r->logo, '/') : null;
+            }
+            if ($kind === 'purchases') {
+                $r->assets = DB::table('it_purchase_assets as pa')->join('it_assets as a', 'a.id', '=', 'pa.asset_id')->where('pa.purchase_id', $r->id)->get(['pa.asset_id', 'a.asset_tag']);
+            }
+            // Encrypted fields: never in a list; the record (show) decrypts them for whoever may edit.
+            foreach (ItCatalog::kinds()[$kind]['encrypted'] ?? [] as $f) {
+                $r->{"has_$f"} = (bool) $r->$f;
+                $r->$f = null;
+            }
+        }
+    }
+
+    public function show(Request $request, string $kind, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        $rows = DB::table($k['table'])->where('company_id', $cid)->where('id', $id)->get();
+        abort_unless($rows->count(), 404);
+        $raw = (array) $rows->first();
+        $this->labels($cid, $kind, $rows);
+        $row = $rows->first();
+        if (! empty($k['encrypted']) && $this->can($request, 'itadmin_manage')) {
+            foreach ($k['encrypted'] as $f) {
+                $row->$f = $raw[$f] ? rescue(fn () => \Illuminate\Support\Facades\Crypt::decryptString($raw[$f]), null, false) : null;
+            }
+        }
+
+        return response()->json(['row' => $row]);
+    }
+
+    public function save(Request $request, string $kind, ?int $id = null)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        [$rules, $refs] = $this->rules($k['fields']);
+        $childRefs = [];
+        foreach ($k['jsonrows'] ?? [] as $name => $jf) {
+            foreach ($jf as $f => $r) {
+                $rules["$name.*.$f"] = $r;
+            }
+            $rules[$name] = 'nullable|array|max:50';
+        }
+        foreach ($k['children'] ?? [] as $name => $c) {
+            // An empty line of the form (nothing typed) is not a row.
+            if (is_array($request->input($name))) {
+                $request->merge([$name => array_values(array_filter($request->input($name), fn ($r) => is_array($r)
+                    && array_filter(array_intersect_key($r, $c['fields']), fn ($v) => $v !== null && $v !== '')))]);
+            }
+            [$cr, $crefs] = $this->rules($c['fields'], "$name.*.");
+            $rules += [$name => 'nullable|array'] + $cr;
+            $childRefs[$name] = $crefs;
+        }
+        $d = $request->validate($rules);
+        $this->checkRefs($cid, $refs, $d);
+        foreach ($childRefs as $name => $crefs) {
+            foreach ((array) ($d[$name] ?? []) as $i => $row) {
+                $this->checkRefs($cid, $crefs, $row, "$name.$i.");
+            }
+        }
+        if ($id && ! DB::table($k['table'])->where('company_id', $cid)->where('id', $id)->exists()) {
+            abort(404);
+        }
+        $row = array_intersect_key($d, $k['fields']);
+        foreach (array_keys($k['fields']) as $f) {
+            if (str_contains($k['fields'][$f], 'boolean')) {
+                $row[$f] = ! empty($d[$f]);
+            }
+        }
+        foreach ($k['json'] ?? [] as $f) {
+            $row[$f] = json_encode(array_values(array_map('intval', (array) ($d[$f] ?? []))));
+        }
+        if (array_key_exists('status', $k['fields'])) {
+            $row['status'] = $d['status'] ?? 'Active';
+        }
+        if ($kind === 'services') {
+            $row['area'] = ItCatalog::areaOf($d['category'] ?? null);
+        }
+        foreach ($k['jsonrows'] ?? [] as $name => $jf) {
+            if (array_key_exists($name, $d)) {
+                $row[$name] = json_encode(array_values(array_filter(array_map(fn ($x) => array_intersect_key((array) $x, $jf), (array) $d[$name]),
+                    fn ($x) => array_filter($x, fn ($v) => $v !== null && $v !== ''))), JSON_UNESCAPED_UNICODE);
+            }
+        }
+        foreach ($k['encrypted'] ?? [] as $f) {
+            $v = $d[$f] ?? null;
+            if ($v !== null && $v !== '') {
+                $row[$f] = \Illuminate\Support\Facades\Crypt::encryptString($v);
+            } elseif ($id && ! $request->boolean("clear_$f")) {
+                unset($row[$f]);                                           // blank on an edit = keep the stored one
+            } else {
+                $row[$f] = null;
+            }
+        }
+        if ($kind === 'purchases') {
+            $linked = count((array) ($d['assets'] ?? []));
+            $row['state'] = ($d['state'] ?? null) === 'non_inventory' ? 'non_inventory' : ($linked && $linked >= (int) ($d['quantity'] ?? 1) ? 'assets' : 'pending');
+            $row['quantity'] = $d['quantity'] ?? 1;
+        }
+        if ($kind === 'isp' && ! empty($d['wan_ip']) && isset($d['wan_cidr']) && ! empty($d['wan_gateway']) && ! IpCalc::contains($d['wan_ip'], (int) $d['wan_cidr'], $d['wan_gateway'])) {
+            throw ValidationException::withMessages(['wan_gateway' => __('The gateway is not inside the WAN network.')]);
+        }
+        $row['updated_at'] = now();
+
+        $id = DB::transaction(function () use ($k, $cid, $id, $row, $d) {
+            if ($id) {
+                DB::table($k['table'])->where('id', $id)->update($row);
+            } else {
+                $id = DB::table($k['table'])->insertGetId($row + ['company_id' => $cid, 'created_at' => now()]);
+            }
+            foreach ($k['children'] ?? [] as $name => $c) {
+                if (! array_key_exists($name, $d)) {
+                    continue;                                              // children not sent: left as they are
+                }
+                DB::table($c['table'])->where($c['fk'], $id)->delete();
+                foreach (array_values((array) $d[$name]) as $i => $child) {
+                    $vals = array_intersect_key($child, $c['fields']);
+                    if (! array_filter($vals, fn ($v) => $v !== null && $v !== '')) {
+                        continue;
+                    }
+                    if (\Illuminate\Support\Facades\Schema::hasColumn($c['table'], 'sort_order')) {
+                        $vals['sort_order'] = $i;
+                    }
+                    DB::table($c['table'])->insert($vals + [$c['fk'] => $id, 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+            if ($k['table'] === 'it_purchases') {
+                // Each device it bought gets the purchase date / provider when it has none, and the order in its Source.
+                $p = DB::table('it_purchases')->where('id', $id)->first();
+                foreach (DB::table('it_purchase_assets')->where('purchase_id', $id)->pluck('asset_id') as $aid) {
+                    $a = DB::table('it_assets')->where('id', $aid)->first();
+                    $set = array_filter(['purchase_date' => $a->purchase_date ? null : $p->order_date, 'provider_id' => $a->provider_id ? null : $p->provider_id]);
+                    $note = 'Purchase ' . ($p->order_id ?: '#' . $p->id) . ($p->order_date ? " ({$p->order_date})" : '') . ': ' . mb_substr($p->title, 0, 80);
+                    if (! str_contains((string) $a->source_note, $note)) {
+                        $set['source_note'] = trim(trim((string) $a->source_note) . "\n" . $note);
+                    }
+                    if ($set) {
+                        DB::table('it_assets')->where('id', $aid)->update($set + ['updated_at' => now()]);
+                    }
+                }
+            }
+
+            return $id;
+        });
+
+        return response()->json(['success' => true, 'id' => $id]);
+    }
+
+    public function destroy(Request $request, string $kind, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        abort_unless(DB::table($k['table'])->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        if ($kind === 'providers') {
+            $used = DB::table('it_isp_connections')->where('provider_id', $id)->count() + DB::table('it_services')->where('provider_id', $id)->count();
+            abort_if($used, 422, __('This provider has :n internet lines or services: change them first.', ['n' => $used]));
+        }
+        if ($kind === 'rooms') {
+            DB::table('it_assets')->where('company_id', $cid)->where('room_id', $id)->update(['room_id' => null]);
+            DB::table('it_photos')->where('company_id', $cid)->where('room_id', $id)->update(['room_id' => null]);
+        }
+        if ($kind === 'isp') {
+            DB::table('it_networks')->where('company_id', $cid)->where('isp_id', $id)->update(['isp_id' => null]);
+        }
+        DB::transaction(function () use ($k, $id) {
+            foreach ($k['children'] ?? [] as $c) {
+                DB::table($c['table'])->where($c['fk'], $id)->delete();
+            }
+            DB::table($k['table'])->where('id', $id)->delete();
+        });
+
+        return response()->json(['success' => true]);
+    }
+
+    /** An application's logo (public: only a picture). */
+    public function appLogo(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $app = DB::table('it_applications')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($app, 404);
+        $request->validate(['file' => 'required|file|image|max:4096']);
+        $path = CompanyFiles::putPhoto($cid, 'itadmin/apps', (string) file_get_contents($request->file('file')->getRealPath()), $app->name . '.jpg');
+        abort_unless($path, 422, __('That file is not a picture.'));
+        if ($app->logo && CompanyFiles::owns($app->logo, $cid, 'itadmin')) {
+            @unlink(public_path($app->logo));
+        }
+        DB::table('it_applications')->where('id', $id)->update(['logo' => $path, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'logo_url' => '/' . $path]);
+    }
+
+    // ------------------------------------------------------------------ gallery
+
+    public function photos(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $rows = DB::table('it_photos as p')->leftJoin('it_locations as l', 'l.id', '=', 'p.location_id')->leftJoin('it_rooms as r', 'r.id', '=', 'p.room_id')
+            ->leftJoin('it_assets as a', 'a.id', '=', 'p.asset_id')->where('p.company_id', $cid)
+            ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
+            ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
+            ->orderByDesc('p.id')->limit(500)
+            ->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.caption', 'p.created_at', 'l.name as location', 'r.name as room', 'a.asset_tag as asset']);
+
+        return response()->json(['rows' => $rows]);
+    }
+
+    public function uploadPhotos(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'caption' => 'nullable|string|max:191',
+            'files' => 'required|array|max:30', 'files.*' => 'file|image|max:20480']);
+        abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists(), 422, __('Location not found in this company.'));
+        $made = 0;
+        $dups = 0;
+        foreach ($request->file('files') as $file) {
+            $bytes = (string) file_get_contents($file->getRealPath());
+            $hash = sha1($bytes);
+            if (DB::table('it_photos')->where('company_id', $cid)->where('location_id', $d['location_id'])->where('hash', $hash)->exists()) {
+                $dups++;
+                continue;                                                  // the same picture twice in a location
+            }
+            $path = CompanyFiles::putPhoto($cid, 'itadmin/gallery', $bytes, $file->getClientOriginalName(), true);
+            if (! $path) {
+                continue;
+            }
+            DB::table('it_photos')->insert(['company_id' => $cid, 'location_id' => $d['location_id'], 'room_id' => $d['room_id'] ?? null, 'asset_id' => $d['asset_id'] ?? null,
+                'path' => $path, 'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+            $made++;
+        }
+        CompanyFiles::protect(public_path(CompanyFiles::dir($cid, 'itadmin', true)));
+
+        return response()->json(['success' => true, 'saved' => $made, 'repeated' => $dups]);
+    }
+
+    public function updatePhoto(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['caption' => 'nullable|string|max:191', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer']);
+        abort_unless(DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->update($d + ['updated_at' => now()]) !== false, 404);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function deletePhoto(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $p = DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($p, 404);
+        if (CompanyFiles::owns($p->path, $cid, 'itadmin')) {
+            @unlink(public_path($p->path));
+        }
+        DB::table('it_photos')->where('id', $id)->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    /** A private photo, served only to whoever may see IT Admin of that company. */
+    public function photoFile(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $p = DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($p && CompanyFiles::owns($p->path, $cid, 'itadmin'), 404);
+
+        return response()->file(public_path($p->path), ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+    }
+
+    // -------------------------------------------------------------- network map
+
+    /** One location's network, in the flow order: ISP lines -> firewalls -> networks -> network devices (uplinks) -> device counts. */
+    public function networkMap(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $loc = (int) $request->query('location_id');
+        $location = DB::table('it_locations')->where('company_id', $cid)->where('id', $loc)->first();
+        abort_unless($location, 404);
+        $assets = DB::table('it_assets')->where('company_id', $cid)->where('location_id', $loc)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Retired'))
+            ->get(['id', 'asset_tag', 'type', 'model', 'ip_address', 'ip_network_id', 'wifi_network_id', 'wan_ip_address', 'mgmt_ip_address', 'uplink_asset_id', 'uplink_medium', 'details']);
+        $nets = DB::table('it_networks')->where('company_id', $cid)->where('location_id', $loc)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Inactive'))
+            ->orderByRaw("FIELD(type, 'WAN', 'LAN', 'GUEST', 'VPN', 'LAN-HOME')")->orderBy('name')->get();
+        $isps = DB::table('it_isp_connections as i')->leftJoin('it_providers as p', 'p.id', '=', 'i.provider_id')->where('i.company_id', $cid)->where('i.location_id', $loc)
+            ->where(fn ($q) => $q->whereNull('i.status')->orWhere('i.status', '<>', 'Inactive'))->orderByRaw("FIELD(i.role, 'Primary', 'Backup', 'Failover')")
+            ->get(['i.id', 'i.name', 'i.role', 'i.connection_type', 'i.bandwidth_down', 'i.bandwidth_up', 'i.public_ip', 'i.firewall_asset_id', 'i.router_asset_id', 'p.name as provider']);
+        $netDevices = ['Firewall', 'Router', 'Switch', 'Access Point', 'Server'];
+        $byNet = [];
+        foreach ($assets as $a) {
+            foreach (array_unique(array_filter([$a->ip_network_id, $a->wifi_network_id])) as $nid) {
+                $byNet[$nid][$a->type] = ($byNet[$nid][$a->type] ?? 0) + 1;
+            }
+        }
+
+        return response()->json([
+            'location' => ['id' => $location->id, 'name' => $location->name],
+            'isps' => $isps,
+            'firewalls' => $assets->where('type', 'Firewall')->values()->map(fn ($a) => ['id' => $a->id, 'tag' => $a->asset_tag, 'model' => $a->model, 'ip' => $a->ip_address, 'wan' => $a->wan_ip_address]),
+            'networks' => $nets->map(fn ($n) => ['id' => $n->id, 'name' => $n->name, 'type' => $n->type, 'cidr' => "{$n->network_address}/{$n->cidr}", 'vlan' => $n->vlan,
+                'gateway' => $n->gateway, 'wifi' => (bool) $n->is_wifi, 'ssids' => array_values(array_filter([$n->wifi24_ssid, $n->wifi5_ssid, $n->wifi6_ssid])),
+                'linked' => $n->linked_asset_id, 'isp' => $n->isp_id, 'devices' => $byNet[$n->id] ?? []]),
+            'devices' => $assets->whereIn('type', $netDevices)->values()->map(fn ($a) => ['id' => $a->id, 'tag' => $a->asset_tag, 'type' => $a->type, 'model' => $a->model,
+                'ip' => $a->ip_address ?: $a->mgmt_ip_address, 'uplink' => $a->uplink_asset_id, 'medium' => $a->uplink_medium, 'network' => $a->ip_network_id]),
+            'counts' => $assets->groupBy('type')->map->count(),
+            'unlinked' => $assets->filter(fn ($a) => $a->ip_address && ! $a->ip_network_id)->count(),
+        ]);
+    }
+}

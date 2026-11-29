@@ -72,7 +72,18 @@ class ItAdminController extends Controller
             'categories' => collect(ItAssetTypes::CATEGORIES)->map(fn ($c, $k) => ['key' => $k, 'label' => $c[0], 'types' => $c[1]])->values(),
             'network_types' => self::NETWORK_TYPES, 'statuses' => ItAssetTypes::STATUSES, 'work_modes' => ItAssetTypes::WORK_MODES,
             'uplink_media' => ItAssetTypes::UPLINK_MEDIA, 'requires_ip' => ItAssetTypes::REQUIRES_IP,
-            'can' => ['manage' => $this->can($request, 'itadmin_manage'), 'scan' => $this->can($request, 'itadmin_scan')],
+            // Phase 2 (2026-11-29): providers, ISP lines, rooms, the drop lists and the 4 areas.
+            'providers' => DB::table('it_providers')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'service_type', 'status']),
+            'isps' => DB::table('it_isp_connections')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'location_id', 'role', 'firewall_asset_id']),
+            'rooms' => DB::table('it_rooms')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'location_id', 'kind']),
+            'devices' => DB::table('it_assets')->where('company_id', $cid)->orderBy('asset_tag')->get(['id', 'asset_tag', 'type', 'location_id']),
+            'lists' => \App\Support\ItAdmin\ItCatalog::LISTS + ['provider_types' => \App\Support\ItAdmin\ItCatalog::PROVIDER_TYPES,
+                'service_categories' => \App\Support\ItAdmin\ItCatalog::SERVICE_CATEGORIES],
+            'areas' => \App\Support\ItAdmin\ItCatalog::AREAS,
+            'can' => ['manage' => $this->can($request, 'itadmin_manage'), 'scan' => $this->can($request, 'itadmin_scan'), 'passwords' => $this->can($request, 'itadmin_passwords')],
+            'vpns' => DB::table('it_vpn_tunnels')->where('company_id', $cid)->orderBy('name')->get(['id', 'name']),
+            'services' => DB::table('it_services')->where('company_id', $cid)->orderBy('name')->get(['id', 'name']),
+            'applications' => DB::table('it_applications')->where('company_id', $cid)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -144,14 +155,17 @@ class ItAdminController extends Controller
         $q = DB::table('it_networks as n')->leftJoin('it_locations as l', 'l.id', '=', 'n.location_id')->where('n.company_id', $cid)
             ->when($request->filled('location_id'), fn ($q) => $q->where('n.location_id', (int) $request->location_id))
             ->when($request->filled('type'), fn ($q) => $q->where('n.type', $request->type))
+            ->when($request->query('exclude_home'), fn ($q) => $q->where(fn ($w) => $w->whereNull('n.type')->orWhere('n.type', '<>', 'LAN-HOME')))
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('n.name', 'like', "%{$request->search}%")
                 ->orWhere('n.network_address', 'like', "%{$request->search}%")->orWhere('n.vlan', 'like', "%{$request->search}%")->orWhere('l.name', 'like', "%{$request->search}%")));
         $total = (clone $q)->count();
         $sort = in_array($request->SortField, ['name', 'network_address', 'type', 'vlan', 'status'], true) ? 'n.' . $request->SortField : 'l.sort_order';
         $rows = $q->orderBy($sort, $request->SortType === 'desc' ? 'desc' : 'asc')->orderBy('n.name')
             ->offset(max(0, ((int) $request->page - 1) * (int) ($request->limit ?: 20)))->limit((int) ($request->limit ?: 20) > 0 ? (int) ($request->limit ?: 20) : 100000)
+            ->leftJoin('employees as he', 'he.id', '=', 'n.home_employee_id')
             ->get(['n.id', 'n.name', 'n.location_id', 'l.name as location', 'n.network_address', 'n.cidr', 'n.type', 'n.is_wired', 'n.is_wifi', 'n.vlan', 'n.gateway',
-                'n.dhcp_enabled', 'n.status', 'n.wifi24_ssid', 'n.wifi5_ssid', 'n.wifi6_ssid']);
+                'n.dhcp_enabled', 'n.status', 'n.wifi24_ssid', 'n.wifi5_ssid', 'n.wifi6_ssid', 'n.home_address', 'n.home_phone', 'n.home_isp',
+                DB::raw("TRIM(CONCAT(he.firstname, ' ', COALESCE(he.lastname, ''))) as home_employee")]);
         $ids = $rows->pluck('id')->all();
         $used = [];
         foreach (IpHistory::ROWS as [$ipCol, $netCol]) {
@@ -214,7 +228,15 @@ class ItAdminController extends Controller
             'wifi24_enabled' => 'boolean', 'wifi24_ssid' => 'nullable|string|max:191', 'wifi24_password' => 'nullable|string|max:191',
             'wifi5_enabled' => 'boolean', 'wifi5_ssid' => 'nullable|string|max:191', 'wifi5_password' => 'nullable|string|max:191',
             'wifi6_enabled' => 'boolean', 'wifi6_ssid' => 'nullable|string|max:191', 'wifi6_password' => 'nullable|string|max:191',
-            'linked_asset_id' => 'nullable|integer', 'notes' => 'nullable|string', 'status' => 'nullable|in:Active,Inactive']);
+            'linked_asset_id' => 'nullable|integer', 'notes' => 'nullable|string', 'status' => 'nullable|in:Active,Inactive',
+            // Phase 2: the ISP line a WAN rides on; a home network (LAN-HOME): whose, address, phone, its ISP.
+            'isp_id' => 'nullable|integer', 'home_employee_id' => 'nullable|integer', 'home_address' => 'nullable|string', 'home_phone' => 'nullable|string|max:60',
+            'home_isp' => 'nullable|string|max:100']);
+        foreach (['isp_id' => 'it_isp_connections', 'home_employee_id' => 'employees'] as $f => $t) {
+            if (! empty($d[$f]) && ! DB::table($t)->where('company_id', $cid)->where('id', $d[$f])->exists()) {
+                $this->fail($f, __('Not found in this company.'));
+            }
+        }
         abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists(), 422, __('Location not found in this company.'));
         $p = IpCalc::parse($d['network']) ?? $this->fail('network', __('Write the network as 192.168.1.0/24 or 192.168.1.0 255.255.255.0.'));
         [$addr, $cidr] = [IpCalc::network($p[0], $p[1]), $p[1]];
@@ -440,7 +462,7 @@ class ItAdminController extends Controller
             'wifi_ip_address' => 'nullable|string|max:45', 'wifi_network_id' => 'nullable|integer',
             'wan_ip_address' => 'nullable|string|max:45', 'wan_network_id' => 'nullable|integer',
             'mgmt_ip_address' => 'nullable|string|max:45', 'mgmt_network_id' => 'nullable|integer',
-            'uplink_asset_id' => 'nullable|integer', 'uplink_medium' => 'nullable|in:' . implode(',', ItAssetTypes::UPLINK_MEDIA),
+            'uplink_asset_id' => 'nullable|integer', 'uplink_medium' => 'nullable|in:' . implode(',', ItAssetTypes::UPLINK_MEDIA), 'room_id' => 'nullable|integer',
             'employee_id' => 'nullable|integer', 'assigned_note' => 'nullable|string|max:191', 'purchase_date' => 'nullable|date', 'warranty_end' => 'nullable|date',
             'status' => 'required|in:' . implode(',', ItAssetTypes::STATUSES), 'work_mode' => 'nullable|in:' . implode(',', ItAssetTypes::WORK_MODES),
             'notes' => 'nullable|string', 'details' => 'nullable|array',
@@ -451,7 +473,7 @@ class ItAdminController extends Controller
         if (DB::table('it_assets')->where('company_id', $cid)->where('asset_tag', $d['asset_tag'])->when($id, fn ($q) => $q->where('id', '<>', $id))->exists()) {
             $this->fail('asset_tag', __('Another device already has the tag :tag.', ['tag' => $d['asset_tag']]));
         }
-        foreach (['employee_id' => 'employees', 'uplink_asset_id' => 'it_assets'] as $f => $t) {
+        foreach (['employee_id' => 'employees', 'uplink_asset_id' => 'it_assets', 'room_id' => 'it_rooms'] as $f => $t) {
             if (! empty($d[$f]) && ! DB::table($t)->where('company_id', $cid)->where('id', $d[$f])->exists()) {
                 $this->fail($f, __('Not found in this company.'));
             }
