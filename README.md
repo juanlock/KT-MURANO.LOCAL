@@ -225,6 +225,18 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Projects -> Resumen -> "Avance por etapas":** a Gantt of the four stages, numbered 1-4 in the pillars' order (from the
   first start to the last end date of their tasks, filled by the % of tasks completed, red line = today). A click on the
   green part lists the stage's completed tasks, on the grey part the missing ones; a task opens its panel.
+- **Turismo -> Producción -> "Por Origen":** the same figures split into departures from Lima and from Chiclayo side by
+  side (each with its total) and the two together underneath, in the Ventas board's layout and colours.
+- **Turismo -> Ventas:** the date filter on top takes a period again (the board shows its last day with ‹ ›); the Excel
+  brings one sheet per day of the period in Mayte's own layout (boxed titles, one bordered block per bus, free seats and
+  amount coloured, the round trip's toll and fuel on the Lima row). No "Subir AuraSoft" / "Archivos" on any board: AuraSoft's
+  files are uploaded in Integración.
+- **Turismo imports:** the client's daily report recognises an AuraSoft departure that names another bus (no second
+  departure), a round trip's toll goes half on each leg, and an AuraSoft line without passengers neither cuts a round trip
+  nor is taken as its return. Production's data corrected (3 departures made twice, repeated and doubled tolls).
+- **Jelaf / AuraSoft nightly sync (22:00):** production only, never a developer PC nor the standby server.
+- **Project 34:** meeting tasks with Mayte (30-11) listing, sheet and cell, the differences between Murano's
+  PRODUCCION POR BUS / REPORTE DEL DIA VENTAS and hers, both files attached.
 - Setup: `php artisan migrate`, `npm run build`.
 
 ### 2026-11-28 (Optimum)
