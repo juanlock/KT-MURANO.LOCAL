@@ -4,23 +4,21 @@
   <div>
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
-        <!-- The day is picked only in the filter above ("Día" with its ‹ ›; user, 2026-11-27: this second selector was too much). -->
+        <!-- The period comes from the filter above (2026-11-29, a range again): the board shows one day of it -- the last --,
+             ‹ › move within the period; the Excel brings one sheet per day of the period. -->
         <div class="ds-day">
-          <!-- Her "REPORTE DEL DIA VENTAS" (2026-11-24): Excel = one sheet per day of the filter's period; PDF = this day. -->
+          <template v-if="multiDay">
+            <a-button size="small" :disabled="!prevInRange" @click="go(data.prev)"><LeftOutlined /></a-button>
+            <b>{{ longDate(data.date) }}</b>
+            <a-button size="small" :disabled="!nextInRange" @click="go(data.next)"><RightOutlined /></a-button>
+            <span class="ds-per">{{ tr('day of the period', 'día del período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</span>
+          </template>
           <span class="ds-tools">
             <!-- No upload on a board (user, 2026-11-29): AuraSoft's files are uploaded in Integración -> Producción AuraSoft. -->
             <a-button v-if="canFuel" size="small" @click="openComplete()"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
-            <!-- Her file has one sheet per day (user, 2026-11-29: "el filtro es de solo 1 día"): the Excel takes its own period. -->
-            <a-popover v-model:open="xl.open" trigger="click" placement="bottomRight">
-              <template #content>
-                <div class="xl-pop">
-                  <div class="xl-t">{{ tr('Excel period (one sheet per day)', 'Período del Excel (una hoja por día)') }}</div>
-                  <PresetRangeFilter v-model:value="xl.range" />
-                  <div class="xl-b"><a-button type="primary" size="small" :disabled="!xl.range?.[0]" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> {{ tr('Download', 'Descargar') }}</a-button></div>
-                </div>
-              </template>
-              <a-button size="small" @click="openXl"><FileExcelOutlined /> Excel</a-button>
-            </a-popover>
+            <a-tooltip :title="tr('One sheet per day of the period in the filter above', 'Una hoja por día del período del filtro de arriba')">
+              <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
+            </a-tooltip>
             <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
           </span>
         </div>
@@ -193,26 +191,23 @@ async function saveComplete() {
 const dtm = d => (d ? `${fmtDate(d)} ${dayjs(d).format('hh:mm A')}` : '');
 
 const exporting = ref('');
-// The Excel's own period (2026-11-29): opens on the filter's period, or the day shown.
-const xl = reactive({ open: false, range: [] });
-function openXl() {
-  const shown = data.value.date || dayjs().format('YYYY-MM-DD');
-  if (!xl.range?.[0]) xl.range = props.range?.[0] && props.range[0] !== props.range[1] ? [props.range[0], props.range[1]] : [shown, shown];
-}
+// A period of several days in the filter: the day shown moves inside it.
+const multiDay = computed(() => !!(props.range?.[0] && props.range?.[1] && props.range[0] !== props.range[1]));
+const prevInRange = computed(() => multiDay.value && data.value.prev && data.value.prev >= props.range[0]);
+const nextInRange = computed(() => multiDay.value && data.value.next && data.value.next <= props.range[1]);
 async function exportFile(format) {
   exporting.value = format;
   try {
     const today = dayjs().format('YYYY-MM-DD');
     const shown = data.value.date || today;
-    // Excel: its own period, one sheet per day; PDF: the day shown.
-    const from = format === 'xlsx' && xl.range?.[0] ? xl.range[0] : shown;
-    const to = format === 'xlsx' && xl.range?.[1] ? (xl.range[1] < today ? xl.range[1] : today) : shown;
+    // Excel: the filter's period, one sheet per day (the day shown when there is none); PDF: the day shown.
+    const from = format === 'xlsx' && props.range?.[0] ? props.range[0] : shown;
+    const to = format === 'xlsx' && props.range?.[1] ? (props.range[1] < today ? props.range[1] : today) : shown;
     const cid = getActingCompanyId();
     const q = new URLSearchParams({ kind: 'daysales', format, from, to, date: shown, ...(cid ? { company_id: cid } : {}) });
     const name = format === 'pdf' ? `Reporte del dia ventas ${dayjs(shown).format('DD-MM-YYYY')}.pdf`
       : `REPORTE DEL DIA VENTAS ${dayjs(from).format('DD-MM-YYYY')}_al_${dayjs(to).format('DD-MM-YYYY')}.xlsx`;
     await http.download(`transport/production/export?${q}`, name);
-    xl.open = false;
   } catch (e) { message.error(tr('The file could not be made.', 'No se pudo generar el archivo.')); } finally { exporting.value = ''; }
 }
 onMounted(load);
@@ -277,9 +272,7 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
-.xl-pop { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
-.xl-t { font-weight: 600; font-size: 13px; }
-.xl-b { text-align: right; }
+.ds-per { font-size: 12px; opacity: 0.65; text-transform: none; }
 .ds-day { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; text-transform: capitalize; }
 .ds-i { opacity: 0.6; cursor: help; }
 .ds-tools { margin-left: auto; display: inline-flex; gap: 6px; text-transform: none; }

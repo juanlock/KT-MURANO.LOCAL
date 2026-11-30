@@ -667,7 +667,9 @@ watch(transportTab, () => { showDates.value = false; nextTick(() => window.dispa
 // Boards of ONE day (user, 2026-11-27, Ventas): the other date filters and the location change nothing there, so only the
 // "Día" control shows, with the day and its ‹ › arrows. Entering one moves the filter to a single day: the end of the range
 // that was on (today at most).
-const DAY_TABS = ['transport_daysales'];
+// Ventas left this list on 2026-11-29 (user: "¿por qué el filtro de fecha solo me permite 1 día?"): it takes the full filter,
+// shows the period's last day with its own ‹ › and its Excel brings one sheet per day of the period.
+const DAY_TABS = [];
 const dayOnly = computed(() => boardMode.value && DAY_TABS.includes(transportTab.value));
 function toOneDay() {
   const today = dayjs().format('YYYY-MM-DD');
