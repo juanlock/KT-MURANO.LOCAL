@@ -16,7 +16,8 @@ use Illuminate\Console\Command;
 class TransportJelafSync extends Command
 {
     protected $signature = 'transport:jelaf-sync {--company= : company id (default: Turismo Cautivo)} {--days=3 : Producción por bus: days back, today included}
-        {--only= : production | passengers | boarding | ahead}';
+        {--only= : production | passengers | boarding | ahead}
+        {--here : run it on a developer PC / the standby server anyway (a test by hand)}';
 
     protected $description = 'Download and import the Jelaf / AuraSoft reports of the last days (Turismo Cautivo).';
 
@@ -29,6 +30,13 @@ class TransportJelafSync extends Command
             $this->line($line);
             file_put_contents($logFile, $line.PHP_EOL, FILE_APPEND);
         };
+        // Only production downloads from Jelaf (user's rule, 2026-11-29): a developer PC's or the standby server's copy of a
+        // scheduled task stops here; --here runs it anyway for a test by hand.
+        if (! \App\Support\ServerRole::isProduction() && ! $this->option('here')) {
+            $say('SKIPPED: this is the '.\App\Support\ServerRole::name().' server -- the Jelaf sync runs only on production (use --here to test by hand).');
+
+            return self::SUCCESS;
+        }
         if (! $cid) {
             $say('FAILED: Turismo Cautivo not found.');
 

@@ -90,8 +90,9 @@ class Kernel extends ConsoleKernel
         $cmd('transport:passengers-sunat')->everyTenMinutes()->withoutOverlapping()->when($uses('transport'));
         // Turismo Cautivo's Jelaf / AuraSoft production report of the last 3 days, downloaded and imported every night
         // (2026-11-26; Julio's data, his yes) -- only where the Jelaf login file is (the server's ~/murano_deploy/.env.jelaf).
+        // Production only (2026-11-29): never a developer PC or the standby copy on DreamHost.
         $cmd('transport:jelaf-sync --days=3')->dailyAt('22:00')->withoutOverlapping(60)
-            ->when(fn () => \App\Support\JelafClient::envFile() !== null);
+            ->when(fn () => \App\Support\ServerRole::isProduction() && \App\Support\JelafClient::envFile() !== null);
         // A bus's GPS trail is kept 30 days (2026-11-06).
         $cmd('transport:prune-positions')->dailyAt('03:40')->withoutOverlapping()->when($uses('transport'));
         // The change history keeps 6 months; older rows move to audit_logs_archive, never deleted (2026-11-12).

@@ -160,11 +160,15 @@ class TransportProduction
             $back = null;
             if ($out) {
                 foreach ($trips->slice($i + 1) as $n) {
-                    if (! isset($used[$n->id]) && $n->origin_id === $ends['CHICLAYO']) {
+                    // The return is the next one with passengers (a line without passengers, 2026-11-29: bus 370 31-10 17:30,
+                    // only S/ 5 of excess, gets a row of its own).
+                    if (! isset($used[$n->id]) && $n->origin_id === $ends['CHICLAYO'] && (int) $n->pax > 0) {
                         $back = strtotime($n->at) - strtotime($out->at) < 4 * 86400 ? $n : null;
                         break;
                     }
-                    if ($n->origin_id === $ends['LIMA']) {
+                    // A line of AuraSoft without passengers (only parcels / excess, 2026-11-29: bus 280 14-10) does not cut the
+                    // round trip: it stays in a row of its own.
+                    if ($n->origin_id === $ends['LIMA'] && (int) $n->pax > 0) {
                         break;
                     }
                 }

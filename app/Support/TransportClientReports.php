@@ -129,6 +129,16 @@ class TransportClientReports
                 }
                 $first = $it['points'][0][1] ?? '00:00:00';
                 $trip = self::tripOn($cid, $vid, $route->id, $it['date']);
+                // The report sometimes names another bus than AuraSoft for the same departure (2026-11-29: 22-10 "200" =
+                // AuraSoft's 220, 05-11 "220" = 200, 10-11 17:30 "310" = 170, each made a second departure). An AuraSoft
+                // departure on the same route within 90 minutes with the same passengers is that departure; AuraSoft's bus stays.
+                if (! $trip && $it['pax'] !== null && isset($it['points'][0])) {
+                    $at = Carbon::parse($it['date'].' '.$first);
+                    $trip = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('source', 'aurasoft')
+                        ->where('route_id', $route->id)->where('reported_passengers', $it['pax'])
+                        ->whereBetween('departure_at', [$at->copy()->subMinutes(90), $at->copy()->addMinutes(90)])
+                        ->orderByRaw('ABS(TIMESTAMPDIFF(MINUTE, departure_at, ?))', [$at->toDateTimeString()])->first();
+                }
                 if ($trip) {
                     $out['matched']++;
                 } elseif ($it['pax'] !== null || $it['amount'] !== null) {
@@ -262,9 +272,12 @@ class TransportClientReports
                 DB::table('transport_trips')->where('id', $leg->id)->update(['fuel_cost' => round($fuel / $n, 2), 'updated_at' => now()]);
                 $done['fuel']++;
             }
+            // The report's toll is the round trip's: each leg carries half, also when the return is not in Murano yet --
+            // a leg without a toll row counts the route's toll, so the whole toll on the Lima leg was counted 1.5 times
+            // (2026-11-29: 987.90 instead of 658.60 on 23 round trips).
             if ($toll) {
                 DB::table('transport_tolls')->where('trip_id', $leg->id)->where('place', self::TOLL_PLACE)->delete();
-                DB::table('transport_tolls')->insert(['company_id' => $cid, 'trip_id' => $leg->id, 'place' => self::TOLL_PLACE, 'amount' => round($toll / $n, 2),
+                DB::table('transport_tolls')->insert(['company_id' => $cid, 'trip_id' => $leg->id, 'place' => self::TOLL_PLACE, 'amount' => round($toll / 2, 2),
                     'paid_on' => substr((string) $leg->departure_at, 0, 10), 'created_at' => now(), 'updated_at' => now()]);
                 $done['tolls']++;
             }

@@ -8,17 +8,19 @@
         <div class="ds-day">
           <!-- Her "REPORTE DEL DIA VENTAS" (2026-11-24): Excel = one sheet per day of the filter's period; PDF = this day. -->
           <span class="ds-tools">
-            <!-- Mayte's day in one place (2026-11-24): upload AuraSoft's report, then complete what it lacks, then her files. -->
-            <a-upload v-if="canUpload" :show-upload-list="false" accept=".xlsx,.xls" :before-upload="uploadAura">
-              <a-button size="small" type="primary" :loading="uploading"><UploadOutlined /> {{ tr('Upload AuraSoft', 'Subir AuraSoft') }}</a-button>
-            </a-upload>
-            <a-tooltip v-if="canUpload" :title="tr('Uploaded files (AuraSoft)', 'Archivos subidos (AuraSoft)')">
-              <a-button size="small" @click="goFiles"><FolderOpenOutlined /> {{ tr('Files', 'Archivos') }}</a-button>
-            </a-tooltip>
-            <a-button v-if="canFuel" size="small" @click="openComplete(null)"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
-            <a-tooltip :title="tr('One sheet per day of the period in the filter above', 'Una hoja por día del período del filtro de arriba')">
-              <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
-            </a-tooltip>
+            <!-- No upload on a board (user, 2026-11-29): AuraSoft's files are uploaded in Integración -> Producción AuraSoft. -->
+            <a-button v-if="canFuel" size="small" @click="openComplete()"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
+            <!-- Her file has one sheet per day (user, 2026-11-29: "el filtro es de solo 1 día"): the Excel takes its own period. -->
+            <a-popover v-model:open="xl.open" trigger="click" placement="bottomRight">
+              <template #content>
+                <div class="xl-pop">
+                  <div class="xl-t">{{ tr('Excel period (one sheet per day)', 'Período del Excel (una hoja por día)') }}</div>
+                  <PresetRangeFilter v-model:value="xl.range" />
+                  <div class="xl-b"><a-button type="primary" size="small" :disabled="!xl.range?.[0]" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> {{ tr('Download', 'Descargar') }}</a-button></div>
+                </div>
+              </template>
+              <a-button size="small" @click="openXl"><FileExcelOutlined /> Excel</a-button>
+            </a-popover>
             <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
           </span>
         </div>
@@ -83,41 +85,9 @@
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
 
-    <!-- "Completar el reporte": after an upload (or from the button), the period's round trips and their fuel. -->
+    <!-- "Completar el reporte": the period's round trips and their fuel. -->
     <a-modal v-model:open="cmp.open" width="96vw" :style="{ top: '16px', maxWidth: '1180px' }" :title="tr('Complete the report', 'Completar el reporte')"
       :ok-text="tr('Save', 'Guardar')" :cancel-text="tr('Close', 'Cerrar')" :confirm-loading="cmp.saving" :ok-button-props="{ disabled: !changedCount }" @ok="saveComplete">
-      <div v-if="cmp.imported" class="cm-imp">
-        <CheckCircleFilled class="cm-ok" />
-        <b>{{ cmp.imported.original_name }}</b> ·
-        {{ tr('period', 'período') }} {{ fmtDate(cmp.imported.period_from) }} – {{ fmtDate(cmp.imported.period_to) }} ·
-        {{ cmp.imported.rows_total }} {{ tr('departures', 'salidas') }}:
-        <span class="c-new">{{ cmp.imported.rows_new }} {{ tr('new', 'nuevas') }}</span>,
-        <span class="c-upd">{{ cmp.imported.rows_updated }} {{ tr('changed', 'actualizadas') }}</span>,
-        {{ cmp.imported.rows_same }} {{ tr('already there', 'ya estaban') }}
-        <a-button size="small" type="link" class="cm-link" @click="goFiles"><FolderOpenOutlined /> {{ tr('Uploaded files', 'Archivos subidos') }}</a-button>
-        <div v-if="!cmp.imported.rows_new && !cmp.imported.rows_updated" class="cm-same">
-          {{ tr('This file brought nothing new: every departure was already there with the same figures. It is kept in the uploaded files anyway.', 'Este archivo no trajo nada nuevo: todas sus salidas ya estaban con las mismas cifras. Igual queda guardado en Archivos subidos.') }}
-        </div>
-        <!-- Departures that came with other figures: before -> now (the new ones replace the earlier, both kept). -->
-        <div v-if="cmp.changes.length" class="cm-changes">
-          <b>{{ tr('Changed departures', 'Salidas con cambios') }} ({{ cmp.changes.length }})</b>
-          <table class="ds-table">
-            <thead><tr><th>Bus</th><th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Route', 'Ruta') }}</th><th class="r">Pax</th><th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Production', 'Producción') }}</th></tr></thead>
-            <tbody>
-              <tr v-for="c in cmp.changes" :key="c.id">
-                <td><b>{{ c.bus ? busName(c.bus) : c.plate }}</b></td>
-                <td>{{ fmtDate(c.trip_date) }} {{ String(c.departure_time).slice(0, 5) }}</td><td>{{ c.route }}</td>
-                <td class="r"><span class="was">{{ c.before?.seats }}</span> {{ c.seats }}</td>
-                <td class="r"><span class="was">{{ plain(c.before?.ticket_income) }}</span> {{ plain(c.ticket_income) }}</td>
-                <td class="r"><span class="was">{{ plain(c.before?.production) }}</span> <b>{{ plain(c.production) }}</b></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div v-else class="cm-imp cm-plain">
-        <a-button size="small" type="link" class="cm-link" @click="goFiles"><FolderOpenOutlined /> {{ tr('Uploaded files (AuraSoft)', 'Archivos subidos (AuraSoft)') }}</a-button>
-      </div>
       <div class="cm-bar">
         <span>{{ tr('Period', 'Período') }}</span>
         <PresetRangeFilter v-model:value="cmp.range" compact @change="loadPending" />
@@ -157,8 +127,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { UploadOutlined, EditOutlined, CheckCircleFilled, FolderOpenOutlined } from '@ant-design/icons-vue';
-import { useRouter } from 'vue-router';
+import { EditOutlined } from '@ant-design/icons-vue';
 import { useAuthStore } from '../stores/auth';
 import PresetRangeFilter from './PresetRangeFilter.vue';
 import dayjs from 'dayjs';
@@ -189,56 +158,13 @@ async function load() {
 }
 function go(d) { day.value = d; load(); }
 
-// ---- upload AuraSoft + complete the report (2026-11-24, for Mayte)
+// ---- complete the report: the round trips' fuel (2026-11-24, for Mayte). AuraSoft's files are uploaded in Integración.
 const auth = useAuthStore();
-const canUpload = computed(() => auth.can('transport_aurasoft_import'));
 const canFuel = computed(() => auth.can('transport_departures_manage'));
-const uploading = ref(false);
-async function uploadAura(file) {
-  uploading.value = true;
-  try {
-    const fd = new FormData();
-    fd.append('file', file);
-    const r = await http.postForm('transport/aurasoft', fd);
-    // AuraSoft's Liquidación General (2026-11-24): recorded for "Ventas por punto de venta"; nothing to complete here.
-    if (r.kind === 'liquidation') {
-      message.success(tr(`General liquidation: ${r.rows_total} rows (${r.rows_new} new, ${r.rows_updated} changed, ${r.rows_same} already there). See "Sales by point of sale".`,
-        `Liquidación general: ${r.rows_total} filas (${r.rows_new} nuevas, ${r.rows_updated} actualizadas, ${r.rows_same} ya estaban). Véala en «Ventas por punto de venta».`), 8);
-      return false;
-    }
-    // The Liquidación Detallada and the parcels kardex (2026-11-24): their own boards.
-    if (r.kind === 'detail') {
-      message.success(tr(`Detailed liquidation: ${r.rows_total} documents (${r.rows_new} new, ${r.rows_updated} changed, ${r.rows_same} already there). See "Cash and customers" and "AuraSoft parcels".`,
-        `Liquidación detallada: ${r.rows_total} documentos (${r.rows_new} nuevos, ${r.rows_updated} actualizados, ${r.rows_same} ya estaban). Véala en «Caja y clientes» y «Encomiendas AuraSoft».`), 8);
-      return false;
-    }
-    if (r.kind === 'parcels') {
-      message.success(tr(`Parcels to deliver: ${r.rows_total} parcels. See "AuraSoft parcels".`, `Encomiendas por entregar: ${r.rows_total} encomiendas. Véalas en «Encomiendas AuraSoft».`), 8);
-      return false;
-    }
-    // The board jumps to the file's last day; the modal opens on the file's period.
-    if (r.period_to) day.value = r.period_to > dayjs().format('YYYY-MM-DD') ? null : r.period_to;
-    load();
-    openComplete(r);
-  } catch (e) {
-    message.error(e?.data?.message || tr('The file could not be imported.', 'No se pudo importar el archivo.'));
-  } finally { uploading.value = false; }
-  return false;
-}
-const cmp = reactive({ open: false, imported: null, changes: [], range: [], onlyMissing: true, loading: false, saving: false, data: { rows: [], missing: 0 } });
-const router = useRouter();
-// The uploaded files' table (Integración -> Producción AuraSoft).
-function goFiles() { cmp.open = false; router.push('/transport/aurasoft'); }
-async function loadChanges(imp) {
-  cmp.changes = [];
-  if (!imp?.rows_updated) return;
-  try { cmp.changes = (await http.get(`transport/aurasoft/${imp.id}/rows`, { action: 'updated', limit: 200 })).rows || []; } catch (e) { /* only a help */ }
-}
-function openComplete(imported) {
-  cmp.imported = imported;
-  loadChanges(imported);
+const cmp = reactive({ open: false, range: [], onlyMissing: true, loading: false, saving: false, data: { rows: [], missing: 0 } });
+function openComplete() {
   const shown = data.value.date || dayjs().format('YYYY-MM-DD');
-  cmp.range = imported?.period_from ? [imported.period_from, imported.period_to] : (props.range?.[0] ? [props.range[0], props.range[1]] : [shown, shown]);
+  cmp.range = props.range?.[0] ? [props.range[0], props.range[1]] : [shown, shown];
   cmp.onlyMissing = true;
   cmp.open = true;
   loadPending();
@@ -267,19 +193,26 @@ async function saveComplete() {
 const dtm = d => (d ? `${fmtDate(d)} ${dayjs(d).format('hh:mm A')}` : '');
 
 const exporting = ref('');
+// The Excel's own period (2026-11-29): opens on the filter's period, or the day shown.
+const xl = reactive({ open: false, range: [] });
+function openXl() {
+  const shown = data.value.date || dayjs().format('YYYY-MM-DD');
+  if (!xl.range?.[0]) xl.range = props.range?.[0] && props.range[0] !== props.range[1] ? [props.range[0], props.range[1]] : [shown, shown];
+}
 async function exportFile(format) {
   exporting.value = format;
   try {
     const today = dayjs().format('YYYY-MM-DD');
     const shown = data.value.date || today;
-    // Excel: the filter's period (the day shown when there is none); PDF: the day shown.
-    const from = format === 'xlsx' && props.range?.[0] ? props.range[0] : shown;
-    const to = format === 'xlsx' && props.range?.[1] ? (props.range[1] < today ? props.range[1] : today) : shown;
+    // Excel: its own period, one sheet per day; PDF: the day shown.
+    const from = format === 'xlsx' && xl.range?.[0] ? xl.range[0] : shown;
+    const to = format === 'xlsx' && xl.range?.[1] ? (xl.range[1] < today ? xl.range[1] : today) : shown;
     const cid = getActingCompanyId();
     const q = new URLSearchParams({ kind: 'daysales', format, from, to, date: shown, ...(cid ? { company_id: cid } : {}) });
     const name = format === 'pdf' ? `Reporte del dia ventas ${dayjs(shown).format('DD-MM-YYYY')}.pdf`
       : `REPORTE DEL DIA VENTAS ${dayjs(from).format('DD-MM-YYYY')}_al_${dayjs(to).format('DD-MM-YYYY')}.xlsx`;
     await http.download(`transport/production/export?${q}`, name);
+    xl.open = false;
   } catch (e) { message.error(tr('The file could not be made.', 'No se pudo generar el archivo.')); } finally { exporting.value = ''; }
 }
 onMounted(load);
@@ -344,6 +277,9 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
+.xl-pop { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.xl-t { font-weight: 600; font-size: 13px; }
+.xl-b { text-align: right; }
 .ds-day { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; text-transform: capitalize; }
 .ds-i { opacity: 0.6; cursor: help; }
 .ds-tools { margin-left: auto; display: inline-flex; gap: 6px; text-transform: none; }
