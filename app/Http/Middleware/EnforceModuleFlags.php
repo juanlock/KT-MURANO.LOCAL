@@ -140,7 +140,7 @@ class EnforceModuleFlags
             return false;
         }
 
-        return \Illuminate\Support\Facades\DB::table('employee_project as ep')->join('employees as e', 'e.id', '=', 'ep.employee_id')
-            ->where('ep.project_id', $projectId)->where('e.user_id', $userId)->whereNull('e.deleted_at')->exists();
+        // A member, or the IT Admin of a company whose people are on the team (read only; ProjectMembers, 2026-11-30).
+        return \App\Support\ProjectMembers::isMember($userId, $projectId);
     }
 }

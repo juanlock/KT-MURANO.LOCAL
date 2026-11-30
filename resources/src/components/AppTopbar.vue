@@ -214,12 +214,16 @@
         </a-button>
       </a-tooltip>
 
-      <!-- A company admin opened this login (Company logins -> Open): back to the admin. -->
-      <a-tooltip v-if="auth.user?.admin_switch" :title="`${isEs ? 'Volver a' : 'Back to'} ${auth.user.admin_switch.name}`">
-        <a-button size="small" class="sa-back admin-back" style="order: 99" :loading="adminBackBusy" @click="backToAdmin">
-          <RollbackOutlined /> <span>{{ isEs ? 'Estás como' : 'You are' }} {{ auth.username }} · {{ isEs ? 'Volver a admin' : 'Back to admin' }}</span>
-        </a-button>
-      </a-tooltip>
+      <!-- A company admin opened this login (Company logins -> Entrar): back to the admin. Floating at the bottom left, out of
+           the bar (2026-11-30: in the bar it pushed the login's own buttons -- Proyectos, PREGUNTAS -- out of sight; the screen
+           must look exactly as that login sees it). -->
+      <Teleport v-if="auth.user?.admin_switch" to="body">
+        <a-tooltip :title="`${isEs ? 'Volver a' : 'Back to'} ${auth.user.admin_switch.name}`" placement="topLeft">
+          <a-button size="small" class="admin-back-float" :loading="adminBackBusy" @click="backToAdmin">
+            <RollbackOutlined /> <span>{{ isEs ? 'Estás como' : 'You are' }} {{ auth.username }} · {{ isEs ? 'Volver a admin' : 'Back to admin' }}</span>
+          </a-button>
+        </a-tooltip>
+      </Teleport>
 
       <!-- User -->
       <span class="topbar-divider" aria-hidden="true" style="order: 100"></span>
@@ -457,11 +461,14 @@ const questionsOpen = ref(false);
 watch(() => auth.user?.my_questions, (q) => {
   if (!q) return;
   questions.value = { pending: Number(q.pending) || 0, total: Number(q.total) || 0 };
+  // Remembered per login (2026-11-30): an admin who then enters as one of the company's logins (Company logins -> Entrar)
+  // sees that login's window too, exactly as it would.
+  const key = 'pq_shown_' + (auth.user?.id || '');
   let shown = false;
-  try { shown = sessionStorage.getItem('pq_shown') === '1'; } catch (e) { /* no storage: show it */ }
+  try { shown = sessionStorage.getItem(key) === '1'; } catch (e) { /* no storage: show it */ }
   if (q.popup && !shown) {
     questionsOpen.value = true;
-    try { sessionStorage.setItem('pq_shown', '1'); } catch (e) { /* ignore */ }
+    try { sessionStorage.setItem(key, '1'); } catch (e) { /* ignore */ }
   }
 }, { immediate: true });
 
@@ -839,6 +846,13 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
   font-weight: 600;
 }
 .sa-back:hover { border-color: #d97706 !important; color: #92400e !important; }
+/* "Estás como ... · Volver a admin" (2026-11-30): floating, out of the bar. */
+.admin-back-float {
+  position: fixed; left: 12px; bottom: 12px; z-index: 1100;
+  border-color: #f59e0b; color: #b45309; background: #fffbeb;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); border-radius: 16px; height: 30px;
+}
+.admin-back-float:hover { border-color: #d97706 !important; color: #92400e !important; }
 
 .topbar-divider {
   width: 1px;

@@ -206,6 +206,13 @@ class UserController extends BaseController
             // another's -- gets the "Proyectos" header button (Mis proyectos).
             'my_projects' => (function () {
                 $emp = \Illuminate\Support\Facades\DB::table('employees')->where('user_id', Auth::id())->whereNull('deleted_at')->pluck('id');
+                // A company's IT Admin (= its SuperAdmin, 2026-11-30): the projects its company's people take part in.
+                if ($itCid = \App\Support\ProjectMembers::itAdminCompany((int) Auth::id())) {
+                    $ids = \App\Support\ProjectMembers::companyProjectIds($itCid);
+                    if ($ids) {
+                        return count($ids);
+                    }
+                }
                 if ($emp->isEmpty()) {
                     return 0;
                 }

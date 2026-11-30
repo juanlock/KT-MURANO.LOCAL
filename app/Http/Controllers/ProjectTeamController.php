@@ -28,7 +28,7 @@ class ProjectTeamController extends Controller
     {
         $project = Project::whereNull('deleted_at')->findOrFail($id);
         // A member of the project sees it whatever company they belong to (the client's staff, 2026-11-22).
-        if ($ability === 'view' && $this->myEmployeeIds($request, $project->id)) {
+        if ($ability === 'view' && \App\Support\ProjectMembers::isMember(optional($request->user('api'))->id, (int) $project->id)) {
             return $project;
         }
         $this->authorizeForUser($request->user('api'), $ability, Project::class);
@@ -386,6 +386,14 @@ class ProjectTeamController extends Controller
             ->leftJoin('companies as c', 'c.id', '=', 'p.company_id')
             ->whereIn('ep.employee_id', $emp ?: [0])->whereNull('p.deleted_at')
             ->get(['p.id', 'p.title', 'p.status', 'p.start_date', 'p.end_date', 'c.name as company_name', 'ep.role', 'ep.is_manager'])->unique('id');
+        // A company's IT Admin (= its SuperAdmin, 2026-11-30): also the projects its company's people take part in, read only.
+        if ($cid = \App\Support\ProjectMembers::itAdminCompany($uid)) {
+            $more = DB::table('projects as p')->leftJoin('companies as c', 'c.id', '=', 'p.company_id')
+                ->whereIn('p.id', \App\Support\ProjectMembers::companyProjectIds($cid) ?: [0])->whereNotIn('p.id', $rows->pluck('id')->all() ?: [0])
+                ->get(['p.id', 'p.title', 'p.status', 'p.start_date', 'p.end_date', 'c.name as company_name'])
+                ->map(fn ($p) => (object) ((array) $p + ['role' => 'IT Admin', 'is_manager' => 0]));
+            $rows = $rows->concat($more);
+        }
 
         return response()->json(['projects' => $rows->map(function ($p) use ($emp) {
             $mine = DB::table('employee_task as et')->join('tasks as t', 't.id', '=', 'et.task_id')
@@ -406,7 +414,7 @@ class ProjectTeamController extends Controller
     {
         $project = Project::whereNull('deleted_at')->findOrFail($id);
         $mine = $this->myEmployeeIds($request, $project->id);
-        abort_unless($mine || $this->isEditor($request, $project), 404);
+        abort_unless($mine || $this->isEditor($request, $project) || \App\Support\ProjectMembers::isMember(optional($request->user('api'))->id, (int) $project->id), 404);
         $tasks = Task::whereNull('deleted_at')->where('project_id', $project->id)
             ->get(['id', 'title', 'status', 'priority', 'start_date', 'end_date', 'task_progress', 'milestone_id', 'objective_id']);
         $myTaskIds = DB::table('employee_task')->whereIn('employee_id', $mine ?: [0])->whereIn('task_id', $tasks->pluck('id'))->pluck('task_id')->unique()->values();
@@ -596,7 +604,7 @@ class ProjectTeamController extends Controller
     private function taskInScope(Request $request, $taskId): Task
     {
         $task = Task::whereNull('deleted_at')->findOrFail((int) $taskId);
-        if ($this->myEmployeeIds($request, (int) $task->project_id)) {
+        if (\App\Support\ProjectMembers::isMember(optional($request->user('api'))->id, (int) $task->project_id)) {
             return $task; // a member of its project
         }
         $this->authorizeForUser($request->user('api'), 'view', Task::class);
