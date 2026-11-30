@@ -45,10 +45,28 @@
           <a-card v-if="stageProgress.length" size="small" style="margin-top: 16px">
             <template #title>
               {{ tr('Progress by stage', 'Avance por etapas') }}
-              <a-tooltip :title="tr('Each stage from the first start to the last end date of its tasks; the filled part = % of its tasks completed. The red line is today.', 'Cada etapa desde el primer inicio hasta la última fecha fin de sus tareas; la parte rellena = % de sus tareas terminadas. La línea roja es hoy.')"><InfoCircleOutlined style="color: #8c8c8c; margin-left: 6px" /></a-tooltip>
+              <a-tooltip :title="tr('Each stage from the first start to the last end date of its tasks; the filled part = % of its tasks completed. The red line is today.', 'Cada etapa desde el primer inicio hasta la última fecha fin de sus tareas; la parte rellena = % de sus tareas terminadas. La línea roja es hoy. Clic en la parte verde = tareas terminadas; en la gris = las que faltan.')"><InfoCircleOutlined style="color: #8c8c8c; margin-left: 6px" /></a-tooltip>
             </template>
             <apexchart type="rangeBar" :height="70 + stageChart.rows * 46" :options="stageChart.options" :series="stageChart.series" />
           </a-card>
+
+          <!-- A click on a stage's bar: its completed (green part) or missing (grey part) tasks; a task opens its panel. -->
+          <a-modal v-model:open="stageModal.open" :title="stageModal.name" :footer="null" width="760px">
+            <a-radio-group v-model:value="stageModal.view" button-style="solid" size="small" style="margin-bottom: 12px">
+              <a-radio-button value="done">{{ tr('Completed', 'Terminadas') }} ({{ stageModalTasks.done.length }})</a-radio-button>
+              <a-radio-button value="todo">{{ tr('Missing', 'Faltantes') }} ({{ stageModalTasks.todo.length }})</a-radio-button>
+            </a-radio-group>
+            <a-empty v-if="!stageModalTasks[stageModal.view].length" :description="tr('No tasks', 'Sin tareas')" />
+            <div v-else class="stage-tasks">
+              <div v-for="t in stageModalTasks[stageModal.view]" :key="t.id" class="stage-task" @click="openStageTask(t.id)">
+                <span class="st-dot" :style="{ background: STATUS_COLOR[t.status] || '#c9ced6' }" />
+                <span class="st-title">{{ t.title }}</span>
+                <span class="st-meta">{{ t.assignees }}</span>
+                <span class="st-meta st-num">{{ stageModal.view === 'done' ? (t.done_at ? date(t.done_at) : '') : (t.end_date ? date(t.end_date) : '') }}</span>
+                <a-tag :color="t.is_overdue ? 'red' : STATUS_TAG[t.status]" style="margin: 0">{{ t.is_overdue ? tr('Overdue', 'Atrasada') : statusText(t) }}</a-tag>
+              </div>
+            </div>
+          </a-modal>
 
           <a-row :gutter="[16, 16]" style="margin-top: 16px">
             <a-col :xs="24" :lg="14">
@@ -371,6 +389,21 @@ const stageProgress = computed(() => {
   if (loose.length) rows.push({ name: tr('No stage', 'Sin etapa'), ts: loose });
   return rows.filter(r => r.ts.length).map(r => ({ ...r, pct: Math.round((r.ts.filter(t => t.status === 'completed').length / r.ts.length) * 100) }));
 });
+// The stage clicked on the Gantt and its tasks.
+const stageModal = ref({ open: false, name: '', ts: [], view: 'done' });
+const stageModalTasks = computed(() => {
+  const byDate = (a, b, k) => String(a[k] || '9999').localeCompare(String(b[k] || '9999'));
+  const ts = stageModal.value.ts || [];
+  return {
+    done: ts.filter(t => t.status === 'completed').sort((a, b) => byDate(a, b, 'done_at')),
+    todo: ts.filter(t => t.status !== 'completed').sort((a, b) => byDate(a, b, 'end_date')),
+  };
+});
+const STATUS_COLOR = { completed: '#0aac23', progress: '#257de0', not_started: '#c9ced6' };
+const STATUS_TAG = { completed: 'green', progress: 'blue', not_started: 'default' };
+const statusText = t => ({ completed: tr('Completed', 'Terminada'), progress: tr(`In progress ${t.progress || 0}%`, `En curso ${t.progress || 0}%`), not_started: tr('Not started', 'Sin empezar') }[t.status] || t.status);
+function openStageTask(taskId) { stageModal.value.open = false; editTask(taskId); }
+
 // Gantt of the stages: from the first start to the last end date of its tasks, filled by its % completed.
 const stageChart = computed(() => {
   const today = dayjs().startOf('day');
@@ -381,7 +414,7 @@ const stageChart = computed(() => {
     const from = dayjs(starts[0]).valueOf();
     const to = Math.max(dayjs(ends[ends.length - 1]).add(1, 'day').valueOf(), from + 86400000);
     const done = r.ts.filter(t => t.status === 'completed').length;
-    return { label: `${r.name} — ${r.pct}%`, from, to, cut: from + (to - from) * (r.pct / 100), done, total: r.ts.length };
+    return { name: r.name, ts: r.ts, label: `${r.name} — ${r.pct}%`, from, to, cut: from + (to - from) * (r.pct / 100), done, total: r.ts.length };
   }).filter(Boolean);
   const fmt = v => date(dayjs(v).format('YYYY-MM-DD'));
   return {
@@ -391,7 +424,17 @@ const stageChart = computed(() => {
       { name: tr('Pending', 'Pendiente'), data: rows.filter(r => r.to > r.cut).map(r => ({ x: r.label, y: [r.cut, r.to] })) },
     ],
     options: {
-      chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
+      chart: {
+        toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit', cursor: 'pointer',
+        events: {
+          dataPointSelection: (e, ctx, { seriesIndex, dataPointIndex, w }) => {
+            const label = w.config.series[seriesIndex]?.data[dataPointIndex]?.x;
+            const r = rows.find(x => x.label === label);
+            if (r) stageModal.value = { open: true, name: label, ts: r.ts, view: seriesIndex === 0 ? 'done' : 'todo' };
+          },
+        },
+      },
+      states: { active: { filter: { type: 'none' } } },
       plotOptions: { bar: { horizontal: true, rangeBarGroupRows: true, barHeight: '55%', borderRadius: 3 } },
       colors: ['#0aac23', '#c9ced6'],
       xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: 'dd MMM' } },
@@ -498,6 +541,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.stage-tasks { max-height: 60vh; overflow-y: auto; border: 1px solid #f0f0f0; border-radius: 6px; }
+.stage-task { display: flex; align-items: center; gap: 10px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+.stage-task:nth-child(even) { background: #fafafa; }
+.stage-task:hover { background: #e6f4ff; }
+.st-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.st-title { flex: 1; min-width: 0; }
+.st-meta { color: #8c8c8c; font-size: 12px; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.st-num { font-variant-numeric: tabular-nums; }
 .head {
   display: flex;
   flex-wrap: wrap;
