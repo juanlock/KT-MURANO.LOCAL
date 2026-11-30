@@ -1466,6 +1466,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Integration: upload the AuraSoft (Jelaf) production report"
             },
             {
+                "v": "transport_fuel_import",
+                "l": "Perm_Transport_Fuel",
+                "f": "Integration: upload the Repsol fleet card report (fuel)"
+            },
+            {
                 "v": "transport_agency_view",
                 "l": "Perm_Transport_Agency",
                 "f": "My agency: summary, parcels, complaints and incidents"

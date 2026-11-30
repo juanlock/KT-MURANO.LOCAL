@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\PlaceCoordinates;
+use App\Support\TransportFuel;
 use App\Support\TransportLegs;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ class TransportProfit
             ->whereBetween('t.departure_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->when($warehouses !== null, fn ($q) => $q->whereIn('o.warehouse_id', $warehouses))
             ->orderBy('t.departure_at')
-            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.fuel_cost', 't.reported_passengers', 't.reported_income',
+            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.fuel_cost', 't.fuel_validated', 't.fuel_validated_gal', 't.reported_passengers', 't.reported_income',
                 't.reported_parcels', 't.reported_parcel_income', 't.reported_excess_income', 'r.toll_cost', 'r.distance_km', 'r.origin_id', 'r.destination_id', 'o.daily_cost',
                 'o.name as origin', 'd.name as destination', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng',
                 'v.name as vehicle', 'v.seats', 'v.purchase_price', 'v.residual_value', 'v.useful_life_km']);
@@ -75,8 +76,13 @@ class TransportProfit
             $depPerKm = ($t->useful_life_km && $t->purchase_price !== null)
                 ? max(0, (float) $t->purchase_price - (float) $t->residual_value) / (int) $t->useful_life_km : null;
 
-            $fuelEstimated = $t->fuel_cost === null;
-            $fuel = $fuelEstimated ? (($rate['fuel'] !== null && $km) ? $rate['fuel'] * $km : null) : (float) $t->fuel_cost;
+            // The fuel (2026-11-30): Repsol's real loads (validated, blue) > typed by hand > the bus's cost per km (both red).
+            [$fuel, $fuelSrc] = TransportFuel::pick($t);
+            $fuelEstimated = $fuel === null;
+            if ($fuelEstimated) {
+                $fuel = ($rate['fuel'] !== null && $km) ? $rate['fuel'] * $km : null;
+                $fuelSrc = $fuel !== null ? 'estimated' : null;
+            }
             $tollsEstimated = ! isset($tolls[$t->id]);
             $toll = $tollsEstimated ? ($t->toll_cost !== null ? (float) $t->toll_cost : null) : (float) $tolls[$t->id];
             $maintenance = ($rate['maintenance'] !== null && $km) ? $rate['maintenance'] * $km : 0.0;
@@ -139,6 +145,9 @@ class TransportProfit
                 'income' => array_map(fn ($v) => round($v, 2), $income) + ['total' => round($totalIncome, 2)],
                 'costs' => array_map(fn ($v) => round($v, 2), $costs) + ['total' => round($totalCost, 2)],
                 'estimated' => array_values(array_filter([$fuelEstimated && $fuel !== null ? 'fuel' : null, $tollsEstimated && $toll !== null ? 'tolls' : null])),
+                // validated (Repsol) | typed | estimated | null
+                'fuel_src' => $fuelSrc, 'fuel_gal' => $t->fuel_validated_gal !== null ? round((float) $t->fuel_validated_gal, 1) : null,
+                'vehicle_id' => $t->vehicle_id ? (int) $t->vehicle_id : null,
                 'profit' => round($totalIncome - $totalCost, 2),
                 // Pending only while its time has not come (2026-11-27: AuraSoft creates a trip "scheduled" before it leaves and never
                 // closed it, so yesterday's departures stayed "por salir").
@@ -159,6 +168,7 @@ class TransportProfit
                 'occupancy' => $seats ? (int) round($run->sum('pax_km') / $seats * 100) : null,
                 'income' => round($run->sum(fn ($r) => $r['income']['total']), 2), 'costs' => round($run->sum(fn ($r) => $r['costs']['total']), 2),
                 'profit' => round($run->sum('profit'), 2),
+                'fuel_validated' => round($run->where('fuel_src', 'validated')->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'trips' => $g->sortByDesc('departure_at')->values()->all(),
             ];
         })->values()->all();
@@ -175,6 +185,8 @@ class TransportProfit
                 'income' => $sumOf('income', 'total'), 'tickets_income' => $sumOf('income', 'tickets'), 'parcels_income' => $sumOf('income', 'parcels'), 'excess_income' => $sumOf('income', 'excess'),
                 'costs' => round($sumOf('costs', 'total') + $idle + $payrollIdle, 2), 'staff' => $sumOf('costs', 'staff'),
                 'payroll' => round($sumOf('costs', 'payroll') + $payrollIdle, 2), 'payroll_idle' => $payrollIdle, 'fuel' => $sumOf('costs', 'fuel'),
+                // The part of the fuel validated with Repsol's loads (the boards: blue when it is all of it, else red).
+                'fuel_validated' => round($done->where('fuel_src', 'validated')->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'maintenance' => $sumOf('costs', 'maintenance'), 'depreciation' => $sumOf('costs', 'depreciation'), 'tolls' => $sumOf('costs', 'tolls'),
                 'agency' => round($sumOf('costs', 'agency') + $idle, 2), 'agency_idle' => $idle, 'meals' => $sumOf('costs', 'meals'),
                 'profit' => round($done->sum('profit') - $idle - $payrollIdle, 2),
@@ -257,14 +269,15 @@ class TransportProfit
             ->join('transport_locations as o', 'o.id', '=', 'r.origin_id')->join('transport_locations as d', 'd.id', '=', 'r.destination_id')
             ->where('t.company_id', $companyId)->whereIn('t.vehicle_id', $vehicleIds)->whereNull('t.deleted_at')->where('t.status', 'completed')
             ->where('t.departure_at', '>=', $since)
-            ->get(['t.vehicle_id', 't.fuel_cost', 'r.distance_km', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng']);
+            ->get(['t.vehicle_id', 't.fuel_cost', 't.fuel_validated', 'r.distance_km', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng']);
         $kms = [];
-        $realFuel = []; // the real fuel of its trips, and the km of those trips
+        $realFuel = []; // the real fuel of its trips (Repsol's, else typed), and the km of those trips
         foreach ($done as $t) {
             $km = (float) self::km($t);
             $kms[$t->vehicle_id] = ($kms[$t->vehicle_id] ?? 0) + $km;
-            if ($t->fuel_cost !== null && $km > 0) {
-                $realFuel[$t->vehicle_id]['cost'] = ($realFuel[$t->vehicle_id]['cost'] ?? 0) + (float) $t->fuel_cost;
+            [$f] = TransportFuel::pick($t);
+            if ($f !== null && $km > 0) {
+                $realFuel[$t->vehicle_id]['cost'] = ($realFuel[$t->vehicle_id]['cost'] ?? 0) + $f;
                 $realFuel[$t->vehicle_id]['km'] = ($realFuel[$t->vehicle_id]['km'] ?? 0) + $km;
             }
         }

@@ -53,7 +53,7 @@
                     <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
                     <td class="r"><b>{{ plain(r.total) }}</b></td>
                     <td class="r">{{ plain(r.toll) }}</td>
-                    <td class="r">{{ plain(r.fuel) }}<a-tooltip v-if="r.missing_fuel" :title="tr(`${r.missing_fuel} departures without fuel recorded`, `${r.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn">*</span></a-tooltip></td>
+                    <td class="r" :class="fuelSumCls(r.fuel_val, r.fuel)" :title="fuelSumTip(r.fuel_val, r.fuel)">{{ plain(r.fuel) }}<a-tooltip v-if="r.missing_fuel" :title="tr(`${r.missing_fuel} departures without fuel recorded`, `${r.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn">*</span></a-tooltip></td>
                     <td class="r"><b :class="r.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(r.net) }}</b></td>
                   </tr>
                 </tbody>
@@ -68,11 +68,12 @@
                     <td class="r"><b>{{ plain(s.totals.excess) }}</b></td>
                     <td class="r"><b>{{ plain(s.totals.total) }}</b></td>
                     <td class="r"><b>{{ plain(s.totals.toll) }}</b></td>
-                    <td class="r"><b>{{ plain(s.totals.fuel) }}</b></td>
+                    <td class="r" :class="fuelSumCls(s.totals.fuel_val, s.totals.fuel)"><b>{{ plain(s.totals.fuel) }}</b></td>
                     <td class="r"><b :class="s.totals.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(s.totals.net) }}</b></td>
                   </tr>
                 </tfoot>
               </table>
+              <FuelLegend />
             </div>
           </div>
         </div>
@@ -90,7 +91,7 @@
               <template v-else-if="column.key === 'occupancy'">{{ record.occupancy != null ? record.occupancy + ' %' : '—' }}</template>
               <template v-else-if="column.key === 'net'"><b :class="record.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(record.net) }}</b></template>
               <template v-else-if="column.key === 'fuel'">
-                {{ plain(record.fuel) }}<a-tooltip v-if="record.missing_fuel" :title="tr(`${record.missing_fuel} departures without fuel recorded`, `${record.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn"> *</span></a-tooltip>
+                <span :class="fuelSumCls(record.fuel_val, record.fuel)" :title="fuelSumTip(record.fuel_val, record.fuel)">{{ plain(record.fuel) }}</span><a-tooltip v-if="record.missing_fuel" :title="tr(`${record.missing_fuel} departures without fuel recorded`, `${record.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn"> *</span></a-tooltip>
               </template>
               <template v-else-if="column.money">{{ plain(get(record, column.dataIndex)) }}</template>
             </template>
@@ -99,12 +100,13 @@
                 <a-table-summary-row class="pb-total">
                   <a-table-summary-cell :index="0"><b>{{ tr('Total', 'Total') }}</b></a-table-summary-cell>
                   <a-table-summary-cell v-for="(c, i) in leafCols.slice(1)" :key="c.key" :index="i + 1" :align="c.align">
-                    <b>{{ totalOf(c) }}</b>
+                    <b :class="c.key === 'fuel' ? fuelSumCls(data.totals?.fuel_val, data.totals?.fuel) : ''">{{ totalOf(c) }}</b>
                   </a-table-summary-cell>
                 </a-table-summary-row>
               </a-table-summary>
             </template>
           </a-table>
+          <FuelLegend />
         </div>
       </a-spin>
     </a-card>
@@ -129,10 +131,12 @@
             <template v-else-if="column.key === 'net'"><b :class="record.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(record.net) }}</b></template>
             <!-- The round trip's fuel, typed by whoever runs the departures (2026-11-24: the one figure AuraSoft lacks). -->
             <template v-else-if="column.key === 'fuel'">
-              <a-input-number v-if="canFuel" :value="record.fuel || null" size="small" :min="0" :step="10" :precision="2" :controls="false"
-                :class="['pb-fuel', { 'pb-fuel-miss': record.fuel_missing }]" :placeholder="tr('fuel', 'comb.')"
+              <!-- Validated with Repsol's loads (2026-11-30): shown in blue, not typed. -->
+              <span v-if="record.fuel_val" class="fuel-ok" :title="fuelTip('validated')">{{ plain(record.fuel) }}</span>
+              <a-input-number v-else-if="canFuel" :value="record.fuel || null" size="small" :min="0" :step="10" :precision="2" :controls="false"
+                :class="['pb-fuel', { 'pb-fuel-miss': record.fuel_missing, 'fuel-calc': record.fuel && !record.fuel_val }]" :placeholder="tr('fuel', 'comb.')"
                 @blur="e => saveFuel(record, e.target.value)" @press-enter="e => e.target.blur()" />
-              <template v-else>{{ plain(record.fuel) }}<span v-if="record.fuel_missing" class="pb-warn"> *</span></template>
+              <template v-else><span :class="record.fuel ? 'fuel-calc' : ''">{{ plain(record.fuel) }}</span><span v-if="record.fuel_missing" class="pb-warn"> *</span></template>
             </template>
             <template v-else-if="column.key === 'toll'">
               <a-tooltip v-if="record.toll_est" :title="tr('No toll recorded: the route\'s toll.', 'Sin peaje registrado: el peaje de la ruta.')"><span class="pb-est">{{ plain(record.toll) }}</span></a-tooltip>
@@ -152,12 +156,15 @@
         <div class="pb-note">{{ canFuel
           ? tr('Type the round trip\'s fuel and press Enter; it is shared half and half between the departure from Lima and the return. Orange = fuel missing; grey toll = the route\'s.', 'Escriba el combustible de la vuelta y presione Enter; se reparte mitad y mitad entre la salida de Lima y el retorno. Naranja = falta combustible; peaje en gris = el de la ruta.')
           : tr('* fuel not recorded for one of the trips. Fuel and toll of a round trip are shared half and half between the departure from Lima and the return.', '* combustible no registrado en uno de los viajes. El combustible y el peaje de una vuelta se reparten mitad y mitad entre la salida de Lima y el retorno.') }}</div>
+        <FuelLegend />
       </a-spin>
     </a-modal>
   </div>
 </template>
 
 <script setup>
+import FuelLegend from './FuelLegend.vue';
+import { fuelTip, fuelSumCls, fuelSumTip } from '../lib/fuelSource';
 import { computed, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
@@ -229,7 +236,7 @@ const tiles = computed(() => {
     { label: tr('Income', 'Ingresos'), value: money(t.income || 0), help: tr('Tickets + parcels + excess luggage.', 'Pasajes + encomiendas + exceso de equipaje.') },
     { label: tr('From Lima', 'Salidas Lima'), value: money(t.lima || 0) },
     { label: tr('From Chiclayo', 'Salidas Chiclayo'), value: money(t.chiclayo || 0) },
-    { label: tr('Fuel', 'Combustible'), value: money(t.fuel || 0), help: t.missing_fuel ? tr(`${t.missing_fuel} departures without fuel recorded.`, `${t.missing_fuel} salidas sin combustible registrado.`) : undefined },
+    { label: tr('Fuel', 'Combustible'), value: money(t.fuel || 0), help: fuelSumTip(t.fuel_val, t.fuel) + (t.missing_fuel ? tr(`. ${t.missing_fuel} departures without fuel recorded.`, `. ${t.missing_fuel} salidas sin combustible registrado.`) : '') },
     { label: tr('Tolls', 'Peaje'), value: money(t.toll || 0) },
     { label: tr('Income - fuel - tolls', 'Ingresos - combustible - peaje'), value: money(t.net || 0), help: tr("Like the client's sheet; the other costs are in Profit by route.", 'Como la hoja del cliente; los demás costos están en Rentabilidad.') },
   ];
@@ -264,7 +271,7 @@ function totalOf(c) {
 // ---- "Por Origen" (user, 2026-11-29): departures from Lima, from Chiclayo, and the two together, each with its total.
 // Each departure keeps its own fuel and toll (a round trip's are shared half and half), so every side has its net.
 const byOrigin = ref(false);
-const NUM_KEYS = ['trips', 'pax', 'seats', 'tickets', 'parcels', 'excess', 'total', 'fuel', 'toll', 'net', 'missing_fuel'];
+const NUM_KEYS = ['trips', 'pax', 'seats', 'tickets', 'parcels', 'excess', 'total', 'fuel', 'fuel_val', 'toll', 'net', 'missing_fuel'];
 const flat = (b, s) => ({ vehicle_id: b.vehicle_id, bus: b.bus, plate: b.plate, category: b.category, unregistered: b.unregistered, ...s, egresos: Number(s.fuel || 0) + Number(s.toll || 0) });
 const addUp = rows => {
   const t = Object.fromEntries(NUM_KEYS.map(k => [k, rows.reduce((a, r) => a + Number(r[k] || 0), 0)]));

@@ -20,7 +20,7 @@
                   <tbody>
                     <tr v-for="k in data.kinds" :key="k.key">
                       <td><i class="te-dot" :style="{ background: colorOf(k.key) }" />{{ k.name }}<span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span></td>
-                      <td class="num">{{ whole(k.amount) }}</td>
+                      <td class="num" :class="k.key === 'fuel' ? fuelSumCls(k.validated, k.amount) : ''" :title="k.key === 'fuel' ? fuelSumTip(k.validated, k.amount) : ''">{{ whole(k.amount) }}</td>
                       <td class="num">{{ k.share }}</td>
                       <td class="num" :class="k.change > 0 ? 'up' : k.change < 0 ? 'down' : ''">{{ k.change === null ? '—' : (k.change > 0 ? '+' : '') + k.change + ' %' }}</td>
                     </tr>
@@ -32,6 +32,7 @@
                     </tr>
                   </tbody>
                 </table>
+                <FuelLegend v-if="data.kinds.some(k => k.key === 'fuel')" />
               </div>
             </div>
           </div>
@@ -51,6 +52,8 @@ import { useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
+import FuelLegend from './FuelLegend.vue';
+import { fuelSumCls, fuelSumTip } from '../lib/fuelSource';
 
 // The dashboard's own date filter: [from, to], null = this month.
 const props = defineProps({ range: { type: Array, default: null } });

@@ -225,3 +225,9 @@ html.gdt-density-large .ant-table-wrapper:not(.dt-managed) .ant-table-tbody > tr
 .ant-select-dropdown {
   min-width: min(260px, 92vw) !important;
 }
+
+/* Fuel validated with Repsol's fleet card (blue) or typed / calculated (red): lib/fuelSource.js (user's rule, 2026-11-30). */
+.fuel-ok { color: #2563eb !important; font-weight: 600; }
+.fuel-calc { color: #dc2626 !important; }
+.fuel-legend { font-size: 11px; opacity: 0.85; }
+.fuel-legend .fuel-ok, .fuel-legend .fuel-calc { font-weight: 600; }

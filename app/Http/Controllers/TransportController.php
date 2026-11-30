@@ -318,6 +318,8 @@ class TransportController extends Controller
             'vehicle_id' => (int) $t->vehicle_id, 'vehicle' => trim(($t->vehicle_name ?? '').' '.($t->plate_number ? '('.$t->plate_number.')' : '')),
             'departure_at' => $t->departure_at, 'arrival_at' => $t->arrival_at, 'status' => $t->status, 'notes' => $t->notes,
             'fuel_cost' => $t->fuel_cost !== null ? (float) $t->fuel_cost : null,
+            // Repsol's real loads for this departure (2026-11-30), shown beside the typed fuel.
+            'fuel_validated' => $t->fuel_validated !== null ? (float) $t->fuel_validated : null,
             'crew' => collect($crew[$t->id] ?? [])->map(fn ($c) => ['employee_id' => (int) $c->employee_id, 'role' => $c->role, 'name' => trim($c->firstname.' '.$c->lastname), 'trip_rate' => (float) $c->trip_rate])->values(),
         ])->all();
 
@@ -830,7 +832,7 @@ class TransportController extends Controller
                 $incomeOut = ['today' => $inc($inT), 'month' => $inc($inP)];
                 $ticketsOut = ['today' => (int) $inT->sum('sold'), 'month' => (int) $inP->sum('sold')];
                 $kind = fn ($k) => round((float) $inP->sum(fn ($t) => $t['costs'][$k] ?? 0), 2);
-                $costsOut = ['fuel' => $kind('fuel'), 'maintenance' => $kind('maintenance'), 'total' => round((float) $inP->sum(fn ($t) => $t['costs']['total'] ?? 0), 2)];
+                $costsOut = ['fuel' => $kind('fuel'), 'fuel_validated' => round((float) $inP->where('fuel_src', 'validated')->sum(fn ($t) => $t['costs']['fuel'] ?? 0), 2), 'maintenance' => $kind('maintenance'), 'total' => round((float) $inP->sum(fn ($t) => $t['costs']['total'] ?? 0), 2)];
             }
         }
 

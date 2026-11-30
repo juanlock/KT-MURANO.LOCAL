@@ -36,7 +36,7 @@ class TransportProduction
             ->when($warehouses !== null, fn ($q) => $q->whereIn('o.warehouse_id', $warehouses))
             ->when($vehicleId, fn ($q) => $q->where('t.vehicle_id', $vehicleId))
             ->orderBy('t.departure_at')
-            ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_cost', 't.reported_passengers', 't.reported_income', 't.reported_parcels',
+            ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_cost', 't.fuel_validated', 't.reported_passengers', 't.reported_income', 't.reported_parcels',
                 't.reported_parcel_income', 't.reported_excess_income', 't.source', 't.route_id', 'r.origin_id', 'r.toll_cost as route_toll',
                 'o.name as origin', 'v.name as bus', 'v.model as category', 'v.seats', 'v.plate_number']);
         $ids = $rows->pluck('id')->all();
@@ -49,12 +49,14 @@ class TransportProduction
             $pax = $t->reported_passengers !== null ? (int) $t->reported_passengers : (int) ($tickets[$t->id]->n ?? 0);
             $tk = $t->reported_passengers !== null ? (float) $t->reported_income : (float) ($tickets[$t->id]->s ?? 0);
             $pc = (float) ($parcels[$t->id]->s ?? 0) + (float) $t->reported_parcel_income;
+            // Repsol's real loads first (validated, blue), else typed (red; 2026-11-30).
+            [$fuel, $fuelSrc] = \App\Support\TransportFuel::pick($t);
 
             return (object) ['id' => (int) $t->id, 'vehicle_id' => (int) $t->vehicle_id, 'bus' => (string) $t->bus, 'category' => (string) $t->category,
                 'plate' => (string) $t->plate_number, 'seats' => (int) $t->seats, 'origin_id' => (int) $t->origin_id, 'at' => (string) $t->departure_at,
                 'pax' => $pax, 'tickets' => round($tk, 2), 'parcels_n' => (int) ($parcels[$t->id]->n ?? 0) + (int) $t->reported_parcels,
                 'parcels' => round($pc, 2), 'excess' => round((float) $t->reported_excess_income, 2),
-                'fuel' => $t->fuel_cost !== null ? round((float) $t->fuel_cost, 2) : null,
+                'fuel' => $fuel !== null ? round($fuel, 2) : null, 'fuel_src' => $fuelSrc,
                 // No toll recorded for the departure: the route's toll (2026-11-24, Mayte's S/ 329.30 a stretch), flagged.
                 'toll' => isset($tolls[$t->id]) ? round((float) $tolls[$t->id], 2) : ($t->route_toll !== null ? round((float) $t->route_toll, 2) : null),
                 'toll_est' => ! isset($tolls[$t->id]) && $t->route_toll !== null,
@@ -76,7 +78,7 @@ class TransportProduction
 
             return ['trips' => $g->count(), 'pax' => $g->sum('pax'), 'seats' => $seats, 'tickets' => round($g->sum('tickets'), 2),
                 'parcels' => round($g->sum('parcels'), 2), 'excess' => round($g->sum('excess'), 2), 'total' => $total,
-                'fuel' => $fuel, 'toll' => $toll, 'net' => round($total - $fuel - $toll, 2),
+                'fuel' => $fuel, 'fuel_val' => round($g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t->fuel), 2), 'toll' => $toll, 'net' => round($total - $fuel - $toll, 2),
                 'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null, 'missing_fuel' => $g->whereNull('fuel')->count()];
         };
         $buses = $trips->groupBy('vehicle_id')->map(function ($g) use ($side, $ends) {
@@ -91,7 +93,7 @@ class TransportProduction
             return ['vehicle_id' => $f->vehicle_id, 'bus' => $f->bus, 'category' => $f->category, 'plate' => $f->plate, 'seats' => $f->seats,
                 'lima' => $lima, 'chiclayo' => $cix, 'trips' => $g->count(), 'pax' => $g->sum('pax'),
                 'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null,
-                'income' => $income, 'fuel' => $fuel, 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
+                'income' => $income, 'fuel' => $fuel, 'fuel_val' => round($g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t->fuel), 2), 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
                 'missing_fuel' => $g->whereNull('fuel')->count()];
         })->sortBy(fn ($b) => (int) preg_replace('/\D/', '', $b['bus']))->values();
         // Plates of AuraSoft / Jelaf that are not a bus of Murano (2026-11-26: C7P959 with 90 departures in 2026, AMP868): their
@@ -121,7 +123,7 @@ class TransportProduction
         return ['enabled' => true, 'from' => $from, 'to' => $to, 'buses' => $buses->all(),
             'totals' => ['trips' => $trips->count(), 'pax' => $trips->sum('pax'), 'occupancy' => $seats ? (int) round($trips->sum('pax') / $seats * 100) : null,
                 'income' => $sum('income'), 'tickets' => round($trips->sum('tickets'), 2), 'parcels' => round($trips->sum('parcels'), 2),
-                'excess' => round($trips->sum('excess'), 2), 'fuel' => $sum('fuel'), 'toll' => $sum('toll'), 'net' => $sum('net'),
+                'excess' => round($trips->sum('excess'), 2), 'fuel' => $sum('fuel'), 'fuel_val' => $sum('fuel_val'), 'toll' => $sum('toll'), 'net' => $sum('net'),
                 'lima' => $sum(fn ($b) => $b['lima']['total']), 'chiclayo' => $sum(fn ($b) => $b['chiclayo']['total']),
                 'missing_fuel' => $buses->sum('missing_fuel'),
                 // Occupancy of each origin, for the "Por Origen" totals.
@@ -142,7 +144,7 @@ class TransportProduction
             })->sortByDesc('income_trip')->values()->all(),
             'by_day' => $trips->groupBy(fn ($t) => substr($t->at, 0, 10))->map(fn ($g, $d) => ['d' => $d,
                 'income' => round($g->sum('tickets') + $g->sum('parcels') + $g->sum('excess'), 2), 'fuel' => round($g->sum(fn ($t) => (float) $t->fuel), 2),
-                'toll' => round($g->sum(fn ($t) => (float) $t->toll), 2), 'pax' => $g->sum('pax')])->values()->all()];
+                'fuel_val' => round($g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t->fuel), 2), 'toll' => round($g->sum(fn ($t) => (float) $t->toll), 2), 'pax' => $g->sum('pax')])->values()->all()];
     }
 
     /** One bus's round trips: each departure from Lima with the next return from Chiclayo (as on the client's sheet). */
@@ -179,12 +181,13 @@ class TransportProduction
                 $used[$x->id] = true;
             }
             $leg = fn ($x) => $x ? ['id' => $x->id, 'at' => $x->at, 'pax' => $x->pax, 'tickets' => $x->tickets, 'parcels' => $x->parcels, 'excess' => $x->excess,
-                'total' => round($x->tickets + $x->parcels + $x->excess, 2), 'fuel' => $x->fuel, 'toll' => $x->toll, 'toll_est' => $x->toll_est,
+                'total' => round($x->tickets + $x->parcels + $x->excess, 2), 'fuel' => $x->fuel, 'fuel_src' => $x->fuel_src, 'toll' => $x->toll, 'toll_est' => $x->toll_est,
                 'source' => $x->source] : null;
             $income = round(($out ? $out->tickets + $out->parcels + $out->excess : 0) + ($back ? $back->tickets + $back->parcels + $back->excess : 0), 2);
             $fuel = round((float) ($out->fuel ?? 0) + (float) ($back->fuel ?? 0), 2);
             $toll = round((float) ($out->toll ?? 0) + (float) ($back->toll ?? 0), 2);
-            $rows[] = ['out' => $leg($out), 'back' => $leg($back), 'income' => $income, 'fuel' => $fuel, 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
+            $rows[] = ['out' => $leg($out), 'back' => $leg($back), 'income' => $income, 'fuel' => $fuel,
+                'fuel_val' => collect([$out, $back])->filter()->every(fn ($x) => $x->fuel_src === 'validated'), 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
                 'fuel_missing' => ($out && $out->fuel === null) || ($back && $back->fuel === null),
                 'toll_est' => ($out && $out->toll_est) || ($back && $back->toll_est)];
         }
@@ -231,6 +234,7 @@ class TransportProduction
             'points' => $points[$t->id] ?? [['name' => '', 'at' => $t->at]], 'points_timetable' => isset($timetable[$t->id]),
             'amount' => $t->tickets, 'parcels' => $t->parcels, 'excess' => $t->excess, 'toll' => $t->toll, 'toll_est' => $t->toll_est,
             'fuel' => $t->fuel ?? ($fuelEst[$t->id] ?? null), 'fuel_est' => $t->fuel === null && isset($fuelEst[$t->id]), 'source' => $t->source,
+            'fuel_src' => $t->fuel_src ?? (isset($fuelEst[$t->id]) ? 'estimated' : null),
         ])->sortBy(fn ($r) => $r['points'][0]['at'])->values()->all();
         $channels = [];
         foreach (DB::table('transport_aurasoft_rows')->where('company_id', $cid)->where('is_current', 1)->whereIn('trip_id', $ids ?: [0])->get(['trip_id', 'channels']) as $r) {
@@ -298,7 +302,7 @@ class TransportProduction
         foreach (self::byBus($cid, $from, $to, $warehouses)['buses'] as $b) {
             foreach (self::busTrips($cid, (int) $b['vehicle_id'], $from, $to, $warehouses)['rows'] as $r) {
                 $rows[] = ['bus' => preg_replace('/^Bus\s+/i', '', $b['bus']), 'plate' => $b['plate'], 'out' => $r['out'], 'back' => $r['back'],
-                    'income' => $r['income'], 'fuel' => $r['fuel'] ?: null, 'toll' => $r['toll'], 'toll_est' => $r['toll_est'], 'fuel_missing' => $r['fuel_missing'],
+                    'income' => $r['income'], 'fuel' => $r['fuel'] ?: null, 'fuel_val' => $r['fuel_val'], 'toll' => $r['toll'], 'toll_est' => $r['toll_est'], 'fuel_missing' => $r['fuel_missing'],
                     'trip_ids' => array_values(array_filter([$r['out']['id'] ?? null, $r['back']['id'] ?? null])),
                     'at' => $r['out']['at'] ?? $r['back']['at'] ?? ''];
             }
@@ -358,6 +362,10 @@ class TransportProduction
                     $k['pax'] ?? null, $k['tickets'] ?? null, $k['parcels'] ?? null, $k['excess'] ?? null, $k['total'] ?? null, $t['income'], $t['net'],
                     null, $o ? self::sourceLabel($o['source'] ?? null) : null, $k ? self::sourceLabel($k['source'] ?? null) : null,
                 ], null, 'A'.$row++);
+                // Fuel validated with Repsol in blue, typed / calculated in red (2026-11-30).
+                if ($t['fuel']) {
+                    $sh->getStyle('K'.($row - 1))->getFont()->setBold(true)->getColor()->setRGB($t['fuel_val'] ? '1D4ED8' : 'DC2626');
+                }
             }
             $sh->setCellValue('A'.$row, 'TOTAL');
             foreach (['F', 'G', 'H', 'I', 'J', 'K', 'L', 'Q', 'R', 'S', 'T', 'U', 'V', 'W'] as $c) {
@@ -371,6 +379,7 @@ class TransportProduction
             $sh->getColumnDimension('Y')->setWidth(34);
             $sh->getColumnDimension('Z')->setWidth(34);
             $sh->getStyle('Y4:Z4')->getFont()->setBold(true);
+            $sh->setCellValue('Y2', 'COMBUSTIBLE: azul = validado con Repsol; rojo = digitado o calculado');
         }
         $book->setActiveSheetIndex(0);
 
@@ -458,6 +467,9 @@ class TransportProduction
                         $rt = $roundTrip[$t['id']] ?? null;
                         $sh->setCellValue($Col($c + 8).$first, $rt['toll'] ?? null);
                         $sh->setCellValue($Col($c + 9).$first, $rt['fuel'] ?? null);
+                        if ($rt['fuel'] ?? null) {
+                            $sh->getStyle($Col($c + 9).$first)->getFont()->setBold(true)->getColor()->setRGB(! empty($rt['fuel_val']) ? '1D4ED8' : 'DC2626');
+                        }
                         $sh->setCellValue($Col($c + 10).$first, $t['parcels'] ?: null);
                         $sh->setCellValue($Col($c + 11).$first, $t['excess'] ?: null);
                     } else {
@@ -534,7 +546,8 @@ class TransportProduction
                     }
                 }
                 $fuel = $t->fuel === null && ($back->fuel ?? null) === null ? null : round((float) $t->fuel + (float) ($back->fuel ?? 0), 2);
-                $out[$t->id] = ['toll' => round((float) $t->toll + (float) ($back->toll ?? 0), 2), 'fuel' => $fuel];
+                $out[$t->id] = ['toll' => round((float) $t->toll + (float) ($back->toll ?? 0), 2), 'fuel' => $fuel,
+                    'fuel_val' => $t->fuel_src === 'validated' && (! $back || $back->fuel_src === 'validated')];
             }
         }
 

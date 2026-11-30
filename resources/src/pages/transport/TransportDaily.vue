@@ -58,7 +58,7 @@
           <div class="dd-kpi"><b>{{ t.occupancy ?? '—' }}<small v-if="t.occupancy !== null"> %</small></b><span>{{ L('Occupancy', 'Ocupación') }}</span></div>
           <div class="dd-kpi"><b>{{ money(t.amount) }}</b><span>{{ L('Amount', 'Monto') }}</span></div>
           <div class="dd-kpi"><b>{{ money(t.tolls) }}</b><span>{{ L('Tolls', 'Peajes') }}<a-tag v-if="t.missing_toll" color="orange" class="dd-miss">{{ t.missing_toll }} {{ L('missing', 'sin dato') }}</a-tag></span></div>
-          <div class="dd-kpi"><b>{{ money(t.fuel) }}</b><span>{{ L('Fuel', 'Combustible') }}<a-tag v-if="t.missing_fuel" color="orange" class="dd-miss">{{ t.missing_fuel }} {{ L('missing', 'sin dato') }}</a-tag></span></div>
+          <div class="dd-kpi"><b class="fuel-calc">{{ money(t.fuel) }}</b><b v-if="t.fuel_validated" class="fuel-ok dd-fv" :title="fuelTip('validated')">{{ money(t.fuel_validated) }}</b><span>{{ L('Fuel', 'Combustible') }}<a-tag v-if="t.missing_fuel" color="orange" class="dd-miss">{{ t.missing_fuel }} {{ L('missing', 'sin dato') }}</a-tag></span></div>
           <div class="dd-kpi dd-net"><b>{{ money(t.net) }}</b><span>{{ L('Amount - tolls - fuel', 'Monto - peajes - comb.') }}</span></div>
           <div v-if="!wide && (data.can_manage || price.high || price.low)" class="dd-kpi dd-price">
             <span>{{ L('Price of the day', 'Precio del día') }}</span>
@@ -106,7 +106,11 @@
               <EditOutlined v-if="r.reported_income !== null" class="dd-typed" />
             </template>
             <template v-else-if="column.key === 'toll'"><span :class="{ 'dd-muted': r.toll === null }">{{ r.toll === null ? '—' : money(r.toll) }}</span></template>
-            <template v-else-if="column.key === 'fuel'"><span :class="{ 'dd-muted': r.fuel === null }">{{ r.fuel === null ? '—' : money(r.fuel) }}</span></template>
+            <!-- Typed by hand in red and, beside it, Repsol's validated loads in blue (2026-11-30). -->
+            <template v-else-if="column.key === 'fuel'">
+              <span :class="r.fuel === null ? 'dd-muted' : 'fuel-calc'" :title="r.fuel !== null ? fuelTip('typed') : ''">{{ r.fuel === null ? '—' : money(r.fuel) }}</span>
+              <span v-if="r.fuel_validated != null" class="fuel-ok dd-fv" :title="fuelTip('validated')">{{ money(r.fuel_validated) }}</span>
+            </template>
             <template v-else-if="column.key === 'status'"><a-tag :color="STATE[stateOf(r)].color">{{ L(STATE[stateOf(r)].en, STATE[stateOf(r)].es) }}</a-tag></template>
             <template v-else-if="column.key === 'actions'">
               <!-- All agencies: editing opens the departure in its agency's day -->
@@ -172,6 +176,7 @@
       <a-textarea v-model:value="emailsText" :rows="3" :placeholder="L('Emails separated by commas', 'Correos separados por comas')" />
     </a-modal>
 
+    <FuelLegend style="margin-top: 6px" />
   </div>
 </template>
 
@@ -182,6 +187,8 @@
  * amount (or they are typed), toll and fuel, then "Close day": locked, PDF, email, history. TransportDailyController.
  */
 import { computed, onMounted, reactive, ref } from 'vue';
+import FuelLegend from '../../components/FuelLegend.vue';
+import { fuelTip } from '../../lib/fuelSource';
 import { message } from 'ant-design-vue';
 import {
   CopyOutlined, DeleteOutlined, DoubleLeftOutlined, DoubleRightOutlined, EditOutlined, FilePdfOutlined, HistoryOutlined, LeftOutlined, LockOutlined,
@@ -418,6 +425,7 @@ onMounted(load);
 </script>
 
 <style scoped>
+.dd-fv { margin-left: 6px; }
 .dd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .dd-grow { flex: 1; }
 .dd-state { margin: 0; }

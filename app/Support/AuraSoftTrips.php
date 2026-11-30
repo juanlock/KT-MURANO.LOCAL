@@ -118,6 +118,12 @@ class AuraSoftTrips
         }
         $out['no_route'] = array_keys($out['no_route']);
         $out['no_bus'] = array_keys($out['no_bus']);
+        // Departures added or moved: Repsol's loads are shared again (2026-11-30).
+        if (($out['created'] ?? 0) || ($out['removed'] ?? 0) || ($out['updated'] ?? 0)) {
+            if (TransportFuel::hasLoads($companyId)) {
+                TransportFuel::allocate($companyId);
+            }
+        }
 
         return $out;
     }

@@ -137,6 +137,7 @@
 
 <script setup>
 import { noDataHelp } from '../lib/transportNoData';
+import { fuelSumTip } from '../lib/fuelSource';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import http from '../lib/http';
 import { t as tf } from '../i18n';
@@ -312,7 +313,7 @@ const cards = computed(() => {
     ...(last ? [{ label: L('Profit', 'Ganancia'), value: money(filtered.value ? ms.reduce((n, m) => n + Number(m.profit || 0), 0) : (last.profit ?? 0)), help: filtered.value ? L('Profit of the trips run in the period (same figures as Profit by route).', 'Ganancia de los viajes terminados en el período (mismas cifras que Rentabilidad por ruta).') : L('Profit of the trips of the month in progress (same figures as Profit by route).', 'Ganancia de los viajes del mes en curso (mismas cifras que Rentabilidad por ruta).'),
       spark: trend('profit'), sparkColor: NAVY, delta: filtered.value ? null : delta('profit'), deltaLabel: vsLabel, deltaHelp: vsHelp }] : []),
     { label: tf('Owner_Trips_Today', 'Trips today'), value: trips.total ?? 0, help: `${trips.completed ?? 0} ${tf('Owner_Done', 'done')} · ${trips.in_progress ?? 0} ${tf('Owner_On_Road', 'on the road')} · ${trips.scheduled ?? 0} ${tf('Owner_To_Leave', 'to leave')}` },
-    { label: filtered.value ? L('Fleet costs in the period', 'Costos de flota del período') : tf('Owner_Fleet_Costs', 'Fleet costs this month'), value: money(d.costs?.total ?? 0), help: `${tf('Owner_Fuel', 'Fuel')} ${money(d.costs?.fuel ?? 0)} · ${tf('Owner_Maintenance', 'Maintenance')} ${money(d.costs?.maintenance ?? 0)}`,
+    { label: filtered.value ? L('Fleet costs in the period', 'Costos de flota del período') : tf('Owner_Fleet_Costs', 'Fleet costs this month'), value: money(d.costs?.total ?? 0), help: `${tf('Owner_Fuel', 'Fuel')} ${money(d.costs?.fuel ?? 0)}${d.costs?.fuel ? ` (${fuelSumTip(d.costs.fuel_validated, d.costs.fuel)})` : ''} · ${tf('Owner_Maintenance', 'Maintenance')} ${money(d.costs?.maintenance ?? 0)}`,
       spark: trend('costs'), sparkColor: ORANGE },
     { label: tf('Owner_Fleet_Alerts', 'Falling due on the buses'), value: d.alerts_total ?? 0, help: d.fleet_data === false ? noDataHelp('due', isEs.value) : tf('Owner_Next_30', 'overdue or within 30 days') },
   ];

@@ -36,9 +36,10 @@
                     <b :class="{ 'td-low': record.amount < data.low_amount }"><ExclamationCircleFilled v-if="record.amount < data.low_amount" class="td-low-icon" /> {{ plain(record.amount) }}</b>
                   </template>
                   <template v-else-if="column.key === 'toll'">{{ record.toll != null ? plain(record.toll) : '—' }}</template>
-                  <template v-else-if="column.key === 'fuel'">{{ record.fuel != null ? plain(record.fuel) : '—' }}</template>
+                  <template v-else-if="column.key === 'fuel'"><span :class="fuelCls(record.fuel_src)" :title="fuelTip(record.fuel_src, record.fuel_typed)">{{ record.fuel != null ? plain(record.fuel) : '—' }}</span></template>
                 </template>
               </a-table>
+              <FuelLegend v-if="hasCosts" />
             </div>
           </div>
           <div class="td-side">
@@ -63,6 +64,7 @@ import http from '../lib/http';
 import { BLUE, GRAY, RED, useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
+
 import { useFormat } from '../composables/useFormat';
 
 // Dates in the company's format (user's rule, 2026-11-11).

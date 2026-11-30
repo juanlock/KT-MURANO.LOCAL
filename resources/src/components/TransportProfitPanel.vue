@@ -26,7 +26,7 @@
               <th class="r pp-gi pp-sub">Total</th>
               <th v-for="c in EXPENSE_COLS" :key="c.key" class="r pp-ge pp-sub">
                 <a-tooltip v-if="noDataCol(c)" :title="noDataHelp(c.key === 'other' ? 'other' : c.key === 'staff' ? 'payroll' : c.key, es)"><span class="pp-dot">{{ es ? (c.short || c.es) : c.en }}</span></a-tooltip>
-                <a-tooltip v-else-if="c.key === 'fuel'" :title="es ? 'El combustible se ingresa a mano; en rojo, estimado.' : 'Fuel is typed by hand; in red, estimated.'"><span class="pp-dot">{{ es ? (c.short || c.es) : c.en }}</span></a-tooltip>
+                <a-tooltip v-else-if="c.key === 'fuel'" :title="fuelLegend()"><span class="pp-dot">{{ es ? (c.short || c.es) : c.en }}</span></a-tooltip>
                 <template v-else>{{ es ? (c.short || c.es) : c.en }}</template>
               </th>
               <th class="r pp-ge pp-sub">Total</th>
@@ -40,7 +40,8 @@
                 <td class="r">{{ r.sold.toLocaleString() }} <span class="pp-muted">{{ r.occupancy != null ? r.occupancy + ' %' : '' }}</span></td>
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(incomeOf(r.m.income, c.key)) }}</td>
                 <td class="r pp-tot">{{ whole(r.m.income.total) }}</td>
-                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="{ 'pp-est': c.key === 'fuel' }">{{ whole(expenseOf(r.m.costs, c)) }}</td>
+                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="c.key === 'fuel' ? fuelSumCls(r.fuel_validated, expenseOf(r.m.costs, c)) : ''"
+                  :title="c.key === 'fuel' ? fuelSumTip(r.fuel_validated, expenseOf(r.m.costs, c)) : ''">{{ whole(expenseOf(r.m.costs, c)) }}</td>
                 <td class="r pp-tot">{{ whole(r.costs) }}</td>
                 <td class="r"><b :class="r.profit >= 0 ? 'pos' : 'neg'">{{ r.trips_run ? whole(r.profit) : '—' }}</b></td>
                 <td></td>
@@ -51,7 +52,8 @@
                   <td class="r" :title="t.break_even_seats != null ? (es ? `Se paga con ${t.break_even_seats} pasajes` : `Covered at ${t.break_even_seats} tickets`) : ''">{{ t.sold }} <span class="pp-muted">{{ t.occupancy != null ? t.occupancy + ' %' : '' }}</span></td>
                   <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(incomeOf(t.income, c.key)) }}</td>
                   <td class="r pp-tot">{{ whole(t.income.total) }}</td>
-                  <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="{ 'pp-est': c.key === 'fuel' && t.estimated.includes('fuel'), 'pp-muted': c.key === 'tolls' && t.estimated.includes('tolls') }">{{ whole(expenseOf(t.costs, c)) }}</td>
+                  <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="[c.key === 'fuel' ? fuelCls(t.fuel_src) : '', { 'pp-muted': c.key === 'tolls' && t.estimated.includes('tolls') }]"
+                    :title="c.key === 'fuel' ? fuelTip(t.fuel_src) : ''">{{ whole(expenseOf(t.costs, c)) }}</td>
                   <td class="r pp-tot">{{ whole(t.costs.total) }}</td>
                   <td class="r"><b :class="t.result === 'pending' ? '' : (t.profit >= 0 ? 'pos' : 'neg')">{{ t.result === 'pending' ? '—' : whole(t.profit) }}</b></td>
                   <td class="c"><a-tooltip :title="es ? RESULT[t.result].es : RESULT[t.result].en"><i class="pp-res" :class="t.result" /></a-tooltip></td>
@@ -61,6 +63,7 @@
           </tbody>
         </table>
       </div>
+      <FuelLegend />
 
       </div>
       <!-- The period at a glance, Power BI style (2026-11-23): how the income turns into profit (waterfall), where each route
@@ -105,8 +108,10 @@ import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
 import { useFitHeight, useTransportCharts, BLUE, ORANGE, GOOD, BAD, GRAY, POWERBI } from '../lib/transportCharts';
 import TransportStrip from './TransportStrip.vue';
+import FuelLegend from './FuelLegend.vue';
 import { INCOME_COLS, EXPENSE_COLS, incomeOf, expenseOf, sumMoney } from '../lib/moneyColumns';
 import { noDataHelp } from '../lib/transportNoData';
+import { fuelCls, fuelSumCls, fuelTip, fuelSumTip, fuelLegend } from '../lib/fuelSource';
 
 // The dashboard's own date filter (2026-11-04): [from, to], null = its "All" before it has dates.
 const props = defineProps({ range: { type: Array, default: null } });
@@ -160,7 +165,7 @@ const tiles = computed(() => {
   const out = [
     { label: es.value ? 'Ganancia' : 'Profit', value: money(t.profit), level: t.profit < 0 ? 'bad' : 'ok', help: `${t.trips_run || 0} ${es.value ? 'viajes realizados' : 'trips run'}${t.trips_pending ? ` · ${t.trips_pending} ${es.value ? 'por salir' : 'to leave'}` : ''}` },
     { label: es.value ? 'Ingresos' : 'Income', value: money(t.income), help: `${es.value ? 'Pasajes' : 'Tickets'} ${money(t.tickets_income)} · ${es.value ? 'Encomiendas' : 'Parcels'} ${money(t.parcels_income)}` },
-    { label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
+    { label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} (${fuelSumTip(t.fuel_validated, t.fuel)}) · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
     { label: es.value ? 'Viajes +/-' : 'Trips +/-', value: `${t.gain_trips || 0} / ${t.loss_trips || 0}`, help: es.value ? 'Con ganancia / con pérdida.' : 'With profit / with loss.' },
     { label: es.value ? 'Ocupación' : 'Occupancy', value: t.occupancy != null ? `${t.occupancy} %` : '—', help: `${t.tickets || 0} ${es.value ? 'boletos' : 'tickets'} · ${t.vip || 0} VIP` },
   ];

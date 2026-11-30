@@ -261,7 +261,7 @@ class TransportProgramming
             foreach (TransportProfit::compute($cid, $from, min($to, $today), null)['routes'] ?? [] as $rt) {
                 foreach ($rt['trips'] as $tr) {
                     $money[$tr['id']] = ['income' => $tr['income'], 'costs' => $tr['costs'], 'profit' => $tr['profit'], 'result' => $tr['result'],
-                        'break_even_seats' => $tr['break_even_seats'], 'estimated' => $tr['estimated'], 'km' => $tr['km']];
+                        'break_even_seats' => $tr['break_even_seats'], 'estimated' => $tr['estimated'], 'km' => $tr['km'], 'fuel_src' => $tr['fuel_src'] ?? null];
                 }
             }
         }
@@ -575,7 +575,9 @@ class TransportProgramming
                         'bus_from' => $x['bus_from'], 'seats' => $x['seats'], 'sold' => $x['sold'], 'channels' => $x['channels'], 'forecast' => $x['sold'],
                         'over' => 0, 'costs' => $costs, 'price' => $x['sold'] ? round($income / $x['sold'], 2) : null, 'income' => $income, 'cost' => $cost,
                         'result' => $cost !== null ? round($income - $cost, 2) : null, 'break_even' => null, 'missing' => null, 'source' => $x['source'],
-                        'gone' => true, 'real_costs' => (bool) ($m && ! empty($m['costs']['total']))];
+                        'gone' => true, 'real_costs' => (bool) ($m && ! empty($m['costs']['total'])),
+                        // validated (Repsol) | typed | estimated: the colour of its fuel (2026-11-30).
+                        'fuel_src' => $m && ! empty($m['costs']['total']) ? ($m['fuel_src'] ?? null) : 'estimated'];
                     continue;
                 }
                 $price = $x['sold'] > 0 && $x['amount'] > 0 ? $x['amount'] / $x['sold'] : ($sidePrice[$x['side']] ?? null);
@@ -590,7 +592,8 @@ class TransportProgramming
                     'bus_from' => $x['bus_from'], 'seats' => $x['seats'], 'sold' => $x['sold'], 'channels' => $x['channels'], 'forecast' => $expected,
                     'over' => max(0, $x['forecast'] - $expected), 'costs' => $avgCosts,
                     'price' => $price !== null ? round($price, 2) : null, 'income' => $income, 'cost' => $cost, 'result' => $income !== null && $cost !== null ? round($income - $cost, 2) : null,
-                    'break_even' => $breakEven, 'missing' => $breakEven !== null ? max(0, $breakEven - $x['sold']) : null, 'source' => $x['source'], 'gone' => false];
+                    'break_even' => $breakEven, 'missing' => $breakEven !== null ? max(0, $breakEven - $x['sold']) : null, 'source' => $x['source'], 'gone' => false,
+                    'fuel_src' => 'estimated'];
             }
         }
         usort($rows, fn ($a, $b) => [$a['date'], $a['time'], $a['side']] <=> [$b['date'], $b['time'], $b['side']]);

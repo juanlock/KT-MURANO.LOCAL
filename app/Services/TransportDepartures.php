@@ -25,7 +25,7 @@ class TransportDepartures
         $trips = DB::table('transport_trips as t')->join('transport_routes as r', 'r.id', '=', 't.route_id')
             ->join('transport_locations as d', 'd.id', '=', 'r.destination_id')->leftJoin('vehicles as v', 'v.id', '=', 't.vehicle_id')
             ->where('t.company_id', $companyId)->whereNull('t.deleted_at')->where('t.status', '!=', 'cancelled')->whereIn('r.origin_id', $ids)->whereDate('t.departure_at', $date)
-            ->orderBy('t.departure_at')->get(['t.id', 't.departure_at', 't.status', 't.fuel_cost', 't.reported_passengers', 't.reported_income', 'r.origin_id', 'd.name as destination', 'v.name as bus', 'v.seats']);
+            ->orderBy('t.departure_at')->get(['t.id', 't.departure_at', 't.status', 't.fuel_cost', 't.fuel_validated', 't.reported_passengers', 't.reported_income', 'r.origin_id', 'd.name as destination', 'v.name as bus', 'v.seats']);
 
         $counts = $trips->countBy('origin_id');
         $agency = $agencyId && in_array($agencyId, $ids, true) ? $agencyId : ($counts->sortDesc()->keys()->first() ?? ($ids[0] ?? null));
@@ -55,7 +55,9 @@ class TransportDepartures
                 'amount' => round($t->reported_income !== null ? (float) $t->reported_income : (float) ($x->income ?? 0), 2),
                 // What was recorded, as in the client's report; the route's expected toll only counts in Profit by route.
                 'toll' => $paid !== null ? round((float) $paid, 2) : null,
-                'fuel' => $t->fuel_cost !== null ? round((float) $t->fuel_cost, 2) : null,
+                // Repsol's real loads first (blue), else typed (red); 2026-11-30.
+                'fuel' => ($fp = \App\Support\TransportFuel::pick($t))[0] !== null ? round($fp[0], 2) : null, 'fuel_src' => $fp[1],
+                'fuel_typed' => $t->fuel_cost !== null ? round((float) $t->fuel_cost, 2) : null,
             ];
         })->all();
 

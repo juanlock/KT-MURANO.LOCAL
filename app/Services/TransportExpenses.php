@@ -92,6 +92,10 @@ class TransportExpenses
             foreach (self::KINDS as $key => [$en, $sp]) {
                 $add($key, $es ? $sp : $en, 'trips', (float) ($t['costs'][$key] ?? 0), substr((string) $t['departure_at'], 0, 10));
             }
+            // The part of the fuel validated with Repsol (2026-11-30: blue when all of it, else red).
+            if (($t['fuel_src'] ?? null) === 'validated' && isset($kinds['fuel'])) {
+                $kinds['fuel']['validated'] = ($kinds['fuel']['validated'] ?? 0) + (float) $t['costs']['fuel'];
+            }
         }
 
         // Services paid: Accounting -> Expenses of the agencies' locations, by category.
@@ -113,7 +117,8 @@ class TransportExpenses
         }
 
         return [
-            'kinds' => array_map(fn ($k) => ['name' => $k['name'], 'group' => $k['group'], 'amount' => round($k['amount'], 2)], $kinds),
+            'kinds' => array_map(fn ($k) => ['name' => $k['name'], 'group' => $k['group'], 'amount' => round($k['amount'], 2)]
+                + (isset($k['validated']) ? ['validated' => round($k['validated'], 2)] : []), $kinds),
             'total' => array_sum(array_column($kinds, 'amount')), 'income' => $income, 'trips' => $run->count(), 'trips_cost' => $tripsCost,
             'trend' => $points, 'unit' => $unit,
         ];

@@ -185,6 +185,11 @@
               <div v-if="lagNote('transport_expenses')" class="lag-note">{{ lagNote('transport_expenses') }}</div>
               <ReportSourceBar board="transport_expenses" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
+            <!-- Combustible (2026-11-30): Repsol's loads against the departures; administración and dirección. -->
+            <a-tab-pane v-if="transportTabs.includes('transport_fuel')" key="transport_fuel" :tab="tabLabel('transport_fuel')">
+              <TransportFuelPanel :range="effRange('transport_fuel')" />
+              <ReportSourceBar board="transport_fuel" :range="rangeFields" class="bt-source" />
+            </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_indicators')" key="transport_indicators" :tab="tabLabel('transport_indicators')">
               <TransportIndicatorsPanel :range="effRange('transport_indicators')" view="profit" />
               <div v-if="lagNote('transport_indicators')" class="lag-note">{{ lagNote('transport_indicators') }}</div>
@@ -493,6 +498,7 @@ import TransportDeparturesPanel from '../components/TransportDeparturesPanel.vue
 import TransportIndicatorsPanel from '../components/TransportIndicatorsPanel.vue';
 import TransportLiveBoard from '../components/TransportLiveBoard.vue';
 import TransportExpensesPanel from '../components/TransportExpensesPanel.vue';
+
 import TransportOwnerPanel from '../components/TransportOwnerPanel.vue';
 import TransportParcelsPanel from '../components/TransportParcelsPanel.vue';
 import TransportProfitPanel from '../components/TransportProfitPanel.vue';
@@ -550,14 +556,14 @@ const roleTabs = computed(() => (Array.isArray(auth.user?.dashboard_tabs) && aut
 // Three groups, by who reads them (user, 2026-11-26): Gerencia, Administración, Operaciones; short names so they fit one row.
 const TAB_GROUPS = [
   { key: 'mgmt', en: 'Management', es: 'Gerencia', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
-  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses'] },
+  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_fuel'] },
   { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_production', 'transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_monitor'] },
 ];
 const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
   transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Outlook', 'Mando'],
   transport_daysales: ['Sales', 'Ventas'], transport_pointsales: ['Points of sale', 'Pto. venta'], transport_cashbook: ['Cash', 'Caja'],
-  transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'],
+  transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
   transport: ['Agencies', 'Agencias'], transport_aura_parcels: ['Parcels', 'Encomiendas'], transport_parcels: ['Parcels (Murano)', 'Encom. Murano'],
   transport_claims: ['Complaints', 'Reclamos'],
@@ -566,7 +572,7 @@ const TAB_LABELS = {
 const TAB_TITLES = {
   transport_owner: 'Resumen del negocio', transport_profit: 'Rentabilidad por ruta', transport_outlook: 'Mando operativo',
   transport_daysales: 'Ventas del día', transport_pointsales: 'Ventas por punto de venta', transport_cashbook: 'Caja y clientes',
-  transport_production: 'Producción por bus', transport_fleet: 'Flota: uso, ubicación y estado de cada bus', transport_departures: 'Reporte de salidas', transport_monitor: 'BusTrack: los buses en ruta en vivo',
+  transport_production: 'Producción por bus', transport_fuel: 'Combustible: cargas Repsol, precio y ganancia, ritmo y rendimiento de cada bus', transport_fleet: 'Flota: uso, ubicación y estado de cada bus', transport_departures: 'Reporte de salidas', transport_monitor: 'BusTrack: los buses en ruta en vivo',
   transport: 'Agencias: terminales, buses, tripulación y salidas de cada agencia', transport_aura_parcels: 'Encomiendas por entregar y por cobrar (kardex de AuraSoft)',
 };
 // The board tabs' look: navy bar, orange open tab (the user's pick, 2026-11-26).
@@ -646,7 +652,7 @@ const panelOn = {
   transport_daysales: () => profitPanel.value, transport_pointsales: () => profitPanel.value, transport_cashbook: () => profitPanel.value,
   transport_customers: () => profitPanel.value, transport_production: () => profitPanel.value, transport_programming: () => programmingPanel.value, transport_fleet: () => programmingPanel.value, transport_departures: () => departuresPanel.value,
   transport_outlook: () => outlookPanel.value, transport_monitor: () => monitorPanel.value, transport: () => transportBoard.value,
-  transport_owner: () => ownerPanel.value, transport_profit: () => profitPanel.value, transport_expenses: () => profitPanel.value,
+  transport_owner: () => ownerPanel.value, transport_profit: () => profitPanel.value, transport_expenses: () => profitPanel.value, transport_fuel: () => profitPanel.value,
   transport_indicators: () => profitPanel.value, transport_risks: () => profitPanel.value, transport_aura_parcels: () => profitPanel.value,
   transport_parcels: () => parcelsPanel.value, transport_claims: () => claimsPanel.value,
 };
@@ -690,7 +696,7 @@ watch(dayOnly, on => { if (on) toOneDay(); });
 const BOARD_DATE_DEFAULT = {
   transport_claims: 'all',
   transport_owner: 'month', transport_profit: 'month', transport_indicators: 'month', transport_risks: 'month',
-  transport_expenses: 'month', transport_production: 'month', transport_pointsales: 'month', transport_cashbook: 'month',
+  transport_expenses: 'month', transport_fuel: 'month', transport_production: 'month', transport_pointsales: 'month', transport_cashbook: 'month',
   transport_customers: 'month', transport: 'month',
 };
 function applyBoardDefault(reload = true) {

@@ -39,7 +39,7 @@
                 <tr>
                   <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r">Pax</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
                   <th class="r">{{ tr('Amount', 'Monto') }}</th><th class="r">{{ tr('Parcels', 'Encom.') }}</th><th class="r">{{ tr('Excess', 'Exc.') }}</th>
-                  <th v-if="h.costs" class="r">{{ tr('Toll', 'Peaje') }}</th><th v-if="h.costs" class="r"><a-tooltip :title="FUEL_EST_HELP"><span class="fuel-h">{{ tr('Fuel', 'Comb.') }}</span></a-tooltip></th>
+                  <th v-if="h.costs" class="r">{{ tr('Toll', 'Peaje') }}</th><th v-if="h.costs" class="r"><a-tooltip :title="fuelLegend()"><span class="fuel-h">{{ tr('Fuel', 'Comb.') }}</span></a-tooltip></th>
                 </tr>
               </thead>
               <tbody>
@@ -54,7 +54,7 @@
                   <td class="r">{{ r.parcels ? plain(r.parcels) : '—' }}</td>
                   <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
                   <td v-if="h.costs" class="r" :class="{ est: r.toll_est }" :title="r.toll_est ? tr('The route\'s toll', 'El peaje de la ruta') : ''">{{ r.toll != null ? plain(r.toll) : '—' }}</td>
-                  <td v-if="h.costs" class="r" :class="{ 'fuel-est': r.fuel_est }" :title="r.fuel_est ? FUEL_EST_HELP : ''">{{ r.fuel == null ? '—' : (r.fuel_est ? Math.round(r.fuel).toLocaleString('es-PE') : plain(r.fuel)) }}</td>
+                  <td v-if="h.costs" class="r" :class="fuelCls(r.fuel_src)" :title="fuelTip(r.fuel_src)">{{ r.fuel == null ? '—' : (r.fuel_est ? Math.round(r.fuel).toLocaleString('es-PE') : plain(r.fuel)) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -72,10 +72,11 @@
                   <td class="r"><b>{{ sum(h.rows, 'pax') }}</b></td><td class="r"><b>{{ sum(h.rows, 'free') }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'amount')) }}</b></td><td class="r"><b>{{ plain(sum(h.rows, 'parcels')) }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'excess')) }}</b></td>
-                  <td v-if="h.costs" class="r"><b>{{ plain(sum(h.rows, 'toll')) }}</b></td><td v-if="h.costs" class="r"><b>{{ plain(sum(h.rows, 'fuel')) }}</b></td>
+                  <td v-if="h.costs" class="r"><b>{{ plain(sum(h.rows, 'toll')) }}</b></td><td v-if="h.costs" class="r" :class="fuelSumCls(fuelVal(h.rows), sum(h.rows, 'fuel'))" :title="fuelSumTip(fuelVal(h.rows), sum(h.rows, 'fuel'))"><b>{{ plain(sum(h.rows, 'fuel')) }}</b></td>
                 </tr>
               </tfoot>
             </table>
+            <FuelLegend v-if="h.costs" />
 
           </div>
         </div>
@@ -110,7 +111,8 @@
                 <td>{{ r.back ? dtm(r.back.at) : '—' }}</td><td class="r">{{ r.back?.pax ?? '' }}</td>
                 <td class="r">{{ plain(r.income) }}</td>
                 <td class="r" :class="{ est: r.toll_est }">{{ plain(r.toll) }}</td>
-                <td class="r">
+                <td v-if="r.fuel_val" class="r fuel-ok" :title="fuelTip('validated')">{{ plain(r.fuel) }}</td>
+                <td v-else class="r">
                   <a-input-number v-model:value="r.edit" size="small" :min="0" :step="10" :precision="2" :controls="false" placeholder="0.00"
                     :class="['cm-fuel', { 'cm-miss': r.fuel_missing && r.edit == null }]" />
                 </td>
@@ -137,6 +139,10 @@ import { getActingCompanyId } from '../lib/actingCompany';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
+import FuelLegend from './FuelLegend.vue';
+import { fuelCls, fuelTip, fuelSumCls, fuelSumTip, fuelLegend } from '../lib/fuelSource';
+// The validated (Repsol) part of some departures' fuel.
+const fuelVal = rows => rows.reduce((s, r) => s + (r.fuel_src === 'validated' ? Number(r.fuel || 0) : 0), 0);
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { money, tr, ui } = useTransportCharts();
@@ -235,8 +241,8 @@ const halves = computed(() => [
 ].map(h => ({ ...h, costs: h.rows.some(r => r.toll != null || r.fuel != null) })));
 
 // Fuel: typed by hand (Mayte's Excel / Completar); a red figure is the system's estimate until she types it (2026-11-27).
-const FUEL_EST_HELP = tr('Fuel is typed by hand (Mayte, per round trip). A red figure is an estimate until it is typed: the bus\'s cost per km (its real fuel of the last year) × the route\'s km.',
-  'El combustible se ingresa a mano (Mayte, por vuelta). Una cifra en rojo es un estimado hasta que se ingrese: el costo por km del bus (su combustible real del último año) × los km de la ruta.');// One set of cards per direction (2026-11-27).
+const FUEL_EST_HELP = tr('Fuel: blue = validated with Repsol\'s fleet card loads (Integración -> Combustible Repsol); red = typed by hand or an estimate (the bus\'s cost per km × the route\'s km).',
+  'Combustible: azul = validado con las cargas de la tarjeta Repsol (Integración -> Combustible Repsol); rojo = digitado a mano o estimado (costo por km del bus × km de la ruta).');// One set of cards per direction (2026-11-27).
 const soles = v => `S/ ${Math.round(Number(v || 0)).toLocaleString('es-PE')}`;
 const halfTiles = h => {
   const r = h.rows;
@@ -250,7 +256,7 @@ const halfTiles = h => {
     { label: tr("Day's income", 'Ingreso del día'), value: soles(sum(r, 'amount') + sum(r, 'parcels') + sum(r, 'excess')) },
     { label: tr('Tolls', 'Peaje'), value: soles(sum(r, 'toll')) },
     { label: r.some(x => x.fuel_est) ? tr('Fuel ≈', 'Combustible ≈') : tr('Fuel', 'Combustible'), value: soles(sum(r, 'fuel')),
-      help: r.some(x => x.fuel_est) ? FUEL_EST_HELP : null },
+      help: fuelSumTip(fuelVal(r), sum(r, 'fuel')) },
   ];
 };
 const tiles = computed(() => {
@@ -266,7 +272,7 @@ const tiles = computed(() => {
     { label: tr('Parcels + excess', 'Encom. + exceso'), value: money(sum(all, 'parcels') + sum(all, 'excess')) },
     { label: tr("Day's income", 'Ingreso del día'), value: money(income) },
     { label: tr('Tolls', 'Peaje'), value: money(sum(all, 'toll')) },
-    { label: tr('Fuel', 'Combustible'), value: money(sum(all, 'fuel')) },
+    { label: tr('Fuel', 'Combustible'), value: money(sum(all, 'fuel')), help: fuelSumTip(fuelVal(all), sum(all, 'fuel')) },
   ];
 });
 </script>

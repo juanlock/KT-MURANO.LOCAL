@@ -68,8 +68,10 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="8">
-            <a-form-item :label="es ? 'Combustible real' : 'Actual fuel'" :extra="es ? 'Vacío = se estima con el costo por km del bus.' : 'Empty = estimated from the bus\'s cost per km.'">
-              <a-input-number v-model:value="form.fuel_cost" :min="0" style="width: 100%" />
+            <!-- Typed by hand (red) and Repsol's validated loads for this departure (blue), 2026-11-30. -->
+            <a-form-item :label="es ? 'Combustible digitado' : 'Fuel typed'" :extra="es ? 'Vacío = se estima con el costo por km del bus. Las cargas de Repsol, si las hay, mandan.' : 'Empty = estimated from the bus\'s cost per km. Repsol\'s loads, when there are, prevail.'">
+              <a-input-number v-model:value="form.fuel_cost" :min="0" style="width: 100%" class="fuel-calc" />
+              <div v-if="editing?.fuel_validated != null" class="fuel-ok" style="margin-top: 4px">{{ es ? 'Validado con Repsol' : 'Validated with Repsol' }}: S/ {{ Number(editing.fuel_validated).toFixed(2) }}</div>
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="16">

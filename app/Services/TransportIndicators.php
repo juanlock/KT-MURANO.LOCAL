@@ -60,7 +60,7 @@ class TransportIndicators
             'costs' => collect([
                 'fuel' => $t['fuel'], 'payroll' => $t['payroll'], 'staff' => $t['staff'], 'depreciation' => $t['depreciation'], 'maintenance' => $t['maintenance'],
                 'tolls' => $t['tolls'], 'agency' => $t['agency'], 'meals' => $t['meals'],
-            ])->map(fn ($v, $k) => ['key' => $k, 'amount' => $v])->where('amount', '>', 0)->sortByDesc('amount')->values()->all(),
+            ])->map(fn ($v, $k) => ['key' => $k, 'amount' => $v] + ($k === 'fuel' ? ['validated' => $t['fuel_validated'] ?? 0] : []))->where('amount', '>', 0)->sortByDesc('amount')->values()->all(),
             'sensitivity' => collect([
                 'tickets' => ($t['tickets_income'] - $t['meals']) * self::CHANGE,
                 'parcels' => ($t['parcels_income'] + ($t['excess_income'] ?? 0)) * self::CHANGE,

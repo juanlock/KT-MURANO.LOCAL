@@ -1082,9 +1082,11 @@ export const MENU = [
         key: 'transport_integration',
         icon: 'plug',
         label: 'Transport_Integration',
-        permissions: ['transport_aurasoft_import'],
+        permissions: ['transport_aurasoft_import', 'transport_fuel_import'],
         children: [
             { label: 'Transport_AuraSoft', to: '/app/transport/aurasoft', permissions: ['transport_aurasoft_import'] },
+            // Combustible Repsol (2026-11-30): the fleet card's Excel, uploaded by hand (Repsol has no connector).
+            { label: 'Transport_FuelRepsol', to: '/app/transport/fuel', permissions: ['transport_fuel_import'] },
             // Jelaf automático (2026-11-26): the nightly 22:00 imports, their history and "Importar ahora".
             { label: 'Transport_JelafSync', to: '/app/transport/jelaf', permissions: ['transport_aurasoft_import'] },
             // Base de pasajeros (2026-11-24): AuraSoft's buyers (DNI / RUC + phone), its own table, never Customers.

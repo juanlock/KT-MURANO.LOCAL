@@ -891,6 +891,16 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/runs', 'runs');
         Route::post('/run', 'run');
     });
+    // Integración -> Combustible Repsol (2026-11-30): the fleet card files, their loads and the board "Combustible".
+    Route::prefix('transport/fuel')->controller(\App\Http\Controllers\TransportFuelController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('/loads', 'loads');
+        Route::post('/allocate', 'allocate');
+        Route::get('/board', 'board')->middleware('dashtab:transport_fuel');
+        Route::get('/{id}/file', 'file')->whereNumber('id');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+    });
     // Integración -> Producción AuraSoft (2026-11-23): the AuraSoft (ex Jelaf) "Reporte producción por bus" files and their rows.
     Route::prefix('transport/aurasoft')->controller(\App\Http\Controllers\TransportAuraSoftController::class)->group(function () {
         Route::get('/', 'index');

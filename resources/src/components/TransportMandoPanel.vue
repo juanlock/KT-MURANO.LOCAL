@@ -61,7 +61,7 @@
               <template v-if="data.money">
                 <th v-for="c in INCOME_COLS" :key="c.key" class="r md-sub md-g-inc" :title="L(c.en, c.es)">{{ L(c.en, c.short || c.es) }}</th>
                 <th class="r md-sub md-g-inc">Total</th>
-                <th v-for="k in costCols" :key="k.key" class="r md-sub md-g-cost" :class="{ 'md-hand': k.key === 'fuel' }">
+                <th v-for="k in costCols" :key="k.key" class="r md-sub md-g-cost">
                   <!-- Fuel is typed by hand (the user, 2026-11-27): AuraSoft has no fuel, only Mayte's own Excel. -->
                   <a-tooltip v-if="k.key === 'fuel'" :title="FUEL_HELP"><span>{{ L(k.en, k.es) }} <InfoCircleOutlined /></span></a-tooltip>
                   <!-- No real data for this kind yet (2026-11-27): 0 with what is missing. -->
@@ -90,7 +90,7 @@
                 <template v-if="data.money">
                   <td v-for="c in INCOME_COLS" :key="c.key" class="r md-cost">{{ r.income == null ? '—' : money0(r.income_parts?.[c.key]) }}</td>
                   <td class="r md-cost-t">{{ r.income == null ? '—' : money0(r.income) }}</td>
-                  <td v-for="k in costCols" :key="k.key" class="r md-cost" :class="{ 'md-hand': k.key === 'fuel' }">{{ costOf(r, k) }}</td>
+                  <td v-for="k in costCols" :key="k.key" class="r md-cost" :class="k.key === 'fuel' && r.costs ? fuelCls(r.fuel_src || 'estimated') : ''" :title="k.key === 'fuel' && r.costs ? fuelTip(r.fuel_src || 'estimated') : ''">{{ costOf(r, k) }}</td>
                   <td class="r md-cost-t">{{ r.cost == null ? '—' : money0(r.cost) }}</td>
                   <td class="r"><b v-if="r.result != null" :class="r.result < 0 ? 'md-neg' : 'md-pos'">{{ r.result < 0 ? '−' : '+' }}{{ money0(Math.abs(r.result)) }}</b><span v-else>—</span></td>
                 </template>
@@ -110,7 +110,7 @@
               <template v-if="data.money">
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ money0(rows.reduce((n, r) => n + Number(r.income_parts?.[c.key] || 0), 0)) }}</td>
                 <td class="r">{{ money0(s.income) }}</td>
-                <td v-for="k in costCols" :key="k.key" class="r" :class="{ 'md-hand': k.key === 'fuel' }">{{ money0(rows.reduce((n, r) => n + costRaw(r, k), 0)) }}</td>
+                <td v-for="k in costCols" :key="k.key" class="r" :class="k.key === 'fuel' ? fuelSumCls(fuelValRows, rows.reduce((n, r) => n + costRaw(r, k), 0)) : ''">{{ money0(rows.reduce((n, r) => n + costRaw(r, k), 0)) }}</td>
                 <td class="r">{{ money0(s.cost) }}</td>
                 <td class="r"><b :class="s.result < 0 ? 'md-neg' : 'md-pos'">{{ signed(s.result) }}</b></td>
               </template>
@@ -118,6 +118,7 @@
           </tfoot>
         </table>
       </div>
+      <FuelLegend v-if="data.money" />
     </a-spin>
   </div>
 </template>
@@ -128,6 +129,8 @@ import dayjs from 'dayjs';
 import { LeftOutlined, RightOutlined, InfoCircleOutlined } from '@ant-design/icons-vue';
 import { noDataHelp } from '../lib/transportNoData';
 import { INCOME_COLS } from '../lib/moneyColumns';
+import { fuelCls, fuelTip, fuelSumCls } from '../lib/fuelSource';
+import FuelLegend from './FuelLegend.vue';
 import http from '../lib/http';
 import { useUiStore } from '../stores/ui';
 
@@ -189,12 +192,14 @@ const costCols = [
   { key: 'depreciation', en: 'Deprec.', es: 'Deprec.', keys: ['depreciation'] },
   { key: 'other', en: 'Other', es: 'Otros', keys: ['maintenance', 'agency', 'meals'] },
 ];
-const FUEL_HELP = computed(() => L('This figure is typed by hand: AuraSoft (Jelaf) brings no fuel. It is what Mayte notes per round trip in her Excel (October and 1-23 November), half on each leg; a departure without it uses its bus\'s cost per km × the route\'s km, and the coming days the route\'s average of the last 30 days.',
-  'Esta información es ingresada a mano: AuraSoft (Jelaf) no trae combustible. Es lo que Mayte anota por vuelta en su Excel (octubre y del 1 al 23 de noviembre), mitad a cada tramo; una salida sin ese dato usa el costo por km de su bus × los km de la ruta, y los próximos días el promedio de la ruta en los últimos 30 días.'));
+const FUEL_HELP = computed(() => L('Fuel: blue = validated with Repsol\'s fleet card loads of the bus (Integración -> Combustible Repsol); red = typed by hand or calculated: a departure without loads uses its bus\'s cost per km × the route\'s km, and the coming days the route\'s average of the last 30 days.',
+  'Combustible: azul = validado con las cargas de la tarjeta Repsol del bus (Integración -> Combustible Repsol); rojo = digitado a mano o calculado: una salida sin cargas usa el costo por km de su bus × los km de la ruta, y los próximos días el promedio de la ruta en los últimos 30 días.'));
 // A cost column with nothing in any row = no data for it yet (shown 0 with its helper).
 const colEmpty = k => !rows.value.some(r => costRaw(r, k) > 0);
 const costRaw = (r, k) => k.keys.reduce((n, x) => n + Number(r.costs?.[x] || 0), 0);
 const costOf = (r, k) => (r.costs ? money0(costRaw(r, k)) : '—');
+// Fuel validated with Repsol (blue) or typed / projected (red), 2026-11-30.
+const fuelValRows = computed(() => rows.value.reduce((n, r) => n + (r.fuel_src === 'validated' ? Number(r.costs?.fuel || 0) : 0), 0));
 const colCount = computed(() => (data.value.past ? 5 : 6) + channelKeys.value.length + (data.value.money ? 3 + INCOME_COLS.length + costCols.length : 0));
 // Per day, and inside each day per direction (Lima → Chiclayo first) with its subtotal.
 const groups = computed(() => {

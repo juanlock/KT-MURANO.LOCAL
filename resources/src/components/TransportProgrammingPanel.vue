@@ -199,7 +199,7 @@
               <tr class="pg-ie-h"><td colspan="2">{{ L('Expenses', 'Egresos') }}</td></tr>
               <tr v-for="c in EXPENSE_COLS" :key="c.key" class="pg-ie-l" :class="{ 'pg-nodata': !expenseOf(sel.money.costs, c) }">
                 <td>{{ L(c.en, c.es) }}<small v-if="sel.money.estimated?.includes(c.key)" class="pg-est"> {{ L('estimated', 'estimado') }}</small><a-tooltip v-if="!expenseOf(sel.money.costs, c)" :title="noDataHelp(c.key === 'staff' ? 'payroll' : c.key, es)"><InfoCircleOutlined class="pg-ni" /></a-tooltip></td>
-                <td class="r">S/ {{ money(expenseOf(sel.money.costs, c)) }}</td>
+                <td class="r" :class="c.key === 'fuel' ? fuelCls(sel.money.fuel_src) : ''" :title="c.key === 'fuel' ? fuelTip(sel.money.fuel_src) : ''">S/ {{ money(expenseOf(sel.money.costs, c)) }}</td>
               </tr>
               <tr class="pg-ie-t"><td>{{ L('Total expenses', 'Total egresos') }}</td><td class="r">S/ {{ money(sel.money.costs.total) }}</td></tr>
             </tbody>
@@ -264,6 +264,7 @@
 </template>
 
 <script setup>
+import { fuelCls, fuelTip } from '../lib/fuelSource';
 import { computed, onMounted, reactive, ref } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';

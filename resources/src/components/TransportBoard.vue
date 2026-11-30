@@ -53,7 +53,7 @@
                       <td class="num">{{ r.kmText || '—' }}</td>
                       <td class="num">{{ shortTime(r.timeText) }}</td>
                       <td class="num">{{ r.toll != null ? 'S/' + Math.round(r.toll).toLocaleString() : '—' }}</td>
-                      <td class="num">{{ r.fuel != null ? 'S/' + Math.round(r.fuel).toLocaleString() : '—' }}</td>
+                      <td class="num" :class="r.fuel != null ? 'fuel-calc' : ''" :title="r.fuel != null ? fuelTip('estimated') : ''">{{ r.fuel != null ? 'S/' + Math.round(r.fuel).toLocaleString() : '—' }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -139,6 +139,7 @@
 
 <script setup>
 import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue';
+import { fuelTip } from '../lib/fuelSource';
 import dayjs from 'dayjs';
 import { Empty } from 'ant-design-vue';
 import {
