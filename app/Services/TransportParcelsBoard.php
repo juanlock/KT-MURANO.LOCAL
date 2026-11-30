@@ -68,13 +68,15 @@ class TransportParcelsBoard
         $routes = [];
         foreach ($rows as $p) {
             $key = ($names[$agencyOf($p->from_location_id)] ?? '?').' → '.($names[$agencyOf($p->to_location_id)] ?? '?');
-            $routes[$key] ??= ['route' => $key, 'n' => 0, 'income' => 0.0, 'kg' => 0.0, 'delivered' => 0];
+            $routes[$key] ??= ['route' => $key, 'n' => 0, 'income' => 0.0, 'kg' => 0.0, 'delivered' => 0,
+                'origin_id' => (int) $agencyOf($p->from_location_id), 'destination_id' => (int) $agencyOf($p->to_location_id)];
             $routes[$key]['n']++;
             $routes[$key]['income'] += (float) $p->price;
             $routes[$key]['kg'] += (float) $p->weight_kg;
             $routes[$key]['delivered'] += $p->status === 'delivered' ? 1 : 0;
         }
-        usort($routes, fn ($a, $b) => $b['income'] <=> $a['income']);
+        // In the order of the line (2026-11-30: Lima -> Chiclayo first), never by income.
+        $routes = \App\Support\TransportAgencies::sortRoutes($companyId, array_values($routes));
 
         // Per agency (all of them, for the money chart): income and attended / pending.
         $perAgency = [];

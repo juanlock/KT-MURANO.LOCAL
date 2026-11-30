@@ -105,7 +105,8 @@ const profitCharts = computed(() => {
       table: { cols: [tr('Date', 'Fecha'), tr('Income', 'Ingresos'), tr('Costs', 'Gastos'), tr('Difference', 'Diferencia')], rows: points.map(p => [label(p), money(p.income), money(p.costs), money(p.income - p.costs)]) },
     });
   }
-  const routes = [...(d.routes || [])].sort((a, b) => b.profit - a.profit);
+  // In the order of the line, as the server sends them (2026-11-30: Lima -> Chiclayo first, never by profit).
+  const routes = [...(d.routes || [])];
   if (routes.length) {
     out.push({
       key: 'route_profit', type: 'bar', height: height.value,

@@ -43,7 +43,7 @@ class TransportProfit
             ->when($warehouses !== null, fn ($q) => $q->whereIn('o.warehouse_id', $warehouses))
             ->orderBy('t.departure_at')
             ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.fuel_cost', 't.reported_passengers', 't.reported_income',
-                't.reported_parcels', 't.reported_parcel_income', 't.reported_excess_income', 'r.toll_cost', 'r.distance_km', 'r.origin_id', 'o.daily_cost',
+                't.reported_parcels', 't.reported_parcel_income', 't.reported_excess_income', 'r.toll_cost', 'r.distance_km', 'r.origin_id', 'r.destination_id', 'o.daily_cost',
                 'o.name as origin', 'd.name as destination', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng',
                 'v.name as vehicle', 'v.seats', 'v.purchase_price', 'v.residual_value', 'v.useful_life_km']);
         $ids = $trips->pluck('id')->all();
@@ -129,7 +129,8 @@ class TransportProfit
             $mealPerTicket = $sold ? $costs['meals'] / $sold : 0.0;
 
             $rows[] = [
-                'id' => (int) $t->id, 'route_id' => (int) $t->route_id, 'route' => $route, 'departure_at' => $t->departure_at, 'status' => $t->status,
+                'id' => (int) $t->id, 'route_id' => (int) $t->route_id, 'route' => $route,
+                'origin_id' => (int) $t->origin_id, 'destination_id' => (int) $t->destination_id, 'departure_at' => $t->departure_at, 'status' => $t->status,
                 'vehicle' => $bus, 'km' => $km ? round($km) : null, 'seats' => $t->seats ? (int) $t->seats : null, 'sold' => $sold,
                 'occupancy' => $seatKm > 0 ? (int) round($paxKm / $seatKm * 100) : null, 'pax_km' => round($paxKm), 'seat_km' => round($seatKm), 'vip' => $vip, 'legs' => array_values($legs),
                 // Seats it takes to cover the costs, parcels counted; a deluxe seat also brings its meal.
@@ -152,6 +153,7 @@ class TransportProfit
 
             return [
                 'route_id' => $g->first()['route_id'], 'route' => $g->first()['route'],
+                'origin_id' => $g->first()['origin_id'], 'destination_id' => $g->first()['destination_id'],
                 'trips_run' => $run->count(), 'trips_pending' => $g->count() - $run->count(),
                 'gain_trips' => $run->where('result', 'gain')->count(), 'loss_trips' => $run->where('result', 'loss')->count(),
                 'occupancy' => $seats ? (int) round($run->sum('pax_km') / $seats * 100) : null,
@@ -159,7 +161,9 @@ class TransportProfit
                 'profit' => round($run->sum('profit'), 2),
                 'trips' => $g->sortByDesc('departure_at')->values()->all(),
             ];
-        })->sortBy('profit')->values()->all();
+        })->values()->all();
+        // In the order of the line, never by profit (2026-11-30: Lima -> Chiclayo always first).
+        $routes = \App\Support\TransportAgencies::sortRoutes($companyId, $routes);
         $seats = $done->sum('seat_km');
         $sumOf = fn (string $side, string $key) => round($done->sum(fn ($r) => $r[$side][$key]), 2);
         $idle = self::agencyIdle($companyId, $from, $to, $warehouses, $perDay->keys()->all());

@@ -38,6 +38,20 @@ class TransportAgencies
             ->pluck('line_order', 'id')->map(fn ($v) => $v === null ? 999 : (int) $v)->all();
     }
 
+    /**
+     * Routes in the order of the line (user's rule, 2026-11-19 / 2026-11-30: "siempre empieza LIMA - CHICLAYO y no al revés"):
+     * by origin's line position, then destination's, then the name. $rows: arrays with origin / destination location ids under
+     * $o / $d. Returns the rows re-indexed.
+     */
+    public static function sortRoutes(int $companyId, array $rows, string $o = 'origin_id', string $d = 'destination_id', string $name = 'route'): array
+    {
+        $line = self::lineMap($companyId);
+        usort($rows, fn ($a, $b) => [$line[$a[$o] ?? 0] ?? 999, $line[$a[$d] ?? 0] ?? 999, (string) ($a[$name] ?? '')]
+            <=> [$line[$b[$o] ?? 0] ?? 999, $line[$b[$d] ?? 0] ?? 999, (string) ($b[$name] ?? '')]);
+
+        return array_values($rows);
+    }
+
     public const POS_ROLE = 'Terminal POS';
 
     /** One role for an agency's staff (tickets, parcels, boarding), replacing Terminal POS where it exists (2026-11-19). */
