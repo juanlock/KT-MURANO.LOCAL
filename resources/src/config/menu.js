@@ -1092,25 +1092,20 @@ export const MENU = [
         ],
     },
     {
-        // IT Admin (2026-11-28, from HTD-IT; module `itadmin`, off by default): HTD-IT's menu, same structure, names and order
-        // (user, 2026-11-28 / 11-29: "ponlo similar a la del origen"): IT Dashboard, Knowledge Base, Applications, Employees and
-        // IT Admin are TOP-LEVEL entries, as in HTD-IT (not inside one group). A Murano group cannot also be a link, so Networks
-        // and Assets open their page from their first child (Networks map / All assets); Locations is Murano's addition.
-        key: 'itadmin_dashboard',
-        icon: 'bar-chart',
-        label: 'IT_Dashboard',
-        to: '/app/itadmin/dashboard',
-        permissions: ['itadmin_view'],
-    },
-    { key: 'itadmin_kb', icon: 'book', label: 'IT_KnowledgeBase', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
-    { key: 'itadmin_apps', icon: 'layout-grid', label: 'IT_Applications', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },
-    { key: 'itadmin_employees', icon: 'users', label: 'Employees', to: '/app/itadmin/employees', permissions: ['view_employee'] },
-    {
+        // IT Admin (2026-11-28, from HTD-IT; module `itadmin`, off by default). The user's rule (2026-11-29): the WHOLE menu of
+        // HTD-IT lives INSIDE this one group, in HTD-IT's order -- IT Dashboard, Knowledge Base, Applications, Employees, then
+        // HTD-IT's IT Admin section (Networks, Assets, Providers, Licenses, Passwords) directly, never a second "IT Admin" level
+        // and never entries outside the group. A Murano group cannot also be a link, so Networks and Assets open their page from
+        // their first child (Networks map / All assets); Locations is Murano's addition.
         key: 'itadmin',
         icon: 'shield-check',
         label: 'IT_Admin',
         permissions: ['itadmin_view'],
         children: [
+                    { label: 'IT_Dashboard', to: '/app/itadmin/dashboard', permissions: ['itadmin_view'] },
+                    { label: 'IT_KnowledgeBase', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
+                    { label: 'IT_Applications', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },
+                    { label: 'Employees', to: '/app/itadmin/employees', permissions: ['view_employee'] },
                     {
                         key: 'itadmin_networks',
                         label: 'IT_Menu_Networks',
