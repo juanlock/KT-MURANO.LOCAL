@@ -405,17 +405,27 @@ const statusText = t => ({ completed: tr('Completed', 'Terminada'), progress: tr
 function openStageTask(taskId) { stageModal.value.open = false; editTask(taskId); }
 
 // Gantt of the stages: from the first start to the last end date of its tasks, filled by its % completed.
+// The chart keeps the event / tooltip functions of its first render after an update, so they read the
+// current rows from here, never from the computed's own closure (a saved task changed the % in the label
+// and the click found no stage any more, 2026-11-29).
+let ganttRows = [];
+const ganttRow = (w, seriesIndex, dataPointIndex) => {
+  const label = w.config.series[seriesIndex]?.data[dataPointIndex]?.x;
+  return ganttRows.find(x => x.label === label) || null;
+};
 const stageChart = computed(() => {
   const today = dayjs().startOf('day');
-  const rows = stageProgress.value.map(r => {
+  const rows = stageProgress.value.map((r, i) => {
     const starts = r.ts.map(t => t.start_date || t.end_date).filter(Boolean).sort();
     const ends = r.ts.map(t => t.end_date || t.start_date).filter(Boolean).sort();
     if (!starts.length) return null;
     const from = dayjs(starts[0]).valueOf();
     const to = Math.max(dayjs(ends[ends.length - 1]).add(1, 'day').valueOf(), from + 86400000);
     const done = r.ts.filter(t => t.status === 'completed').length;
-    return { name: r.name, ts: r.ts, label: `${r.name} — ${r.pct}%`, from, to, cut: from + (to - from) * (r.pct / 100), done, total: r.ts.length };
+    // Numbered in the pillars' order, the number as a column: "1 │ Requerimiento — 67%".
+    return { n: i + 1, name: r.name, ts: r.ts, pct: r.pct, label: `${i + 1} │ ${r.name} — ${r.pct}%`, from, to, cut: from + (to - from) * (r.pct / 100), done, total: r.ts.length };
   }).filter(Boolean);
+  ganttRows = rows;
   const fmt = v => date(dayjs(v).format('YYYY-MM-DD'));
   return {
     rows: rows.length,
@@ -428,9 +438,8 @@ const stageChart = computed(() => {
         toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit', cursor: 'pointer',
         events: {
           dataPointSelection: (e, ctx, { seriesIndex, dataPointIndex, w }) => {
-            const label = w.config.series[seriesIndex]?.data[dataPointIndex]?.x;
-            const r = rows.find(x => x.label === label);
-            if (r) stageModal.value = { open: true, name: label, ts: r.ts, view: seriesIndex === 0 ? 'done' : 'todo' };
+            const r = ganttRow(w, seriesIndex, dataPointIndex);
+            if (r) stageModal.value = { open: true, name: tr(`Stage ${r.n}: ${r.name} — ${r.pct}%`, `Etapa ${r.n}: ${r.name} — ${r.pct}%`), ts: r.ts, view: seriesIndex === 0 ? 'done' : 'todo' };
           },
         },
       },
@@ -445,9 +454,8 @@ const stageChart = computed(() => {
       annotations: { xaxis: [{ x: today.valueOf(), borderColor: '#dc3c3d', strokeDashArray: 0, label: { text: tr('Today', 'Hoy'), borderColor: '#dc3c3d', style: { color: '#fff', background: '#dc3c3d' } } }] },
       tooltip: {
         custom: ({ dataPointIndex, seriesIndex, w }) => {
-          const label = w.config.series[seriesIndex].data[dataPointIndex]?.x;
-          const r = rows.find(x => x.label === label);
-          return r ? `<div style="padding:6px 10px"><b>${label}</b><br>${fmt(r.from)} → ${fmt(r.to - 86400000)}<br>${r.done} ${tr('of', 'de')} ${r.total} ${tr('tasks completed', 'tareas terminadas')}</div>` : '';
+          const r = ganttRow(w, seriesIndex, dataPointIndex);
+          return r ? `<div style="padding:6px 10px"><b>${tr('Stage', 'Etapa')} ${r.n}: ${r.name} — ${r.pct}%</b><br>${fmt(r.from)} → ${fmt(r.to - 86400000)}<br>${r.done} ${tr('of', 'de')} ${r.total} ${tr('tasks completed', 'tareas terminadas')}</div>` : '';
         },
       },
     },
