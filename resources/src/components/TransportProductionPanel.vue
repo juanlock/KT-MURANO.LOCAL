@@ -4,7 +4,7 @@
   <div>
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
-        <TransportStrip v-if="!byOrigin" :items="tiles" :toggle="false" />
+        <TransportStrip :items="tiles" :toggle="false" />
         <!-- By service type (2026-11-24, user: "confort o premium u otro nos da una diferencia"): per departure, best first. -->
         <div v-if="services.length > 1" class="pb-svc">
           <div v-for="s in services" :key="s.service" class="pb-svc-c">
@@ -26,15 +26,9 @@
           <a-button size="small" :type="byOrigin ? 'primary' : 'default'" @click="byOrigin = !byOrigin"><SwapOutlined /> {{ tr('By origin', 'Por Origen') }}</a-button>
         </div>
         <a-empty v-if="!buses.length" :description="tr('No departures in this period.', 'Sin salidas en este período.')" />
-        <!-- Laid out like the Ventas board (user, 2026-11-29): each direction's figures side by side, then Lima | Chiclayo,
-             then the two together underneath, same colours (Lima blue, Chiclayo purple). -->
+        <!-- Laid out like the Ventas board (user, 2026-11-29): Lima | Chiclayo side by side, then the two together
+             underneath, same colours (Lima blue, Chiclayo purple); the board's cards stay on top as always. -->
         <div v-else-if="byOrigin">
-          <div class="ds-tiles">
-            <div v-for="s in originSections.slice(0, 2)" :key="s.key" class="ds-tside">
-              <div class="ds-tside-h">{{ s.key === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
-              <TransportStrip :items="originTiles(s.totals)" :toggle="false" />
-            </div>
-          </div>
           <div class="ds-grid">
             <div v-for="s in originSections" :key="s.key" class="ds-half" :class="{ 'ds-wide': s.key === 'both' }">
               <div class="ds-head" :class="'ds-' + s.key">{{ s.title }} <span>{{ s.rows.length }} buses · {{ s.totals.trips }} {{ tr('departures', 'salidas') }}<template v-if="s.key === 'both'"> · {{ tr('income', 'ingresos') }} {{ money(s.totals.total) }} · {{ tr('net', 'neto') }} {{ money(s.totals.net) }}</template></span></div>
@@ -292,15 +286,6 @@ const originSections = computed(() => {
     { key: 'both', title: tr('Total Lima + Chiclayo', 'Total Lima + Chiclayo'), rows: both, totals: { ...addUp(both), occupancy: tot.occupancy } },
   ];
 });
-// Each direction's key figures, as the Ventas board shows them.
-const originTiles = t => [
-  { label: tr('Departures', 'Salidas'), value: t.trips ?? 0 },
-  { label: tr('Passengers', 'Pasajeros'), value: Number(t.pax || 0).toLocaleString('en-US') },
-  { label: tr('Occupancy', 'Ocupación'), value: t.occupancy != null ? `${t.occupancy} %` : '—' },
-  { label: tr('Income', 'Ingresos'), value: money(t.total || 0) },
-  { label: tr('Fuel + tolls', 'Comb. + peaje'), value: money(t.egresos || 0) },
-  { label: tr('Net', 'Neto'), value: money(t.net || 0) },
-];
 
 // ---- one bus
 const busOpen = ref(false);
@@ -372,13 +357,6 @@ function tripTotal(c) {
 .pb-hint { font-size: 11.5px; opacity: 0.65; margin-right: auto; }
 .pb-est { opacity: 0.5; cursor: help; }
 /* "Por Origen": the Ventas board's layout and colours (TransportDaySalesPanel). */
-.ds-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 8px; }
-@media (min-width: 1100px) { .ds-tiles { grid-template-columns: 1fr 1fr; gap: 0; } .ds-tside + .ds-tside { border-left: 2px solid #c8d1dc; padding-left: 10px; margin-left: 10px; } }
-.ds-tside { min-width: 0; }
-.ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
-.ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
-.ds-tside :deep(.ts-item) { flex: 1 1 calc(33% - 6px); padding: 4px 6px; }
-.ds-tside :deep(.ts-value) { font-size: 17px; }
 .ds-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
 @media (min-width: 1100px) { .ds-grid { grid-template-columns: 1fr 1fr; } .ds-wide { grid-column: 1 / -1; } }
 .ds-half { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: auto; min-width: 0; }
