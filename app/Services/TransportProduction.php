@@ -391,61 +391,113 @@ class TransportProduction
         };
     }
 
-    /** "REPORTE DEL DIA VENTAS" as Mayte keeps it: one sheet per day ("22-11"), Lima on the left, Chiclayo on the right. */
+    /**
+     * "REPORTE DEL DIA VENTAS" as Mayte keeps it (her sheet of 22-11, 2026-11-29: "con recuadros y separados, para que se
+     * puedan comparar"): one sheet per day ("22-11"); the boxed titles REPORTE DE SALIDAS LIMA / CIX, the INGRESO and GASTOS
+     * boxes; one bordered block per bus whose cells span its boarding points (two rows at least); ASIENTOS LIBRES as her
+     * formula on pink, MONTO on green (red under S/ 3,000); the round trip's toll and fuel on the Lima departure's row.
+     * Columns: Lima B..M, Chiclayo O..X (her O..V + parcels and excess, which AuraSoft brings for the return too).
+     */
     public static function daySalesXlsx(int $cid, string $from, string $to, ?array $warehouses): \PhpOffice\PhpSpreadsheet\Spreadsheet
     {
         $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $book->removeSheetByIndex(0);
         $days = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '!=', 'cancelled')
             ->whereBetween('departure_at', [$from.' 00:00:00', $to.' 23:59:59'])->selectRaw('DATE(departure_at) d')->distinct()->orderBy('d')->pluck('d');
-        $head = ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'ASIENTOS LIBRES', 'MONTO X BUS', 'PEAJE', 'COMBUSTIBLE', 'ENCOMIENDA', 'EXCESO'];
+        $roundTrip = self::roundTripCosts($cid, $from, $to, $warehouses);
+        $Col = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+        $S = '_-"S/"* #,##0.00_-;\-"S/"* #,##0.00_-;_-"S/"* "-"??_-;_-@';
+        $thin = ['borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]]];
+        $box = ['borders' => ['outline' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN]]];
+        $fill = fn ($rgb) => ['fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $rgb]]];
+        $center = ['alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true]];
+        // [first column, headers, which offset is the amount / free seats / money columns, title box, INGRESO / GASTOS boxes]
+        $sides = [
+            'lima' => ['c' => 2, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'MONTO X BUS', 'PEAJE', 'COMBUSTIBLE', 'ENCOMIENDA', 'EXCESO'],
+                'title' => 'C3:K4', 'label' => 'REPORTE DE SALIDAS LIMA', 'ing' => 'I6:I7', 'gas' => 'J6:K7'],
+            'chiclayo' => ['c' => 15, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'MONTO', 'ENCOMIENDA', 'EXCESO'],
+                'title' => 'P3:V4', 'label' => 'REPORTE DE SALIDAS CIX', 'ing' => 'V6:V7', 'gas' => null],
+        ];
         foreach ($days as $d) {
             $day = self::daySales($cid, (string) $d, $warehouses);
             $sh = $book->createSheet()->setTitle(date('d-m', strtotime($d)));
-            $sh->setCellValue('B1', self::companyTitle($cid))->mergeCells('B1:X1');
-            $dm = date('d/m', strtotime($d));
-            $sh->setCellValue('B3', "REPORTE DE SALIDAS LIMA $dm")->mergeCells('B3:L3')->setCellValue('N3', "REPORTE DE SALIDAS CIX $dm")->mergeCells('N3:X3');
-            $sh->fromArray($head, null, 'B5');
-            $sh->fromArray($head, null, 'N5');
-            $last = 5;
-            foreach (['B' => $day['lima'], 'N' => $day['chiclayo']] as $col => $rows) {
-                $c = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($col);
-                $r = 6;
-                foreach ($rows as $t) {
+            $sh->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
+            $dm = date('d/m/Y', strtotime($d));
+            foreach ($sides as $key => $s) {
+                $c = $s['c'];
+                $n = count($s['head']);
+                $sh->setCellValue(explode(':', $s['title'])[0], $s['label'].' '.$dm)->mergeCells($s['title']);
+                $sh->getStyle($s['title'])->applyFromArray($box + $center)->getFont()->setBold(true);
+                $sh->setCellValue(explode(':', $s['ing'])[0], 'INGRESO')->mergeCells($s['ing']);
+                $sh->getStyle($s['ing'])->applyFromArray($box + $center + $fill('C5E0B3'))->getFont()->setBold(true);
+                if ($s['gas']) {
+                    $sh->setCellValue(explode(':', $s['gas'])[0], 'GASTOS')->mergeCells($s['gas']);
+                    $sh->getStyle($s['gas'])->applyFromArray($box + $center)->getFont()->setBold(true);
+                }
+                $sh->fromArray($s['head'], null, $Col($c).'8');
+                $hdr = $Col($c).'8:'.$Col($c + $n - 1).'8';
+                $sh->getStyle($hdr)->applyFromArray($thin + $center)->getFont()->setBold(true);
+                $sh->getStyle($Col($c + 6).'8')->applyFromArray($fill('FBE4D5'))->getFont()->getColor()->setRGB('FF0000');
+                $sh->getStyle($Col($c + 7).'8')->applyFromArray($fill('C5E0B3'));
+                $r = 9;
+                foreach ($day[$key] as $t) {
                     $first = $r;
-                    foreach ($t['points'] as $k => $p) {
-                        $sh->setCellValue([$c + 2, $r], $p['name'] ?: null);
-                        $sh->setCellValue([$c + 3, $r], $p['at'] ? date('h:iA', strtotime($p['at'])) : null);
-                        if ($k === 0) {
-                            $sh->fromArray([$t['seats'] ?: null, preg_replace('/^Bus\s+/i', '', $t['bus'])], null, \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c).$r);
-                            $sh->fromArray([$t['pax'], $t['free'], $t['amount'], $t['toll'], $t['fuel'], $t['parcels'] ?: null, $t['excess'] ?: null], null,
-                                \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + 4).$r);
-                        }
-                        $r++;
+                    $points = $t['points'] ?: [['name' => '', 'at' => null]];
+                    $height = max(2, count($points));
+                    foreach (array_pad($points, $height, ['name' => null, 'at' => null]) as $k => $p) {
+                        $sh->setCellValue($Col($c + 2).($first + $k), $p['name'] ?: null);
+                        $sh->setCellValue($Col($c + 3).($first + $k), $p['at'] ? date('h:iA', strtotime($p['at'])) : null);
                     }
-                    if ($r - 1 > $first) {   // the bus's figures span its boarding points, as on her sheet
-                        foreach ([0, 1, 4, 5, 6, 7, 8, 9, 10] as $off) {
-                            $L = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + $off);
-                            $sh->mergeCells("{$L}{$first}:{$L}".($r - 1));
+                    $last = $first + $height - 1;
+                    $sh->setCellValue($Col($c).$first, $t['seats'] ?: null);
+                    $sh->setCellValue($Col($c + 1).$first, (int) preg_replace('/\D/', '', $t['bus']) ?: $t['bus']);
+                    $sh->setCellValue($Col($c + 4).$first, $t['pax']);
+                    $sh->setCellValue($Col($c + 6).$first, '=+'.$Col($c).$first.'-'.$Col($c + 4).$first.'-'.$Col($c + 5).$first);
+                    $sh->setCellValue($Col($c + 7).$first, $t['amount']);
+                    if ($key === 'lima') {
+                        $rt = $roundTrip[$t['id']] ?? null;
+                        $sh->setCellValue($Col($c + 8).$first, $rt['toll'] ?? null);
+                        $sh->setCellValue($Col($c + 9).$first, $rt['fuel'] ?? null);
+                        $sh->setCellValue($Col($c + 10).$first, $t['parcels'] ?: null);
+                        $sh->setCellValue($Col($c + 11).$first, $t['excess'] ?: null);
+                    } else {
+                        $sh->setCellValue($Col($c + 8).$first, $t['parcels'] ?: null);
+                        $sh->setCellValue($Col($c + 9).$first, $t['excess'] ?: null);
+                    }
+                    for ($off = 0; $off < $n; $off++) {
+                        if ($off !== 2 && $off !== 3) {
+                            $sh->mergeCells($Col($c + $off).$first.':'.$Col($c + $off).$last);
                         }
+                    }
+                    $sh->getStyle($Col($c + 6).$first.':'.$Col($c + 6).$last)->applyFromArray($fill('FBE4D5'))->getFont()->getColor()->setRGB('FF0000');
+                    $sh->getStyle($Col($c + 7).$first.':'.$Col($c + 7).$last)->applyFromArray($fill('C5E0B3'))->getFont()->setBold(true);
+                    if ((float) $t['amount'] < 3000) {
+                        $sh->getStyle($Col($c + 7).$first)->getFont()->getColor()->setRGB('FF0000');
+                    }
+                    $r = $last + 1;
+                }
+                if ($r > 9) {
+                    $sh->getStyle($Col($c).'9:'.$Col($c + $n - 1).($r - 1))->applyFromArray($thin)->getAlignment()->setVertical('center')->setHorizontal('center');
+                    $sh->setCellValue($Col($c + 1).$r, 'TOTAL');
+                    foreach ([0, 4, 5, 6, 7, 8, 9, 10, 11] as $off) {
+                        if ($off < $n) {
+                            $L = $Col($c + $off);
+                            $sh->setCellValue($L.$r, "=SUM({$L}9:{$L}".($r - 1).')');
+                        }
+                    }
+                    $sh->getStyle($Col($c).$r.':'.$Col($c + $n - 1).$r)->applyFromArray($thin + $fill('DDEBF7'))->getFont()->setBold(true);
+                }
+                $sh->getStyle($Col($c + 7).'9:'.$Col($c + $n - 1).max($r, 9))->getNumberFormat()->setFormatCode($S);
+                foreach ([10.7, 10.7, 13.6, 10.7, 11.6, 9.4, 10.3, 13.7, 11.6, 13.4, 12, 10.7] as $i => $w) {
+                    if ($i < $n) {
+                        $sh->getColumnDimension($Col($c + $i))->setWidth($w);
                     }
                 }
-                $sh->setCellValue([$c + 1, $r], 'TOTAL');
-                foreach ([0, 4, 5, 6, 7, 8, 9, 10] as $off) {
-                    $L = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + $off);
-                    $sh->setCellValue($L.$r, "=SUM({$L}6:{$L}".($r - 1).')');
-                }
-                $last = max($last, $r);
             }
-            self::style($sh, 'B5:X5', null, 'H6:L'.$last, [1, 3]);
-            $sh->getStyle('T6:X'.$last)->getNumberFormat()->setFormatCode('#,##0.00');
-            foreach (['B', 'N'] as $col) {
-                $c = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($col);
-                $sh->getStyle(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c).'6:'.\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + 10).$last)
-                    ->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
-            }
-            $sh->getColumnDimension('M')->setWidth(2);
-            $sh->getStyle('B'.$last.':X'.$last)->getFont()->setBold(true);
+            $sh->getColumnDimension('A')->setWidth(3);
+            $sh->getColumnDimension('N')->setWidth(4);
+            $sh->getRowDimension(8)->setRowHeight(32);
+            $sh->freezePane('A9');
         }
         if (! $book->getSheetCount()) {
             $book->createSheet()->setTitle('SIN SALIDAS')->setCellValue('A1', 'Sin salidas en el período.');
@@ -453,6 +505,40 @@ class TransportProduction
         $book->setActiveSheetIndex(0);
 
         return $book;
+    }
+
+    /**
+     * The round trip's toll and fuel per Lima departure id (her daily sheet puts both on the Lima row): the departure plus
+     * the bus's next return with passengers within 4 days, before its next Lima departure -- the pairing of busTrips().
+     * Fuel only when typed (null when neither leg has it).
+     */
+    private static function roundTripCosts(int $cid, string $from, string $to, ?array $warehouses): array
+    {
+        $ends = self::ends($cid);
+        $trips = self::trips($cid, $from, date('Y-m-d', strtotime($to.' +4 days')), $warehouses)->sortBy('at')->groupBy('vehicle_id');
+        $out = [];
+        foreach ($trips as $list) {
+            $list = $list->values();
+            foreach ($list as $i => $t) {
+                if ($t->origin_id !== $ends['LIMA'] || (int) $t->pax === 0) {
+                    continue;
+                }
+                $back = null;
+                foreach ($list->slice($i + 1) as $n) {
+                    if ($n->origin_id === $ends['LIMA'] && (int) $n->pax > 0) {
+                        break;
+                    }
+                    if ($n->origin_id === $ends['CHICLAYO'] && (int) $n->pax > 0) {
+                        $back = strtotime($n->at) - strtotime($t->at) < 4 * 86400 ? $n : null;
+                        break;
+                    }
+                }
+                $fuel = $t->fuel === null && ($back->fuel ?? null) === null ? null : round((float) $t->fuel + (float) ($back->fuel ?? 0), 2);
+                $out[$t->id] = ['toll' => round((float) $t->toll + (float) ($back->toll ?? 0), 2), 'fuel' => $fuel];
+            }
+        }
+
+        return $out;
     }
 
     /** Header bold on blue, totals bold, money with 2 decimals, widths to fit, the title rows bold. */
