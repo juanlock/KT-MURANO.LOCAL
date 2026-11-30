@@ -220,6 +220,11 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
   - **IT Dashboard** (indicators, devices per location, internet per location, renewals of the next 12 months, health per
     location), **Knowledge Base** (numbered articles with steps, files and encrypted secrets) and **Applications**.
   - **Demo data:** Settings -> Demo Data -> "IT Admin": two locations' network with everything above and a scan to review.
+- **IT Admin menu:** the whole HTD-IT menu sits inside the single IT Admin group, in HTD-IT's order.
+- **Manage Menu:** a normal company's IT Admin no longer sees the SuperAdmin group (or SuperAdmin-only screens) there.
+- **Projects -> Resumen -> "Avance por etapas":** a Gantt of the four stages, numbered 1-4 in the pillars' order (from the
+  first start to the last end date of their tasks, filled by the % of tasks completed, red line = today). A click on the
+  green part lists the stage's completed tasks, on the grey part the missing ones; a task opens its panel.
 - Setup: `php artisan migrate`, `npm run build`.
 
 ### 2026-11-28 (Optimum)
