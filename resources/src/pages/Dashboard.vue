@@ -123,30 +123,30 @@
         <div class="bt-body" :class="{ alone: transportTabs.length < 2, ['bt-size-' + boardSize]: true }" :style="boardSize ? { zoom: SIZES[boardSize] } : null">
           <a-tabs v-model:active-key="transportTab" class="transport-tabs" :tab-bar-style="{ display: 'none' }">
             <a-tab-pane v-if="transportTabs.includes('transport_daysales')" key="transport_daysales" :tab="tabLabel('transport_daysales')">
-              <div v-if="lagNote('transport_daysales')" class="lag-note">{{ lagNote('transport_daysales') }}</div>
               <TransportDaySalesPanel :range="effRange('transport_daysales')" />
+              <div v-if="lagNote('transport_daysales')" class="lag-note">{{ lagNote('transport_daysales') }}</div>
               <ReportSourceBar board="transport_daysales" :range="rangeFields" no-line class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_production')" key="transport_production" :tab="tabLabel('transport_production')">
-              <div v-if="lagNote('transport_production')" class="lag-note">{{ lagNote('transport_production') }}</div>
               <TransportProductionPanel :range="effRange('transport_production')" />
+              <div v-if="lagNote('transport_production')" class="lag-note">{{ lagNote('transport_production') }}</div>
               <ReportSourceBar board="transport_production" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <!-- AuraSoft's Liquidación General (2026-11-24): by point of sale and cashier, with the cash each one hands in. -->
             <a-tab-pane v-if="transportTabs.includes('transport_pointsales')" key="transport_pointsales" :tab="tabLabel('transport_pointsales')">
-              <div v-if="lagNote('transport_pointsales')" class="lag-note">{{ lagNote('transport_pointsales') }}</div>
               <TransportPointSalesPanel :range="effRange('transport_pointsales')" />
+              <div v-if="lagNote('transport_pointsales')" class="lag-note">{{ lagNote('transport_pointsales') }}</div>
               <ReportSourceBar board="transport_pointsales" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <!-- AuraSoft's Liquidación Detallada and parcels kardex (2026-11-24). -->
             <a-tab-pane v-if="transportTabs.includes('transport_cashbook')" key="transport_cashbook" :tab="tabLabel('transport_cashbook')">
-              <div v-if="lagNote('transport_cashbook')" class="lag-note">{{ lagNote('transport_cashbook') }}</div>
               <TransportCashbookPanel :range="effRange('transport_cashbook')" />
+              <div v-if="lagNote('transport_cashbook')" class="lag-note">{{ lagNote('transport_cashbook') }}</div>
               <ReportSourceBar board="transport_cashbook" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_customers')" key="transport_customers" :tab="tabLabel('transport_customers')">
-              <div v-if="lagNote('transport_customers')" class="lag-note">{{ lagNote('transport_customers') }}</div>
               <TransportCustomersPanel :range="effRange('transport_customers')" />
+              <div v-if="lagNote('transport_customers')" class="lag-note">{{ lagNote('transport_customers') }}</div>
               <ReportSourceBar board="transport_customers" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_aura_parcels')" key="transport_aura_parcels" :tab="tabLabel('transport_aura_parcels')">
@@ -175,24 +175,24 @@
               <ReportSourceBar board="transport_owner" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_profit')" key="transport_profit" :tab="tabLabel('transport_profit')">
-              <div v-if="lagNote('transport_profit')" class="lag-note">{{ lagNote('transport_profit') }}</div>
               <TransportProfitPanel :range="effRange('transport_profit')" />
+              <div v-if="lagNote('transport_profit')" class="lag-note">{{ lagNote('transport_profit') }}</div>
               <ReportSourceBar board="transport_profit" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <!-- What the business spends, by kind (2026-11-11): goes with "Profit by route", same permission. -->
             <a-tab-pane v-if="transportTabs.includes('transport_expenses')" key="transport_expenses" :tab="tabLabel('transport_expenses')">
-              <div v-if="lagNote('transport_expenses')" class="lag-note">{{ lagNote('transport_expenses') }}</div>
               <TransportExpensesPanel :range="effRange('transport_expenses')" />
+              <div v-if="lagNote('transport_expenses')" class="lag-note">{{ lagNote('transport_expenses') }}</div>
               <ReportSourceBar board="transport_expenses" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_indicators')" key="transport_indicators" :tab="tabLabel('transport_indicators')">
-              <div v-if="lagNote('transport_indicators')" class="lag-note">{{ lagNote('transport_indicators') }}</div>
               <TransportIndicatorsPanel :range="effRange('transport_indicators')" view="profit" />
+              <div v-if="lagNote('transport_indicators')" class="lag-note">{{ lagNote('transport_indicators') }}</div>
               <ReportSourceBar board="transport_indicators" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_risks')" key="transport_risks" :tab="tabLabel('transport_risks')">
-              <div v-if="lagNote('transport_risks')" class="lag-note">{{ lagNote('transport_risks') }}</div>
               <TransportIndicatorsPanel :range="effRange('transport_risks')" view="risks" />
+              <div v-if="lagNote('transport_risks')" class="lag-note">{{ lagNote('transport_risks') }}</div>
               <ReportSourceBar board="transport_risks" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_parcels')" key="transport_parcels" :tab="tabLabel('transport_parcels')">
@@ -608,17 +608,21 @@ function lagNote(k) {
   if (!r || !e || e === r) return '';
   const cap = r[1] < dayjs().format('YYYY-MM-DD') ? r[1] : dayjs().format('YYYY-MM-DD');
   if (e[1] >= cap) return '';
-  // The run departures end yesterday: today's have not left yet (2026-11-27, the user read "Sin datos" as a fault).
-  if (TAB_SOURCE[k] === 'trips' && e[1] === dayjs().subtract(1, 'day').format('YYYY-MM-DD')) {
-    const shownT = e[0] === e[1] ? dm(e[0]) : `${dm(e[0])} – ${dm(e[1])}`;
-    return es.value ? `Las salidas de hoy todavía no parten: sus egresos y ganancia se ven cuando salgan. Mostrando ${shownT}.`
-      : `Today's departures have not left yet: their costs and profit show once they leave. Showing ${shownT}.`;
-  }
-  const src = SOURCE_NAME[TAB_SOURCE[k]] || ['', ''];
-  const shown = e[0] === e[1] ? dm(e[0]) : `${dm(e[0])} – ${dm(e[1])}`;
+  // Only when the source is 2 days or more behind (the user, 2026-11-30): AuraSoft's production comes every night at 22:00
+  // and today's departures have not left yet, so a day behind is normal and says nothing.
+  if (dayjs(cap).diff(dayjs(e[1]), 'day') < 2) return '';
+  const kind = TAB_SOURCE[k];
+  const until = dayjs(e[1]).format('DD-MM-YYYY') + (kind === 'production' ? ' - 10PM' : '');
+  const where = kind === 'production'
+    ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_JelafSync')} (botón «Importar ahora»)`
+      : `the menu ${t('Transport_Integration')}, option ${t('Transport_JelafSync')} ("Import now" button)`)
+    : (kind === 'liquidation' || kind === 'detail')
+      ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_AuraSoft')} (subir el archivo)`
+        : `the menu ${t('Transport_Integration')}, option ${t('Transport_AuraSoft')} (upload the file)`)
+      : '';
   return es.value
-    ? `Sin datos después del ${dm(e[1])} (fuente: ${src[1]}). Mostrando ${shown}.`
-    : `No data after ${dm(e[1])} (source: ${src[0]}). Showing ${shown}.`;
+    ? `Actualizado hasta el ${until}.` + (where ? ` Si desea obtener la información más reciente use ${where}.` : '')
+    : `Updated up to ${until}.` + (where ? ` For the latest information use ${where}.` : '');
 }
 // The boards' text size (2026-11-27): Normal, Grande (+15 %), Muy grande (+30 %); on the user's account (lib/userPrefs).
 const SIZES = [1, 1.15, 1.3];
@@ -1143,7 +1147,7 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 </script>
 
 <style scoped>
-.lag-note { margin: 0 0 8px; padding: 5px 12px; border-radius: 6px; background: #fff7e6; border: 1px solid #ffd591; color: #874d00; font-size: 12.5px; text-align: center; }
+.lag-note { margin: 8px 0 0; padding: 5px 12px; border-radius: 6px; background: #fff7e6; border: 1px solid #ffd591; color: #874d00; font-size: 12.5px; text-align: center; }
 /* The blocks in the company's order (CSS order), 16px apart. */
 /* The tab names the panel: little chrome, the content in front. */
 .transport-tabs :deep(.ant-tabs-nav) { margin-bottom: 8px; }
