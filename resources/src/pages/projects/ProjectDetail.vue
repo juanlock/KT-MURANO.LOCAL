@@ -41,6 +41,11 @@
             </a-col>
           </a-row>
 
+          <!-- Progress by stage, in the pillars' order (user, 2026-11-29). Cancelled tasks are left out. -->
+          <a-card v-if="stageProgress.length" size="small" style="margin-top: 16px" :title="tr('Progress by stage', 'Avance por etapas')">
+            <apexchart type="bar" :height="60 + stageProgress.length * 44" :options="stageChart.options" :series="stageChart.series" />
+          </a-card>
+
           <a-row :gutter="[16, 16]" style="margin-top: 16px">
             <a-col :xs="24" :lg="14">
               <a-card size="small" :title="tr('Coming up', 'Próximos vencimientos')">
@@ -349,6 +354,48 @@ const kpis = computed(() => {
     { label: tr('Hours', 'Horas'), value: number(s.logged_hours || 0, 2), note: s.estimated_hours ? tr(`of ${number(s.estimated_hours, 1)} estimated`, `de ${number(s.estimated_hours, 1)} estimadas`) : '' },
     { label: tr('Billable value', 'Valor facturable'), value: money(s.billable_amount || 0), cls: 'ok' },
   ];
+});
+
+// Tasks per stage: done / in progress / not started, the four pillars first in their order.
+const PILLAR_ORDER = ['Requerimiento', 'Análisis y Diseño', 'Implementación', 'Puesta en Marcha'];
+const stageProgress = computed(() => {
+  const tasks = (data.value.tasks || []).filter(t => t.status !== 'cancelled');
+  const rank = m => { const i = PILLAR_ORDER.indexOf(m.title); return i < 0 ? 99 : i; };
+  const rows = [...(data.value.milestones || [])].sort((a, b) => rank(a) - rank(b)).map(m => {
+    const ts = tasks.filter(t => t.milestone_id === m.id);
+    return {
+      name: m.title,
+      done: ts.filter(t => t.status === 'completed').length,
+      progress: ts.filter(t => t.status === 'progress').length,
+      todo: ts.filter(t => t.status !== 'completed' && t.status !== 'progress').length,
+      total: ts.length,
+    };
+  });
+  const loose = tasks.filter(t => !t.milestone_id);
+  if (loose.length) rows.push({ name: tr('No stage', 'Sin etapa'), done: loose.filter(t => t.status === 'completed').length, progress: loose.filter(t => t.status === 'progress').length, todo: loose.filter(t => t.status !== 'completed' && t.status !== 'progress').length, total: loose.length });
+  return rows.filter(r => r.total);
+});
+const stageChart = computed(() => {
+  const rows = stageProgress.value;
+  const pct = r => (r.total ? Math.round((r.done / r.total) * 100) : 0);
+  return {
+    series: [
+      { name: tr('Completed', 'Terminadas'), data: rows.map(r => r.done) },
+      { name: tr('In progress', 'En curso'), data: rows.map(r => r.progress) },
+      { name: tr('Not started', 'Sin empezar'), data: rows.map(r => r.todo) },
+    ],
+    options: {
+      chart: { stacked: true, toolbar: { show: false }, fontFamily: 'inherit' },
+      plotOptions: { bar: { horizontal: true, barHeight: '60%', borderRadius: 3 } },
+      colors: ['#0aac23', '#257de0', '#c9ced6'],
+      xaxis: { categories: rows.map(r => `${r.name} — ${pct(r)}%`), labels: { formatter: v => Math.round(v) }, title: { text: tr('Tasks', 'Tareas') } },
+      yaxis: { labels: { maxWidth: 260, style: { fontSize: '13px', fontWeight: 600 } } },
+      dataLabels: { enabled: true, formatter: v => (v ? v : ''), style: { colors: ['#fff', '#fff', '#333'] } },
+      legend: { position: 'top', horizontalAlign: 'right' },
+      grid: { strokeDashArray: 3 },
+      tooltip: { y: { formatter: (v, { dataPointIndex }) => `${v} ${tr('of', 'de')} ${rows[dataPointIndex]?.total || 0}` } },
+    },
+  };
 });
 
 // Every dated thing of the project, for the calendar and "Coming up".
