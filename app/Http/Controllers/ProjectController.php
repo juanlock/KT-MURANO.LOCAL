@@ -279,7 +279,7 @@ class ProjectController extends Controller
 
         $today = Carbon::today()->toDateString();
         $tasks = \App\Models\Task::whereNull('deleted_at')->where('project_id', $id)
-            ->get(['id', 'title', 'status', 'priority', 'start_date', 'end_date', 'task_progress', 'estimated_hour', 'milestone_id', 'objective_id']);
+            ->get(['id', 'title', 'status', 'priority', 'start_date', 'end_date', 'task_progress', 'estimated_hour', 'milestone_id', 'objective_id', 'updated_at']);
         $milestones = \App\Models\ProjectMilestone::whereNull('deleted_at')->where('project_id', $id)->orderBy('position')->orderBy('due_date')
             ->get(['id', 'title', 'description', 'status', 'due_date', 'progress', 'position', 'budget']);
         $logs = \App\Models\ProjectTimeLog::whereNull('deleted_at')->where('project_id', $id);
@@ -289,6 +289,13 @@ class ProjectController extends Controller
         $assignees = DB::table('employee_task as et')->join('employees as e', 'e.id', '=', 'et.employee_id')
             ->whereIn('et.task_id', $tasks->pluck('id'))->get(['et.task_id', 'e.firstname', 'e.lastname', 'e.username'])
             ->groupBy('task_id')->map(fn ($rows) => $rows->map(fn ($e) => trim($e->firstname.' '.$e->lastname) ?: $e->username)->implode(', '));
+
+        // When each completed task was finished (the progress-by-time chart): the first activity note at 100 %,
+        // else its end date, else its last change. Tasks keep no completion date of their own.
+        $doneNotes = DB::table('task_activities')->whereIn('task_id', $tasks->where('status', 'completed')->pluck('id'))
+            ->where('progress', '>=', 100)->groupBy('task_id')->selectRaw('task_id, MIN(created_at) AS d')->pluck('d', 'task_id');
+        $doneAt = fn ($t) => $t->status !== 'completed' ? null
+            : substr((string) ($doneNotes[$t->id] ?? $t->end_date ?? $t->updated_at), 0, 10);
 
         $open = fn ($t) => ! in_array($t->status, ['completed', 'cancelled'], true);
         $done = $tasks->where('status', 'completed')->count();
@@ -317,6 +324,7 @@ class ProjectController extends Controller
             'tasks' => $tasks->map(fn ($t) => [
                 'id' => $t->id, 'title' => $t->title, 'status' => $t->status, 'priority' => $t->priority, 'milestone_id' => $t->milestone_id, 'objective_id' => $t->objective_id,
                 'start_date' => $t->start_date, 'end_date' => $t->end_date, 'progress' => (int) $t->task_progress,
+                'done_at' => $doneAt($t),
                 'assignees' => (string) ($assignees[$t->id] ?? ''),
                 'is_overdue' => $open($t) && $t->end_date && $t->end_date < $today,
             ])->values(),

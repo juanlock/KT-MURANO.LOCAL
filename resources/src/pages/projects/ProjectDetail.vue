@@ -41,9 +41,14 @@
             </a-col>
           </a-row>
 
-          <!-- Progress by stage, in the pillars' order (user, 2026-11-29). Cancelled tasks are left out. -->
-          <a-card v-if="stageProgress.length" size="small" style="margin-top: 16px" :title="tr('Progress by stage', 'Avance por etapas')">
-            <apexchart type="bar" :height="60 + stageProgress.length * 44" :options="stageChart.options" :series="stageChart.series" />
+          <!-- Progress by stage over time, week by week (user, 2026-11-29). Cancelled tasks are left out. -->
+          <a-card v-if="stageProgress.length" size="small" style="margin-top: 16px">
+            <template #title>
+              {{ tr('Progress by stage', 'Avance por etapas') }}
+              <a-tooltip :title="tr('% of each stage\'s tasks completed, week by week. A task counts on the day its progress reached 100 %, else on its end date.', '% de las tareas de cada etapa terminadas, semana a semana. Una tarea cuenta el día en que su avance llegó al 100 %; si no, en su fecha fin.')"><InfoCircleOutlined style="color: #8c8c8c; margin-left: 6px" /></a-tooltip>
+            </template>
+            <template #extra><span class="stage-now">{{ stageProgress.map(r => `${r.name} ${r.pct}%`).join(' · ') }}</span></template>
+            <apexchart type="line" height="260" :options="stageChart.options" :series="stageChart.series" />
           </a-card>
 
           <a-row :gutter="[16, 16]" style="margin-top: 16px">
@@ -220,7 +225,7 @@ import {
   ArrowLeftOutlined, EditOutlined, DeleteOutlined, PlusOutlined, UserOutlined, CalendarOutlined, BankOutlined,
   FlagOutlined, CheckSquareOutlined, AppstoreOutlined, UnorderedListOutlined, ProjectOutlined, FieldTimeOutlined,
   ClockCircleOutlined, BarChartOutlined, TeamOutlined, PaperClipOutlined, CrownOutlined, AimOutlined, CloseOutlined, SettingOutlined,
-  QuestionCircleOutlined,
+  QuestionCircleOutlined, InfoCircleOutlined,
 } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
 import TaskBoard from './TaskBoard.vue';
@@ -356,44 +361,47 @@ const kpis = computed(() => {
   ];
 });
 
-// Tasks per stage: done / in progress / not started, the four pillars first in their order.
+// Each stage's tasks (cancelled left out), the four pillars first in their order.
 const PILLAR_ORDER = ['Requerimiento', 'Análisis y Diseño', 'Implementación', 'Puesta en Marcha'];
 const stageProgress = computed(() => {
   const tasks = (data.value.tasks || []).filter(t => t.status !== 'cancelled');
   const rank = m => { const i = PILLAR_ORDER.indexOf(m.title); return i < 0 ? 99 : i; };
-  const rows = [...(data.value.milestones || [])].sort((a, b) => rank(a) - rank(b)).map(m => {
-    const ts = tasks.filter(t => t.milestone_id === m.id);
-    return {
-      name: m.title,
-      done: ts.filter(t => t.status === 'completed').length,
-      progress: ts.filter(t => t.status === 'progress').length,
-      todo: ts.filter(t => t.status !== 'completed' && t.status !== 'progress').length,
-      total: ts.length,
-    };
-  });
+  const rows = [...(data.value.milestones || [])].sort((a, b) => rank(a) - rank(b))
+    .map(m => ({ name: m.title, ts: tasks.filter(t => t.milestone_id === m.id) }));
   const loose = tasks.filter(t => !t.milestone_id);
-  if (loose.length) rows.push({ name: tr('No stage', 'Sin etapa'), done: loose.filter(t => t.status === 'completed').length, progress: loose.filter(t => t.status === 'progress').length, todo: loose.filter(t => t.status !== 'completed' && t.status !== 'progress').length, total: loose.length });
-  return rows.filter(r => r.total);
+  if (loose.length) rows.push({ name: tr('No stage', 'Sin etapa'), ts: loose });
+  return rows.filter(r => r.ts.length).map(r => ({ ...r, pct: Math.round((r.ts.filter(t => t.status === 'completed').length / r.ts.length) * 100) }));
 });
+// Cumulative % completed at the end of every week, from the first week with work to today.
 const stageChart = computed(() => {
   const rows = stageProgress.value;
-  const pct = r => (r.total ? Math.round((r.done / r.total) * 100) : 0);
+  const all = rows.flatMap(r => r.ts);
+  const firsts = [data.value.project?.start_date, ...all.map(t => t.done_at)].filter(Boolean).sort();
+  const today = dayjs();
+  let wk = dayjs(firsts[0] || today).startOf('week');
+  const weeks = [];
+  while (!wk.isAfter(today) && weeks.length < 104) { weeks.push(wk.endOf('week')); wk = wk.add(1, 'week'); }
+  if (!weeks.length) weeks.push(today);
+  const curve = ts => weeks.map(w => {
+    const cut = (w.isAfter(today) ? today : w).format('YYYY-MM-DD');
+    const done = ts.filter(t => t.done_at && t.done_at <= cut).length;
+    return [w.valueOf(), ts.length ? Math.round((done / ts.length) * 100) : 0];
+  });
+  const palette = ['#257de0', '#f47230', '#00b894', '#6a4ce2', '#ee7fac'];
+  const series = rows.map(r => ({ name: r.name, data: curve(r.ts) }));
+  series.push({ name: tr('Whole project', 'Proyecto total'), data: curve(all) });
   return {
-    series: [
-      { name: tr('Completed', 'Terminadas'), data: rows.map(r => r.done) },
-      { name: tr('In progress', 'En curso'), data: rows.map(r => r.progress) },
-      { name: tr('Not started', 'Sin empezar'), data: rows.map(r => r.todo) },
-    ],
+    series,
     options: {
-      chart: { stacked: true, toolbar: { show: false }, fontFamily: 'inherit' },
-      plotOptions: { bar: { horizontal: true, barHeight: '60%', borderRadius: 3 } },
-      colors: ['#0aac23', '#257de0', '#c9ced6'],
-      xaxis: { categories: rows.map(r => `${r.name} — ${pct(r)}%`), labels: { formatter: v => Math.round(v) }, title: { text: tr('Tasks', 'Tareas') } },
-      yaxis: { labels: { maxWidth: 260, style: { fontSize: '13px', fontWeight: 600 } } },
-      dataLabels: { enabled: true, formatter: v => (v ? v : ''), style: { colors: ['#fff', '#fff', '#333'] } },
-      legend: { position: 'top', horizontalAlign: 'right' },
+      chart: { type: 'line', toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
+      colors: [...palette.slice(0, rows.length), '#595959'],
+      stroke: { width: [...rows.map(() => 2.5), 2], curve: 'smooth', dashArray: [...rows.map(() => 0), 6] },
+      markers: { size: 0, hover: { size: 4 } },
+      xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: 'dd MMM' } },
+      yaxis: { min: 0, max: 100, tickAmount: 4, labels: { formatter: v => `${Math.round(v)}%` } },
+      legend: { position: 'top', horizontalAlign: 'left' },
       grid: { strokeDashArray: 3 },
-      tooltip: { y: { formatter: (v, { dataPointIndex }) => `${v} ${tr('of', 'de')} ${rows[dataPointIndex]?.total || 0}` } },
+      tooltip: { shared: true, x: { format: 'dd MMM yyyy' }, y: { formatter: v => `${v}%` } },
     },
   };
 });
@@ -485,6 +493,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.stage-now { font-size: 12px; color: #595959; font-variant-numeric: tabular-nums; }
 .head {
   display: flex;
   flex-wrap: wrap;
