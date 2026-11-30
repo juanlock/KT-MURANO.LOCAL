@@ -66,9 +66,19 @@ class TransportProduction
     {
         $ends = self::ends($cid);
         $trips = self::trips($cid, $from, $to, $warehouses);
-        $side = fn ($g) => ['trips' => $g->count(), 'pax' => $g->sum('pax'), 'seats' => $g->sum('seats'), 'tickets' => round($g->sum('tickets'), 2),
-            'parcels' => round($g->sum('parcels'), 2), 'excess' => round($g->sum('excess'), 2),
-            'total' => round($g->sum('tickets') + $g->sum('parcels') + $g->sum('excess'), 2)];
+        // One side of a bus (its departures from Lima or from Chiclayo), with that side's own fuel and toll (each departure
+        // keeps its share), so "Por Origen" (2026-11-29) shows every origin with its income, egresos and net.
+        $side = function ($g) {
+            $total = round($g->sum('tickets') + $g->sum('parcels') + $g->sum('excess'), 2);
+            $fuel = round($g->sum(fn ($t) => (float) $t->fuel), 2);
+            $toll = round($g->sum(fn ($t) => (float) $t->toll), 2);
+            $seats = $g->sum('seats');
+
+            return ['trips' => $g->count(), 'pax' => $g->sum('pax'), 'seats' => $seats, 'tickets' => round($g->sum('tickets'), 2),
+                'parcels' => round($g->sum('parcels'), 2), 'excess' => round($g->sum('excess'), 2), 'total' => $total,
+                'fuel' => $fuel, 'toll' => $toll, 'net' => round($total - $fuel - $toll, 2),
+                'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null, 'missing_fuel' => $g->whereNull('fuel')->count()];
+        };
         $buses = $trips->groupBy('vehicle_id')->map(function ($g) use ($side, $ends) {
             $lima = $side($g->where('origin_id', $ends['LIMA']));
             $cix = $side($g->where('origin_id', $ends['CHICLAYO']));
@@ -95,7 +105,8 @@ class TransportProduction
                 $p = round($rows->sum('parcel_income'), 2);
                 $e = round($rows->sum('excess_income'), 2);
 
-                return ['trips' => $rows->count(), 'pax' => (int) $rows->sum('seats'), 'seats' => 0, 'tickets' => $t, 'parcels' => $p, 'excess' => $e, 'total' => round($t + $p + $e, 2)];
+                return ['trips' => $rows->count(), 'pax' => (int) $rows->sum('seats'), 'seats' => 0, 'tickets' => $t, 'parcels' => $p, 'excess' => $e, 'total' => round($t + $p + $e, 2),
+                    'fuel' => 0, 'toll' => 0, 'net' => round($t + $p + $e, 2), 'occupancy' => null, 'missing_fuel' => 0];
             };
             $lima = $part($g->filter(fn ($r) => stripos((string) $r->origin, 'LIMA') !== false));
             $cix = $part($g->reject(fn ($r) => stripos((string) $r->origin, 'LIMA') !== false));
@@ -112,7 +123,10 @@ class TransportProduction
                 'income' => $sum('income'), 'tickets' => round($trips->sum('tickets'), 2), 'parcels' => round($trips->sum('parcels'), 2),
                 'excess' => round($trips->sum('excess'), 2), 'fuel' => $sum('fuel'), 'toll' => $sum('toll'), 'net' => $sum('net'),
                 'lima' => $sum(fn ($b) => $b['lima']['total']), 'chiclayo' => $sum(fn ($b) => $b['chiclayo']['total']),
-                'missing_fuel' => $buses->sum('missing_fuel')],
+                'missing_fuel' => $buses->sum('missing_fuel'),
+                // Occupancy of each origin, for the "Por Origen" totals.
+                'occ_lima' => ($s = $trips->where('origin_id', $ends['LIMA'])->sum('seats')) ? (int) round($trips->where('origin_id', $ends['LIMA'])->sum('pax') / $s * 100) : null,
+                'occ_chiclayo' => ($s = $trips->where('origin_id', $ends['CHICLAYO'])->sum('seats')) ? (int) round($trips->where('origin_id', $ends['CHICLAYO'])->sum('pax') / $s * 100) : null],
             // By service type (the bus's category: CONFORT, MASTER, PREMIUM, EJECUTIVO...), 2026-11-24: what each kind yields.
             'by_service' => $buses->groupBy(fn ($b) => mb_strtoupper(trim((string) $b['category'])) ?: '—')->map(function ($g, $k) use ($trips) {
                 $ids = $g->pluck('vehicle_id')->all();

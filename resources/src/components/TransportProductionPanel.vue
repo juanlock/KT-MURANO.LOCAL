@@ -4,7 +4,7 @@
   <div>
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
-        <TransportStrip :items="tiles" :toggle="false" />
+        <TransportStrip v-if="!byOrigin" :items="tiles" :toggle="false" />
         <!-- By service type (2026-11-24, user: "confort o premium u otro nos da una diferencia"): per departure, best first. -->
         <div v-if="services.length > 1" class="pb-svc">
           <div v-for="s in services" :key="s.service" class="pb-svc-c">
@@ -22,8 +22,66 @@
           <span class="pb-hint">{{ tr('Click a bus to see its round trips and type the fuel.', 'Clic en un bus para ver sus vueltas y escribir el combustible.') }}</span>
           <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
           <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
+          <!-- "Por Origen" (user, 2026-11-29): the same figures split into departures from Lima, from Chiclayo, and both. -->
+          <a-button size="small" :type="byOrigin ? 'primary' : 'default'" @click="byOrigin = !byOrigin"><SwapOutlined /> {{ tr('By origin', 'Por Origen') }}</a-button>
         </div>
         <a-empty v-if="!buses.length" :description="tr('No departures in this period.', 'Sin salidas en este período.')" />
+        <!-- Laid out like the Ventas board (user, 2026-11-29): each direction's figures side by side, then Lima | Chiclayo,
+             then the two together underneath, same colours (Lima blue, Chiclayo purple). -->
+        <div v-else-if="byOrigin">
+          <div class="ds-tiles">
+            <div v-for="s in originSections.slice(0, 2)" :key="s.key" class="ds-tside">
+              <div class="ds-tside-h">{{ s.key === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
+              <TransportStrip :items="originTiles(s.totals)" :toggle="false" />
+            </div>
+          </div>
+          <div class="ds-grid">
+            <div v-for="s in originSections" :key="s.key" class="ds-half" :class="{ 'ds-wide': s.key === 'both' }">
+              <div class="ds-head" :class="'ds-' + s.key">{{ s.title }} <span>{{ s.rows.length }} buses · {{ s.totals.trips }} {{ tr('departures', 'salidas') }}<template v-if="s.key === 'both'"> · {{ tr('income', 'ingresos') }} {{ money(s.totals.total) }} · {{ tr('net', 'neto') }} {{ money(s.totals.net) }}</template></span></div>
+              <a-empty v-if="!s.rows.length" :description="tr('No departures.', 'Sin salidas.')" />
+              <table v-else class="ds-table">
+                <thead>
+                  <tr>
+                    <th>Bus</th><th class="r" :title="tr('Departures', 'Salidas')">{{ tr('Dep.', 'Sal.') }}</th><th class="r">Pax</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
+                    <th class="r ds-in">{{ tr('Tickets', 'Pasajes') }}</th><th class="r ds-in">{{ tr('Parcels', 'Encom.') }}</th><th class="r ds-in">{{ tr('Excess', 'Exc.') }}</th><th class="r ds-in">{{ tr('Income', 'Ingresos') }}</th>
+                    <th class="r ds-out">{{ tr('Toll', 'Peaje') }}</th><th class="r ds-out">{{ tr('Fuel', 'Comb.') }}</th>
+                    <th class="r"><a-tooltip :title="tr('Income - fuel - tolls', 'Ingresos - combustible - peaje')"><span class="fuel-h">{{ tr('Net', 'Neto') }}</span></a-tooltip></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(r, i) in s.rows" :key="r.vehicle_id" :class="{ tint: i % 2 === 0, unreg: r.unregistered, click: !r.unregistered }" @click="!r.unregistered && openBus(r)">
+                    <td class="nw" :title="r.category || ''"><b>{{ r.unregistered ? r.plate : busName(r.bus) }}</b> <span class="svc">{{ r.unregistered ? tr('not registered', 'no registrado') : String(r.category || '').slice(0, 3).toUpperCase() }}</span></td>
+                    <td class="r">{{ r.trips }}</td>
+                    <td class="r">{{ Number(r.pax || 0).toLocaleString('en-US') }}</td>
+                    <td class="r">{{ r.occupancy != null ? r.occupancy + '%' : '—' }}</td>
+                    <td class="r">{{ plain(r.tickets) }}</td>
+                    <td class="r">{{ r.parcels ? plain(r.parcels) : '—' }}</td>
+                    <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
+                    <td class="r"><b>{{ plain(r.total) }}</b></td>
+                    <td class="r">{{ plain(r.toll) }}</td>
+                    <td class="r">{{ plain(r.fuel) }}<a-tooltip v-if="r.missing_fuel" :title="tr(`${r.missing_fuel} departures without fuel recorded`, `${r.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn">*</span></a-tooltip></td>
+                    <td class="r"><b :class="r.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(r.net) }}</b></td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td><b>{{ tr('Total', 'Total') }}</b></td>
+                    <td class="r"><b>{{ s.totals.trips }}</b></td>
+                    <td class="r"><b>{{ Number(s.totals.pax || 0).toLocaleString('en-US') }}</b></td>
+                    <td class="r"><b>{{ s.totals.occupancy != null ? s.totals.occupancy + '%' : '' }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.tickets) }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.parcels) }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.excess) }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.total) }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.toll) }}</b></td>
+                    <td class="r"><b>{{ plain(s.totals.fuel) }}</b></td>
+                    <td class="r"><b :class="s.totals.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(s.totals.net) }}</b></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
         <div v-else class="pb-box">
           <a-table class="pb-table" :columns="columns" :data-source="buses" row-key="vehicle_id" size="small" :pagination="false" bordered
             :scroll="{ x: 'max-content' }" :custom-row="r => (r.unregistered ? {} : { onClick: () => openBus(r), style: 'cursor: pointer' })"
@@ -109,7 +167,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
-import { FileExcelOutlined, FilePdfOutlined } from '@ant-design/icons-vue';
+import { FileExcelOutlined, FilePdfOutlined, SwapOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useAuthStore } from '../stores/auth';
@@ -209,6 +267,41 @@ function totalOf(c) {
   return c.money ? plain(s) : s.toLocaleString('en-US');
 }
 
+// ---- "Por Origen" (user, 2026-11-29): departures from Lima, from Chiclayo, and the two together, each with its total.
+// Each departure keeps its own fuel and toll (a round trip's are shared half and half), so every side has its net.
+const byOrigin = ref(false);
+const NUM_KEYS = ['trips', 'pax', 'seats', 'tickets', 'parcels', 'excess', 'total', 'fuel', 'toll', 'net', 'missing_fuel'];
+const flat = (b, s) => ({ vehicle_id: b.vehicle_id, bus: b.bus, plate: b.plate, category: b.category, unregistered: b.unregistered, ...s, egresos: Number(s.fuel || 0) + Number(s.toll || 0) });
+const addUp = rows => {
+  const t = Object.fromEntries(NUM_KEYS.map(k => [k, rows.reduce((a, r) => a + Number(r[k] || 0), 0)]));
+  t.egresos = t.fuel + t.toll;
+  return t;
+};
+const originSections = computed(() => {
+  const tot = data.value.totals || {};
+  const side = key => buses.value.filter(b => b[key]?.trips).map(b => flat(b, b[key]));
+  const lima = side('lima');
+  const cix = side('chiclayo');
+  const both = buses.value.map(b => {
+    const s = Object.fromEntries(NUM_KEYS.map(k => [k, Number(b.lima?.[k] || 0) + Number(b.chiclayo?.[k] || 0)]));
+    return flat(b, { ...s, occupancy: b.occupancy });
+  });
+  return [
+    { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: lima, totals: { ...addUp(lima), occupancy: tot.occ_lima } },
+    { key: 'chiclayo', title: tr('Departures from Chiclayo', 'Salidas de Chiclayo'), rows: cix, totals: { ...addUp(cix), occupancy: tot.occ_chiclayo } },
+    { key: 'both', title: tr('Total Lima + Chiclayo', 'Total Lima + Chiclayo'), rows: both, totals: { ...addUp(both), occupancy: tot.occupancy } },
+  ];
+});
+// Each direction's key figures, as the Ventas board shows them.
+const originTiles = t => [
+  { label: tr('Departures', 'Salidas'), value: t.trips ?? 0 },
+  { label: tr('Passengers', 'Pasajeros'), value: Number(t.pax || 0).toLocaleString('en-US') },
+  { label: tr('Occupancy', 'Ocupación'), value: t.occupancy != null ? `${t.occupancy} %` : '—' },
+  { label: tr('Income', 'Ingresos'), value: money(t.total || 0) },
+  { label: tr('Fuel + tolls', 'Comb. + peaje'), value: money(t.egresos || 0) },
+  { label: tr('Net', 'Neto'), value: money(t.net || 0) },
+];
+
 // ---- one bus
 const busOpen = ref(false);
 const busLoading = ref(false);
@@ -278,6 +371,36 @@ function tripTotal(c) {
 .pb-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0; }
 .pb-hint { font-size: 11.5px; opacity: 0.65; margin-right: auto; }
 .pb-est { opacity: 0.5; cursor: help; }
+/* "Por Origen": the Ventas board's layout and colours (TransportDaySalesPanel). */
+.ds-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 8px; }
+@media (min-width: 1100px) { .ds-tiles { grid-template-columns: 1fr 1fr; gap: 0; } .ds-tside + .ds-tside { border-left: 2px solid #c8d1dc; padding-left: 10px; margin-left: 10px; } }
+.ds-tside { min-width: 0; }
+.ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
+.ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
+.ds-tside :deep(.ts-item) { flex: 1 1 calc(33% - 6px); padding: 4px 6px; }
+.ds-tside :deep(.ts-value) { font-size: 17px; }
+.ds-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 1100px) { .ds-grid { grid-template-columns: 1fr 1fr; } .ds-wide { grid-column: 1 / -1; } }
+.ds-half { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; overflow: auto; min-width: 0; }
+.ds-head { padding: 5px 10px; font-weight: 600; font-size: 13px; }
+.ds-head span { font-weight: 400; opacity: 0.75; font-size: 12px; margin-left: 6px; }
+.ds-lima { background: #e6f4ff; color: #0958d9; }
+.ds-chiclayo { background: #f9f0ff; color: #531dab; }
+.ds-both { background: #f6ffed; color: #237804; }
+.ds-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ds-table th { font-size: 11.5px; font-weight: 600; padding: 3px 5px; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, 0.25); white-space: nowrap; }
+.ds-table th.ds-in { color: #157a26; }
+.ds-table th.ds-out { color: #a35a05; }
+.ds-table td { padding: 2px 5px; white-space: nowrap; border-bottom: 1px solid rgba(128, 128, 128, 0.1); }
+.ds-table .r { text-align: right; }
+.ds-table tr.tint td { background: rgba(42, 120, 214, 0.06); }
+.ds-table tr.click { cursor: pointer; }
+.ds-table tr.click:hover td { background: rgba(42, 120, 214, 0.14); }
+.ds-table tr.unreg td { background: rgba(207, 19, 34, 0.10); color: #cf1322; }
+.ds-table tfoot td { background: rgba(42, 120, 214, 0.12); border-top: 1px solid rgba(128, 128, 128, 0.3); border-bottom: none; }
+.ds-table td.nw { overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.svc { font-size: 9.5px; opacity: 0.6; }
+.fuel-h { cursor: help; border-bottom: 1px dotted #98a2b3; }
 .pb-fuel { width: 92px; }
 .pb-fuel :deep(input) { text-align: right; padding: 0 6px; height: 22px; font-variant-numeric: tabular-nums; }
 .pb-fuel-miss { border-color: #d97706; background: rgba(217, 119, 6, 0.08); }
