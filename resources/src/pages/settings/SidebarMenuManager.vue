@@ -374,6 +374,8 @@ const DEEP_HINT = '"{name}" is already {n} level(s) deep, so a new menu here wou
 // backend. A plain Admin may only reorder/hide -- see the template's
 // isSuperAdmin gates and MenuPositionController::store()'s matching check.
 const isSuperAdmin = computed(() => auth.user?.type === 'SuperAdmin');
+// Manage Menu's install-wide "Solo SuperAdmin" keys, read early: the tree is built at setup and hides them from others.
+const saOnlyKeys = computed(() => new Set(auth.user?.superadmin_only_menu || []));
 // Save/Reset scope (MenuPositionController): SuperAdmin acting as
 // AdminSystem (999) -> every company; anyone else -> the acting company only.
 const companyStore = useCompanyStore();
@@ -427,7 +429,7 @@ function labelOf(entry) {
  * from its label/route the way nodeId() derives one for static entries, so
  * this must be preferred over recomputing when present.
  */
-function toNode(entry, depth) {
+function toNode(entry, depth, inheritedSaOnly = false) {
   const isTop = depth === 0;
   const type = isTop ? 'module' : (entry.children ? 'subgroup' : 'item');
   const key = isTop ? entry.key : (entry.__key || nodeId(entry, false));
@@ -443,7 +445,11 @@ function toNode(entry, depth) {
   // A company with its own dashboard (school, hospital, real estate) has no
   // general Dashboard in the left menu either (stores/menu.js).
   const ownDash = !!auth.user?.own_dashboard && (entry.key === 'dashboard' || entry.to === '/app/dashboard');
-  const off = ownDash || !isEntryEnabled(moduleFlags.value, entry, spaPathOf);
+  // SuperAdmin-only entries (the SuperAdmin group, systemOnly pages, Manage Menu's "Solo SuperAdmin" list) are never
+  // shown to a company's IT Admin here either (2026-11-29: KcolTech's IT Admin saw the SuperAdmin group). Kept in the
+  // tree, hidden like a switched-off module, so a save keeps their place.
+  const saOnly = !isSuperAdmin.value && (inheritedSaOnly || !!entry.superAdminOnly || !!entry.systemOnly || saOnlyKeys.value.has(key));
+  const off = ownDash || saOnly || !isEntryEnabled(moduleFlags.value, entry, spaPathOf);
   const node = {
     key,
     type,
@@ -462,7 +468,7 @@ function toNode(entry, depth) {
     notMine: !entry.custom && !!entry.permissions?.length && !isSuperAdmin.value && !entry.permissions.some(p => auth.can(p)),
   };
   if (node.isContainer) {
-    node.children = entry.children.map(c => toNode(c, depth + 1));
+    node.children = entry.children.map(c => toNode(c, depth + 1, saOnly));
     // A group whose items are ALL from switched-off modules is empty in the
     // left menu too (e.g. "POS Management" with POS off) -- hide it here as well.
     if (!off && node.children.length && node.children.every(c => c.moduleOff)) {
