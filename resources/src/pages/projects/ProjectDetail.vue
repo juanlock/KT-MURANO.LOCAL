@@ -45,10 +45,9 @@
           <a-card v-if="stageProgress.length" size="small" style="margin-top: 16px">
             <template #title>
               {{ tr('Progress by stage', 'Avance por etapas') }}
-              <a-tooltip :title="tr('% of each stage\'s tasks completed, week by week. A task counts on the day its progress reached 100 %, else on its end date.', '% de las tareas de cada etapa terminadas, semana a semana. Una tarea cuenta el día en que su avance llegó al 100 %; si no, en su fecha fin.')"><InfoCircleOutlined style="color: #8c8c8c; margin-left: 6px" /></a-tooltip>
+              <a-tooltip :title="tr('Each stage from the first start to the last end date of its tasks; the filled part = % of its tasks completed. The red line is today.', 'Cada etapa desde el primer inicio hasta la última fecha fin de sus tareas; la parte rellena = % de sus tareas terminadas. La línea roja es hoy.')"><InfoCircleOutlined style="color: #8c8c8c; margin-left: 6px" /></a-tooltip>
             </template>
-            <template #extra><span class="stage-now">{{ stageProgress.map(r => `${r.name} ${r.pct}%`).join(' · ') }}</span></template>
-            <apexchart type="line" height="260" :options="stageChart.options" :series="stageChart.series" />
+            <apexchart type="rangeBar" :height="70 + stageChart.rows * 46" :options="stageChart.options" :series="stageChart.series" />
           </a-card>
 
           <a-row :gutter="[16, 16]" style="margin-top: 16px">
@@ -372,36 +371,42 @@ const stageProgress = computed(() => {
   if (loose.length) rows.push({ name: tr('No stage', 'Sin etapa'), ts: loose });
   return rows.filter(r => r.ts.length).map(r => ({ ...r, pct: Math.round((r.ts.filter(t => t.status === 'completed').length / r.ts.length) * 100) }));
 });
-// Cumulative % completed at the end of every week, from the first week with work to today.
+// Gantt of the stages: from the first start to the last end date of its tasks, filled by its % completed.
 const stageChart = computed(() => {
-  const rows = stageProgress.value;
-  const all = rows.flatMap(r => r.ts);
-  const firsts = [data.value.project?.start_date, ...all.map(t => t.done_at)].filter(Boolean).sort();
-  const today = dayjs();
-  let wk = dayjs(firsts[0] || today).startOf('week');
-  const weeks = [];
-  while (!wk.isAfter(today) && weeks.length < 104) { weeks.push(wk.endOf('week')); wk = wk.add(1, 'week'); }
-  if (!weeks.length) weeks.push(today);
-  const curve = ts => weeks.map(w => {
-    const cut = (w.isAfter(today) ? today : w).format('YYYY-MM-DD');
-    const done = ts.filter(t => t.done_at && t.done_at <= cut).length;
-    return [w.valueOf(), ts.length ? Math.round((done / ts.length) * 100) : 0];
-  });
-  const palette = ['#257de0', '#f47230', '#00b894', '#6a4ce2', '#ee7fac'];
-  const series = rows.map(r => ({ name: r.name, data: curve(r.ts) }));
-  series.push({ name: tr('Whole project', 'Proyecto total'), data: curve(all) });
+  const today = dayjs().startOf('day');
+  const rows = stageProgress.value.map(r => {
+    const starts = r.ts.map(t => t.start_date || t.end_date).filter(Boolean).sort();
+    const ends = r.ts.map(t => t.end_date || t.start_date).filter(Boolean).sort();
+    if (!starts.length) return null;
+    const from = dayjs(starts[0]).valueOf();
+    const to = Math.max(dayjs(ends[ends.length - 1]).add(1, 'day').valueOf(), from + 86400000);
+    const done = r.ts.filter(t => t.status === 'completed').length;
+    return { label: `${r.name} — ${r.pct}%`, from, to, cut: from + (to - from) * (r.pct / 100), done, total: r.ts.length };
+  }).filter(Boolean);
+  const fmt = v => date(dayjs(v).format('YYYY-MM-DD'));
   return {
-    series,
+    rows: rows.length,
+    series: [
+      { name: tr('Completed', 'Terminado'), data: rows.filter(r => r.pct !== 0 && r.cut > r.from).map(r => ({ x: r.label, y: [r.from, r.cut] })) },
+      { name: tr('Pending', 'Pendiente'), data: rows.filter(r => r.to > r.cut).map(r => ({ x: r.label, y: [r.cut, r.to] })) },
+    ],
     options: {
-      chart: { type: 'line', toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
-      colors: [...palette.slice(0, rows.length), '#595959'],
-      stroke: { width: [...rows.map(() => 2.5), 2], curve: 'smooth', dashArray: [...rows.map(() => 0), 6] },
-      markers: { size: 0, hover: { size: 4 } },
+      chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
+      plotOptions: { bar: { horizontal: true, rangeBarGroupRows: true, barHeight: '55%', borderRadius: 3 } },
+      colors: ['#0aac23', '#c9ced6'],
       xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: 'dd MMM' } },
-      yaxis: { min: 0, max: 100, tickAmount: 4, labels: { formatter: v => `${Math.round(v)}%` } },
-      legend: { position: 'top', horizontalAlign: 'left' },
-      grid: { strokeDashArray: 3 },
-      tooltip: { shared: true, x: { format: 'dd MMM yyyy' }, y: { formatter: v => `${v}%` } },
+      yaxis: { labels: { maxWidth: 260, style: { fontSize: '13px', fontWeight: 600 } } },
+      legend: { position: 'top', horizontalAlign: 'right' },
+      grid: { strokeDashArray: 3, xaxis: { lines: { show: true } } },
+      dataLabels: { enabled: false },
+      annotations: { xaxis: [{ x: today.valueOf(), borderColor: '#dc3c3d', strokeDashArray: 0, label: { text: tr('Today', 'Hoy'), borderColor: '#dc3c3d', style: { color: '#fff', background: '#dc3c3d' } } }] },
+      tooltip: {
+        custom: ({ dataPointIndex, seriesIndex, w }) => {
+          const label = w.config.series[seriesIndex].data[dataPointIndex]?.x;
+          const r = rows.find(x => x.label === label);
+          return r ? `<div style="padding:6px 10px"><b>${label}</b><br>${fmt(r.from)} → ${fmt(r.to - 86400000)}<br>${r.done} ${tr('of', 'de')} ${r.total} ${tr('tasks completed', 'tareas terminadas')}</div>` : '';
+        },
+      },
     },
   };
 });
@@ -493,7 +498,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.stage-now { font-size: 12px; color: #595959; font-variant-numeric: tabular-nums; }
 .head {
   display: flex;
   flex-wrap: wrap;
