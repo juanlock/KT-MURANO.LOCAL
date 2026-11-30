@@ -512,7 +512,7 @@ class TransportProduction
      * the bus's next return with passengers within 4 days, before its next Lima departure -- the pairing of busTrips().
      * Fuel only when typed (null when neither leg has it).
      */
-    private static function roundTripCosts(int $cid, string $from, string $to, ?array $warehouses): array
+    public static function roundTripCosts(int $cid, string $from, string $to, ?array $warehouses): array
     {
         $ends = self::ends($cid);
         $trips = self::trips($cid, $from, date('Y-m-d', strtotime($to.' +4 days')), $warehouses)->sortBy('at')->groupBy('vehicle_id');
