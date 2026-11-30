@@ -129,6 +129,132 @@ class TransportFuelController extends Controller
         return response()->json(TransportFuel::allocate($cid));
     }
 
+    /** Who may see the fleet board's fuel (Flota tab); [company id, shows money]. */
+    private function fleetCompany(Request $request): array
+    {
+        $user = $request->user('api');
+        abort_unless(collect(['transport_fleet_board', 'transport_monitor', 'transport_profit', 'transport_manage'])->contains(fn ($p) => HelpdeskAccess::can($user, $p)), 403, __('You do not have permission for this.'));
+        $cid = (int) $this->resolveActingCompanyId($request);
+        abort_if($cid === 999, 422, __('Pick a company in the header first.'));
+
+        return [$cid, HelpdeskAccess::can($user, 'transport_profit')];
+    }
+
+    /** The pilots of some departures: trip id => [names]. */
+    private static function pilotsOf(array $tripIds): array
+    {
+        $out = [];
+        foreach (DB::table('transport_trip_crew as c')->join('employees as e', 'e.id', '=', 'c.employee_id')->whereIn('c.trip_id', $tripIds ?: [0])
+            ->whereIn('c.role', ['pilot', 'copilot', 'driver'])->get(['c.trip_id', 'e.firstname', 'e.lastname']) as $c) {
+            $out[$c->trip_id][] = trim($c->firstname.' '.$c->lastname);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Flota tab (2026-11-30): per bus, the last N days' Repsol loads (count, gallons, soles) and its drivers (the pilots of its
+     * departures). GET transport/fuel/fleet?days=30
+     */
+    public function fleet(Request $request)
+    {
+        [$cid, $money] = $this->fleetCompany($request);
+        $since = now()->subDays(max(1, min(366, (int) $request->input('days', 30))))->startOfDay();
+        $loads = DB::table('transport_fuel_loads')->where('company_id', $cid)->whereNotNull('vehicle_id')->where('loaded_at', '>=', $since)
+            ->groupBy('vehicle_id')->selectRaw('vehicle_id, count(*) n, sum(gallons) gal, sum(amount) amount, max(loaded_at) last')->get()->keyBy('vehicle_id');
+        $trips = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '<>', 'cancelled')
+            ->where('departure_at', '>=', $since)->get(['id', 'vehicle_id']);
+        $pilots = self::pilotsOf($trips->pluck('id')->all());
+        $out = [];
+        foreach ($trips->groupBy('vehicle_id') as $vid => $g) {
+            $names = collect($g)->flatMap(fn ($t) => $pilots[$t->id] ?? [])->countBy()->sortDesc();
+            $out[$vid] = ['drivers' => $names->keys()->values()->all(), 'drivers_n' => $names->count()];
+        }
+        foreach ($loads as $vid => $l) {
+            $out[$vid] = ($out[$vid] ?? ['drivers' => [], 'drivers_n' => 0]) + ['loads' => (int) $l->n, 'gallons' => round((float) $l->gal, 1),
+                'amount' => $money ? round((float) $l->amount, 2) : null, 'last_load' => $l->last];
+        }
+
+        return response()->json(['since' => $since->toDateString(), 'money' => $money, 'buses' => $out,
+            'has_loads' => DB::table('transport_fuel_loads')->where('company_id', $cid)->exists()]);
+    }
+
+    /**
+     * One bus's Repsol loads (Flota -> click on a bus): each load with its station, who served it, QR / card, odometer and the
+     * driver (Repsol's, else the pilots of the departures it fed); cards with the km run, km per gallon and the odometer.
+     * GET transport/fuel/vehicle/{id}?days=30
+     */
+    public function vehicle(Request $request, int $id)
+    {
+        [$cid, $money] = $this->fleetCompany($request);
+        $bus = DB::table('vehicles')->where('company_id', $cid)->where('id', $id)->first(['id', 'name', 'plate_number', 'model', 'seats', 'odometer']);
+        abort_unless($bus, 404);
+        $since = now()->subDays(max(1, min(366, (int) $request->input('days', 30))))->startOfDay();
+        $loads = DB::table('transport_fuel_loads')->where('company_id', $cid)->where('vehicle_id', $id)->where('loaded_at', '>=', $since)->orderBy('loaded_at')
+            ->get(['id', 'loaded_at', 'city', 'station', 'station_type', 'product', 'gallons', 'unit_price', 'amount', 'dispatch_note', 'invoice', 'billing_status',
+                'seller', 'identification', 'channel', 'odometer', 'driver', 'trips', 'card']);
+        $next = DB::table('transport_fuel_loads')->where('company_id', $cid)->where('vehicle_id', $id)->where('loaded_at', '>', $loads->last()->loaded_at ?? now())->min('loaded_at');
+        $trips = DB::table('transport_trips as t')->leftJoin('transport_routes as r', 'r.id', '=', 't.route_id')
+            ->leftJoin('transport_locations as o', 'o.id', '=', 'r.origin_id')->leftJoin('transport_locations as d', 'd.id', '=', 'r.destination_id')
+            ->where('t.company_id', $cid)->where('t.vehicle_id', $id)->whereNull('t.deleted_at')->where('t.status', '<>', 'cancelled')
+            ->where('t.departure_at', '>=', $since->copy()->subHours(3))->orderBy('t.departure_at')
+            ->get(['t.id', 't.departure_at', 't.fuel_validated', 't.fuel_validated_gal', 'r.distance_km', 'o.name as origin', 'd.name as destination']);
+        $pilots = self::pilotsOf($trips->pluck('id')->all());
+        $rows = [];
+        $list = $loads->values();
+        foreach ($list as $i => $l) {
+            $start = date('Y-m-d H:i:s', strtotime($l->loaded_at) - 3 * 3600);
+            $endAt = $list[$i + 1]->loaded_at ?? $next ?? date('Y-m-d H:i:s', strtotime($l->loaded_at) + 4 * 86400);
+            $end = date('Y-m-d H:i:s', strtotime($endAt) - 3 * 3600);
+            $fed = $trips->filter(fn ($t) => $t->departure_at >= $start && $t->departure_at < $end)->values();
+            $prev = $list[$i - 1] ?? null;
+            $hours = $prev ? round((strtotime($l->loaded_at) - strtotime($prev->loaded_at)) / 3600, 1) : null;
+            $why = array_values(array_filter([
+                $hours !== null && $hours < TransportFuelBoard::CLOSE_HOURS ? 'close' : null,
+                (float) $l->gallons > TransportFuelBoard::BIG_GALLONS ? 'big' : null,
+                $l->trips !== null && (int) $l->trips === 0 && strtotime($l->loaded_at) < time() - 2 * 86400 ? 'idle' : null,
+            ]));
+            $drivers = trim((string) $l->driver) !== '' ? [trim($l->driver)] : $fed->flatMap(fn ($t) => $pilots[$t->id] ?? [])->unique()->values()->all();
+            $rows[] = ['id' => $l->id, 'at' => $l->loaded_at, 'city' => $l->city, 'station' => $l->station, 'station_type' => $l->station_type, 'product' => $l->product,
+                'gallons' => round((float) $l->gallons, 3), 'unit_price' => $money ? (float) $l->unit_price : null, 'amount' => $money ? round((float) $l->amount, 2) : null,
+                'dispatch_note' => $l->dispatch_note, 'invoice' => $l->invoice, 'billing_status' => $l->billing_status, 'seller' => $l->seller,
+                'identification' => $l->identification, 'channel' => $l->channel, 'odometer' => $l->odometer !== null ? (float) $l->odometer : null,
+                'driver_from' => trim((string) $l->driver) !== '' ? 'repsol' : ($drivers ? 'trips' : null), 'drivers' => $drivers,
+                'trips' => $fed->map(fn ($t) => ['at' => $t->departure_at, 'route' => trim($t->origin.' → '.$t->destination), 'km' => $t->distance_km !== null ? (float) $t->distance_km : null])->all(),
+                'hours' => $hours, 'why' => $why];
+        }
+        // Cards: km run (the routes' km of its departures in the period), km per gallon, the odometer Repsol recorded.
+        $inP = $trips->filter(fn ($t) => $t->departure_at >= $since->toDateTimeString());
+        $kmRun = (float) $inP->sum(fn ($t) => (float) $t->distance_km);
+        $val = $inP->whereNotNull('fuel_validated_gal');
+        $galVal = (float) $val->sum('fuel_validated_gal');
+        $kmVal = (float) $val->sum(fn ($t) => (float) $t->distance_km);
+        // The odometer readings that make sense: growing, and not a typing slip (no jump over 6,000 km between two loads:
+        // a round trip is ~1,540 km, a load may be missing).
+        $odo = $loads->pluck('odometer')->filter(fn ($v) => $v !== null && $v > 1)->values();
+        $clean = [];
+        foreach ($odo as $v) {
+            $last = end($clean);
+            if ($last === false || ($v > $last && $v - $last < 6000)) {
+                $clean[] = (float) $v;
+            }
+        }
+        $odoKm = count($clean) > 1 ? end($clean) - $clean[0] : null;
+
+        return response()->json([
+            'bus' => $bus, 'since' => $since->toDateString(), 'money' => $money, 'rows' => array_reverse($rows),
+            'cards' => [
+                'loads' => $loads->count(), 'gallons' => round((float) $loads->sum('gallons'), 1), 'amount' => $money ? round((float) $loads->sum('amount'), 2) : null,
+                'trips' => $inP->count(), 'km_run' => round($kmRun), 'km_gal' => $galVal > 0 ? round($kmVal / $galVal, 2) : null,
+                'per_km' => $money && $kmVal > 0 ? round((float) $val->sum('fuel_validated') / $kmVal, 2) : null,
+                'odo_last' => $clean ? end($clean) : null, 'odo_km' => $odoKm, 'odo_ok' => count($clean), 'odo_total' => $loads->count(),
+                'qr' => $loads->where('identification', 'QR')->count(), 'manual' => $loads->where('channel', 'Manual')->count(),
+                'drivers_known' => collect($rows)->filter(fn ($r) => $r['drivers'])->count(),
+                'anomalies' => collect($rows)->filter(fn ($r) => $r['why'])->count(),
+            ],
+        ]);
+    }
+
     public function board(Request $request)
     {
         abort_unless(HelpdeskAccess::can($request->user('api'), 'transport_profit'), 403, __('You do not have permission for this.'));

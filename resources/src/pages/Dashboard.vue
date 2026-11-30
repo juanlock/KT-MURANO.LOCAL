@@ -498,6 +498,7 @@ import TransportDeparturesPanel from '../components/TransportDeparturesPanel.vue
 import TransportIndicatorsPanel from '../components/TransportIndicatorsPanel.vue';
 import TransportLiveBoard from '../components/TransportLiveBoard.vue';
 import TransportExpensesPanel from '../components/TransportExpensesPanel.vue';
+import TransportFuelPanel from '../components/TransportFuelPanel.vue';
 
 import TransportOwnerPanel from '../components/TransportOwnerPanel.vue';
 import TransportParcelsPanel from '../components/TransportParcelsPanel.vue';

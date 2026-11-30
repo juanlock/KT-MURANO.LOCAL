@@ -203,6 +203,26 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-11-30 (Thundera)
+
+- **Turismo -> Integración -> Combustible Repsol (new):** Repsol has no connector, so the fleet card's "Reporte Consumo
+  Tarjeta" Excel is uploaded here as it comes. Each load counts once (its dispatch note); a repeated file only refreshes the
+  invoice. Each load is shared among its bus's departures until the next load (the round trip). Administration, Director
+  and IT Admin can upload.
+- **Fuel in blue or red on every board:** blue = validated with Repsol's loads, red = typed by hand or calculated
+  (Rentabilidad, Gastos, Resumen, Producción por bus and its Excel, Ventas, Salidas, Mando, Programación, Agencias, daily
+  departures, the departure's form). November now shows the real fuel (100 % validated).
+- **New board "Combustible"** (Administration group; Administration and Director): key figures, the gallon's price against
+  the profit month by month, every bus's loading rhythm with its anomalies, fuel per route and per passenger, km per gallon
+  of each bus; other vehicles (vans, buses not in Murano) apart by Repsol's cost center.
+- **Flota board:** columns Fuel 30 d (amount and number of loads) and Drivers; a click on a bus opens its loads with help
+  cards (km run, km per gallon, odometer, QR / card, driver).
+- **Profit and the other boards:** routes always in the order of the line (Lima -> Chiclayo first).
+- **Boards' "updated up to" note:** below the board, only when the source is 2 days or more behind, with the menu to use.
+- **"Enter as" another login (Turismo):** looks exactly like that login (its questions window and PREGUNTAS button); "Back
+  to admin" moved to the bottom left. The company's IT Admin also gets the Projects button.
+
+Setup: `php artisan migrate`, `npm run build`.
 ### 2026-11-29 (Optimum)
 
 - **IT Admin, complete** (module taken from HTD-IT; off by default, turned on per company in Modules). HTD-IT's whole menu:
@@ -304,23 +324,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Transport boards with a Power BI look:** flat cards with an accent and a soft shadow, the period's trend under the
   Indicators figures, AuraSoft's name instead of Jelaf.
 - Setup: `php artisan migrate` and `npm run build`.
-
-### 2026-11-23 (Optimum)
-
-- **Turismo with real data, no demo:** the demo (trips, tickets, parcels, sales, demo people) was removed; the 19 real
-  buses, the real timetable and tolls, the 47 pilots and the agency staff stay. AuraSoft's departures now become Murano
-  departures (passengers, tickets, parcels, excess) and feed every board; the client's daily sales report and production
-  per bus bring the boarding points, fuel and tolls (shared half and half between the departure from Lima and the return).
-- **Mayte's boards** (Turismo's Manager opens on them): **Ventas del día** -- one day, Lima and Chiclayo side by side with
-  boarding points, passengers, free seats, amount, parcels, excess, toll, fuel and seats by seller; **Producción por bus**
-  -- each bus's departures from Lima and Chiclayo, income, fuel, toll and what is left; a bus opens its round trips.
-- **Producción AuraSoft:** the files in a full-width table with actions (view, download the uploaded file, PDF, Excel,
-  remove); a file opens its detail in a big window, one line per departure.
-- **Forms dashboard:** Contactos (first contact: messages by topic and by day, a "Motivo" choice with suggested automatic
-  replies the form's admin turns on) and Reclamos (grouped, click a row = its complaints; latest complaints in columns;
-  a complaint opens in a window without leaving the board); the "Envíos" tab is gone; coloured block titles.
-
-Setup: `php artisan migrate`, `npm run build`.
 
 ## Session protocols
 

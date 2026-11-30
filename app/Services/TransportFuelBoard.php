@@ -118,7 +118,8 @@ class TransportFuelBoard
                 if ((float) $l->gallons > self::BIG_GALLONS) {
                     $why[] = 'big';
                 }
-                if ($l->trips !== null && (int) $l->trips === 0) {
+                // A load of the last 2 days may still be waiting for its round trip: not an anomaly yet.
+                if ($l->trips !== null && (int) $l->trips === 0 && strtotime($l->loaded_at) < time() - 2 * 86400) {
                     $why[] = 'idle';
                 }
                 $flags += $why ? 1 : 0;
@@ -171,7 +172,7 @@ class TransportFuelBoard
         }
         usort($yields, fn ($a, $b) => $b['km_gal'] <=> $a['km_gal']);
 
-        $idle = fn ($l) => $l->trips !== null && (int) $l->trips === 0;
+        $idle = fn ($l) => $l->trips !== null && (int) $l->trips === 0 && strtotime($l->loaded_at) < time() - 2 * 86400;
         $first = $loads->min('loaded_at');
         $last = $loads->max('loaded_at');
 
