@@ -536,7 +536,9 @@ the start of each session).
   Jelaf / PeruBus (`transport_tickets.channel` agency / jelaf / perubus / phone; such a ticket has no sale:
   `sale_id` null; `settings.transport_channel_commission` JSON % per channel, unknown yet; **Jelaf is now called AuraSoft** (the client, 2026-11-23): in its
   "Reporte producción por bus" the column AURA SOFT = sold through AuraSoft itself, and NO REGISTRADO, REDBUS, KUPOS, CARRITOC,
-  KIOSCO = other sellers on it, like PeruBus; all are online sales channels. Its Excels are imported in `/transport/aurasoft` (Archivos subidos; also the "Subir AuraSoft"
+  KIOSCO = other sellers on it; all are online sales channels. **PeruBus is NOT a sales channel** (Daniel, 2026-12-01): another
+  interprovincial company; Turismo used to board at its terminal, which is why it shows in old Jelaf reports (the `perubus`
+  channel value is only the old demo's; no screen shows it unless a real sale has it). Its Excels are imported in `/transport/aurasoft` (Archivos subidos; also the "Subir AuraSoft"
   button of Ventas del día): "Reporte producción por bus" -> trips, "Liquidación General" -> `transport_aurasoft_liquidations`
   (tab Ventas por punto de venta); the kind is detected from the file, a re-upload records what changed and never duplicates
   (`App\Support\AuraSoftImport` / `AuraSoftLiquidation`). AuraSoft's addresses and tutorial links: project 34 task #209); Jelaf also sends the passenger list

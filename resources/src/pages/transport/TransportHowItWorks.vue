@@ -208,7 +208,7 @@ const groups = [
 ];
 const modules = [
   { key: 'local', x: 305, y: 340, w: 210, h: 66, color: SALES, name: ['Local sales', 'Venta en local'], sub: ['Ticket office · agencies', 'Boletería · agencias'] },
-  { key: 'online', x: 305, y: 460, w: 210, h: 66, color: SALES, name: ['Online and external', 'Online y externa'], sub: ['Web · Perubus · Jelaf', 'Web · Perubus · Jelaf'] },
+  { key: 'online', x: 305, y: 460, w: 210, h: 66, color: SALES, name: ['Online and external', 'Online y externa'], sub: ['AuraSoft: Web · RedBus · Kupos', 'AuraSoft: Web · RedBus · Kupos'] },
   { key: 'trips', x: CX, y: 175, w: 310, h: 70, big: true, color: OPS, name: ['Trips', 'Viajes'], sub: ['Departures, crew and GPS', 'Salidas, tripulación y GPS'] },
   { key: 'parcels', x: CX, y: 625, w: 310, h: 70, big: true, color: OPS, name: ['Parcels', 'Encomiendas'], sub: ['Reception, bus and delivery', 'Recepción, bus y entrega'] },
   { key: 'staff', x: 900, y: 320, w: 200, h: 58, color: MAINT, name: ['Staff', 'Personal'], sub: ['Care of the staff', 'Cuidado del personal'] },

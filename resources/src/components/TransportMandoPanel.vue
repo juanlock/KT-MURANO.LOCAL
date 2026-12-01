@@ -174,7 +174,8 @@ const signed = (v, cur = true) => `${Number(v || 0) < 0 ? '−' : '+'}${cur ? 'S
 
 const rows = computed(() => (data.value.rows || []).filter(r => dir.value === 'all' || r.side === dir.value));
 const s = computed(() => (dir.value === 'all' ? data.value.summary : data.value.summary?.sides?.[dir.value]) || {});
-// Agency first, then the online channels; PeruBus always shown (the user asked for it).
+// Agency first, then the online channels. PeruBus is not a sales channel (Daniel, 2026-12-01: another interprovincial
+// company whose terminal Turismo used to board at): shown only if some sale ever comes with that name.
 const CH = { Agencia: ['Agency', 'Agencia'], Web: ['Web', 'Web'], RedBus: ['RedBus', 'RedBus'], Kupos: ['Kupos', 'Kupos'], PeruBus: ['PeruBus', 'PeruBus'], Kiosco: ['Kiosk', 'Kiosco'], Carritoc: ['Carritoc', 'Carritoc'] };
 const chName = k => L(...(CH[k] || [k, k]));
 // "CHICLAYO → LIMA" -> "CIX → LIM" so the table fits one screen (the full name on hover).
@@ -182,7 +183,7 @@ const CODES = { LIMA: 'LIM', CHICLAYO: 'CIX', TRUJILLO: 'TRU', CHEPEN: 'CHE', 'C
 const shortRoute = r => String(r || '').split('→').map(x => CODES[x.trim()] || x.trim().slice(0, 3)).join(' → ');
 const channelKeys = computed(() => {
   const seen = new Set(Object.keys(s.value.channels || {}));
-  return Object.keys(CH).filter(k => seen.has(k) || ['Agencia', 'Web', 'PeruBus'].includes(k));
+  return Object.keys(CH).filter(k => seen.has(k) || ['Agencia', 'Web'].includes(k));
 });
 // The expenses of a departure by kind (TransportProfit's, averaged per route); the small ones together in "Otros".
 const costCols = [
