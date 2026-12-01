@@ -12,7 +12,7 @@
             <div class="pb-svc-v">
               <span><b>{{ s.occupancy != null ? s.occupancy + ' %' : '—' }}</b> {{ tr('occ.', 'ocup.') }}</span>
               <a-tooltip :title="tr('Income per departure', 'Ingreso por salida')"><span><b>{{ money(s.income_trip) }}</b> /{{ tr('dep.', 'sal.') }}</span></a-tooltip>
-              <a-tooltip :title="tr('Income - fuel - tolls per departure', 'Ingresos - combustible - peaje por salida')"><span :class="s.net_trip < 0 ? 'pb-neg' : 'pb-pos'"><b>{{ money(s.net_trip) }}</b> {{ tr('net', 'neto') }}</span></a-tooltip>
+              <a-tooltip :title="tr('Total per departure = Income − (Fuel + Toll)', 'Total por salida = Ingreso − (Combustible + Peaje)')"><span :class="s.net_trip < 0 ? 'pb-neg' : 'pb-pos'"><b>{{ money(s.net_trip) }}</b> {{ tr('net', 'neto') }}</span></a-tooltip>
               <a-tooltip :title="tr('Average ticket', 'Pasaje promedio')"><span>{{ s.ticket_avg != null ? money(s.ticket_avg) : '—' }} {{ tr('ticket', 'pasaje') }}</span></a-tooltip>
             </div>
           </div>
@@ -39,7 +39,7 @@
                     <th>Bus</th><th class="r" :title="tr('Departures', 'Salidas')">{{ tr('Dep.', 'Sal.') }}</th><th class="r">Pax</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
                     <th class="r ds-in">{{ tr('Tickets', 'Pasajes') }}</th><th class="r ds-in">{{ tr('Parcels', 'Encom.') }}</th><th class="r ds-in">{{ tr('Excess', 'Exc.') }}</th><th class="r ds-in">{{ tr('Income', 'Ingresos') }}</th>
                     <th class="r ds-out">{{ tr('Toll', 'Peaje') }}</th><th class="r ds-out">{{ tr('Fuel', 'Comb.') }}</th>
-                    <th class="r"><a-tooltip :title="tr('Income - fuel - tolls', 'Ingresos - combustible - peaje')"><span class="fuel-h">{{ tr('Net', 'Neto') }}</span></a-tooltip></th>
+                    <th class="r"><a-tooltip :title="tr('Total = Income − (Fuel + Toll)', 'Total = Ingreso − (Combustible + Peaje)')"><span class="fuel-h">{{ tr('Total', 'Total') }}</span></a-tooltip></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -246,7 +246,7 @@ const tiles = computed(() => {
     { label: tr('From Chiclayo', 'Salidas Chiclayo'), value: money(t.chiclayo || 0) },
     { label: tr('Fuel', 'Combustible'), value: money(t.fuel || 0), help: fuelSumTip(t.fuel_val, t.fuel) + (t.missing_fuel ? tr(`. ${t.missing_fuel} departures without fuel recorded.`, `. ${t.missing_fuel} salidas sin combustible registrado.`) : '') },
     { label: tr('Tolls', 'Peaje'), value: money(t.toll || 0) },
-    { label: tr('Income - fuel - tolls', 'Ingresos - combustible - peaje'), value: money(t.net || 0), help: tr("Like the client's sheet; the other costs are in Profit by route.", 'Como la hoja del cliente; los demás costos están en Rentabilidad.') },
+    { label: tr('Total = Income − (Fuel + Toll)', 'Total = Ingreso − (Combustible + Peaje)'), value: money(t.net || 0), help: tr("Like the client's sheet; the other costs are in Profit by route.", 'Como la hoja del cliente; los demás costos están en Rentabilidad.') },
   ];
 });
 
@@ -266,7 +266,7 @@ const columns = computed(() => [
   { title: tr('Total income', 'Total ingresos'), key: 'income', dataIndex: 'income', align: 'right', width: 86, money: true },
   { title: tr('Fuel', 'Combustible'), key: 'fuel', dataIndex: 'fuel', align: 'right', width: 84, money: true },
   { title: tr('Tolls', 'Peaje'), key: 'toll', dataIndex: 'toll', align: 'right', width: 68, money: true },
-  { title: tr('Income - fuel - tolls', 'Ingr. - comb. - peaje'), key: 'net', dataIndex: 'net', align: 'right', width: 88, money: true },
+  { title: tr('Total', 'Total'), key: 'net', dataIndex: 'net', align: 'right', width: 88, money: true },
   { title: tr('Occ.', 'Ocup.'), key: 'occupancy', dataIndex: 'occupancy', align: 'right', width: 46 },
 ]);
 const leafCols = computed(() => columns.value.flatMap(c => c.children || [c]));
@@ -328,7 +328,7 @@ const tripColumns = computed(() => [
   { title: tr('Round trip income', 'Ingreso vuelta'), key: 'income', dataIndex: 'income', align: 'right', width: 88, money: true },
   { title: tr('Fuel', 'Combustible'), key: 'fuel', dataIndex: 'fuel', align: 'right', width: 86, money: true },
   { title: tr('Tolls', 'Peaje'), key: 'toll', dataIndex: 'toll', align: 'right', width: 70, money: true },
-  { title: tr('Income - fuel - tolls', 'Ingr. - comb. - peaje'), key: 'net', dataIndex: 'net', align: 'right', width: 90, money: true },
+  { title: tr('Total', 'Total'), key: 'net', dataIndex: 'net', align: 'right', width: 90, money: true },
 ]);
 const srcKey = s => (s === 'aurasoft' ? 'a' : s === 'report' ? 'r' : 'm');
 const srcShort = s => ({ a: 'AS', r: 'RD', m: 'M' })[srcKey(s)];
