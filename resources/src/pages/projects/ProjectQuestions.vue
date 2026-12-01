@@ -326,11 +326,9 @@ a.pq-task { font-size: 12px; }
 .ar-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 10px; font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; border-bottom: 1px solid rgba(128, 128, 128, 0.2); }
 .ar-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 7px 10px; border-bottom: 1px solid rgba(128, 128, 128, 0.14); font-size: 13px; }
 .ar-row.pending { background: rgba(229, 72, 77, 0.07); }
-.ar-row.pending .ar-q { border-left: 3px solid #e5484d; padding-left: 7px; }
-.ar-row.answered .ar-q { border-left: 3px solid #52c41a; padding-left: 7px; }
 .ar-text { white-space: pre-wrap; }
 .ar-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: 11.5px; opacity: 0.85; }
-.ar-a { border-left: 1px dashed rgba(128, 128, 128, 0.35); padding-left: 10px; }
+.ar-a { padding-left: 4px; }
 .ar-ans { font-weight: 600; white-space: pre-wrap; }
 .ar-c { font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
 .ar-acts { display: flex; gap: 10px; margin-top: 3px; font-size: 12px; }
