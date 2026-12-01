@@ -57,7 +57,7 @@
       </div>
       <DataTable :crud="loadsCrud" :columns="loadColumns" compact-toolbar table-key="fuel-loads">
         <template #filters>
-          <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all @change="reloadLoads" />
+          <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reloadLoads" />
           <a-select v-model:value="vehicle" allow-clear size="small" style="width: 150px" :placeholder="L('Vehicle', 'Vehículo')" :options="vehicleOptions" @change="reloadLoads" />
           <a-segmented v-model:value="flag" size="small" :options="flagOptions" @change="reloadLoads" />
         </template>
@@ -86,7 +86,7 @@
  * is shared among the departures of its bus (TransportFuel::allocate) -- their fuel turns blue (validated) on every board.
  * Server: TransportFuelController.
  */
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, nextTick } from 'vue';
 import { message } from 'ant-design-vue';
 import { UploadOutlined, DownloadOutlined, InfoCircleOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
@@ -181,6 +181,13 @@ async function reallocate() {
     await Promise.all([crud.fetchRows(), loadsCrud.fetchRows()]);
   } catch (e) { message.error(e?.data?.message || L('It could not be done.', 'No se pudo hacer.')); } finally { busy.value = ''; }
 }
+// useCrudTable never fetches by itself: without this the "Files uploaded" list opened empty (2026-12-01, Mayte's meeting).
+onMounted(async () => {
+  // The loads open on ALL of them, newest first (the pinned ★ "this month" showed nothing on the 1st of the month).
+  crud.fetchRows();
+  await nextTick();
+  loadsCrud.fetchRows();
+});
 async function downloadFile(rec) {
   try {
     const cid = getActingCompanyId();

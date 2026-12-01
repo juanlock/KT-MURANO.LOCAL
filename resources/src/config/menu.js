@@ -327,6 +327,7 @@ export const MIGRATED_ROUTES = {
     '/app/transport/schedule': '/transport/schedule',
     '/app/transport/jelaf': '/transport/jelaf',
     '/app/transport/aurasoft': '/transport/aurasoft',
+    '/app/transport/fuel': '/transport/fuel', // was missing: the menu sent Combustible Repsol to the dashboard (2026-12-01)
     '/app/transport/passengers': '/transport/passengers',
     // IT Admin (2026-11-28): every menu link needs its row here, else it opens as an old hash route (the dashboard).
     '/app/itadmin/locations': '/itadmin/locations',

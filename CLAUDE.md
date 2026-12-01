@@ -76,6 +76,13 @@ Wake-up move another PC's push time). Never carried: Email Office tables, audit 
   first (tag `prerestore`); local migrations run after. Never production. The
   usual way to align a PC stays Wake-up (copy of production).
 - **Kelsy** -- the `kt_logs` logging rules; rows are written to production.
+- **Preparación** (`/preparacion`, "protocolo preparación", user's rule 2026-12-01) -- before a meeting: static link check
+  (`protocol_link_check.cjs`: menu entries without their `MIGRATED_ROUTES` row land on the dashboard), build, then a live
+  check per login (`protocol_panel_check.php` + `.cjs`: every menu option and board tab -- broken / not available / JS or
+  API errors / empty tables). A new menu entry `to: '/app/...'` ALWAYS gets its `MIGRATED_ROUTES` row.
+**The SPA tells the browser never to translate (2026-12-01):** `next.blade.php` / `portal.blade.php` carry the real `lang`,
+`translate="no"` and `<meta name="google" content="notranslate">` -- with `lang="en"` Chrome "translated" Murano's Spanish
+on Mayte's browser ("Empleados" -> "Empalados").
 Every protocol starts by running `hostname` (never asks the user): the PC name
 for file names and the Kelsy location (`KT-THUNDERA` -> Thundera,
 `KTOPTIMUM_NB` -> Optimum, any other -> Home).

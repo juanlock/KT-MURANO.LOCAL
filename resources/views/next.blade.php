@@ -45,9 +45,12 @@
     }
 @endphp
 <!DOCTYPE html>
-<html lang="en">
+{{-- translate="no" + notranslate (2026-12-01): the page said lang="en", so Chrome "translated" Murano's own Spanish
+     into nonsense on Mayte's browser ("Empleados" -> "Empalados"). Murano translates itself; the browser never does. --}}
+<html lang="{{ str_replace('_', '-', app()->getLocale() ?: 'es') }}" translate="no" class="notranslate">
   <head>
     <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="app-version" content="{{ $appVersion }}">
     <meta name="viewport" content="width=device-width,initial-scale=1.0" />
