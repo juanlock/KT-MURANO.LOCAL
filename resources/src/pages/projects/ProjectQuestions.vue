@@ -70,10 +70,21 @@
             <span class="sg-sum" :class="{ pend: sg.pending }">{{ sg.pending ? tr(`${sg.pending} pending`, `${sg.pending} pendientes`) : tr('all answered', 'todo respondido') }} · {{ sg.rows.length }}</span>
           </div>
           <template v-if="isOpen(g.area, sg.key)">
+          <template v-for="sec in (sg.meeting ? bySection(sg.rows) : [{ key: -1, rows: sg.rows }])" :key="sec.key">
+          <!-- A file of the agenda: what differs and how it affects the company (2026-11-30). -->
+          <div v-if="sec.section" class="sec-h">
+            <div class="sec-t">{{ sec.section.title }} <span class="sec-n">{{ sec.rows.filter(q => q.status === 'pending').length }} {{ tr('pending', 'pendientes') }} · {{ sec.rows.length }}</span></div>
+            <div v-if="sec.section.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ sec.section.diff }}</div>
+            <div v-if="sec.section.impact" class="sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ sec.section.impact }}</div>
+          </div>
           <div class="ar-cols"><span>{{ tr('Question', 'Pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span></div>
-          <div v-for="q in sg.rows" :key="q.id" class="ar-row" :class="q.status">
+          <div v-for="q in sec.rows" :key="q.id" class="ar-row" :class="q.status">
             <div class="ar-q">
               <div class="ar-text">{{ q.question }}</div>
+              <div v-if="q.diff || q.impact" class="ar-det">
+                <div v-if="q.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ q.diff }}</div>
+                <div v-if="q.impact" class="sec-i"><b>{{ tr('Affects', 'Afecta') }}:</b> {{ q.impact }}</div>
+              </div>
               <div class="ar-meta">
                 <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
@@ -101,6 +112,7 @@
               </div>
             </div>
           </div>
+          </template>
           </template>
           </div>
           </template>
@@ -213,10 +225,26 @@ const taskById = computed(() => Object.fromEntries((props.projectTasks || []).ma
 const stageName = computed(() => Object.fromEntries((props.stages || []).map(s => [s.id, s.title])));
 const stageOf = id => { const t = taskById.value[id]; return t && t.milestone_id ? stageName.value[t.milestone_id] || '' : ''; };
 const taskTitle = id => taskById.value[id]?.title || '';
-const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_meeting).flatMap(t => (t.meeting_points || [])
-  .map((p, i) => ({ id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
-    question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending' }))
-  .filter(r => (r.question || '').trim())));
+const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_meeting).flatMap(t => {
+  // A point under a section header (the agenda by file, 2026-11-30) carries that section.
+  let section = null;
+  return (t.meeting_points || []).map((p, i) => {
+    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, index: i }; return null; }
+    return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
+      question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact, section };
+  }).filter(r => r && (r.question || '').trim());
+}));
+// The rows of a group split by section, in the agenda's order (a group without sections = one block).
+const bySection = rows => {
+  const out = [];
+  for (const q of [...rows].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+    const key = q.section ? q.section.index : -1;
+    let s = out.find(x => x.key === key);
+    if (!s) { s = { key, section: q.section, rows: [] }; out.push(s); }
+    s.rows.push(q);
+  }
+  return out;
+};
 // Typing the answer in the answer column (2026-11-30).
 const draft = reactive({});
 const saving = reactive({});
@@ -388,6 +416,12 @@ a.pq-task { font-size: 12px; }
 .sg-h .caret { font-size: 10px; opacity: 0.6; }
 .sg-task { font-size: 12px; }
 .sg-task.big { font-size: 13px; font-weight: 600; }
+/* The agenda by file (2026-11-30). */
+.sec-h { margin: 8px 0 2px 10px; padding: 6px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
+.sec-t { font-weight: 700; color: #4338ca; }
+.sec-n { font-weight: 400; font-size: 11.5px; opacity: 0.75; margin-left: 6px; }
+.sec-i { color: #b45309; }
+.ar-det { font-size: 11.5px; opacity: 0.85; margin-top: 3px; }
 .ar-in { display: flex; gap: 6px; align-items: flex-start; }
 .ar-in :deep(textarea) { background: #fff; }
 .sg-sum { font-size: 11.5px; opacity: 0.8; }

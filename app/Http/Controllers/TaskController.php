@@ -310,12 +310,19 @@ class TaskController extends Controller
 
     }
 
-    /** The meeting's points as JSON [{q, a}]: empty rows dropped, at most 60, each text trimmed and capped. */
+    /**
+     * The meeting's points as JSON [{q, a, diff?, impact?}]: empty rows dropped, at most 80, each text trimmed and capped.
+     * A section header (2026-11-30: the agenda by file) is {kind: 'section', title, diff, impact} and is kept as it is.
+     */
     private function meetingPoints(Request $request): ?string
     {
+        $cut = fn ($v, $n) => mb_substr(trim((string) ($v ?? '')), 0, $n);
         $rows = collect((array) $request->input('meeting_points', []))
-            ->map(fn ($p) => ['q' => mb_substr(trim((string) ($p['q'] ?? '')), 0, 1000), 'a' => mb_substr(trim((string) ($p['a'] ?? '')), 0, 4000)])
-            ->filter(fn ($p) => $p['q'] !== '' || $p['a'] !== '')->take(60)->values();
+            ->map(fn ($p) => ($p['kind'] ?? '') === 'section'
+                ? ['kind' => 'section', 'title' => $cut($p['title'] ?? '', 300), 'diff' => $cut($p['diff'] ?? '', 2000), 'impact' => $cut($p['impact'] ?? '', 2000)]
+                : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000)],
+                    fn ($v, $k) => $v !== '' || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
+            ->filter(fn ($p) => ($p['kind'] ?? '') === 'section' ? $p['title'] !== '' : ($p['q'] !== '' || $p['a'] !== ''))->take(80)->values();
 
         return $rows->isEmpty() ? null : json_encode($rows, JSON_UNESCAPED_UNICODE);
     }

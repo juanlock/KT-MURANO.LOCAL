@@ -137,17 +137,31 @@
       <div v-if="form.is_meeting || (taskId && (!member || !ro))" class="sec">
         <div class="sec-title fold" @click="toggle('questions')"><component :is="fold.questions ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Questions and answers', 'Preguntas y respuestas') }}
           <span v-if="qCount.total" class="q-count" :class="{ pend: qCount.pending }">{{ qCount.pending ? tr(`${qCount.pending} pending`, `${qCount.pending} pendientes`) : tr(`${qCount.total} answered`, `${qCount.total} respondidas`) }}</span>
-          <span v-if="form.is_meeting && form.meeting_points.length" class="cnt">{{ tr('meeting', 'reunión') }} {{ answeredCount }}/{{ form.meeting_points.length }}</span></div>
+          <span v-if="form.is_meeting && pointCount" class="cnt">{{ tr('meeting', 'reunión') }} {{ answeredCount }}/{{ pointCount }}</span></div>
         <template v-if="!fold.questions">
           <div v-if="form.is_meeting" class="pts">
             <div class="pt-head"><span /><span>{{ tr('Meeting point / question', 'Punto de la reunión / pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span><span /></div>
-            <div v-for="(p, i) in form.meeting_points" :key="i" class="pt" :class="{ done: !!(p.a || '').trim() }">
-              <span class="pt-n">{{ i + 1 }}</span>
-              <a-textarea v-model:value="p.q" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('What to ask or cover', 'Qué preguntar o tratar')" />
-              <a-textarea v-model:value="p.a" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 8 }" :placeholder="tr('Answer given at the meeting', 'Respuesta dada en la reunión')" />
-              <a-button v-if="!ro" type="text" size="small" danger @click="form.meeting_points.splice(i, 1)"><template #icon><DeleteOutlined /></template></a-button>
-              <span v-else />
-            </div>
+            <template v-for="(p, i) in form.meeting_points" :key="i">
+              <!-- A section of the agenda (a file): what differs and how it affects the company (2026-11-30). -->
+              <div v-if="p.kind === 'section'" class="pt-sec">
+                <div class="pt-sec-t">{{ p.title }}</div>
+                <div v-if="p.diff" class="pt-sec-d"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
+                <div v-if="p.impact" class="pt-sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ p.impact }}</div>
+              </div>
+              <div v-else class="pt" :class="{ done: !!(p.a || '').trim() }">
+                <span class="pt-n">{{ pointNo[i] }}</span>
+                <div>
+                  <a-textarea v-model:value="p.q" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('What to ask or cover', 'Qué preguntar o tratar')" />
+                  <div v-if="p.diff || p.impact" class="pt-det">
+                    <div v-if="p.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
+                    <div v-if="p.impact"><b>{{ tr('Affects', 'Afecta') }}:</b> {{ p.impact }}</div>
+                  </div>
+                </div>
+                <a-textarea v-model:value="p.a" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 8 }" :placeholder="tr('Answer given at the meeting', 'Respuesta dada en la reunión')" />
+                <a-button v-if="!ro" type="text" size="small" danger @click="form.meeting_points.splice(i, 1)"><template #icon><DeleteOutlined /></template></a-button>
+                <span v-else />
+              </div>
+            </template>
             <a-button v-if="!ro" size="small" type="dashed" @click="form.meeting_points.push({ q: '', a: '' })"><template #icon><PlusOutlined /></template>{{ tr('Add point', 'Agregar punto') }}</a-button>
           </div>
           <ProjectQuestions v-if="taskId && (!member || !ro)" :project-id="projectId" :task-id="taskId" :readonly="ro" paired />
@@ -328,9 +342,13 @@ const mediumOptions = computed(() => [
 const isPlace = computed(() => form.value.meeting_medium === 'Presencial');
 // Points / questions of the meeting with their answers (2026-11-22).
 function parsePoints(v) {
-  try { const a = typeof v === 'string' ? JSON.parse(v || '[]') : (v || []); return Array.isArray(a) ? a.map(p => ({ q: p.q || '', a: p.a || '' })) : []; } catch (e) { return []; }
+  // Keeps a point's detail (diff / impact) and the section headers (2026-11-30).
+  try { const a = typeof v === 'string' ? JSON.parse(v || '[]') : (v || []); return Array.isArray(a) ? a.map(p => (p.kind === 'section' ? { ...p } : { ...p, q: p.q || '', a: p.a || '' })) : []; } catch (e) { return []; }
 }
-const answeredCount = computed(() => (form.value.meeting_points || []).filter(p => (p.a || '').trim()).length);
+const pointCount = computed(() => (form.value.meeting_points || []).filter(p => p.kind !== 'section').length);
+const answeredCount = computed(() => (form.value.meeting_points || []).filter(p => p.kind !== 'section' && (p.a || '').trim()).length);
+// The number of each point, sections left out.
+const pointNo = computed(() => { let n = 0; return (form.value.meeting_points || []).map(p => (p.kind === 'section' ? null : ++n)); });
 const meetingUrl = computed(() => (/^https?:\/\/\S+$/i.test((form.value.meeting_link || '').trim()) ? form.value.meeting_link.trim() : null));
 // Typing / pasting a link names its medium.
 watch(() => form.value.meeting_link, v => {
@@ -420,6 +438,13 @@ function removeActivity(a) {
 .pt-head { font-size: 11.5px; font-weight: 600; opacity: 0.6; }
 .pt-n { font-weight: 700; padding-top: 5px; text-align: right; opacity: 0.6; }
 .pt.done .pt-n { color: #16a34a; opacity: 1; }
+/* The agenda by file: a section header and each point's detail (2026-11-30). */
+.pt-sec { margin: 10px 0 4px; padding: 6px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
+.pt-sec-t { font-weight: 700; color: #4338ca; margin-bottom: 2px; }
+.pt-sec-d, .pt-sec-i { margin-top: 2px; }
+.pt-sec-i { color: #b45309; }
+.pt-det { font-size: 11.5px; opacity: 0.85; margin-top: 2px; padding-left: 4px; }
+.pt-det div:last-child { color: #b45309; }
 @media (max-width: 767px) { .pt-head { display: none; } .pt { grid-template-columns: 22px 1fr 28px; } .pt > :nth-child(3) { grid-column: 2; } }
 /* A long task name ends in … instead of running under the buttons. */
 .task-drawer :deep(.ant-drawer-title) { min-width: 0; overflow: hidden; }
