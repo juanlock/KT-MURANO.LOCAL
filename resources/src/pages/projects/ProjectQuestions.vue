@@ -75,6 +75,11 @@
           <div v-if="sec.section" class="sec-h">
             <div class="sec-t">{{ sec.section.title }} <span class="sec-n">{{ sec.rows.filter(q => q.status === 'pending').length }} {{ tr('pending', 'pendientes') }} · {{ sec.rows.length }}</span></div>
             <div v-if="sec.section.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ sec.section.diff }}</div>
+            <!-- The figures as a table (2026-11-30: "en tipo tabla, algo más digerible"). -->
+            <table v-if="sec.section.table && sec.section.table.rows?.length" class="sec-tbl">
+              <thead><tr><th v-for="(c, ci) in sec.section.table.cols" :key="ci" :class="{ r: ci > 0 }">{{ c }}</th></tr></thead>
+              <tbody><tr v-for="(r, ri) in sec.section.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="{ r: ci > 0, neg: ci === r.length - 1 && /^[-−]/.test(String(c)), pos: ci === r.length - 1 && /^\+/.test(String(c)) }">{{ c }}</td></tr></tbody>
+            </table>
             <div v-if="sec.section.impact" class="sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ sec.section.impact }}</div>
           </div>
           <div class="ar-cols"><span>{{ tr('Question', 'Pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span></div>
@@ -229,7 +234,7 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
   // A point under a section header (the agenda by file, 2026-11-30) carries that section.
   let section = null;
   return (t.meeting_points || []).map((p, i) => {
-    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, index: i }; return null; }
+    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, index: i }; return null; }
     return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
       question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact, section };
   }).filter(r => r && (r.question || '').trim());
@@ -424,6 +429,13 @@ a.pq-task { font-size: 12px; }
 .sec-t { font-weight: 700; color: #4338ca; }
 .sec-n { font-weight: 400; font-size: 11.5px; opacity: 0.75; margin-left: 6px; }
 .sec-i { color: #b45309; }
+.sec-tbl { margin: 6px 0; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; background: #fff; min-width: 420px; }
+.sec-tbl th, .sec-tbl td { padding: 3px 10px; border: 1px solid rgba(128, 128, 128, 0.25); white-space: nowrap; }
+.sec-tbl th { background: rgba(79, 70, 229, 0.12); color: #3730a3; font-weight: 700; }
+.sec-tbl tbody tr:nth-child(even) td { background: rgba(128, 128, 128, 0.05); }
+.sec-tbl .r { text-align: right; }
+.sec-tbl td.neg { color: #cf1322; font-weight: 600; }
+.sec-tbl td.pos { color: #15803d; font-weight: 600; }
 .ar-det { font-size: 11.5px; opacity: 0.85; margin-top: 3px; }
 .ar-in { display: flex; gap: 6px; align-items: flex-start; }
 .ar-in :deep(textarea) { background: #fff; }

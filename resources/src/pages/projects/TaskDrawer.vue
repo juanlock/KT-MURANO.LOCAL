@@ -146,6 +146,10 @@
               <div v-if="p.kind === 'section'" class="pt-sec">
                 <div class="pt-sec-t">{{ p.title }}</div>
                 <div v-if="p.diff" class="pt-sec-d"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
+                <table v-if="p.table && p.table.rows?.length" class="sec-tbl">
+                  <thead><tr><th v-for="(c, ci) in p.table.cols" :key="ci" :class="{ r: ci > 0 }">{{ c }}</th></tr></thead>
+                  <tbody><tr v-for="(r, ri) in p.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="{ r: ci > 0, neg: ci === r.length - 1 && /^[-−]/.test(String(c)), pos: ci === r.length - 1 && /^\+/.test(String(c)) }">{{ c }}</td></tr></tbody>
+                </table>
                 <div v-if="p.impact" class="pt-sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ p.impact }}</div>
               </div>
               <div v-else class="pt" :class="{ done: !!(p.a || '').trim() }">
@@ -444,6 +448,13 @@ function removeActivity(a) {
 .pt-sec-d, .pt-sec-i { margin-top: 2px; }
 .pt-sec-i { color: #b45309; }
 .pt-det { font-size: 11.5px; opacity: 0.85; margin-top: 2px; padding-left: 4px; }
+.sec-tbl { margin: 6px 0; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; background: #fff; }
+.sec-tbl th, .sec-tbl td { padding: 3px 10px; border: 1px solid rgba(128, 128, 128, 0.25); white-space: nowrap; }
+.sec-tbl th { background: rgba(79, 70, 229, 0.12); color: #3730a3; font-weight: 700; }
+.sec-tbl tbody tr:nth-child(even) td { background: rgba(128, 128, 128, 0.05); }
+.sec-tbl .r { text-align: right; }
+.sec-tbl td.neg { color: #cf1322; font-weight: 600; }
+.sec-tbl td.pos { color: #15803d; font-weight: 600; }
 .pt-det div:last-child { color: #b45309; }
 @media (max-width: 767px) { .pt-head { display: none; } .pt { grid-template-columns: 22px 1fr 28px; } .pt > :nth-child(3) { grid-column: 2; } }
 /* A long task name ends in … instead of running under the buttons. */

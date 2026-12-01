@@ -319,7 +319,12 @@ class TaskController extends Controller
         $cut = fn ($v, $n) => mb_substr(trim((string) ($v ?? '')), 0, $n);
         $rows = collect((array) $request->input('meeting_points', []))
             ->map(fn ($p) => ($p['kind'] ?? '') === 'section'
-                ? ['kind' => 'section', 'title' => $cut($p['title'] ?? '', 300), 'diff' => $cut($p['diff'] ?? '', 2000), 'impact' => $cut($p['impact'] ?? '', 2000)]
+                ? array_filter(['kind' => 'section', 'title' => $cut($p['title'] ?? '', 300), 'diff' => $cut($p['diff'] ?? '', 2000), 'impact' => $cut($p['impact'] ?? '', 2000),
+                    // The section's figures as a small table {cols: [...], rows: [[...]]} (2026-11-30: "en tipo tabla").
+                    'table' => is_array($p['table'] ?? null) ? [
+                        'cols' => array_map(fn ($c) => $cut($c, 60), array_slice((array) ($p['table']['cols'] ?? []), 0, 8)),
+                        'rows' => array_map(fn ($r) => array_map(fn ($c) => $cut($c, 120), array_slice((array) $r, 0, 8)), array_slice((array) ($p['table']['rows'] ?? []), 0, 20)),
+                    ] : null], fn ($v) => $v !== null)
                 : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000)],
                     fn ($v, $k) => $v !== '' || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
             ->filter(fn ($p) => ($p['kind'] ?? '') === 'section' ? $p['title'] !== '' : ($p['q'] !== '' || $p['a'] !== ''))->take(80)->values();
