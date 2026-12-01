@@ -245,7 +245,7 @@ const columns = computed(() => [
 .to-week-counts .to-dot:first-child, .to-legend .to-dot { margin-left: 0; }
 .to-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(128, 128, 128, 0.15); margin: 4px 0 3px; }
 .to-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; }
-.to-focus { font-size: 12px; padding: 4px 10px; margin-bottom: 6px; border-left: 3px solid #d97706; background: rgba(217, 119, 6, 0.08); border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.to-focus { font-size: 12px; padding: 4px 10px; margin-bottom: 6px; background: rgba(217, 119, 6, 0.08); border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .to-info { opacity: 0.45; font-size: 11px; cursor: help; margin-left: 4px; }
 .to-muted { opacity: 0.68; font-weight: 400; }
 .to-chip { display: inline-block; color: #fff; font-size: 11px; font-weight: 600; border-radius: 10px; padding: 0 8px; line-height: 18px; white-space: nowrap; }

@@ -839,6 +839,8 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::delete('/tolls/{id}', 'deleteToll')->whereNumber('id');
         Route::get('/profit', 'profit')->middleware('dashtab:transport_profit');
         Route::get('/indicators', 'indicators')->middleware('dashtab:transport_indicators,transport_risks');
+        Route::get('/risks', 'risks')->middleware('dashtab:transport_risks');
+        Route::get('/cost-gaps', 'costGaps');
         Route::get('/claims', 'claims')->middleware('dashtab:transport_claims');
         Route::get('/parcels/board', 'parcelsBoard');
         Route::get('/expenses', 'expenses')->middleware('dashtab:transport_expenses');

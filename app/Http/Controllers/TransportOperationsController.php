@@ -586,6 +586,38 @@ class TransportOperationsController extends Controller
         return response()->json(TransportProfit::compute($cid, $from, $to, $this->warehouseScopeIds()));
     }
 
+    /**
+     * GET transport/cost-gaps (2026-12-01): whether the staff payroll and the fleet maintenance have data, so the boards that
+     * count them in Egresos can warn "FALTA INFORMACIÓN DE PERSONAL Y MANTENIMIENTO PARA ATERRIZAR CÁLCULOS".
+     */
+    public function costGaps(Request $request)
+    {
+        $cid = (int) $this->resolveActingCompanyId($request);
+        if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
+            return response()->json(['payroll' => false, 'maintenance' => false]);
+        }
+        $payroll = (float) DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->sum('basic_salary') > 0;
+        $buses = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->pluck('id');
+        $maintenance = $buses->isNotEmpty() && DB::table('vehicle_maintenances')->whereNull('deleted_at')->whereIn('vehicle_id', $buses)
+            ->whereNotIn('status', ['scheduled', 'cancelled'])->where('created_at', '>=', now()->subYear())->exists();
+
+        return response()->json(['payroll' => ! $payroll, 'maintenance' => ! $maintenance]);
+    }
+
+    /** GET transport/risks?from&to -- the "Riesgos" board, rebuilt (2026-12-01): ventas / operación / reclamos. */
+    public function risks(Request $request)
+    {
+        $this->allow($request, 'transport_profit');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
+            return response()->json(['enabled' => false]);
+        }
+        $from = $request->input('from') ?: now()->startOfMonth()->toDateString();
+        $to = min($request->input('to') ?: now()->toDateString(), now()->toDateString());
+
+        return response()->json(\App\Services\TransportRisks::compute($cid, $from, $to, $this->warehouseScopeIds()));
+    }
+
     public function indicators(Request $request)
     {
         $this->allow($request, 'transport_profit');

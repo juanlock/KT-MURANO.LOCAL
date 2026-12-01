@@ -351,7 +351,7 @@ const tiles = computed(() => {
 .ds-table td.fuel-est { color: #d64550; font-style: italic; cursor: help; }
 .fuel-h { cursor: help; border-bottom: 1px dotted #98a2b3; }
 .ds-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 8px; }
-@media (min-width: 1100px) { .ds-tiles { grid-template-columns: 1fr 1fr; gap: 0; } .ds-tside + .ds-tside { border-left: 2px solid #c8d1dc; padding-left: 10px; margin-left: 10px; } }
+@media (min-width: 1100px) { .ds-tiles { grid-template-columns: 1fr 1fr; gap: 0; } .ds-tside + .ds-tside { padding-left: 10px; margin-left: 10px; } }
 .ds-tside { min-width: 0; }
 /* One direction picked (2026-12-01): it takes the whole width. */
 .ds-grid.single, .ds-tiles.single { grid-template-columns: 1fr !important; }

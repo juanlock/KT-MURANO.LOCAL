@@ -509,7 +509,7 @@ a.pq-task { font-size: 12px; }
 .ar-acts .danger { color: #cf1322; }
 .t0 { margin: 0; }
 /* One group per meeting inside an area (2026-11-30). */
-.sg { margin: 6px 0 0 8px; border-left: 2px solid rgba(128, 128, 128, 0.25); }
+.sg { margin: 6px 0 0 8px; }
 .sg-h { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; background: rgba(128, 128, 128, 0.06); font-size: 13px; }
 .sg-h:hover { background: rgba(128, 128, 128, 0.12); }
 .sg-h .caret { font-size: 10px; opacity: 0.6; }

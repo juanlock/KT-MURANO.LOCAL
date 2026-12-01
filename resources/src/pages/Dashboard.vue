@@ -224,7 +224,7 @@
               <ReportSourceBar board="transport_indicators" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_risks')" key="transport_risks" :tab="tabLabel('transport_risks')">
-              <TransportIndicatorsPanel :range="effRange('transport_risks')" view="risks" />
+              <TransportRisksPanel :range="effRange('transport_risks')" />
               <div v-if="lagNote('transport_risks')" class="lag-note">{{ lagNote('transport_risks') }}</div>
               <ReportSourceBar board="transport_risks" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
@@ -247,6 +247,10 @@
             </a-tab-pane>
             <!-- No "General" tab (user's request, 2026-11-11): with the transport panels, the rest of the dashboard is not shown. -->
           </a-tabs>
+          <!-- Boards whose Egresos count staff and maintenance (user, 2026-12-01): a red line while that data is missing. -->
+          <div v-if="COST_TABS.includes(transportTab) && (costGaps.payroll || costGaps.maintenance)" class="cost-gap">
+            FALTA INFORMACIÓN DE {{ [costGaps.payroll ? 'PERSONAL' : '', costGaps.maintenance ? 'MANTENIMIENTO' : ''].filter(Boolean).join(' Y ') }} PARA ATERRIZAR CÁLCULOS
+          </div>
         </div>
       </div>
 
@@ -541,6 +545,7 @@ import TransportDaySalesPanel from '../components/TransportDaySalesPanel.vue';
 import TransportProgrammingPanel from '../components/TransportProgrammingPanel.vue';
 import TransportFleetPanel from '../components/TransportFleetPanel.vue';
 import TransportMandoPanel from '../components/TransportMandoPanel.vue';
+import TransportRisksPanel from '../components/TransportRisksPanel.vue';
 import ReportSourceBar from '../components/ReportSourceBar.vue';
 import { useUiStore } from '../stores/ui';
 import { HistoryOutlined, SettingOutlined, StarFilled } from '@ant-design/icons-vue';
@@ -746,6 +751,10 @@ const transportTab = computed({
       : (transportTabs.value.includes('transport_daysales') ? 'transport_daysales' : transportTabs.value[0]))),
   set: v => { transportPick.value = v; },
 });
+// Boards whose Egresos include staff / maintenance, and whether that data is missing (2026-12-01).
+const COST_TABS = ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook', 'transport_expenses', 'transport_programming'];
+const costGaps = ref({ payroll: false, maintenance: false });
+onMounted(() => { if (boardMode.value) http.get('transport/cost-gaps').then(r => { costGaps.value = r || costGaps.value; }).catch(() => {}); });
 // The open board, for the panels that send their buttons to the tools line (#bt-tools-slot, 2026-12-01).
 provide('boardTab', transportTab);
 // The General tab's charts were drawn hidden: they need their width back when it opens.
@@ -1322,9 +1331,10 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-tools .grow { flex: 1; }
 .bt-slot { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bt-slot:empty { display: none; }
-.bt-period { margin-left: 18px; padding-left: 14px; border-left: 2px solid var(--bt-line, #d9dee7); font-size: 13px; color: #334155; white-space: nowrap; }
+.bt-period { margin-left: 28px; font-size: 13px; color: #334155; white-space: nowrap; }
 .bt-period b { color: #152d4a; }
 .bt-rng { margin-left: 6px; }
+.cost-gap { margin-top: 8px; padding: 6px 12px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 700; font-size: 13px; text-align: center; letter-spacing: .2px; }
 .bt-period :deep(.anticon) { color: #f28c13; }
 .bt-size { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
 .bt-size span { min-width: 52px; text-align: center; opacity: .8; }

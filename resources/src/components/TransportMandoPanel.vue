@@ -273,7 +273,6 @@ const projChart = computed(() => {
       plotOptions: { bar: { columnWidth: '70%', borderRadius: 2 } }, legend: { show: true, position: 'top', fontSize: '11px' },
       xaxis: { categories: ds.map(d => [DOW[dayjs(d.date).day()], dayjs(d.date).format('DD/MM')]), labels: { style: small, rotate: 0, hideOverlappingLabels: true }, axisTicks: { show: false } },
       yaxis: { labels: { style: small } },
-      annotations: { xaxis: ds.length ? [{ x: [DOW[dayjs(today).day()], dayjs(today).format('DD/MM')].join(','), borderColor: '#f28c13' }] : [] },
       tooltip: { ...o.tooltip, shared: true, intersect: false } },
     table: { cols: [trc('Day', 'Día'), trc('Sold', 'Vendidos'), trc('Expected', 'Esperados'), trc('Seats', 'Asientos')],
       rows: ds.map(d => [dayjs(d.date).format('DD/MM'), d.sold, d.forecast, d.seats]) },
@@ -342,7 +341,7 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 @media (max-width: 1100px) { .md-top { grid-template-columns: 1fr; } }
 .md-wk { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid #e1e4e8; }
 .md-wk th { background: #f3f4f6; font-weight: 700; padding: 3px 6px; text-align: left; white-space: nowrap; border-bottom: 1px solid #e1e4e8; }
-.md-wk th.md-wk-side { background: #e8eef8; color: #12239e; text-align: center; border-left: 2px solid #fff; }
+.md-wk th.md-wk-side { background: #e8eef8; color: #12239e; text-align: center; }
 .md-wk td { padding: 3px 6px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }
 .md-wk th.r, .md-wk td.r { text-align: right; }
 .md-wk-d { color: #667085; }
@@ -361,9 +360,28 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-dtab-n.bad { background: #d64550; color: #fff; }
 .md-days + .md-wrap { border-radius: 0 0 8px 8px; }
 /* Power BI theme colours on the table groups (2026-12-01). */
-.md-t th.md-g-sold { background: #e6f1fc !important; color: #118dff !important; }
-.md-t th.md-g-inc { background: #e8f6ec !important; color: #1aab40 !important; }
-.md-t th.md-g-cost { background: #fdeee6 !important; color: #e66c37 !important; }
+/* Sober palette (user, 2026-12-01: "sigue sin agradarme la combinación de colores"): navy header with white text, light-grey
+   sub-header, the group's colour only as a thin line; white rows with a soft zebra; a loss marked on its figure, not the row. */
+/* Colours by what the figure is (user, 2026-12-01): blue = normal, green = profit / income, red = loss / expenses;
+   no vertical lines anywhere. */
+.md-t thead th { background: #d6e4f7 !important; color: #0b3d80 !important; font-size: 13px !important; padding: 6px 5px !important; border: 0 !important; }
+.md-t thead tr:nth-child(2) th { top: 33px !important; font-size: 12px !important; font-weight: 600 !important; background: #e8f0fb !important; }
+.md-t th.md-g-inc, .md-t thead tr:nth-child(2) th.md-g-inc { background: #d4efdc !important; color: #11692d !important; }
+.md-t th.md-g-cost, .md-t thead tr:nth-child(2) th.md-g-cost { background: #f9dcdc !important; color: #a42121 !important; }
+.md-t td { color: #1d3f72; }
+.md-t tbody tr:nth-child(even) td { background: #f7faff; }
+.md-t tbody tr.md-loss td { background: transparent !important; }
+.md-t tbody tr:hover td { background: #eaf2fd !important; }
+.md-t .md-pos { color: #12873a !important; }
+.md-t .md-neg { color: #c62828 !important; }
+.md-side td { background: #e3ecf9 !important; color: #0b3d80 !important; border: 0; }
+.md-days { background: #e8f0fb !important; }
+.md-dtab.on { color: #0b3d80 !important; box-shadow: inset 0 -3px 0 #1f6fd1 !important; }
+.md-wk th, .md-wk thead tr:nth-child(2) th { background: #d6e4f7 !important; color: #0b3d80 !important; border: 0 !important; }
+.md-wk th.md-wk-side { background: #c3d7f2 !important; color: #0b3d80 !important; border-left: 0 !important; }
+.md-wk td { color: #1d3f72; }
+.md-wk td.md-bad, .md-wk .md-bad, .md-t .md-bad, .md-t .md-miss { color: #c62828 !important; }
+.md-wk .md-good { color: #12873a !important; }
 .md-wk th { background: #f3f2f1; color: #252423; }
 .md-wk th.md-wk-side { background: #e6f1fc; color: #12239e; }
 .md-wrap { overflow: auto; max-height: calc(100vh - 330px); border: 1px solid #e1e4e8; border-radius: 8px; }
