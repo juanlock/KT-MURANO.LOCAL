@@ -14,7 +14,7 @@
            nothing else shares the row (user's rules, 2026-11-26). -->
       <div class="dash-filters">
         <div v-if="!dayOnly" class="df-all" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset('all')">
-          <a-button :type="period === 'all' ? 'primary' : 'default'" :disabled="loading" @click="period = 'all'; load()">
+          <a-button :type="period === 'all' ? 'primary' : 'default'" :disabled="loading || pastBlocked('all')" @click="period = 'all'; load()">
             {{ $t(ALL_PRESET.labelKey) }}<StarFilled v-if="savedDatePreset === 'all'" class="def-star" />
           </a-button>
         </div>
@@ -33,7 +33,7 @@
             @pick="period = 'day'; load()" />
           <div v-if="!dayOnly" class="preset-buttons" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(period)">
             <a-radio-group v-model:value="period" button-style="solid" :disabled="loading" @change="load()">
-              <a-radio-button v-for="p in PERIOD_PRESETS" :key="p.value" :value="p.value">
+              <a-radio-button v-for="p in PERIOD_PRESETS" :key="p.value" :value="p.value" :disabled="pastBlocked(p.value)">
                 {{ $t(p.labelKey) }}<StarFilled v-if="savedDatePreset === p.value" class="def-star" />
               </a-radio-button>
             </a-radio-group>
@@ -98,39 +98,8 @@
       <!-- Boards grouped by what they are about, as folder tabs on a strip, the open board on white inside a bordered card, no
            icons, every tab in sight (user's rules, 2026-11-26). The source line goes UNDER each board. -->
       <div v-if="transportTabs.length" class="board-tabs" :class="tabStyle" :style="{ order: Math.min(...transportTabs.map(k => blockPos[k] ?? Infinity)) }">
-        <div v-if="transportTabs.length > 1" class="bt-bar" :class="{ 'with-date': boardUsesDates }" role="tablist">
-          <!-- The date filter is hidden by default (the user, 2026-11-27: changing boards should not show it); this button opens it
-               and says which period is on. -->
-          <!-- Text size of the boards (the user, 2026-11-27: "los números no se ven"): 3 sizes, saved on the user's account. -->
-          <!-- Direction + PDF on their own line, bottom right (2026-12-01: on the size line they covered the tabs). -->
-          <span class="bt-act">
-            <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
-            <span v-if="DIR_BOARDS.includes(transportTab)" class="bt-dir">
-              <button v-for="o in DIR_OPTS" :key="o.v" type="button" :class="{ on: curDir === o.v }" :title="o.full || o.t" @click.stop="setDir(o.v)">{{ o.t }}</button>
-            </span>
-            <a-dropdown :trigger="['click']" placement="bottomRight">
-              <button type="button" class="bt-pdf" :disabled="pdfBusy" :title="es ? 'El tablero tal como lo ve, en PDF' : 'The board as you see it, as a PDF'" @click.stop>
-                <FilePdfOutlined /> {{ pdfBusy ? '…' : 'PDF' }} <DownOutlined style="font-size: 9px" />
-              </button>
-              <template #overlay>
-                <a-menu @click="({ key }) => boardPdf(key)">
-                  <a-menu-item key="one">{{ es ? 'En una hoja' : 'On one page' }}</a-menu-item>
-                  <a-menu-item key="multi">{{ es ? 'En varias hojas (más legible)' : 'On several pages (easier to read)' }}</a-menu-item>
-                  <a-menu-item v-if="DIR_BOARDS.includes(transportTab) && curDir === 'all'" key="dirs">{{ es ? 'Una dirección por hoja' : 'One direction per page' }}</a-menu-item>
-                </a-menu>
-              </template>
-            </a-dropdown>
-          </span>
-          <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
-            <!-- PDF of ANY board = a print screen of what is on screen (user's rule, 2026-12-01), one A4 landscape page. -->
-
-            <button type="button" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</button>
-            <span>{{ SIZE_NAMES[boardSize][es ? 1 : 0] }}</span>
-            <button type="button" :disabled="boardSize >= 2" @click="setBoardSize(boardSize + 1)">A+</button>
-          </span>
-          <button v-if="boardUsesDates" type="button" class="bt-datebtn" :class="{ on: showDates }" @click="showDates = !showDates">
-            <CalendarOutlined /> <span><b>{{ es ? 'Filtrar por fecha' : 'Filter by date' }}</b><small>{{ periodText }}</small></span>
-          </button>
+        <!-- The bar holds only the groups and the boards' names (user's rule, 2026-12-01). -->
+        <div v-if="transportTabs.length > 1" class="bt-bar" role="tablist">
           <div v-for="g in tabGroups" :key="g.key" class="bt-group">
             <div class="bt-group-label">{{ g.label }}</div>
             <div class="bt-group-tabs">
@@ -140,6 +109,39 @@
               >{{ tabLabel(k) }}</button>
             </div>
           </div>
+        </div>
+        <!-- The tools line (user's rule, 2026-12-01): "Filtrar por fecha" on the left; on the right the board's own buttons
+             (Completar, Excel... -- teleported by the panel into #bt-tools-slot), then direction, ONE PDF and the text size. -->
+        <div class="bt-tools">
+          <!-- The date filter is hidden by default (the user, 2026-11-27); this button opens it and says which period is on. -->
+          <a-button v-if="boardUsesDates" size="small" class="bt-datebtn" :type="showDates ? 'primary' : 'default'" @click="showDates = !showDates">
+            <CalendarOutlined /> {{ es ? 'Filtrar por fecha' : 'Filter by date' }}
+          </a-button>
+          <!-- What is selected, apart from the button (user, 2026-12-01): the period's name and its dates. -->
+          <span v-if="boardUsesDates" class="bt-period"><CalendarOutlined /> <b>{{ periodFull.replace(/ \(.*$/, '') }}</b><span v-if="periodFull.includes('(')" class="bt-rng">{{ periodFull.slice(periodFull.indexOf('(')) }}</span></span>
+          <span class="grow" />
+          <span id="bt-tools-slot" class="bt-slot" />
+          <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
+          <a-radio-group v-if="DIR_BOARDS.includes(transportTab)" :value="curDir" size="small" button-style="solid" @change="e => setDir(e.target.value)">
+            <a-radio-button v-for="o in DIR_OPTS" :key="o.v" :value="o.v" :title="o.full || o.t">{{ o.t }}</a-radio-button>
+          </a-radio-group>
+          <!-- PDF of ANY board = a print screen of what is on screen (user's rule, 2026-12-01). -->
+          <a-dropdown :trigger="['click']" placement="bottomRight">
+            <a-button size="small" :loading="pdfBusy" :title="es ? 'El tablero tal como lo ve, en PDF' : 'The board as you see it, as a PDF'"><FilePdfOutlined /> PDF <DownOutlined style="font-size: 9px" /></a-button>
+            <template #overlay>
+              <a-menu @click="({ key }) => boardPdf(key)">
+                <a-menu-item key="one">{{ es ? 'En una hoja' : 'On one page' }}</a-menu-item>
+                <a-menu-item key="multi">{{ es ? 'En varias hojas (más legible)' : 'On several pages (easier to read)' }}</a-menu-item>
+                <a-menu-item v-if="DIR_BOARDS.includes(transportTab) && curDir === 'all'" key="dirs">{{ es ? 'Una dirección por hoja' : 'One direction per page' }}</a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
+          <!-- Text size of the boards (the user, 2026-11-27): 3 sizes, saved on the user's account. -->
+          <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
+            <a-button size="small" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</a-button>
+            <span>{{ SIZE_NAMES[boardSize][es ? 1 : 0] }}</span>
+            <a-button size="small" :disabled="boardSize >= 2" @click="setBoardSize(boardSize + 1)">A+</a-button>
+          </span>
         </div>
         <div class="bt-body" :class="{ alone: transportTabs.length < 2, ['bt-size-' + boardSize]: true }" :style="boardSize ? { zoom: SIZES[boardSize] } : null">
           <a-tabs v-model:active-key="transportTab" class="transport-tabs" :tab-bar-style="{ display: 'none' }">
@@ -188,7 +190,7 @@
               <ReportSourceBar board="transport_departures" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_outlook')" key="transport_outlook" :tab="tabLabel('transport_outlook')">
-              <TransportMandoPanel />
+              <TransportMandoPanel :range="effRange('transport_outlook')" />
               <ReportSourceBar board="transport_outlook" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_owner')" key="transport_owner" :tab="tabLabel('transport_owner')">
@@ -486,7 +488,7 @@
 
 <script setup>
 import { t as tEs } from '../i18n/index.js';
-import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ref, computed, watch, onMounted, nextTick, provide } from 'vue';
 import { useRoute } from 'vue-router';
 import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
@@ -584,7 +586,7 @@ const TAB_GROUPS = [
 ];
 const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
-  transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Outlook', 'Mando'],
+  transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Coverage', 'Cobertura'],
   transport_daysales: ['Sales', 'Ventas'], transport_pointsales: ['Points of sale', 'Pto. venta'], transport_cashbook: ['Cash', 'Caja'],
   transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
@@ -602,7 +604,7 @@ const TAB_TITLES = {
 const tabStyle = 'bt-style-d';
 const tabTitle = k => (es.value ? TAB_TITLES[k] : null) || null;
 // Boards with their own period or none (Mando: next 21 days; Programación: its week; BusTrack: live; AuraSoft: latest kardex).
-const NO_DATE_TABS = ['transport_outlook', 'transport_programming', 'transport_fleet', 'transport_monitor', 'transport_aura_parcels'];
+const NO_DATE_TABS = ['transport_programming', 'transport_fleet', 'transport_monitor', 'transport_aura_parcels'];
 // A board whose source stops before the filter's end (the user, 2026-11-27: Pto. venta, Caja, Clientes, Gastos, Producción
 // empty on "Hoy"): it shows up to the source's last date and says so in one line, instead of an empty board.
 // AuraSoft's production comes every night at 22:00; the Liquidación General / Detallada are uploaded by hand.
@@ -670,7 +672,7 @@ async function boardPdf(mode = 'one') {
   try {
     const { captureEl, canvasesToPdf } = await import('../lib/screenPdf');
     const name = tabLabel(transportTab.value);
-    const opts = { fileName: `${name} ${dayjs().format('DD-MM-YYYY')}.pdf`, title: name, subtitle: boardUsesDates.value ? periodText.value : dayjs().format('DD-MM-YYYY') };
+    const opts = { fileName: `${name} ${dayjs().format('DD-MM-YYYY')}.pdf`, title: name, subtitle: boardUsesDates.value ? periodFull.value : dMon(dayjs()) };
     if (mode === 'dirs') {
       const shots = [];
       for (const side of ['lima', 'chiclayo']) {
@@ -700,6 +702,20 @@ const periodText = computed(() => {
   if (!r) return '';
   const f = d => dayjs(d).format('DD-MM-YYYY');
   return r[0] === r[1] ? f(r[0]) : `${dayjs(r[0]).format('DD-MM')} – ${f(r[1])}`;
+});
+// The period WITH its dates (user, 2026-12-01: "Este mes está bien como objetivo, pero en pantalla y en el PDF debe salir
+// con su rango"): "Este mes (01-NOV-2026 a 30-NOV-2026)" -- on the tools line and on every board PDF.
+const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SET', 'OCT', 'NOV', 'DIC'];
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const dMon = d => { const x = dayjs(d); return `${x.format('DD')}-${(es.value ? MES : MON)[x.month()]}-${x.format('YYYY')}`; };
+const periodRange = computed(() => {
+  const r = rangeFields.value;
+  if (!r) return '';
+  return r[0] === r[1] ? dMon(r[0]) : `${dMon(r[0])} ${es.value ? 'a' : 'to'} ${dMon(r[1])}`;
+});
+const periodFull = computed(() => {
+  const name = PERIOD_PRESETS.find(x => x.value === period.value) || period.value === 'all' ? periodText.value : '';
+  return name && periodRange.value ? `${name} (${periodRange.value})` : (periodRange.value || periodText.value);
 });const tabLabel = k => (TAB_LABELS[k] ? TAB_LABELS[k][es.value ? 1 : 0] : k);
 const panelOn = {
   transport_daysales: () => profitPanel.value, transport_pointsales: () => profitPanel.value, transport_cashbook: () => profitPanel.value,
@@ -725,6 +741,8 @@ const transportTab = computed({
       : (transportTabs.value.includes('transport_daysales') ? 'transport_daysales' : transportTabs.value[0]))),
   set: v => { transportPick.value = v; },
 });
+// The open board, for the panels that send their buttons to the tools line (#bt-tools-slot, 2026-12-01).
+provide('boardTab', transportTab);
 // The General tab's charts were drawn hidden: they need their width back when it opens.
 watch(transportTab, () => { showDates.value = false; nextTick(() => window.dispatchEvent(new Event('resize'))); });
 // Boards of ONE day (user, 2026-11-27, Ventas): the other date filters and the location change nothing there, so only the
@@ -750,10 +768,17 @@ const BOARD_DATE_DEFAULT = {
   transport_claims: 'all',
   transport_owner: 'month', transport_profit: 'month', transport_indicators: 'month', transport_risks: 'month',
   transport_expenses: 'month', transport_fuel: 'month', transport_production: 'month', transport_pointsales: 'month', transport_cashbook: 'month',
-  transport_customers: 'month', transport: 'month',
+  transport_customers: 'month', transport: 'month', transport_outlook: 'week',
 };
+// Cobertura looks ahead (user, 2026-12-01: "que no permita seleccionar lo pasado"): only today, this week, this month.
+const AHEAD_ONLY = ['transport_outlook'];
+const PAST_PRESETS = ['all', 'year', 'last_week', 'last_month', 'last_year'];
+const pastBlocked = v => boardMode.value && AHEAD_ONLY.includes(transportTab.value) && PAST_PRESETS.includes(v);
 function applyBoardDefault(reload = true) {
-  const want = boardMode.value ? BOARD_DATE_DEFAULT[transportTab.value] : null;
+  // The user's pinned period (★, double-click) wins over the board's own default (user, 2026-12-01: "ancle la semana pasada
+  // y en los tableros el filtro está en último mes"); the board's default is only for whoever has none pinned.
+  let want = boardMode.value ? (savedDatePreset.value || BOARD_DATE_DEFAULT[transportTab.value]) : null;
+  if (want && pastBlocked(want)) want = BOARD_DATE_DEFAULT[transportTab.value] || 'week';
   if (!want || period.value === want) return false;
   period.value = want;
   if (reload) load();
@@ -798,7 +823,7 @@ const warehouseId = ref(defaults.value.warehouse_id ?? '');
 /** Reset (2026-11-26): the user's defaults (★), else today and every location. */
 function resetFilters() {
   period.value = startPreset('today');
-  if (boardMode.value && BOARD_DATE_DEFAULT[transportTab.value]) period.value = BOARD_DATE_DEFAULT[transportTab.value];
+  if (boardMode.value && !savedDatePreset.value && BOARD_DATE_DEFAULT[transportTab.value]) period.value = BOARD_DATE_DEFAULT[transportTab.value];
   if (dayOnly.value && period.value !== 'today') { pickedDay.value = dayjs().format('YYYY-MM-DD'); period.value = 'today'; }
   warehouseId.value = defaults.value.warehouse_id ?? '';
   load();
@@ -1264,31 +1289,18 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-body :deep(.ant-tabs-content-holder) { padding: 0; }
 .bt-source { margin-top: 10px; }
 .bt-bar { position: relative; }
-.bt-bar.with-date, .bt-bar { padding-right: 150px !important; }
-.bt-size { position: absolute; right: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; color: #fff; font-size: 11px; }
-.bt-size button { border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 6px; padding: 2px 7px; font-weight: 700; cursor: pointer; line-height: 18px; }
-.bt-size button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
-.bt-size button:disabled { opacity: .35; cursor: default; }
-.bt-size span { min-width: 62px; text-align: center; opacity: .85; }
-.bt-act { position: absolute; right: 8px; bottom: 6px; display: inline-flex; align-items: center; gap: 0; color: #fff; font-size: 11px; }
-.bt-act button { border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 700; cursor: pointer; line-height: 18px; }
-.bt-act button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
-.bt-act .bt-pdf { font-weight: 600; }
-.bt-dir { display: inline-flex; margin-right: 10px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; overflow: hidden; min-width: 0 !important; }
-.bt-act .bt-dir button { border: 0; border-radius: 0; background: transparent; }
-.bt-act .bt-dir button.on { background: #f28c13; }
+/* The tools line under the bar (2026-12-01): date on the left; board buttons, direction, PDF and size on the right. */
+.bt-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px; background: #fff; border-left: 1px solid var(--bt-line); border-right: 1px solid var(--bt-line); }
+.bt-tools .grow { flex: 1; }
+.bt-slot { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bt-slot:empty { display: none; }
+.bt-period { margin-left: 18px; padding-left: 14px; border-left: 2px solid var(--bt-line, #d9dee7); font-size: 13px; color: #334155; white-space: nowrap; }
+.bt-period b { color: #152d4a; }
+.bt-rng { margin-left: 6px; }
+.bt-period :deep(.anticon) { color: #f28c13; }
+.bt-size { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
+.bt-size span { min-width: 52px; text-align: center; opacity: .8; }
 .bt-body.bt-size-1, .bt-body.bt-size-2 { overflow-x: auto; }
-@media (max-width: 900px) { .bt-size { top: 8px; transform: none; } }
-.bt-bar.with-date { padding-left: 158px !important; }
-.bt-datebtn { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 8px; padding: 5px 10px; cursor: pointer; text-align: left; line-height: 1.15; max-width: 145px; }
-.bt-datebtn :deep(.anticon) { font-size: 16px; color: #f7a531; }
-.bt-datebtn b { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.bt-datebtn small { display: block; font-size: 10.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
-.bt-datebtn:hover { background: rgba(255, 255, 255, 0.18); }
-.bt-datebtn.on { background: linear-gradient(180deg, #f9a83a, #f28c13); border-color: #f28c13; }
-.bt-datebtn.on :deep(.anticon) { color: #fff; }
-@media (max-width: 900px) { .bt-bar.with-date { padding-left: 8px !important; padding-top: 48px !important; } .bt-datebtn { top: 8px; transform: none; } }
 
 /* ---- Style D (user's reference, a Power BI board, 2026-11-26): a bar in the company's colour with a gradient, white text, the
    open board a translucent block in bold; the board below as a separate white card on the light page. ---- */

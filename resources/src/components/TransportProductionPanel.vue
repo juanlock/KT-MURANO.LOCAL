@@ -20,10 +20,15 @@
         <!-- Her own file, in her own layout (2026-11-24): the summary and one sheet per bus. -->
         <div class="pb-tools no-print">
           <span class="pb-hint">{{ tr('Click a bus to see its round trips and type the fuel.', 'Clic en un bus para ver sus vueltas y escribir el combustible.') }}</span>
-          <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
-          <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
-          <!-- "Por Origen" (user, 2026-11-29): the same figures split into departures from Lima, from Chiclayo, and both. -->
-          <a-button size="small" :type="byOrigin ? 'primary' : 'default'" @click="byOrigin = !byOrigin"><SwapOutlined /> {{ tr('By origin', 'Por Origen') }}</a-button>
+          <!-- The buttons go to the Dashboard's tools line (user's rule, 2026-12-01); its PDF is the only one there. -->
+          <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">
+            <span v-if="!boardTab || inBoard" class="pb-btns">
+              <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
+              <a-button v-if="!boardTab" size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
+              <!-- "Por Origen" (user, 2026-11-29): the same figures split into departures from Lima, from Chiclayo, and both. -->
+              <a-button size="small" :type="byOrigin ? 'primary' : 'default'" @click="byOrigin = !byOrigin"><SwapOutlined /> {{ tr('By origin', 'Por Origen') }}</a-button>
+            </span>
+          </Teleport>
         </div>
         <a-empty v-if="!buses.length" :description="tr('No departures in this period.', 'Sin salidas en este período.')" />
         <!-- Laid out like the Ventas board (user, 2026-11-29): Lima | Chiclayo side by side, then the two together
@@ -165,7 +170,7 @@
 <script setup>
 import FuelLegend from './FuelLegend.vue';
 import { fuelTip, fuelSumCls, fuelSumTip } from '../lib/fuelSource';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { FileExcelOutlined, FilePdfOutlined, SwapOutlined } from '@ant-design/icons-vue';
@@ -183,6 +188,8 @@ const canFuel = computed(() => auth.can('transport_departures_manage'));
 // Excel / PDF of the period (2026-11-24): her "PRODUCCION POR BUS" file.
 const exporting = ref('');
 const rootEl = ref(null);
+const boardTab = inject('boardTab', null);
+const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_production');
 async function exportFile(format) {
   exporting.value = format;
   try {
@@ -369,6 +376,7 @@ function tripTotal(c) {
 .pb-svc-t span { font-weight: 400; opacity: 0.6; font-size: 11px; margin-left: 4px; }
 .pb-svc-v { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .pb-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0; }
+.pb-btns { display: inline-flex; gap: 6px; }
 .pb-hint { font-size: 11.5px; opacity: 0.65; margin-right: auto; }
 .pb-est { opacity: 0.5; cursor: help; }
 /* "Por Origen": the Ventas board's layout and colours (TransportDaySalesPanel). */

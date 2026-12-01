@@ -13,16 +13,18 @@
             <a-button size="small" :disabled="!nextInRange" @click="go(data.next)"><RightOutlined /></a-button>
             <span class="ds-per">{{ tr('day of the period', 'día del período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</span>
           </template>
-          <span class="ds-tools no-print">
-            <!-- No upload on a board (user, 2026-11-29): AuraSoft's files are uploaded in Integración -> Producción AuraSoft. -->
-            <a-button v-if="canFuel" size="small" @click="openComplete()"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
-            <a-tooltip :title="tr('One sheet per day of the period in the filter above', 'Una hoja por día del período del filtro de arriba')">
-              <ExcelOptionsButton board="transport_daysales" :options="XLSX_OPTIONS" :layouts="XLSX_LAYOUTS" :loading="exporting === 'xlsx'" @export="o => exportFile('xlsx', o)" />
-            </a-tooltip>
-            <a-tooltip :title="tr('The board as you see it, on one page', 'El tablero tal como lo ve, en una hoja')">
-              <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
-            </a-tooltip>
-          </span>
+          <!-- The board's buttons go to the Dashboard's tools line, beside direction / PDF / size (user's rule, 2026-12-01);
+               the PDF is the tools line's (no second one here). Outside the Dashboard they stay here. -->
+          <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">
+            <span v-if="!boardTab || inBoard" class="ds-tools no-print">
+              <!-- No upload on a board (user, 2026-11-29): AuraSoft's files are uploaded in Integración -> Producción AuraSoft. -->
+              <a-button v-if="canFuel" size="small" @click="openComplete()"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
+              <a-tooltip :title="tr('One sheet per day of the period in the filter above', 'Una hoja por día del período del filtro de arriba')">
+                <ExcelOptionsButton board="transport_daysales" :options="XLSX_OPTIONS" :layouts="XLSX_LAYOUTS" :loading="exporting === 'xlsx'" @export="o => exportFile('xlsx', o)" />
+              </a-tooltip>
+              <a-button v-if="!boardTab" size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
+            </span>
+          </Teleport>
         </div>
         <!-- The day's figures split by direction, side by side with a vertical line between them (the user, 2026-11-27). -->
         <div class="ds-tiles" :class="{ single: halves.length === 1 }">
@@ -128,7 +130,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue';
 import { EditOutlined } from '@ant-design/icons-vue';
 import { useAuthStore } from '../stores/auth';
 import PresetRangeFilter from './PresetRangeFilter.vue';
@@ -156,6 +158,9 @@ const lowAmount = 2000; // as Reporte de salidas (TransportDepartures::LOW_AMOUN
 
 const loading = ref(false);
 const rootEl = ref(null);
+// On the Dashboard (2026-12-01): its open board decides whether this board's buttons are on the tools line.
+const boardTab = inject('boardTab', null);
+const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_daysales');
 const day = ref(null);
 const data = ref({ enabled: false, lima: [], chiclayo: [], channels: {} });
 async function load() {

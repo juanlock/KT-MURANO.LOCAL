@@ -134,6 +134,14 @@ resources):** Wake-up and Pa Llevar report in the chat only. `KT-TOOLS/Report/`
 keeps the reports already made (never deleted); a report file is written only
 when the user asks for one ("report for the last N requests").
 
+**How Jarvis answers in the chat (user's rule, 2026-12-01, every PC):** the user reads the REPORT, not the tool calls
+("no me sirve y no logro ver rápidamente la respuesta"). So: (1) all the work and the bookkeeping (kt_logs row, answers
+file, memory) happens BEFORE the answer -- the answer is always the LAST thing in the turn, with no tool call and no
+"Registrado en kt_logs" line after it; (2) almost no text between tool calls; (3) the answer is self-contained (the user may
+read only it). Every answer is also in `KT-TOOLS/Respuestas/respuestas-<date>.html` (`database/scripts/protocol_answers_file.php`,
+regenerated after each kt_logs row; dark page, one answer under the other, reloads every 15 s) and, in production, in
+Settings -> KT-Log -> "Respuestas (en vivo)".
+
 **Glossary — "multicompany"**: when the user uses this word, it refers to the
 rule spelled out below in "Roles & Multicompany Model" -- the system is
 prepared/built to serve more than one company from a single install. In
@@ -1091,6 +1099,11 @@ the start of each session).
   date, colours, cards, another layout -- that each user's choice keeps (`components/ExcelOptionsButton.vue`, saved in
   `users.ui_preferences` key `xlsx.<board>`). Done: Ventas (como el tablero / planilla de Mayte), Producción (PDF), Programación
   (Excel one value per cell). Elements with class `no-print` are left out of the capture.
+- **The boards' top (user's rule, 2026-12-01):** the dark bar holds ONLY the group titles and the boards' names. Under it, one
+  tools line: "Filtrar por fecha" on the left; on the right the board's own buttons (Completar, Excel, Por Origen...), then
+  the direction (Ambos / LIM → CIX / CIX → LIM, `lib/boardDirection.js`, boards with two directions), ONE PDF (the screen
+  capture, with "una hoja / varias hojas / una dirección por hoja") and A− / A+. A board sends its buttons there with
+  `<Teleport to="#bt-tools-slot" defer :disabled="!inBoard">` (`inject('boardTab')`); it never shows a second PDF button.
 - **A dashboard fits one screen (user's rule, 2026-11-05).** Almost never a vertical or horizontal
   scroll: compact it, or move the rest to another tab. The critical information holds the center. No
   explanatory text on the board: it goes in an (i) popup (`a-tooltip`) or is cut down. Only a super critical

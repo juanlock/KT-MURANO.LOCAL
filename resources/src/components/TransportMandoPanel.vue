@@ -6,35 +6,59 @@
     <a-spin :spinning="loading">
       <!-- Which week and which direction (the user, 2026-11-27, for Julio): a date in an earlier week shows that week as it went;
            Lima → Chiclayo and Chiclayo → Lima apart, never only together. -->
-      <div class="md-bar">
-        <!-- The arrows say what they do (the user, 2026-11-27). -->
-        <a-button size="small" @click="shift(-7)"><LeftOutlined /> {{ L('See last week', 'Ver semana pasada') }}</a-button>
-        <a-date-picker v-model:value="pick" size="small" value-format="YYYY-MM-DD" :allow-clear="false" class="md-date" @change="load" />
-        <a-button size="small" :disabled="!data.past" @click="shift(7)">{{ L('See next week', 'Ver siguiente semana') }} <RightOutlined /></a-button>
-        <span class="md-period">{{ data.past ? L(`Week ${dm(data.from)} – ${dm(data.to)} · as it went`, `Semana ${dm(data.from)} – ${dm(data.to)} · cómo le fue`) : L('Today and the next 2 days', 'Hoy y los próximos 2 días') }}</span>
-        <a-button v-if="data.past" size="small" type="link" @click="pick = today; load()">{{ L('Back to today', 'Volver a hoy') }}</a-button>
-        <a-segmented v-model:value="dir" size="small" :options="dirOptions" class="md-dir" />
-      </div>
+      <!-- On the Dashboard these go to its tools line with the others (user's rule, 2026-12-01); the direction is the tools
+           line's (no second one here). Outside the Dashboard they stay here with their own direction. -->
+      <!-- On the Dashboard the period comes from the date filter (today onwards, user 2026-12-01: "Cobertura" with the same
+           structure as the other boards); the week arrows remain only outside it. -->
+      <Teleport to="#bt-tools-slot" defer :disabled="true">
+        <div v-if="!boardTab" class="md-bar no-print">
+          <!-- The arrows say what they do (the user, 2026-11-27). -->
+          <a-button size="small" @click="shift(-7)"><LeftOutlined /> {{ L('See last week', 'Ver semana pasada') }}</a-button>
+          <a-date-picker v-model:value="pick" size="small" value-format="YYYY-MM-DD" :allow-clear="false" class="md-date" @change="load" />
+          <a-button size="small" :disabled="!data.past" @click="shift(7)">{{ L('See next week', 'Ver siguiente semana') }} <RightOutlined /></a-button>
+          <span class="md-period">{{ data.past ? L(`Week ${dm(data.from)} – ${dm(data.to)} · as it went`, `Semana ${dm(data.from)} – ${dm(data.to)} · cómo le fue`) : L('Today and the next 2 days', 'Hoy y los próximos 2 días') }}</span>
+          <a-button v-if="data.past" size="small" type="link" @click="pick = today; load()">{{ L('Back to today', 'Volver a hoy') }}</a-button>
+          <a-segmented v-if="!boardTab" v-model:value="dir" size="small" :options="dirOptions" class="md-dir" />
+        </div>
+      </Teleport>
       <!-- No cards (the user, 2026-11-27: "están de más"): the week boxes and the table say it all. -->
       <!-- The three weeks: today's, the next and the one after -- or, for an earlier date, its week and the two before it.
            Each one per direction; a click opens that week. -->
-      <div class="md-weeks">
-        <div v-for="(w, i) in data.weeks || []" :key="w.from" class="md-week" :class="{ on: data.past && w.from === data.from }" @click="openWeek(w)">
-          <div class="md-week-h"><b>{{ weekName(w, i) }}</b> <span>{{ dm(w.from) }} – {{ dm(w.to) }}</span>
-            <span class="md-week-t">{{ w.departures }} {{ L('departures', 'salidas') }} · {{ w.sold }} {{ L('sold', 'vendidos') }}</span>
-          </div>
-          <div v-for="sd in SIDES" :key="sd.key" class="md-week-s" :class="{ dim: dir !== 'all' && dir !== sd.key }">
-            <span class="md-week-r">{{ L(sd.en, sd.es) }}</span>
-            <span>{{ w.sides?.[sd.key]?.departures || 0 }} {{ L('dep.', 'sal.') }}</span>
-            <span :class="{ 'md-bad': w.sides?.[sd.key]?.loss }">{{ w.sides?.[sd.key]?.loss || 0 }} {{ L('at a loss', 'en pérdida') }}</span>
-            <b v-if="data.money && w.sides?.[sd.key]" :class="w.sides[sd.key].result < 0 ? 'md-bad' : 'md-good'">{{ signed(w.sides[sd.key].result) }}</b>
-          </div>
-          <div class="md-week-n">
-            <template v-if="data.money">{{ L('Total', 'Total') }} <b :class="w.result < 0 ? 'md-bad' : 'md-good'">{{ signed(w.result) }}</b></template>
-            <template v-if="w.gone && w.gone < w.departures"> · {{ L(`${w.gone} already run (real), the rest projected`, `${w.gone} ya salieron (real), el resto proyectado`) }}</template>
-            <template v-if="w.days_loaded < 7"> · {{ L(`${w.days_loaded} of 7 days with sales`, `${w.days_loaded} de 7 días con ventas`) }}</template>
-          </div>
-        </div>
+      <!-- The three weeks as ONE table, full words, beside the projection chart (user, 2026-12-01: "las 3 tablas de arriba
+           júntalas... tipo tabla y no uses diminutivos... un gráfico con proyección, dado que es un tablero predictivo"). -->
+      <div class="md-top">
+        <table class="md-wk">
+          <thead>
+            <tr>
+              <th rowspan="2">{{ L('Week', 'Semana') }}</th>
+              <th rowspan="2">{{ L('Dates', 'Fechas') }}</th>
+              <th v-for="sd in shownSides" :key="sd.key" :colspan="data.money ? 3 : 2" class="c md-wk-side">{{ L(sd.en, sd.es) }}</th>
+              <th v-if="data.money" rowspan="2" class="r">{{ L('Total result', 'Resultado total') }}</th>
+              <th rowspan="2" class="r">{{ L('Sold', 'Vendidos') }}</th>
+            </tr>
+            <tr>
+              <template v-for="sd in shownSides" :key="sd.key + 'h'">
+                <th class="r">{{ L('Departures', 'Salidas') }}</th>
+                <th class="r">{{ L('At a loss', 'En pérdida') }}</th>
+                <th v-if="data.money" class="r">{{ L('Result', 'Resultado') }}</th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(w, i) in data.weeks || []" :key="w.from">
+              <td><b>{{ weekName(w, i) }}</b></td>
+              <td class="md-wk-d">{{ dm(w.from) }} – {{ dm(w.to) }}</td>
+              <template v-for="sd in shownSides" :key="sd.key + w.from">
+                <td class="r">{{ w.sides?.[sd.key]?.departures || 0 }}</td>
+                <td class="r" :class="{ 'md-bad': w.sides?.[sd.key]?.loss }">{{ w.sides?.[sd.key]?.loss || 0 }}</td>
+                <td v-if="data.money" class="r"><b :class="(w.sides?.[sd.key]?.result || 0) < 0 ? 'md-bad' : 'md-good'">{{ signed(w.sides?.[sd.key]?.result || 0) }}</b></td>
+              </template>
+              <td v-if="data.money" class="r"><b :class="w.result < 0 ? 'md-bad' : 'md-good'">{{ signed(w.result) }}</b></td>
+              <td class="r">{{ w.sold }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="md-chart"><TransportChartBlock :chart="projChart" /></div>
       </div>
       <!-- The table (the user, 2026-11-27): soft Power BI colours (navy / orange only on the tabs), seats centred, "Pasajes
            vendidos por medio" and "Egresos" as groups with their columns, the estimated profit / loss last, a loss row on 10 % red. -->
@@ -77,6 +101,8 @@
               <tr class="md-day"><td :colspan="colCount">{{ g.label }} <small>· {{ g.count }} {{ L('departures', 'salidas') }}</small></td></tr>
               <template v-for="sg in g.sides" :key="g.date + sg.key">
               <!-- Each direction of the day with its own result (the user, 2026-11-27: Julio sees each route apart). -->
+              <!-- Each direction apart: a space, then its shaded heading (user, 2026-12-01: "no es digerible en uno"). -->
+              <tr v-if="dir === 'all' && sg.key !== g.sides[0].key" class="md-gap"><td :colspan="colCount" /></tr>
               <tr v-if="dir === 'all'" class="md-side"><td :colspan="colCount - (data.money ? 1 : 0)">{{ L(sideOf(sg.key).en, sideOf(sg.key).es) }} <small>· {{ sg.rows.length }} {{ L('departures', 'salidas') }} · {{ sg.loss }} {{ L('at a loss', 'en pérdida') }}</small></td>
                 <td v-if="data.money" class="r"><b :class="sg.result < 0 ? 'md-neg' : 'md-pos'">{{ signed(sg.result, false) }}</b></td></tr>
               <tr v-for="r in sg.rows" :key="g.date + r.time + r.side + r.route" :class="{ 'md-loss': r.result != null && r.result < 0 }">
@@ -124,9 +150,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { LeftOutlined, RightOutlined, InfoCircleOutlined } from '@ant-design/icons-vue';
+import TransportChartBlock from './TransportChartBlock.vue';
+import { BLUE, GRAY, useTransportCharts } from '../lib/transportCharts';
 import { noDataHelp } from '../lib/transportNoData';
 import { INCOME_COLS } from '../lib/moneyColumns';
 import { fuelCls, fuelTip, fuelSumCls } from '../lib/fuelSource';
@@ -137,17 +165,26 @@ import { useUiStore } from '../stores/ui';
 const ui = useUiStore();
 const es = computed(() => String(ui.locale || 'en').startsWith('es'));
 const L = (e, s) => (es.value ? s : e);
-const data = ref({ rows: [], summary: {}, money: false });
+const props = defineProps({ range: { type: Array, default: null } });
+const data = ref({ rows: [], summary: {}, money: false, daily: [] });
 const loading = ref(false);
 const today = dayjs().format('YYYY-MM-DD');
 // The date asked for: in this week or later = today and the next days; in an earlier week = that week as it went.
 const pick = ref(today);
+// On the Dashboard the table runs from today to the end of the filter's period (never before today; at most 21 days).
+const filterDays = computed(() => {
+  const to = props.range?.[1];
+  if (!to || to < today) return 3;
+  return Math.max(1, Math.min(21, dayjs(to).diff(dayjs(today), 'day') + 1));
+});
 async function load() {
   loading.value = true;
-  try { data.value = await http.get('transport/programming/outlook', { days: 3, ...(pick.value < today ? { start: pick.value } : {}) }); } catch (e) { /* the board shows empty */ }
+  const days = boardTab ? filterDays.value : 3;
+  try { data.value = await http.get('transport/programming/outlook', { days, ...(!boardTab && pick.value < today ? { start: pick.value } : {}) }); } catch (e) { /* the board shows empty */ }
   loading.value = false;
 }
 onMounted(load);
+watch(() => props.range, () => { if (boardTab) load(); });
 // ‹ › a week at a time, from the week shown (never past the current one).
 function shift(n) {
   const base = data.value.past ? data.value.from : today;
@@ -167,11 +204,43 @@ const SIDES = [{ key: 'lima', en: 'Lima → Chiclayo', es: 'Lima → Chiclayo' }
 const sideOf = k => SIDES.find(x => x.key === k) || SIDES[0];
 // The direction is the boards' shared one (lib/boardDirection, 2026-12-01): picked here or in the tab bar.
 const dir = boardDir;
+// On the Dashboard (2026-12-01): its open board decides whether the week buttons are on the tools line.
+const boardTab = inject('boardTab', null);
+const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_outlook');
 const dirOptions = computed(() => [{ value: 'all', label: L('Both', 'Ambas') }, ...SIDES.map(x => ({ value: x.key, label: L(x.en, x.es) }))]);
 const weekName = (w, i) => {
   if (!data.value.past) return [L('This week', 'Esta semana'), L('Next week', 'Próxima semana'), L('The week after', 'Subsiguiente')][i];
   return w.from === data.value.from ? L('Chosen week', 'Semana elegida') : (i === 0 ? L('Two weeks before', 'Dos semanas antes') : L('Week before', 'Semana anterior'));
 };
+// The week table's direction columns follow the direction picked (2026-12-01).
+const shownSides = computed(() => SIDES.filter(x => dir.value === 'all' || dir.value === x.key));
+// Projection (2026-12-01, "es un tablero predictivo"): day by day over the three weeks, the seats sold so far, the passengers
+// expected when each day's buses leave (the 2026 sales curve) and the seats offered. One axis: passengers.
+const { base, small, tr: trc } = useTransportCharts();
+const DOW = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const projChart = computed(() => {
+  const ds = (data.value.daily || []).map(d => (dir.value === 'all' ? d : { ...d, ...(d.sides?.[dir.value] || { sold: 0, forecast: 0, seats: 0 }) }));
+  const o = base('bar');
+  return {
+    title: trc('Passengers: sold so far and expected', 'Pasajeros: vendidos a hoy y esperados'),
+    help: trc('Each day of the three weeks: dark = seats sold so far; light = passengers expected when the buses leave (how 2026 sold); line = seats offered. Where the light bar stays far under the line, that day needs a push (price, marketing) or fewer buses.',
+      'Cada día de las tres semanas: oscuro = asientos vendidos a hoy; claro = pasajeros que se esperan cuando salgan los buses (cómo vendió 2026); línea = asientos ofrecidos. Donde la barra clara queda muy por debajo de la línea, ese día necesita empuje (precio, marketing) o menos buses.'),
+    type: 'line', height: 190,
+    series: [
+      { name: trc('Sold so far', 'Vendidos a hoy'), type: 'column', data: ds.map(d => d.sold) },
+      { name: trc('Expected', 'Esperados'), type: 'column', data: ds.map(d => Math.max(0, d.forecast - d.sold)) },
+      { name: trc('Seats offered', 'Asientos ofrecidos'), type: 'line', data: ds.map(d => d.seats) },
+    ],
+    options: { ...o, chart: { ...(o.chart || {}), stacked: true }, colors: [BLUE, '#9cc3f5', GRAY], stroke: { width: [0, 0, 2], dashArray: [0, 0, 4] }, markers: { size: 0 },
+      plotOptions: { bar: { columnWidth: '70%', borderRadius: 2 } }, legend: { show: true, position: 'top', fontSize: '11px' },
+      xaxis: { categories: ds.map(d => [DOW[dayjs(d.date).day()], dayjs(d.date).format('DD/MM')]), labels: { style: small, rotate: 0, hideOverlappingLabels: true }, axisTicks: { show: false } },
+      yaxis: { labels: { style: small } },
+      annotations: { xaxis: ds.length ? [{ x: [DOW[dayjs(today).day()], dayjs(today).format('DD/MM')].join(','), borderColor: '#f28c13' }] : [] },
+      tooltip: { ...o.tooltip, shared: true, intersect: false } },
+    table: { cols: [trc('Day', 'Día'), trc('Sold', 'Vendidos'), trc('Expected', 'Esperados'), trc('Seats', 'Asientos')],
+      rows: ds.map(d => [dayjs(d.date).format('DD/MM'), d.sold, d.forecast, d.seats]) },
+  };
+});
 const signed = (v, cur = true) => `${Number(v || 0) < 0 ? '−' : '+'}${cur ? 'S/ ' : ''}${money0(Math.abs(Number(v || 0)))}`;
 
 const rows = computed(() => (data.value.rows || []).filter(r => dir.value === 'all' || r.side === dir.value));
@@ -229,8 +298,19 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 
 <style scoped>
 /* Power BI-like soft colours (2026-11-27: navy and orange only on the tabs). */
+/* The week table + projection chart (2026-12-01). */
+.md-top { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; margin-bottom: 8px; align-items: start; }
+.md-top .md-wk { width: auto; }
+@media (max-width: 1100px) { .md-top { grid-template-columns: 1fr; } }
+.md-wk { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid #e1e4e8; }
+.md-wk th { background: #f3f4f6; font-weight: 700; padding: 3px 6px; text-align: left; white-space: nowrap; border-bottom: 1px solid #e1e4e8; }
+.md-wk th.md-wk-side { background: #e8eef8; color: #12239e; text-align: center; border-left: 2px solid #fff; }
+.md-wk td { padding: 3px 6px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }
+.md-wk th.r, .md-wk td.r { text-align: right; }
+.md-wk-d { color: #667085; }
+.md-chart { border: 1px solid #e1e4e8; border-radius: 8px; padding: 2px 6px; min-width: 0; }
 .md-wrap { overflow: auto; max-height: calc(100vh - 330px); border: 1px solid #e1e4e8; border-radius: 8px; }
-.md-t { width: 100%; border-collapse: collapse; font-size: 12px; color: #252423; }
+.md-t { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #252423; }
 .md-t thead th { position: sticky; top: 0; background: #f3f4f6; color: #252423; font-weight: 600; font-size: 12px; font-weight: 700; padding: 5px 3px; text-align: left; white-space: nowrap; z-index: 1; border-bottom: 1px solid #e1e4e8; }
 .md-t thead tr:nth-child(2) th { top: 29px; font-weight: 500; font-size: 11px; }
 .md-t th.r, .md-t td.r { text-align: right; }
@@ -238,7 +318,11 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-t th.md-g-sold { background: #e8f2fe; color: #0b5cad; }
 .md-t th.md-g-cost { background: #fdeee8; color: #a5401a; }
 .md-t th.md-g-inc { background: #eaf7ee; color: #1f7a45; }
-.md-t td { padding: 3px 3px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.md-t td { padding: 1px 3px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.35; }
+/* Each direction apart (2026-12-01): a space, then a shaded heading. */
+.md-gap td { height: 8px; padding: 0; background: #fff !important; border: 0; }
+.md-side td { background: #dfe7f5 !important; color: #12239e; font-weight: 700; padding: 3px 8px; border-top: 1px solid #c3d0e8; }
+.md-side small { color: #5b6b82; font-weight: 500; }
 .md-t tbody tr:hover td { background: #f5f8fc; }
 .md-t tbody tr.md-loss td { background: rgba(214, 69, 80, 0.1); }
 .md-t tbody tr.md-loss:hover td { background: rgba(214, 69, 80, 0.16); }

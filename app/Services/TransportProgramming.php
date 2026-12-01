@@ -628,6 +628,23 @@ class TransportProgramming
             $w['days_loaded'] = count($w['days_loaded']);
         }
         unset($w);
+        // The three weeks day by day (Cobertura's projection chart, 2026-12-01): sold so far, expected when they leave, seats,
+        // projected result -- per direction too.
+        $daily = [];
+        foreach ($rows as $r) {
+            $d = &$daily[$r['date']];
+            $d ??= ['date' => $r['date'], 'sold' => 0, 'forecast' => 0, 'seats' => 0, 'result' => 0, 'gone' => true, 'sides' => []];
+            $d['sold'] += $r['sold'];
+            $d['forecast'] += $r['forecast'];
+            $d['seats'] += (int) $r['seats'];
+            $d['result'] = round($d['result'] + (float) $r['result'], 2);
+            $d['gone'] = $d['gone'] && $r['gone'];
+            $sd = &$d['sides'][$r['side']];
+            $sd = ['sold' => ($sd['sold'] ?? 0) + $r['sold'], 'forecast' => ($sd['forecast'] ?? 0) + $r['forecast'],
+                'seats' => ($sd['seats'] ?? 0) + (int) $r['seats'], 'result' => round(($sd['result'] ?? 0) + (float) $r['result'], 2)];
+            unset($d, $sd);
+        }
+        ksort($daily);
         $rows = array_values(array_filter($rows, fn ($r) => $r['date'] >= $tableFrom && $r['date'] <= $tableLast && ($past || ! $r['gone'])));
         $sum = function ($c) {
             $channels = [];
@@ -646,7 +663,7 @@ class TransportProgramming
         $summary = $sum($c);
         $summary['sides'] = ['lima' => $sum($c->where('side', 'lima')), 'chiclayo' => $sum($c->where('side', 'chiclayo'))];
 
-        return ['rows' => $rows, 'weeks' => array_values($weeks), 'from' => $tableFrom, 'to' => $tableLast, 'ahead_to' => $last, 'past' => $past,
+        return ['rows' => $rows, 'weeks' => array_values($weeks), 'daily' => array_values($daily), 'from' => $tableFrom, 'to' => $tableLast, 'ahead_to' => $last, 'past' => $past,
             'today' => $today, 'summary' => $summary];
     }
 

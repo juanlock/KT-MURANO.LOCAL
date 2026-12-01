@@ -48,7 +48,8 @@ class TransportProgrammingController extends Controller
         $cid = $this->company($request);
         // ?start=YYYY-MM-DD in an earlier week = that week as it went (2026-11-27).
         $start = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('start')) ? (string) $request->input('start') : null;
-        $out = TransportProgramming::outlook($cid, max(1, min(7, (int) $request->input('days', 3))), 14, $start);
+        // Cobertura follows the date filter from today on (2026-12-01): up to the three weeks it covers.
+        $out = TransportProgramming::outlook($cid, max(1, min(21, (int) $request->input('days', 3))), 14, $start);
         $money = HelpdeskAccess::can($request->user('api'), 'transport_profit');
         if (! $money) {
             $noMoney = array_flip(['price', 'income', 'cost', 'result', 'costs', 'income_parts']);
@@ -61,6 +62,13 @@ class TransportProgrammingController extends Controller
                 unset($out['weeks'][$i]['result']);
                 foreach ($w['sides'] ?? [] as $k => $sd) {
                     unset($out['weeks'][$i]['sides'][$k]['result']);
+                }
+            }
+            // The projection chart's money too (2026-12-01).
+            foreach ($out['daily'] ?? [] as $i => $d) {
+                unset($out['daily'][$i]['result']);
+                foreach ($d['sides'] ?? [] as $k => $sd) {
+                    unset($out['daily'][$i]['sides'][$k]['result']);
                 }
             }
         }
