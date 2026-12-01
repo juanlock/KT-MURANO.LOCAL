@@ -241,7 +241,7 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
   // A point under a section header (the agenda by file, 2026-11-30) carries that section.
   let section = null;
   return (t.meeting_points || []).map((p, i) => {
-    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, index: i }; return null; }
+    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, files: p.files || [], index: i }; return null; }
     return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
       question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact, section };
   }).filter(r => r && (r.question || '').trim());
