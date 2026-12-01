@@ -784,6 +784,7 @@ const routes = [
             // Vehicle & Fleet Management. `create` is declared before the
             // :id route so it is never read as a vehicle id.
             { path: 'fleet/dashboard', name: 'fleet-dashboard', component: FleetDashboard, meta: { title: 'Fleet Dashboard', permission: 'fleet_vehicles_view' } },
+            { path: 'fleet/values', name: 'fleet-values', component: () => import('../pages/fleet/BusValues.vue'), meta: { title: 'Fleet_Values', permission: 'fleet_vehicles_edit' } },
             { path: 'fleet/vehicles', name: 'fleet-vehicles', component: Vehicles, meta: { title: 'Vehicles', permission: 'fleet_vehicles_view' } },
             { path: 'fleet/vehicles/create', name: 'fleet-vehicle-create', component: VehicleForm, meta: { title: 'Add Vehicle', permission: 'fleet_vehicles_add' } },
             { path: 'fleet/vehicles/:id(\\d+)/edit', name: 'fleet-vehicle-edit', component: VehicleForm, meta: { title: 'Edit Vehicle', permission: 'fleet_vehicles_edit' } },

@@ -314,6 +314,7 @@ export const MIGRATED_ROUTES = {
     '/app/documents': '/documents',
     '/app/fleet/dashboard': '/fleet/dashboard',
     '/app/fleet/vehicles': '/fleet/vehicles',
+    '/app/fleet/values': '/fleet/values',
     '/app/fleet/maintenance': '/fleet/maintenance',
     '/app/fleet/fuel-logs': '/fleet/fuel-logs',
     '/app/fleet/assignments': '/fleet/assignments',
@@ -1043,6 +1044,8 @@ export const MENU = [
         children: [
             { label: 'Dashboard', to: '/app/fleet/dashboard', permissions: ['fleet_vehicles_view'] },
             { label: 'Vehicles', to: '/app/fleet/vehicles', permissions: ['fleet_vehicles_view'] },
+            // Each bus's value, purchase date and depreciation (2026-12-01).
+            { label: 'Fleet_Values', to: '/app/fleet/values', permissions: ['fleet_vehicles_edit'] },
             { label: 'Maintenance', to: '/app/fleet/maintenance', permissions: ['fleet_maintenance'] },
             { label: 'Fleet_Plan', to: '/app/fleet/plan', permissions: ['fleet_plan'] },
             { label: 'Fleet_Parts', to: '/app/fleet/parts', permissions: ['fleet_parts'] },

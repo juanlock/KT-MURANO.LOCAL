@@ -626,18 +626,73 @@ class TransportOperationsController extends Controller
                 ->get(['e.id', DB::raw("TRIM(CONCAT(e.firstname, ' ', COALESCE(e.lastname, ''))) name"), 'g.designation as position', 'e.staff_type', 'e.pay_type', 'e.basic_salary', 'e.trip_rate']);
         }
         if (in_array($kind, ['depreciation', 'maintenance'], true)) {
-            $out['buses'] = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('name')
-                ->get(['id', 'name', 'model', 'make', 'year', 'seats', 'purchase_price', 'residual_value', 'useful_life_km', 'notes'])
-                ->map(function ($v) {
-                    $v->per_km = $v->useful_life_km && $v->purchase_price !== null ? round(max(0, (float) $v->purchase_price - (float) $v->residual_value) / (int) $v->useful_life_km, 3) : null;
-
-                    return $v;
-                });
+            $out['buses'] = $this->busValues($cid, $from, $to);
             $out['maintenances'] = $kind === 'maintenance' ? DB::table('vehicle_maintenances as m')->join('vehicles as v', 'v.id', '=', 'm.vehicle_id')
                 ->where('v.company_id', $cid)->whereNull('m.deleted_at')->orderByDesc('m.id')->limit(50)->get(['v.name as bus', 'm.*']) : [];
         }
 
         return response()->json($out);
+    }
+
+    /**
+     * Every bus with its value and depreciation (2026-12-01): per km (what the boards subtract: (value - residual) / useful
+     * life km), the period's km and depreciation (TransportProfit's trips), and by years (10-year straight line): yearly
+     * depreciation, age and book value today.
+     */
+    private function busValues(int $cid, ?string $from, ?string $to): \Illuminate\Support\Collection
+    {
+        $byBus = collect();
+        if ($from && $to) {
+            $p = \App\Services\TransportProfit::compute($cid, $from, $to, $this->warehouseScopeIds());
+            $byBus = collect($p['routes'])->flatMap(fn ($r) => $r['trips'])->where('result', '!=', 'pending')->groupBy('vehicle_id')
+                ->map(fn ($g) => ['km' => round($g->sum('km')), 'departures' => $g->count(), 'dep' => round($g->sum(fn ($t) => (float) ($t['costs']['depreciation'] ?? 0)), 2)]);
+        }
+
+        return DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('name')
+            ->get(['id', 'name', 'model', 'make', 'year', 'seats', 'purchase_date', 'purchase_price', 'residual_value', 'useful_life_km', 'notes'])
+            ->map(function ($v) use ($byBus) {
+                $price = $v->purchase_price !== null ? (float) $v->purchase_price : null;
+                $res = (float) ($v->residual_value ?? 0);
+                $v->per_km = $price !== null && $v->useful_life_km ? round(max(0, $price - $res) / (int) $v->useful_life_km, 3) : null;
+                $v->yearly = $price !== null ? round(max(0, $price - $res) / 10, 2) : null;
+                $v->age = $v->purchase_date ? round(\Carbon\Carbon::parse($v->purchase_date)->floatDiffInYears(now()), 1) : null;
+                $v->book_value = $price !== null && $v->age !== null ? round(max($res, $price - $v->yearly * $v->age), 2) : null;
+                $v->estimated = (bool) preg_match('/estimad/i', (string) $v->notes);
+                $b = $byBus[$v->id] ?? null;
+                $v->km_period = $b['km'] ?? 0;
+                $v->departures = $b['departures'] ?? 0;
+                $v->dep_period = $b['dep'] ?? 0;
+
+                return $v;
+            });
+    }
+
+    /** GET transport/bus-values?from&to -- Flota -> Valor y depreciación de buses. */
+    public function busValuesIndex(Request $request)
+    {
+        abort_unless(\App\Services\Helpdesk\HelpdeskAccess::can($request->user('api'), 'fleet_vehicles_edit'), 403);
+        $cid = (int) $this->resolveActingCompanyId($request);
+        abort_if($cid === 999, 422, 'Pick a company in the header first.');
+        $from = $request->input('from') ?: now()->startOfMonth()->toDateString();
+        $to = min($request->input('to') ?: now()->toDateString(), now()->toDateString());
+
+        return response()->json(['from' => $from, 'to' => $to, 'buses' => $this->busValues($cid, $from, $to)]);
+    }
+
+    /** PUT transport/bus-values/{id} {purchase_date, purchase_price, residual_value, useful_life_km} -- "estimado" leaves the notes. */
+    public function busValuesSave(Request $request, int $id)
+    {
+        abort_unless(\App\Services\Helpdesk\HelpdeskAccess::can($request->user('api'), 'fleet_vehicles_edit'), 403);
+        $cid = (int) $this->resolveActingCompanyId($request);
+        $v = DB::table('vehicles')->where('id', $id)->where('company_id', $cid)->whereNull('deleted_at')->first();
+        abort_unless($v, 404);
+        $d = $request->validate(['purchase_date' => 'nullable|date', 'purchase_price' => 'nullable|numeric|min:0', 'residual_value' => 'nullable|numeric|min:0',
+            'useful_life_km' => 'nullable|integer|min:1']);
+        // Typed by hand = no longer the estimate.
+        $notes = trim(preg_replace('/Valor estimado \(Jarvis[^\n]*/u', '', (string) $v->notes));
+        DB::table('vehicles')->where('id', $id)->update($d + ['notes' => $notes ?: null, 'updated_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 
     /**

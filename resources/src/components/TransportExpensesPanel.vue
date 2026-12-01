@@ -65,11 +65,18 @@
           <!-- Depreciation / maintenance: each bus's value and its cost per km. -->
           <template v-if="det.kind === 'depreciation' || det.kind === 'maintenance'">
             <div class="td-h">{{ tr('Buses', 'Buses') }}</div>
-            <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th>{{ tr('Model', 'Modelo') }}</th><th class="num">{{ tr('Value', 'Valor') }} S/</th><th class="num">{{ tr('Residual', 'Residual') }} S/</th><th class="num">{{ tr('Useful life km', 'Vida útil km') }}</th><th class="num">S/ / km</th><th></th></tr></thead>
-              <tbody><tr v-for="b in det.data.buses" :key="b.id"><td>{{ b.name }}</td><td>{{ b.model || '—' }}<span v-if="b.year" class="mut"> {{ b.year }}</span></td>
-                <td class="num">{{ b.purchase_price == null ? '—' : whole(b.purchase_price) }}</td><td class="num">{{ b.residual_value == null ? '—' : whole(b.residual_value) }}</td>
-                <td class="num">{{ b.useful_life_km ? whole(b.useful_life_km) : '—' }}</td><td class="num">{{ b.per_km ?? '—' }}</td>
-                <td><router-link :to="`/fleet/vehicles/${b.id}/edit`" target="_blank">{{ tr('Edit', 'Corregir') }}</router-link><span v-if="/estimad/i.test(b.notes || '')" class="td-est">{{ tr('estimate', 'estimado') }}</span></td></tr></tbody></table></div>
+            <!-- The depreciation itself (user, 2026-12-01: "ahí debiste poner ya el monto de depreciación"): the period's, per km
+                 (what the boards subtract), and the yearly one / book value by the purchase date. -->
+            <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th>{{ tr('Bought', 'Compra') }}</th><th class="num">{{ tr('Value', 'Valor') }} S/</th><th class="num">{{ tr('Value today', 'Valor hoy') }} S/</th>
+                <th class="num">{{ tr('Per year', 'Por año') }} S/</th><th class="num">S/ / km</th><th class="num">{{ tr('Km in period', 'Km del período') }}</th><th class="num">{{ tr('Depreciation in period', 'Depreciación del período') }} S/</th><th></th></tr></thead>
+              <tbody><tr v-for="b in det.data.buses" :key="b.id"><td>{{ b.name }} <span class="mut">{{ b.model || '' }}</span></td>
+                <td>{{ b.purchase_date || '—' }}<span v-if="b.age != null" class="mut"> ({{ b.age }} {{ tr('yrs', 'años') }})</span></td>
+                <td class="num">{{ b.purchase_price == null ? '—' : whole(b.purchase_price) }}</td><td class="num">{{ b.book_value == null ? '—' : whole(b.book_value) }}</td>
+                <td class="num">{{ b.yearly == null ? '—' : whole(b.yearly) }}</td><td class="num">{{ b.per_km ?? '—' }}</td><td class="num">{{ whole(b.km_period || 0) }}</td>
+                <td class="num"><b>{{ whole(b.dep_period || 0) }}</b></td>
+                <!-- A board only shows (user, 2026-12-01): values are corrected in Flota -> Valor y depreciación de buses. -->
+                <td><span v-if="b.estimated" class="td-est">{{ tr('estimate', 'estimado') }}</span></td></tr></tbody>
+              <tfoot><tr><td colspan="7"><b>Total</b></td><td class="num"><b>{{ whole(det.data.buses.reduce((n, b) => n + Number(b.dep_period || 0), 0)) }}</b></td><td /></tr></tfoot></table></div>
           </template>
           <div class="td-two">
             <div><div class="td-h">{{ tr('By route', 'Por ruta') }}</div>
