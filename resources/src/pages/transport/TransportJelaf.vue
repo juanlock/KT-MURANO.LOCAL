@@ -8,6 +8,34 @@
       <span v-if="allRun" class="all-st">{{ L(`Running ${allRun.n} of ${allRun.total}: ${allRun.name}…`, `Corriendo ${allRun.n} de ${allRun.total}: ${allRun.name}…`) }}</span>
       <span v-else class="muted">{{ L('Runs the reports below one after the other, each with its dates.', 'Corre los reportes de abajo uno detrás de otro, cada uno con sus fechas.') }}</span>
     </div>
+    <!-- Jelaf's allowed IPs (2026-12-01, SuperAdmin only): Jelaf accepts only the registered IPs; murano:ip-watch emails a change. -->
+    <a-card v-if="info?.ips" size="small" class="mb ips">
+      <div class="ips-h">
+        <b>{{ L('IPs registered with Jelaf', 'IPs registradas en Jelaf') }}</b>
+        <a-tooltip :title="L('Jelaf only accepts these IPs. Every hour production checks its own outgoing IP and DreamHost\'s; if one changes, the SuperAdmin gets an email to coordinate it with Jelaf. Only production syncs with Jelaf.', 'Jelaf solo acepta estas IPs. Cada hora producción revisa su IP de salida y la de DreamHost; si una cambia, el SuperAdmin recibe un correo para coordinarlo con Jelaf. Solo producción sincroniza con Jelaf.')"><InfoCircleOutlined class="i" /></a-tooltip>
+        <span class="sp" />
+        <a-button size="small" :loading="ipBusy === 'check'" @click="checkIps"><SyncOutlined /> {{ L('Check now', 'Comprobar ahora') }}</a-button>
+        <a-button v-if="!ipEdit" size="small" @click="startIpEdit"><EditOutlined /> {{ L('Edit', 'Editar') }}</a-button>
+        <template v-else>
+          <a-button size="small" type="primary" :loading="ipBusy === 'save'" @click="saveIps">{{ L('Save', 'Guardar') }}</a-button>
+          <a-button size="small" @click="ipEdit = null">{{ L('Cancel', 'Cancelar') }}</a-button>
+        </template>
+      </div>
+      <div class="ips-rows">
+        <div v-for="s in info.ips.servers" :key="s.key" class="ip-row">
+          <span :class="['dot', 'dot-' + s.status]" />
+          <span class="ip-srv">{{ s.name }}<span v-if="s.key === 'production'" class="tag">{{ L('main · syncs', 'principal · sincroniza') }}</span><span v-else class="tag tag-2">{{ L('standby', 'respaldo') }}</span></span>
+          <span class="ip-lbl">{{ L('Registered', 'Registrada') }}</span>
+          <a-input v-if="ipEdit" v-model:value="ipEdit[s.key]" size="small" style="width: 140px" />
+          <code v-else>{{ s.allowed || '—' }}</code>
+          <span class="ip-lbl">{{ L('Now', 'Actual') }}</span>
+          <code :class="{ bad: s.status === 'changed' }">{{ s.ip || '?' }}</code>
+          <span class="muted small">{{ s.checked_at ? dateTime(s.checked_at) : L('not checked yet', 'sin comprobar') }}</span>
+          <span v-if="s.status === 'changed'" class="err">{{ L('Changed: coordinate it with Jelaf', 'Cambió: coordinarlo con Jelaf') }}</span>
+          <span v-else-if="s.error" class="muted small">{{ L('did not answer', 'no respondió') }}</span>
+        </div>
+      </div>
+    </a-card>
     <div class="cards">
       <a-card v-for="r in info?.reports || []" :key="r.key" size="small" class="rep">
         <div class="rep-h">
@@ -58,7 +86,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 import dayjs from 'dayjs';
-import { ClockCircleOutlined, CloudDownloadOutlined, InfoCircleOutlined, SyncOutlined } from '@ant-design/icons-vue';
+import { ClockCircleOutlined, CloudDownloadOutlined, EditOutlined, InfoCircleOutlined, SyncOutlined } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
@@ -145,6 +173,24 @@ async function runAll() {
   (bad ? message.warning : message.success)(L(`Update all finished: ${results.length - bad} of ${results.length} reports OK.`,
     `Actualizar todo terminó: ${results.length - bad} de ${results.length} reportes correctos.`), 6);
 }
+// Jelaf's allowed IPs (SuperAdmin).
+const ipBusy = ref('');
+const ipEdit = ref(null);
+function startIpEdit() {
+  ipEdit.value = Object.fromEntries((info.value?.ips?.servers || []).map(s => [s.key, s.allowed || '']));
+}
+async function checkIps() {
+  ipBusy.value = 'check';
+  try { info.value.ips = (await http.post('transport/jelaf/ips/check')).ips; } catch (e) { message.error(e?.data?.message || L('Could not check.', 'No se pudo comprobar.')); } finally { ipBusy.value = ''; }
+}
+async function saveIps() {
+  ipBusy.value = 'save';
+  try {
+    info.value.ips = (await http.put('transport/jelaf/ips', { production: ipEdit.value.production || null, secondary: ipEdit.value.secondary || null })).ips;
+    ipEdit.value = null;
+    message.success(L('Saved.', 'Guardado.'));
+  } catch (e) { message.error(e?.data?.message || L('Could not save.', 'No se pudo guardar.')); } finally { ipBusy.value = ''; }
+}
 onMounted(() => { load(); crud.fetchRows(); });
 </script>
 
@@ -171,5 +217,19 @@ onMounted(() => { load(); crud.fetchRows(); });
 .all-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .all-st { font-weight: 600; color: #1677ff; }
 .rep { display: flex; flex-direction: column; }
+.ips-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ips-h .sp { flex: 1; }
+.ips-rows { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.ip-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ip-srv { min-width: 260px; font-weight: 600; }
+.ip-lbl { color: var(--ant-color-text-secondary, #888); }
+.tag { margin-left: 6px; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 3px; background: #e6f4ff; color: #1677ff; }
+.tag-2 { background: #f5f5f5; color: #8c8c8c; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot-ok { background: #52c41a; }
+.dot-changed { background: #cf1322; }
+.dot-unknown { background: #d9d9d9; }
+code.bad { color: #cf1322; font-weight: 700; }
+.small { font-size: 11.5px; }
 .rep :deep(.ant-card-body) { display: flex; flex-direction: column; flex: 1; }
 </style>

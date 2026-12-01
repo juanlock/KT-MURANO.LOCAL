@@ -69,6 +69,15 @@ Route::get('/ping', function () {
 // maintenance mode so it also answers during an update.
 Route::get('/system-update/ping', 'SystemUpdateController@ping');
 
+// Jelaf's allowed IPs (2026-12-01): production asks the standby copy (DreamHost) which IP it leaves with. Public; the
+// 40-character key of settings.server_ips (999) -- the standby copy runs production's database -- is the key.
+Route::get('/server-ip/{token}', function (string $token) {
+    $want = \App\Support\ServerIps::state()['token'] ?? null;
+    abort_unless($want && hash_equals($want, $token), 404);
+
+    return ['server' => \App\Support\ServerRole::name(), 'ip' => \App\Support\ServerIps::outgoing(), 'at' => now()->toDateTimeString()];
+})->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1');
+
 // Call center (2026-11-17): the telephone exchange sends each call here. Public; the 40-character token is the key.
 Route::match(['get', 'post'], '/cc-hook/{token}', [\App\Http\Controllers\CallCenter\CallCenterAdminController::class, 'hook'])
     ->where('token', '[A-Za-z0-9]{32,64}')->middleware('throttle:600,1');
@@ -890,6 +899,8 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/', 'index');
         Route::get('/runs', 'runs');
         Route::post('/run', 'run');
+        Route::post('/ips/check', 'checkIps');
+        Route::put('/ips', 'saveIps');
     });
     // Integración -> Combustible Repsol (2026-11-30): the fleet card files, their loads and the board "Combustible".
     Route::prefix('transport/fuel')->controller(\App\Http\Controllers\TransportFuelController::class)->group(function () {

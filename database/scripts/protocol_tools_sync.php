@@ -244,7 +244,7 @@ foreach ($candidates as $c) {
             continue; // only the newest push; the cloud that misses fewest of its files wins
         }
         [$cf] = $scan($c['dir']);
-        $gone = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! $same($cf[$rel] ?? null, $v), ARRAY_FILTER_USE_BOTH));
+        $gone = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! (isset($cf[$rel]) && $cf[$rel][0] === $v[0]), ARRAY_FILTER_USE_BOTH));
         echo "  {$c['name']}: ".count($gone)." file(s) of the push missing there (e.g. ".($gone[0] ?? '-').")\n";
         if (! $src || count($gone) < count($partial)) {
             [$src, $partial] = [$c, $gone];
@@ -253,7 +253,9 @@ foreach ($candidates as $c) {
     }
     for ($try = 0; $try < ($c === $top ? 20 : 2); $try++) {
         [$cf] = $scan($c['dir']);
-        $missing = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! $same($cf[$rel] ?? null, $v), ARRAY_FILTER_USE_BOTH));
+        // Arrived = present with the push's size. A cloud client may re-date a file it rewrote (2026-12-01: OneDrive 5 files
+        // 6 min apart, Google Drive 267 with the copy time, same bytes) -- waiting for the date never ends.
+        $missing = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! (isset($cf[$rel]) && $cf[$rel][0] === $v[0]), ARRAY_FILTER_USE_BOTH));
         if (! $missing) {
             break;
         }

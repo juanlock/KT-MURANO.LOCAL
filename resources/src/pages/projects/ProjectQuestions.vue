@@ -111,6 +111,7 @@
                 <div v-if="q.comment" class="ar-c">{{ q.comment }}</div>
                 <div v-if="q.answered_at" class="ar-meta">{{ dateTime(q.answered_at) }}</div>
               </template>
+              <div v-else-if="q.status === 'closed' || q.status === 'cancelled'" class="closed-txt"><StopOutlined /> {{ tr('Closed', 'Cerrada') }}<template v-if="q.closed || q.comment"> — {{ q.closed || q.comment }}</template></div>
               <!-- Answer right here (2026-11-30): what the client said, typed by the team. -->
               <div v-else-if="!readonly" class="ar-in">
                 <a-textarea v-model:value="draft[q.id]" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('Waiting for the answer — type it here', 'Esperando la respuesta — escríbala aquí')" />
@@ -136,7 +137,7 @@
       <template v-else>
       <div v-for="q in shown" :key="q.id" class="pq-row" :class="q.status">
         <div class="pq-top">
-          <a-tag :color="q.status === 'pending' ? 'red' : 'green'">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : tr('Answered', 'Respondida') }}</a-tag>
+          <a-tag :color="q.status === 'pending' ? 'red' : (q.status === 'answered' ? 'green' : 'default')">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : (q.status === 'answered' ? tr('Answered', 'Respondida') : tr('Closed', 'Cerrada')) }}</a-tag>
           <a-tag v-if="q.urgent" color="volcano">{{ tr('Urgent', 'Urgente') }}</a-tag>
           <a-tag v-if="q.meeting" color="purple"><TeamOutlined /> {{ tr('Meeting', 'Reunión') }}<template v-if="q.meeting_date"> {{ date(q.meeting_date) }}</template></a-tag>
           <span v-else class="pq-who"><UserOutlined /> {{ q.person }}<span v-if="q.person_company" class="muted"> · {{ q.person_company }}</span></span>
@@ -189,6 +190,24 @@
         <a-form-item :label="tr('Help (optional)', 'Ayuda (opcional)')">
           <a-input v-model:value="form.help" />
         </a-form-item>
+        <!-- Where the information comes from (2026-12-01): the PREGUNTAS window groups by it and opens the Excel at the cell. -->
+        <div class="src-box">
+          <div class="src-box-t">{{ tr('Where it comes from (shown to the person)', 'De dónde sale (se le muestra a la persona)') }}</div>
+          <a-form-item :label="tr('File or report (the questions are grouped by it)', 'Archivo o reporte (las preguntas se agrupan por esto)')">
+            <a-auto-complete v-model:value="form.src_group" :options="groupOptions" :placeholder="tr('e.g. Your Excel PRODUCCION POR BUS', 'p. ej. Su Excel PRODUCCION POR BUS')" />
+          </a-form-item>
+          <a-form-item :label="tr('Where it comes from', 'Origen')">
+            <a-textarea v-model:value="form.src_origin" :auto-size="{ minRows: 1, maxRows: 3 }" :placeholder="tr('e.g. The Excel you gave us on 23-11 (Administración)', 'p. ej. El Excel que usted nos entregó el 23-11 (Administración)')" />
+          </a-form-item>
+          <a-form-item :label="tr('Files of the project', 'Archivos del proyecto')">
+            <a-select v-model:value="form.src_docs" mode="multiple" show-search :options="docOptions" />
+          </a-form-item>
+          <a-row :gutter="8">
+            <a-col :span="9"><a-form-item :label="tr('Sheet', 'Hoja')"><a-input v-model:value="form.src_sheet" /></a-form-item></a-col>
+            <a-col :span="5"><a-form-item :label="tr('Cell', 'Celda')"><a-input v-model:value="form.src_cell" placeholder="G6" /></a-form-item></a-col>
+            <a-col :span="10"><a-form-item :label="tr('Where, in words', 'Dónde, en palabras')"><a-input v-model:value="form.src_where" /></a-form-item></a-col>
+          </a-row>
+        </div>
       </a-form>
     </a-modal>
   </div>
@@ -202,7 +221,7 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined, SearchOutlined, StopOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { cellClass, canDrill, downloadFile } from './agendaSections';
 import DiffDrill from './DiffDrill.vue';
@@ -255,7 +274,9 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
   return (t.meeting_points || []).map((p, i) => {
     if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, files: p.files || [], src: p.src || null, index: i }; return null; }
     return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
-      question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact,
+      // A point closed without an answer (2026-12-01: duplicated in another meeting) is not pending: it says why.
+      question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : (p.closed ? 'closed' : 'pending'), closed: p.closed || '',
+      diff: p.diff, impact: p.impact,
       drill: p.drill || null, fix: p.fix || '', section };
   }).filter(r => r && (r.question || '').trim());
 }));
@@ -350,6 +371,7 @@ const shown = computed(() => {
 });
 const members = ref([]);
 const tasks = ref([]);
+const docs = ref([]);
 const pendingCount = computed(() => rows.value.filter(q => q.status === 'pending').length);
 const KINDS = [
   ['text', 'Text', 'Texto'], ['number', 'Number', 'Número'], ['yesno', 'Yes / No', 'Sí / No'],
@@ -367,6 +389,7 @@ async function load() {
     rows.value = r.questions || [];
     members.value = r.members || [];
     tasks.value = r.tasks || [];
+    docs.value = r.docs || [];
     emit('loaded', rows.value);
   } catch (e) {
     rows.value = [];
@@ -374,19 +397,30 @@ async function load() {
 }
 watch(() => [props.projectId, props.taskId], load, { immediate: true });
 
+const srcBlank = { src_group: '', src_origin: '', src_docs: [], src_sheet: '', src_cell: '', src_where: '' };
 const blank = () => ({ open: true, saving: false, id: null, user_id: undefined, task_id: props.taskId || undefined, kind: 'text', urgent: false,
-  question: '', options: [], current_value: '', help: '' });
+  question: '', options: [], current_value: '', help: '', ...srcBlank, src_docs: [] });
 const form = reactive({ ...blank(), open: false });
 function openNew() { Object.assign(form, blank()); }
 function openEdit(q) {
+  const s = q.source || {};
   Object.assign(form, { open: true, saving: false, id: q.id, user_id: q.user_id, task_id: q.task_id || undefined, kind: q.kind, urgent: !!q.urgent,
-    question: q.question, options: q.options || [], current_value: q.current_value || '', help: q.help || '' });
+    question: q.question, options: q.options || [], current_value: q.current_value || '', help: q.help || '',
+    src_group: s.group || '', src_origin: s.origin || '', src_docs: [...(s.docs || [])], src_sheet: s.sheet || '', src_cell: s.cell || '', src_where: s.where || '' });
 }
+const docOptions = computed(() => docs.value.map(n => ({ value: n, label: n })));
+// The groups already used in the project, to keep the same name.
+const groupOptions = computed(() => [...new Set(rows.value.map(q => q.source?.group).filter(Boolean))].sort().map(v => ({ value: v })));
+const sourceBody = () => {
+  const s = { group: form.src_group?.trim() || null, origin: form.src_origin?.trim() || null, docs: form.src_docs?.length ? form.src_docs : null,
+    sheet: form.src_sheet?.trim() || null, cell: form.src_cell?.trim().toUpperCase() || null, where: form.src_where?.trim() || null };
+  return Object.values(s).some(v => v) ? s : null;
+};
 async function save() {
   if (!form.user_id || !form.question.trim()) { message.warning(tr('Choose who and write the question', 'Elija a quién y escriba la pregunta')); return; }
   form.saving = true;
   const body = { user_id: form.user_id, task_id: form.task_id || null, kind: form.kind, urgent: form.urgent, question: form.question.trim(),
-    options: form.kind === 'choice' ? form.options : null, current_value: form.kind === 'confirm' ? form.current_value : null, help: form.help || null };
+    options: form.kind === 'choice' ? form.options : null, current_value: form.kind === 'confirm' ? form.current_value : null, help: form.help || null, source: sourceBody() };
   try {
     if (form.id) await http.put(`project-questions/${form.id}`, body);
     else await http.post(`projects/${props.projectId}/questions`, body);
@@ -485,6 +519,7 @@ a.pq-task { font-size: 12px; }
 .pp-tag { margin-left: 4px; }
 .ok { color: #52c41a; }
 .pend-txt { color: #cf1322; font-size: 12px; font-style: italic; }
+.closed-txt { color: #8c8c8c; font-size: 12px; font-style: italic; }
 @media (max-width: 640px) { .pp-row, .pp-head { grid-template-columns: 1fr; } .pp-a { border-left: none; padding-left: 0; } }
 .pq-who { font-size: 12.5px; font-weight: 600; }
 .pq-task { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -494,4 +529,6 @@ a.pq-task { font-size: 12px; }
 .pq-a { margin-top: 4px; color: #389e0d; font-weight: 600; }
 .pq-a .muted { color: inherit; font-weight: 400; }
 .tight :deep(.ant-form-item) { margin-bottom: 8px; }
+.src-box { border-radius: 8px; padding: 8px 10px 2px; background: rgba(22, 119, 255, 0.06); border-left: 3px solid #1677ff; }
+.src-box-t { font-weight: 700; font-size: 12.5px; color: #0b3d91; margin-bottom: 6px; }
 </style>

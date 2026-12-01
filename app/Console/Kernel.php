@@ -93,6 +93,9 @@ class Kernel extends ConsoleKernel
         // Production only (2026-11-29): never a developer PC or the standby copy on DreamHost.
         $cmd('transport:jelaf-sync --days=3')->dailyAt('22:00')->withoutOverlapping(60)
             ->when(fn () => \App\Support\ServerRole::isProduction() && \App\Support\JelafClient::envFile() !== null);
+        // Jelaf accepts only the registered IPs (2026-12-01): production's and DreamHost's outgoing IP checked every hour,
+        // a change emailed to the SuperAdmin (murano:ip-watch skips itself anywhere but production).
+        $cmd('murano:ip-watch')->hourlyAt(20)->withoutOverlapping(10);
         // A bus's GPS trail is kept 30 days (2026-11-06).
         $cmd('transport:prune-positions')->dailyAt('03:40')->withoutOverlapping()->when($uses('transport'));
         // The change history keeps 6 months; older rows move to audit_logs_archive, never deleted (2026-11-12).

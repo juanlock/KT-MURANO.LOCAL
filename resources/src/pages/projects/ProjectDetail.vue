@@ -115,7 +115,7 @@
         </a-tab-pane>
 
         <!-- Questions and answers as a tab of their own, next to Objectives (user, 2026-11-30). -->
-        <a-tab-pane v-if="!member || me.is_manager || me.can_edit" key="questions"><template #tab><a-tooltip :title="hints['questions']" placement="bottom" :mouse-enter-delay="0.5"><span><QuestionCircleOutlined />{{ tr('Questions', 'Preguntas') }}</span></a-tooltip></template>
+        <a-tab-pane key="questions"><template #tab><a-tooltip :title="hints['questions']" placement="bottom" :mouse-enter-delay="0.5"><span><QuestionCircleOutlined />{{ tr('Questions', 'Preguntas') }}</span></a-tooltip></template>
           <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" :project-tasks="data.tasks || []" :stages="data.milestones || []" :team="team" @open-task="editTask" @changed="load" /></a-card>
         </a-tab-pane>
 

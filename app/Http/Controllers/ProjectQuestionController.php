@@ -28,8 +28,9 @@ class ProjectQuestionController extends Controller
             ->where('q.user_id', $uid)->whereNull('q.deleted_at')->where('q.status', '!=', 'cancelled')->whereNull('p.deleted_at')
             ->orderByRaw("q.status = 'pending' desc")->orderByDesc('q.urgent')->orderBy('q.project_id')->orderBy('q.sort')->orderBy('q.id')
             ->limit(300)->get(['q.id', 'q.project_id', 'p.title as project', 'q.task_id', 't.title as task', 'q.kind', 'q.question', 'q.help', 'q.options',
-                'q.current_value', 'q.urgent', 'q.status', 'q.answer', 'q.comment', 'q.answered_at', 'q.snoozed_until']);
+                'q.current_value', 'q.urgent', 'q.status', 'q.answer', 'q.comment', 'q.answered_at', 'q.snoozed_until', 'q.source']);
         $rows->each(fn ($r) => $r->options = $r->options ? json_decode($r->options, true) : null);
+        self::resolveSources($rows);
         $pending = $rows->where('status', 'pending');
 
         return response()->json([
@@ -70,6 +71,24 @@ class ProjectQuestionController extends Controller
         });
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Where a question's information comes from (2026-12-01): source {group, origin, docs: [file names], sheet, cell, where}
+     * -> the names become the project's documents {id, name, note} (by name, the newest), so the window can open them.
+     */
+    public static function resolveSources($rows): void
+    {
+        $byProject = [];
+        foreach ($rows as $r) {
+            $s = $r->source ? (json_decode($r->source, true) ?: null) : null;
+            if ($s && ! empty($s['docs'])) {
+                $byProject[$r->project_id] ??= DB::table('project_documents')->where('project_id', $r->project_id)->whereNull('deleted_at')->whereNull('url')
+                    ->orderByDesc('id')->get(['id', 'name', 'note'])->unique('name')->keyBy('name');
+                $s['files'] = collect($s['docs'])->map(fn ($n) => $byProject[$r->project_id][$n] ?? null)->filter()->values();
+            }
+            $r->source = $s;
+        }
     }
 
     /** "Más tarde": the window does not open by itself again until tomorrow (an urgent question: in 4 hours). */
@@ -116,7 +135,15 @@ class ProjectQuestionController extends Controller
 
     public function index(Request $request, $projectId)
     {
-        $p = $this->project($request, $projectId);
+        // Every member of the project sees its questions (user, 2026-12-01: "el tab de preguntas y reuniones debe ser visto
+        // por todos, no solo admin"); writing stays with the project's team.
+        $p = Project::whereNull('deleted_at')->findOrFail((int) $projectId);
+        $u = $request->user('api');
+        $viewer = $u && (\App\Support\ProjectMembers::isMember((int) $u->id, (int) $p->id)
+            || ($u->can('view', Project::class) && (int) $u->company_id === (int) $p->company_id));
+        if (! $viewer) {
+            $p = $this->project($request, $projectId);
+        }
         $rows = DB::table('project_questions as q')->leftJoin('users as u', 'u.id', '=', 'q.user_id')->leftJoin('tasks as t', 't.id', '=', 'q.task_id')
             ->leftJoin('companies as c', 'c.id', '=', 'u.company_id')
             ->where('q.project_id', $p->id)->whereNull('q.deleted_at')
@@ -124,13 +151,17 @@ class ProjectQuestionController extends Controller
             ->orderByRaw("q.status = 'pending' desc")->orderByDesc('q.urgent')->orderBy('q.sort')->orderBy('q.id')
             ->get(['q.*', DB::raw("TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))) as person"), 'c.name as person_company', 't.title as task']);
         $rows->each(fn ($r) => $r->options = $r->options ? json_decode($r->options, true) : null);
+        self::resolveSources($rows);
         // Who can be asked: the project's members with a login; the tasks to tie a question to.
         $members = DB::table('employee_project as ep')->join('employees as e', 'e.id', '=', 'ep.employee_id')->leftJoin('companies as c', 'c.id', '=', 'e.company_id')
             ->where('ep.project_id', $p->id)->whereNull('e.deleted_at')->whereNotNull('e.user_id')
             ->orderBy('e.firstname')->get(['e.user_id', DB::raw("TRIM(CONCAT(e.firstname, ' ', e.lastname)) as name"), 'e.firstname', 'c.name as company', 'ep.role'])->unique('user_id')->values();
         $tasks = DB::table('tasks')->where('project_id', $p->id)->whereNull('deleted_at')->orderBy('title')->get(['id', 'title']);
 
-        return response()->json(['questions' => $rows, 'members' => $members, 'tasks' => $tasks]);
+        // The project's files, for "where it comes from" (2026-12-01).
+        $docs = DB::table('project_documents')->where('project_id', $p->id)->whereNull('deleted_at')->whereNull('url')->orderBy('name')->distinct()->pluck('name');
+
+        return response()->json(['questions' => $rows, 'members' => $members, 'tasks' => $tasks, 'docs' => $docs]);
     }
 
     private function validated(Request $request): array
@@ -139,7 +170,13 @@ class ProjectQuestionController extends Controller
             'user_id' => 'required|integer', 'task_id' => 'nullable|integer', 'kind' => 'required|in:'.implode(',', self::KINDS),
             'question' => 'required|string|max:2000', 'help' => 'nullable|string|max:2000', 'options' => 'nullable|array', 'options.*' => 'string|max:200',
             'current_value' => 'nullable|string|max:500', 'urgent' => 'nullable|boolean',
+            'source' => 'nullable|array', 'source.group' => 'nullable|string|max:200', 'source.origin' => 'nullable|string|max:1000',
+            'source.docs' => 'nullable|array', 'source.docs.*' => 'string|max:255', 'source.sheet' => 'nullable|string|max:100',
+            'source.cell' => 'nullable|string|max:12', 'source.where' => 'nullable|string|max:300',
         ]);
+        $s = array_filter(array_intersect_key($d['source'] ?? [], array_flip(['group', 'origin', 'docs', 'sheet', 'cell', 'where'])),
+            fn ($v) => $v !== null && $v !== '' && $v !== []);
+        $d['source'] = $s ? json_encode($s, JSON_UNESCAPED_UNICODE) : null;
         if ($d['kind'] === 'choice') {
             $opts = array_values(array_filter(array_map('trim', $d['options'] ?? []), fn ($o) => $o !== ''));
             abort_if(count($opts) < 2, 422, __('A choice needs at least two options.'));
@@ -160,7 +197,7 @@ class ProjectQuestionController extends Controller
         abort_if($d['task_id'] && ! DB::table('tasks')->where('id', $d['task_id'])->where('project_id', $p->id)->exists(), 422);
         $id = DB::table('project_questions')->insertGetId([
             'company_id' => $p->company_id, 'project_id' => $p->id, 'task_id' => $d['task_id'] ?? null, 'user_id' => $d['user_id'],
-            'kind' => $d['kind'], 'question' => $d['question'], 'help' => $d['help'] ?? null,
+            'kind' => $d['kind'], 'question' => $d['question'], 'help' => $d['help'] ?? null, 'source' => $d['source'],
             'options' => $d['options'] ? json_encode($d['options'], JSON_UNESCAPED_UNICODE) : null, 'current_value' => $d['current_value'] ?? null,
             'urgent' => ! empty($d['urgent']), 'status' => 'pending',
             'sort' => (int) DB::table('project_questions')->where('project_id', $p->id)->max('sort') + 1,
@@ -184,7 +221,7 @@ class ProjectQuestionController extends Controller
         }
         $d = $this->validated($request);
         DB::table('project_questions')->where('id', $id)->update(['user_id' => $d['user_id'], 'task_id' => $d['task_id'] ?? null, 'kind' => $d['kind'],
-            'question' => $d['question'], 'help' => $d['help'] ?? null, 'options' => $d['options'] ? json_encode($d['options'], JSON_UNESCAPED_UNICODE) : null,
+            'question' => $d['question'], 'help' => $d['help'] ?? null, 'source' => $d['source'], 'options' => $d['options'] ? json_encode($d['options'], JSON_UNESCAPED_UNICODE) : null,
             'current_value' => $d['current_value'] ?? null, 'urgent' => ! empty($d['urgent']), 'updated_at' => now()]);
 
         return response()->json(['ok' => true]);

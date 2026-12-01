@@ -14,12 +14,25 @@
       <a-tab-pane key="pending" :tab="`${tr('To answer', 'Por responder')} (${pending.length})`">
         <a-spin :spinning="loading">
           <div class="pq-list">
-            <div v-for="q in pending" :key="q.id" class="pq-card" :class="{ urgent: q.urgent }">
+            <!-- One group per file / report the questions are about (2026-12-01): where the information comes from, its files. -->
+            <div v-for="g in groups" :key="g.key" class="pq-group">
+              <div class="pq-src">
+                <div class="pq-src-t"><FileTextOutlined /> <b>{{ g.title }}</b> <span class="pq-n">{{ g.items.length }}</span></div>
+                <div v-if="g.origin" class="pq-src-o">{{ g.origin }}</div>
+                <div v-if="g.files.length" class="pq-src-f">
+                  <a-button v-for="f in g.files" :key="f.id" size="small" :title="f.note || f.name" @click="downloadDoc(f)"><DownloadOutlined /> {{ f.name }}</a-button>
+                </div>
+              </div>
+            <div v-for="q in g.items" :key="q.id" class="pq-card" :class="{ urgent: q.urgent }">
               <div class="pq-meta">
                 <a-tag v-if="q.urgent" color="red">{{ tr('Urgent', 'Urgente') }}</a-tag>
                 <span class="muted">{{ q.project }}<template v-if="q.task"> · {{ q.task }}</template></span>
               </div>
               <div class="pq-q">{{ q.question }}</div>
+              <div v-if="q.source && (q.source.where || q.source.sheet)" class="pq-where">
+                <EnvironmentOutlined /> <span>{{ whereText(q.source) }}</span>
+                <a v-if="q.source.sheet && q.source.files?.length" class="pq-peek" @click="openPeek(q)"><FileExcelOutlined /> {{ tr('See it in the Excel', 'Verlo en el Excel') }}</a>
+              </div>
               <div v-if="q.help" class="pq-help">{{ q.help }}</div>
 
               <a-radio-group v-if="q.kind === 'yesno'" v-model:value="draft[q.id].answer">
@@ -43,6 +56,7 @@
                 <a-button type="primary" size="small" :disabled="!ready(q)" :loading="saving === q.id" @click="send(q)">{{ tr('Answer', 'Responder') }}</a-button>
               </div>
             </div>
+            </div>
             <a-empty v-if="!loading && !pending.length" :description="tr('All answered', 'Todo respondido')" />
           </div>
         </a-spin>
@@ -52,6 +66,7 @@
           <div v-for="q in answered" :key="q.id" class="pq-card done">
             <div class="pq-meta"><span class="muted">{{ q.project }}<template v-if="q.task"> · {{ q.task }}</template> · {{ dateTime(q.answered_at) }}</span></div>
             <div class="pq-q">{{ q.question }}</div>
+            <div v-if="q.source" class="pq-where"><EnvironmentOutlined /> <span>{{ q.source.group }}<template v-if="q.source.where || q.source.sheet"> · {{ whereText(q.source) }}</template></span></div>
             <div class="pq-ans"><CheckCircleFilled /> {{ q.answer === 'Correcto' && q.current_value ? `${q.answer} (${q.current_value})` : q.answer }}</div>
             <div v-if="q.comment" class="pq-help">{{ q.comment }}</div>
           </div>
@@ -63,6 +78,8 @@
       <a-button @click="later">{{ pending.length ? tr('Later', 'Más tarde') : tr('Close', 'Cerrar') }}</a-button>
       <a-button v-if="filled.length > 1" type="primary" :loading="saving === 'all'" @click="sendAll">{{ tr(`Answer the ${filled.length} filled in`, `Responder las ${filled.length} llenas`) }}</a-button>
     </div>
+    <ExcelPeek :open="peek.open" :doc-id="peek.docId" :file-name="peek.fileName" :sheet="peek.sheet" :cell="peek.cell" :where="peek.where"
+      :title="peek.title" @close="peek.open = false" />
   </a-modal>
 </template>
 
@@ -74,8 +91,9 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { QuestionCircleOutlined, CheckCircleFilled } from '@ant-design/icons-vue';
+import { QuestionCircleOutlined, CheckCircleFilled, DownloadOutlined, EnvironmentOutlined, FileExcelOutlined, FileTextOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
+import ExcelPeek from './ExcelPeek.vue';
 import { useTr } from '../lib/useTr';
 import { useFormat } from '../composables/useFormat';
 import { useIsPhone } from '../lib/useIsPhone';
@@ -93,6 +111,31 @@ const rows = ref([]);
 const draft = reactive({});
 const pending = computed(() => rows.value.filter(q => q.status === 'pending'));
 const answered = computed(() => rows.value.filter(q => q.status === 'answered'));
+
+// The pending questions grouped by the file / report they are about (source.group), else by their task (2026-12-01).
+const groups = computed(() => {
+  const map = new Map();
+  for (const q of pending.value) {
+    const s = q.source || {};
+    const key = s.group ? `s:${q.project_id}:${s.group}` : (q.task_id ? `t:${q.task_id}` : `p:${q.project_id}`);
+    if (!map.has(key)) {
+      map.set(key, { key, title: s.group || (q.task ? tr(`About: ${q.task}`, `Sobre: ${q.task}`) : q.project), origin: s.group ? (s.origin || '') : '', files: [], items: [] });
+    }
+    const g = map.get(key);
+    if (!g.origin && s.origin) g.origin = s.origin;
+    for (const f of s.files || []) if (!g.files.some(x => x.id === f.id)) g.files.push(f);
+    g.items.push(q);
+  }
+  return [...map.values()];
+});
+const whereText = (s) => s.where || [s.sheet ? `${tr('Sheet', 'Hoja')} «${s.sheet}»` : '', s.cell ? `${tr('cell', 'celda')} ${s.cell}` : ''].filter(Boolean).join(', ');
+const downloadDoc = f => http.download(`project_files/${f.id}?download=1`, f.name || 'archivo');
+const peek = reactive({ open: false, docId: null, fileName: '', sheet: '', cell: '', where: '', title: '' });
+function openPeek(q) {
+  const s = q.source || {};
+  const f = (s.files || [])[0];
+  Object.assign(peek, { open: true, docId: f?.id || null, fileName: f?.name || '', sheet: s.sheet || '', cell: s.cell || '', where: s.where || '', title: q.question });
+}
 
 async function load() {
   loading.value = true;
@@ -159,5 +202,14 @@ async function later() {
 .pq-foot { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
 .pq-comment { flex: 1; }
 .pq-ans { color: #389e0d; font-weight: 600; }
+.pq-group { display: flex; flex-direction: column; gap: 8px; }
+.pq-group + .pq-group { margin-top: 6px; }
+.pq-src { border-radius: 8px; padding: 8px 12px; background: rgba(22, 119, 255, 0.07); border-left: 3px solid #1677ff; }
+.pq-src-t { font-size: 14px; display: flex; align-items: center; gap: 6px; color: #0b3d91; }
+.pq-n { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 9px; background: #1677ff; color: #fff; }
+.pq-src-o { font-size: 12.5px; margin-top: 3px; color: #334155; line-height: 1.4; }
+.pq-src-f { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.pq-where { font-size: 12px; color: #0f766e; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pq-peek { font-weight: 600; }
 .pq-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 </style>

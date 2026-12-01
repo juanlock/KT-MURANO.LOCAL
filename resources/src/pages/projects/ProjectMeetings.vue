@@ -81,7 +81,7 @@ const meetings = computed(() => props.tasks.filter(t => t.is_meeting && t.status
   const area = areaOfTask(t, props.team);
   return { id: t.id, title: t.title, area, areaCls: areaClass(area), when: when ? String(when).slice(0, 10) : null, time: t.meeting_at ? dayjs(t.meeting_at).format('hh:mm A') : null,
     medium: t.meeting_medium, link: t.meeting_link, stage: t.milestone_id ? stageName.value[t.milestone_id] : '', people: t.assignees || '',
-    points: pts.length, answered: pts.filter(p => (p.a || '').trim()).length, held, late: !held && when && String(when).slice(0, 10) < today };
+    points: pts.length, answered: pts.filter(p => (p.a || '').trim() || p.closed).length, held, late: !held && when && String(when).slice(0, 10) < today };
 }));
 const areaPick = ref(null);
 const areas = computed(() => {

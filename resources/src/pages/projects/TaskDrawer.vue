@@ -158,9 +158,10 @@
                 </table>
                 <div v-if="p.impact" class="pt-sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ p.impact }}</div>
               </div>
-              <div v-else class="pt" :class="{ done: !!(p.a || '').trim() }">
+              <div v-else class="pt" :class="{ done: !!(p.a || '').trim() || !!p.closed }">
                 <span class="pt-n">{{ pointNo[i] }}</span>
                 <div>
+                  <div v-if="p.closed" class="pt-closed">{{ tr('Closed', 'Cerrado') }} — {{ p.closed }}</div>
                   <a-textarea v-model:value="p.q" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('What to ask or cover', 'Qué preguntar o tratar')" />
                   <div v-if="p.diff || p.impact" class="pt-det">
                     <div v-if="p.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
@@ -372,7 +373,7 @@ function parsePoints(v) {
   try { const a = typeof v === 'string' ? JSON.parse(v || '[]') : (v || []); return Array.isArray(a) ? a.map(p => (p.kind === 'section' ? { ...p } : { ...p, q: p.q || '', a: p.a || '' })) : []; } catch (e) { return []; }
 }
 const pointCount = computed(() => (form.value.meeting_points || []).filter(p => p.kind !== 'section').length);
-const answeredCount = computed(() => (form.value.meeting_points || []).filter(p => p.kind !== 'section' && (p.a || '').trim()).length);
+const answeredCount = computed(() => (form.value.meeting_points || []).filter(p => p.kind !== 'section' && ((p.a || '').trim() || p.closed)).length);
 // The number of each point, sections left out.
 const pointNo = computed(() => { let n = 0; return (form.value.meeting_points || []).map(p => (p.kind === 'section' ? null : ++n)); });
 const meetingUrl = computed(() => (/^https?:\/\/\S+$/i.test((form.value.meeting_link || '').trim()) ? form.value.meeting_link.trim() : null));

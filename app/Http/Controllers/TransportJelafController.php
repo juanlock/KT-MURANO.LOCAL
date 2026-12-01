@@ -43,7 +43,54 @@ class TransportJelafController extends Controller
                 'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 14 : 31];
         }
 
-        return ['reports' => $reports, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00'];
+        return ['reports' => $reports, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00', 'ips' => $this->ipsInfo($request)];
+    }
+
+    /** Jelaf's allowed IPs (2026-12-01): registered vs last seen, per server. SuperAdmin only (null for anyone else). */
+    private function ipsInfo(Request $request): ?array
+    {
+        if (strcasecmp((string) $request->user('api')?->type, 'SuperAdmin') !== 0) {
+            return null;
+        }
+        $s = \App\Support\ServerIps::state();
+        $rows = [];
+        foreach (\App\Support\ServerIps::SERVERS as $key => $name) {
+            $seen = $s['seen'][$key] ?? [];
+            $allowed = $s['allowed'][$key] ?? null;
+            $ip = $seen['ip'] ?? null;
+            $rows[] = ['key' => $key, 'name' => $name, 'allowed' => $allowed, 'ip' => $ip, 'checked_at' => $seen['checked_at'] ?? null,
+                'error' => (bool) ($seen['error'] ?? false), 'status' => ! $ip ? 'unknown' : ($allowed && $ip !== $allowed ? 'changed' : 'ok')];
+        }
+
+        return ['servers' => $rows, 'role' => \App\Support\ServerRole::name()];
+    }
+
+    private function superAdmin(Request $request): void
+    {
+        abort_unless(strcasecmp((string) $request->user('api')?->type, 'SuperAdmin') === 0, 403, __('You do not have permission for this.'));
+    }
+
+    /** POST transport/jelaf/ips/check -- check both servers now (no email; the hourly watch emails). */
+    public function checkIps(Request $request)
+    {
+        $this->superAdmin($request);
+        \App\Support\ServerIps::check(false);
+
+        return ['ips' => $this->ipsInfo($request)];
+    }
+
+    /** PUT transport/jelaf/ips {production, secondary} -- the IPs registered with Jelaf, after coordinating a change. */
+    public function saveIps(Request $request)
+    {
+        $this->superAdmin($request);
+        $d = $request->validate(['production' => 'nullable|ipv4', 'secondary' => 'nullable|ipv4']);
+        $s = \App\Support\ServerIps::state();
+        foreach (['production', 'secondary'] as $k) {
+            $s['allowed'][$k] = $d[$k] ?? null;
+        }
+        \App\Support\ServerIps::save($s);
+
+        return ['ips' => $this->ipsInfo($request)];
     }
 
     public function runs(Request $request)
