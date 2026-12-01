@@ -18,15 +18,16 @@
                     <tr><th>{{ tr('Kind', 'Rubro') }}</th><th class="num">S/</th><th class="num">%</th><th class="num" :title="tr('Against the same number of days just before', 'Frente a los mismos días justo antes')">{{ tr('vs prev.', 'vs ant.') }}</th></tr>
                   </thead>
                   <tbody>
-                    <tr v-for="k in data.kinds" :key="k.key">
-                      <td><i class="te-dot" :style="{ background: colorOf(k.key) }" />{{ k.name }}<span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span></td>
+                    <!-- A click opens where the amount comes from (2026-12-01). -->
+                    <tr v-for="k in data.kinds" :key="k.key" class="te-click" @click="openDetail(k.key, k.name)">
+                      <td><i class="te-dot" :style="{ background: colorOf(k.key) }" /><span class="te-link">{{ k.name }}</span><span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span></td>
                       <td class="num" :class="k.key === 'fuel' ? fuelSumCls(k.validated, k.amount) : ''" :title="k.key === 'fuel' ? fuelSumTip(k.validated, k.amount) : ''">{{ whole(k.amount) }}</td>
                       <td class="num">{{ k.share }}</td>
                       <td class="num" :class="k.change > 0 ? 'up' : k.change < 0 ? 'down' : ''">{{ k.change === null ? '—' : (k.change > 0 ? '+' : '') + k.change + ' %' }}</td>
                     </tr>
                     <!-- Kinds without real data yet (2026-11-27): listed with 0 and what is missing. -->
-                    <tr v-for="k in missingKinds" :key="'no-' + k.key" class="te-nodata">
-                      <td><i class="te-dot" style="background: #d0d5dd" />{{ k.name }}
+                    <tr v-for="k in missingKinds" :key="'no-' + k.key" class="te-nodata te-click" @click="openDetail(k.key, k.name)">
+                      <td><i class="te-dot" style="background: #d0d5dd" /><span class="te-link">{{ k.name }}</span>
                         <a-tooltip :title="noDataHelp(k.key, isEs)"><InfoCircleOutlined class="te-ni" /></a-tooltip></td>
                       <td class="num">0</td><td class="num">0</td><td class="num">—</td>
                     </tr>
@@ -39,6 +40,48 @@
         </template>
       </a-spin>
     </a-card>
+    <!-- Where a kind's amount comes from (user, 2026-12-01). -->
+    <a-modal v-model:open="det.open" :title="det.title" :footer="null" width="1000px">
+      <a-spin :spinning="det.loading">
+        <div v-if="det.data" class="td">
+          <div class="td-total">{{ tr('Total of the period', 'Total del período') }}: <b>S/ {{ whole(det.data.total) }}</b> <span class="mut">{{ det.data.from }} – {{ det.data.to }}</span></div>
+          <!-- Tolls: the rows recorded by place, and the departures with the route's fixed toll. -->
+          <template v-if="det.kind === 'tolls'">
+            <div class="td-h">{{ tr('Where each toll comes from', 'De dónde sale cada peaje') }}</div>
+            <table class="td-t"><thead><tr><th>{{ tr('Place / source', 'Lugar / origen') }}</th><th class="num">{{ tr('Tolls', 'Peajes') }}</th><th class="num">S/</th></tr></thead>
+              <tbody>
+                <tr v-for="p in det.data.places" :key="p.name"><td>{{ p.name }}</td><td class="num">{{ p.n }}</td><td class="num">{{ whole(p.amount) }}</td></tr>
+                <tr v-if="det.data.estimated?.departures"><td>{{ tr("The route's fixed toll (estimate: nothing recorded)", 'Peaje fijo de la ruta (estimado: no hay registro)') }}</td><td class="num">{{ det.data.estimated.departures }}</td><td class="num">{{ whole(det.data.estimated.amount) }}</td></tr>
+              </tbody></table>
+            <div v-if="det.data.route_tolls?.length" class="mut td-n">{{ tr('Fixed toll per route', 'Peaje fijo por ruta') }}: {{ det.data.route_tolls.map(r => `${r.route} S/ ${r.toll_cost}`).join(' · ') }}</div>
+          </template>
+          <!-- Payroll: the staff loaded; salary 0 until it is typed. -->
+          <template v-if="det.kind === 'payroll'">
+            <div class="td-h">{{ tr('Staff loaded', 'Personal cargado') }} ({{ det.data.staff?.length || 0 }})</div>
+            <div class="td-scroll"><table class="td-t"><thead><tr><th>{{ tr('Name', 'Nombre') }}</th><th>{{ tr('Position', 'Cargo') }}</th><th>{{ tr('Type', 'Tipo') }}</th><th class="num">{{ tr('Salary', 'Sueldo') }}</th></tr></thead>
+              <tbody><tr v-for="s in det.data.staff" :key="s.id"><td>{{ s.name }}</td><td>{{ s.position || '—' }}</td><td>{{ s.staff_type || '—' }}</td><td class="num" :class="{ neg: !Number(s.basic_salary) }">{{ whole(s.basic_salary || 0) }}</td></tr></tbody></table></div>
+            <div class="td-warn">{{ tr('No salaries loaded: the payroll counts 0. Type them in HR → Employees (or send the November payroll).', 'Sin sueldos cargados: la planilla cuenta 0. Escríbalos en RRHH → Empleados (o envíe la planilla de noviembre).') }}</div>
+          </template>
+          <!-- Depreciation / maintenance: each bus's value and its cost per km. -->
+          <template v-if="det.kind === 'depreciation' || det.kind === 'maintenance'">
+            <div class="td-h">{{ tr('Buses', 'Buses') }}</div>
+            <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th>{{ tr('Model', 'Modelo') }}</th><th class="num">{{ tr('Value', 'Valor') }} S/</th><th class="num">{{ tr('Residual', 'Residual') }} S/</th><th class="num">{{ tr('Useful life km', 'Vida útil km') }}</th><th class="num">S/ / km</th><th></th></tr></thead>
+              <tbody><tr v-for="b in det.data.buses" :key="b.id"><td>{{ b.name }}</td><td>{{ b.model || '—' }}<span v-if="b.year" class="mut"> {{ b.year }}</span></td>
+                <td class="num">{{ b.purchase_price == null ? '—' : whole(b.purchase_price) }}</td><td class="num">{{ b.residual_value == null ? '—' : whole(b.residual_value) }}</td>
+                <td class="num">{{ b.useful_life_km ? whole(b.useful_life_km) : '—' }}</td><td class="num">{{ b.per_km ?? '—' }}</td>
+                <td><router-link :to="`/fleet/vehicles/${b.id}/edit`" target="_blank">{{ tr('Edit', 'Corregir') }}</router-link><span v-if="/estimad/i.test(b.notes || '')" class="td-est">{{ tr('estimate', 'estimado') }}</span></td></tr></tbody></table></div>
+          </template>
+          <div class="td-two">
+            <div><div class="td-h">{{ tr('By route', 'Por ruta') }}</div>
+              <table class="td-t"><thead><tr><th>{{ tr('Route', 'Ruta') }}</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th></tr></thead>
+                <tbody><tr v-for="r in det.data.by_route" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td><td class="num"><b>{{ whole(r.amount) }}</b></td></tr></tbody></table></div>
+            <div><div class="td-h">{{ tr('By bus', 'Por bus') }}</div>
+              <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th></tr></thead>
+                <tbody><tr v-for="r in det.data.by_bus" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td><td class="num"><b>{{ whole(r.amount) }}</b></td></tr></tbody></table></div></div>
+          </div>
+        </div>
+      </a-spin>
+    </a-modal>
   </div>
 </template>
 
@@ -81,6 +124,12 @@ async function load() {
 }
 onMounted(load);
 watch(() => props.range, load);
+// The detail of a kind (2026-12-01).
+const det = ref({ open: false, loading: false, kind: '', title: '', data: null });
+async function openDetail(kind, name) {
+  det.value = { open: true, loading: true, kind, title: `${tr('Where it comes from', 'De dónde sale')}: ${name}`, data: null };
+  try { det.value.data = await http.get('transport/expenses/detail', { kind, from: props.range?.[0], to: props.range?.[1] }); } catch (e) { det.value.data = null; } finally { det.value.loading = false; }
+}
 
 // One colour per kind, the same in the ring, the trend and the table.
 // Turismo's cost kinds with no real data yet (2026-11-27): always listed, with 0 and the helper.
@@ -179,4 +228,20 @@ const trendChart = computed(() => {
 }
 .te-nodata td { color: #98a2b3; }
 .te-ni { margin-left: 4px; cursor: help; }
+.te-click { cursor: pointer; }
+.te-click:hover td { background: #eef4fb; }
+.te-link { text-decoration: underline dotted; }
+.td-total { font-size: 14px; margin-bottom: 8px; }
+.td-h { font-weight: 700; color: #0b3d80; margin: 8px 0 4px; }
+.td-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.td-t th { background: #d6e4f7; color: #0b3d80; text-align: left; padding: 4px 6px; }
+.td-t td { padding: 3px 6px; border-bottom: 1px solid #eef1f5; }
+.td-t .num { text-align: right; }
+.td-scroll { max-height: 260px; overflow: auto; }
+.td-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.td-warn { margin-top: 6px; padding: 5px 10px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 600; font-size: 12.5px; }
+.td-n { font-size: 12px; margin-top: 4px; }
+.td-est { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #fff3cd; color: #8a5a00; }
+.mut { color: #6b7280; }
+.neg { color: #c62828; }
 </style>

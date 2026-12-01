@@ -841,6 +841,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/indicators', 'indicators')->middleware('dashtab:transport_indicators,transport_risks');
         Route::get('/risks', 'risks')->middleware('dashtab:transport_risks');
         Route::get('/cost-gaps', 'costGaps');
+        Route::get('/expenses/detail', 'expensesDetail')->middleware('dashtab:transport_expenses');
         Route::get('/claims', 'claims')->middleware('dashtab:transport_claims');
         Route::get('/parcels/board', 'parcelsBoard');
         Route::get('/expenses', 'expenses')->middleware('dashtab:transport_expenses');

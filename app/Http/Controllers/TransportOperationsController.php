@@ -587,6 +587,60 @@ class TransportOperationsController extends Controller
     }
 
     /**
+     * GET transport/expenses/detail?kind&from&to (user, 2026-12-01: "en Por rubro, ver el origen de los costos en un modal"):
+     * where a kind's amount comes from -- per route and per bus (departures, km, total), plus: tolls by place, the staff
+     * list for the payroll, the buses' value for depreciation, the maintenance records.
+     */
+    public function expensesDetail(Request $request)
+    {
+        $this->allow($request, 'transport_profit');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        abort_if($cid === 999 || ! ModuleFlags::enabled($cid, 'transport'), 422);
+        $kind = (string) $request->input('kind');
+        $from = $request->input('from') ?: now()->startOfMonth()->toDateString();
+        $to = min($request->input('to') ?: now()->toDateString(), now()->toDateString());
+        $p = \App\Services\TransportProfit::compute($cid, $from, $to, $this->warehouseScopeIds());
+        $trips = collect($p['routes'])->flatMap(fn ($r) => $r['trips'])->where('result', '!=', 'pending');
+        $keys = ['payroll' => ['payroll', 'staff'], 'other' => ['maintenance', 'agency', 'meals']][$kind] ?? [$kind];
+        $amt = fn ($t) => array_sum(array_map(fn ($k) => (float) ($t['costs'][$k] ?? 0), $keys));
+        $group = fn ($by) => $trips->groupBy($by)->map(fn ($g, $k) => ['name' => $k ?: '—', 'departures' => $g->count(), 'km' => round($g->sum('km')),
+            'amount' => round($g->sum($amt), 2), 'per_departure' => $g->count() ? round($g->sum($amt) / $g->count(), 2) : 0])
+            ->sortByDesc('amount')->values()->all();
+        $out = ['kind' => $kind, 'from' => $from, 'to' => $to, 'total' => round($trips->sum($amt), 2),
+            'by_route' => $group('route'), 'by_bus' => $group('vehicle')];
+        if ($kind === 'tolls') {
+            // Where each toll comes from: the rows recorded (by place) and the departures that use the route's fixed toll.
+            $ids = $trips->pluck('id')->all();
+            $out['places'] = DB::table('transport_tolls')->whereIn('trip_id', $ids ?: [0])->whereNull('deleted_at')
+                ->selectRaw("COALESCE(NULLIF(place, ''), '—') name, count(*) n, round(sum(amount), 2) amount")->groupBy('name')->orderByDesc('amount')->get();
+            $recorded = DB::table('transport_tolls')->whereIn('trip_id', $ids ?: [0])->whereNull('deleted_at')->distinct()->pluck('trip_id')->flip();
+            $est = $trips->filter(fn ($t) => ! isset($recorded[$t['id']]));
+            $out['estimated'] = ['departures' => $est->count(), 'amount' => round($est->sum($amt), 2)];
+            $out['route_tolls'] = DB::table('transport_routes as r')->join('transport_locations as o', 'o.id', '=', 'r.origin_id')->join('transport_locations as d', 'd.id', '=', 'r.destination_id')
+                ->where('r.company_id', $cid)->whereNull('r.deleted_at')->whereNotNull('r.toll_cost')
+                ->get([DB::raw("CONCAT(o.name, ' → ', d.name) route"), 'r.toll_cost', 'r.distance_km']);
+        }
+        if ($kind === 'payroll') {
+            $out['staff'] = DB::table('employees as e')->leftJoin('designations as g', 'g.id', '=', 'e.designation_id')
+                ->where('e.company_id', $cid)->whereNull('e.deleted_at')->orderBy('e.staff_type')->orderBy('e.firstname')
+                ->get(['e.id', DB::raw("TRIM(CONCAT(e.firstname, ' ', COALESCE(e.lastname, ''))) name"), 'g.designation as position', 'e.staff_type', 'e.pay_type', 'e.basic_salary', 'e.trip_rate']);
+        }
+        if (in_array($kind, ['depreciation', 'maintenance'], true)) {
+            $out['buses'] = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('name')
+                ->get(['id', 'name', 'model', 'make', 'year', 'seats', 'purchase_price', 'residual_value', 'useful_life_km', 'notes'])
+                ->map(function ($v) {
+                    $v->per_km = $v->useful_life_km && $v->purchase_price !== null ? round(max(0, (float) $v->purchase_price - (float) $v->residual_value) / (int) $v->useful_life_km, 3) : null;
+
+                    return $v;
+                });
+            $out['maintenances'] = $kind === 'maintenance' ? DB::table('vehicle_maintenances as m')->join('vehicles as v', 'v.id', '=', 'm.vehicle_id')
+                ->where('v.company_id', $cid)->whereNull('m.deleted_at')->orderByDesc('m.id')->limit(50)->get(['v.name as bus', 'm.*']) : [];
+        }
+
+        return response()->json($out);
+    }
+
+    /**
      * GET transport/cost-gaps (2026-12-01): whether the staff payroll and the fleet maintenance have data, so the boards that
      * count them in Egresos can warn "FALTA INFORMACIÓN DE PERSONAL Y MANTENIMIENTO PARA ATERRIZAR CÁLCULOS".
      */
