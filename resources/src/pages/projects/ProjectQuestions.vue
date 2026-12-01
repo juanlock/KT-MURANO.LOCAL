@@ -4,10 +4,19 @@
   <div class="pq">
     <div class="pq-bar">
       <!-- The project's questions as a tab (user, 2026-11-30): pending / answered / all, each with its task (a click opens it). -->
-      <a-segmented v-if="!taskId" v-model:value="show" size="small" :options="[
-        { value: 'pending', label: tr(`Pending (${pendingCount})`, `Pendientes (${pendingCount})`) },
-        { value: 'answered', label: tr(`Answered (${rows.length - pendingCount})`, `Respondidas (${rows.length - pendingCount})`) },
-        { value: 'all', label: tr(`All (${rows.length})`, `Todas (${rows.length})`) }]" />
+      <!-- Every question of the project in one place (user, 2026-11-30): the questions to the members and the meetings'
+           points, each with its task and its stage; filter by state, by origin and by stage. -->
+      <span v-if="!taskId" class="pq-filters">
+        <a-segmented v-model:value="show" size="small" :options="[
+          { value: 'pending', label: tr(`Pending (${allPending})`, `Pendientes (${allPending})`) },
+          { value: 'answered', label: tr(`Answered (${allRows.length - allPending})`, `Respondidas (${allRows.length - allPending})`) },
+          { value: 'all', label: tr(`All (${allRows.length})`, `Todas (${allRows.length})`) }]" />
+        <a-select v-model:value="origin" size="small" class="pq-sel" :options="[
+          { value: 'all', label: tr('Members and meetings', 'Miembros y reuniones') },
+          { value: 'members', label: tr('Questions to the members', 'Preguntas a los miembros') },
+          { value: 'meetings', label: tr('Meeting points', 'Puntos de reuniones') }]" />
+        <a-select v-model:value="stageFilter" size="small" class="pq-sel" allow-clear :placeholder="tr('Every stage', 'Todas las etapas')" :options="stageOptions" />
+      </span>
       <span v-else class="muted">{{ tr(`${pendingCount} pending · ${rows.length - pendingCount} answered`, `${pendingCount} pendientes · ${rows.length - pendingCount} respondidas`) }}</span>
       <a-button v-if="!readonly" type="primary" size="small" @click="openNew"><PlusOutlined /> {{ tr('New question', 'Nueva pregunta') }}</a-button>
     </div>
@@ -42,10 +51,13 @@
         <div class="pq-top">
           <a-tag :color="q.status === 'pending' ? 'red' : 'green'">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : tr('Answered', 'Respondida') }}</a-tag>
           <a-tag v-if="q.urgent" color="volcano">{{ tr('Urgent', 'Urgente') }}</a-tag>
-          <span class="pq-who"><UserOutlined /> {{ q.person }}<span v-if="q.person_company" class="muted"> · {{ q.person_company }}</span></span>
-          <a v-if="!taskId && q.task" class="pq-task" @click="$emit('open-task', q.task_id)">· <span class="task-id">#{{ q.task_id }}</span>{{ q.task }}</a>
+          <a-tag v-if="q.meeting" color="purple"><TeamOutlined /> {{ tr('Meeting', 'Reunión') }}<template v-if="q.meeting_date"> {{ date(q.meeting_date) }}</template></a-tag>
+          <span v-else class="pq-who"><UserOutlined /> {{ q.person }}<span v-if="q.person_company" class="muted"> · {{ q.person_company }}</span></span>
+          <a v-if="!taskId && q.task_id" class="pq-task" @click="$emit('open-task', q.task_id)">· <span class="task-id">#{{ q.task_id }}</span>{{ q.task || taskTitle(q.task_id) }}</a>
+          <span v-if="!taskId && stageOf(q.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(q.task_id) }}</span>
           <span class="grow" />
-          <a-space v-if="!readonly" :size="0">
+          <a-button v-if="q.meeting" type="link" size="small" @click="$emit('open-task', q.task_id)">{{ tr('Answer in the meeting', 'Responder en la reunión') }}</a-button>
+          <a-space v-else-if="!readonly" :size="0">
             <a-tooltip v-if="q.status === 'pending'" :title="$t('Edit')"><a-button type="text" size="small" @click="openEdit(q)"><EditOutlined /></a-button></a-tooltip>
             <a-tooltip v-else :title="tr('Ask again', 'Volver a preguntar')"><a-button type="text" size="small" @click="reopen(q)"><RedoOutlined /></a-button></a-tooltip>
             <a-popconfirm :title="tr('Delete this question?', '¿Eliminar esta pregunta?')" @confirm="remove(q)">
@@ -53,15 +65,15 @@
             </a-popconfirm>
           </a-space>
         </div>
-        <div class="pq-q">{{ q.question }} <span class="muted kind">({{ kindLabel(q.kind) }})</span></div>
+        <div class="pq-q">{{ q.question }} <span v-if="!q.meeting" class="muted kind">({{ kindLabel(q.kind) }})</span></div>
         <div v-if="q.status === 'answered'" class="pq-a">
           <CheckCircleFilled /> {{ q.answer === 'Correcto' && q.current_value ? `${q.answer} (${q.current_value})` : q.answer }}
-          <span class="muted"> · {{ dateTime(q.answered_at) }}</span>
+          <span v-if="q.answered_at" class="muted"> · {{ dateTime(q.answered_at) }}</span>
           <div v-if="q.comment" class="muted">{{ q.comment }}</div>
         </div>
       </div>
       </template>
-      <a-empty v-if="!loading && !shown.length" :description="rows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
+      <a-empty v-if="!loading && !shown.length" :description="allRows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
     </a-spin>
 
     <a-modal v-model:open="form.open" :title="form.id ? tr('Edit question', 'Editar pregunta') : tr('New question', 'Nueva pregunta')"
@@ -102,7 +114,7 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
@@ -114,16 +126,38 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
   // Question | answer side by side (a task's panel).
   paired: { type: Boolean, default: false },
+  // The tab: the project's tasks (meeting points, stage of each question) and stages.
+  projectTasks: { type: Array, default: () => [] },
+  stages: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['open-task', 'loaded']);
 const tr = useTr();
-const { dateTime } = useFormat();
+const { dateTime, date } = useFormat();
 
 const loading = ref(false);
 const rows = ref([]);
 // The tab opens on the pending ones; a task's panel shows all of that task.
 const show = ref('pending');
-const shown = computed(() => (props.taskId || show.value === 'all' ? rows.value : rows.value.filter(q => (show.value === 'pending' ? q.status === 'pending' : q.status !== 'pending'))));
+const origin = ref('all');
+const stageFilter = ref(undefined);
+// The meetings' points (tasks marked as a meeting: point + answer), as questions of the tab (2026-11-30).
+const taskById = computed(() => Object.fromEntries((props.projectTasks || []).map(t => [t.id, t])));
+const stageName = computed(() => Object.fromEntries((props.stages || []).map(s => [s.id, s.title])));
+const stageOf = id => { const t = taskById.value[id]; return t && t.milestone_id ? stageName.value[t.milestone_id] || '' : ''; };
+const taskTitle = id => taskById.value[id]?.title || '';
+const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_meeting).flatMap(t => (t.meeting_points || [])
+  .filter(p => (p.q || '').trim())
+  .map((p, i) => ({ id: `m${t.id}-${i}`, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
+    question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending' }))));
+const allRows = computed(() => (props.taskId ? rows.value : [...rows.value, ...meetingRows.value]));
+const allPending = computed(() => allRows.value.filter(q => q.status === 'pending').length);
+const stageOptions = computed(() => [...(props.stages || []).map(s => ({ value: s.id, label: s.title })), { value: 'none', label: tr('No stage', 'Sin etapa') }]);
+const shown = computed(() => {
+  if (props.taskId) return rows.value;
+  return allRows.value.filter(q => (show.value === 'all' || (show.value === 'pending' ? q.status === 'pending' : q.status !== 'pending'))
+    && (origin.value === 'all' || (origin.value === 'meetings' ? q.meeting : !q.meeting))
+    && (stageFilter.value == null || (stageFilter.value === 'none' ? !taskById.value[q.task_id]?.milestone_id : taskById.value[q.task_id]?.milestone_id === stageFilter.value)));
+});
 const members = ref([]);
 const tasks = ref([]);
 const pendingCount = computed(() => rows.value.filter(q => q.status === 'pending').length);
@@ -187,6 +221,9 @@ async function remove(q) {
 .pq-row.answered { border-left: 3px solid #52c41a; }
 .pq-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 a.pq-task { font-size: 12px; }
+.pq-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pq-sel { min-width: 190px; }
+.pq-stage { font-size: 11.5px; padding: 0 6px; border-radius: 8px; background: rgba(99, 102, 241, 0.1); color: #4f46e5; }
 .pp-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 11px; font-weight: 600; opacity: 0.65; padding: 0 8px 4px; }
 .pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 1px solid rgba(128, 128, 128, 0.22); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 13px; }
 .pp-row.pending { border-left: 3px solid #e5484d; }

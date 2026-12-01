@@ -116,7 +116,12 @@
 
         <!-- Questions and answers as a tab of their own, next to Objectives (user, 2026-11-30). -->
         <a-tab-pane v-if="!member || me.is_manager || me.can_edit" key="questions"><template #tab><a-tooltip :title="hints['questions']" placement="bottom" :mouse-enter-delay="0.5"><span><QuestionCircleOutlined />{{ tr('Questions', 'Preguntas') }}</span></a-tooltip></template>
-          <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" @open-task="editTask" /></a-card>
+          <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" :project-tasks="data.tasks || []" :stages="data.milestones || []" @open-task="editTask" /></a-card>
+        </a-tab-pane>
+
+        <!-- Meetings (user, 2026-11-30): the ones still to hold and the ones held. -->
+        <a-tab-pane key="meetings"><template #tab><a-tooltip :title="tr('The project\'s meetings: to hold and held, with their points answered', 'Las reuniones del proyecto: por realizar y realizadas, con sus puntos respondidos')" placement="bottom" :mouse-enter-delay="0.5"><span><TeamOutlined />{{ tr('Meetings', 'Reuniones') }}</span></a-tooltip></template>
+          <a-card v-if="tab === 'meetings'" size="small"><ProjectMeetings :tasks="data.tasks || []" :stages="data.milestones || []" :readonly="ro" @open-task="editTask" @new-meeting="newMeeting" /></a-card>
         </a-tab-pane>
 
         <!-- Stages (the old "Hitos", 2026-11-21): each stage with its tasks + templates -->
@@ -226,7 +231,7 @@
     </a-spin>
 
     <TaskDrawer
-      :open="drawer.open" :member="member" :project-id="id" :task-id="drawer.taskId" :milestone-id="drawer.milestoneId" :objective-id="drawer.objectiveId"
+      :open="drawer.open" :member="member" :project-id="id" :task-id="drawer.taskId" :milestone-id="drawer.milestoneId" :objective-id="drawer.objectiveId" :meeting="!!drawer.meeting"
       @update:task-id="v => (drawer.taskId = v)" @saved="onTaskSaved" @close="onTaskClosed"
     />
   </div>
@@ -258,6 +263,7 @@ import { useBarTitle } from '../../composables/useBarTitle';
 import ProjectMembers from './ProjectMembers.vue';
 import ProjectDocuments from './ProjectDocuments.vue';
 import ProjectQuestions from './ProjectQuestions.vue';
+import ProjectMeetings from './ProjectMeetings.vue';
 import Timesheets from './Timesheets.vue';
 import ProjectReports from './ProjectReports.vue';
 import ProjectTimeline from './ProjectTimeline.vue';
@@ -520,6 +526,7 @@ function newTask(milestoneId = null, objectiveId = null) {
   drawer.value = { open: true, taskId: null, milestoneId: typeof milestoneId === 'number' ? milestoneId : null, objectiveId };
 }
 function editTask(taskId) { drawer.value = { open: true, taskId: Number(taskId), milestoneId: null, objectiveId: null }; }
+function newMeeting() { drawer.value = { open: true, taskId: null, milestoneId: null, objectiveId: null, meeting: true }; }
 function onTaskSaved() {
   load();
   if (tab.value === 'list') taskCrud.fetchRows();

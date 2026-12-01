@@ -190,6 +190,8 @@ const props = defineProps({
   // A new task: its stage / objective when opened from one.
   milestoneId: { type: Number, default: null },
   objectiveId: { type: Number, default: null },
+  // A new task that is a meeting (the Reuniones tab's "Nueva reunión", 2026-11-30).
+  meeting: { type: Boolean, default: false },
   // Opened from Mis proyectos by a member (2026-11-22): the task's data read only unless they edit the project.
   member: { type: Boolean, default: false },
 });
@@ -220,7 +222,7 @@ function blank() {
   const today = new Date().toISOString().slice(0, 10);
   const due = stage?.due_date ? String(stage.due_date).slice(0, 10) : today;
   return {
-    is_meeting: false, meeting_at: null, meeting_medium: undefined, meeting_link: '', meeting_points: [],
+    is_meeting: !!props.meeting, meeting_at: null, meeting_medium: undefined, meeting_link: '', meeting_points: [],
     title: '', requirement: '', reason: '', objective_id: props.objectiveId || undefined, milestone_id: props.milestoneId || undefined,
     assigned_to: meta.value.manager_id ? [meta.value.manager_id] : [], status: 'not_started', priority: 'medium',
     start_date: today <= due ? today : due, end_date: due, estimated_hour: null, task_progress: 0,

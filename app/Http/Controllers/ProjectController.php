@@ -279,7 +279,8 @@ class ProjectController extends Controller
 
         $today = Carbon::today()->toDateString();
         $tasks = \App\Models\Task::whereNull('deleted_at')->where('project_id', $id)
-            ->get(['id', 'title', 'status', 'priority', 'start_date', 'end_date', 'task_progress', 'estimated_hour', 'milestone_id', 'objective_id', 'updated_at']);
+            ->get(['id', 'title', 'status', 'priority', 'start_date', 'end_date', 'task_progress', 'estimated_hour', 'milestone_id', 'objective_id', 'updated_at',
+                'is_meeting', 'meeting_at', 'meeting_medium', 'meeting_link', 'meeting_points']);
         $milestones = \App\Models\ProjectMilestone::whereNull('deleted_at')->where('project_id', $id)->orderBy('position')->orderBy('due_date')
             ->get(['id', 'title', 'description', 'status', 'due_date', 'progress', 'position', 'budget']);
         $logs = \App\Models\ProjectTimeLog::whereNull('deleted_at')->where('project_id', $id);
@@ -325,6 +326,9 @@ class ProjectController extends Controller
                 'id' => $t->id, 'title' => $t->title, 'status' => $t->status, 'priority' => $t->priority, 'milestone_id' => $t->milestone_id, 'objective_id' => $t->objective_id,
                 'start_date' => $t->start_date, 'end_date' => $t->end_date, 'progress' => (int) $t->task_progress,
                 'done_at' => $doneAt($t),
+                // Meetings (2026-11-30): the Reuniones tab and the meeting points in the Preguntas tab.
+                'is_meeting' => (bool) $t->is_meeting, 'meeting_at' => $t->meeting_at, 'meeting_medium' => $t->meeting_medium, 'meeting_link' => $t->meeting_link,
+                'meeting_points' => $t->is_meeting ? (json_decode((string) $t->meeting_points, true) ?: []) : [],
                 'assignees' => (string) ($assignees[$t->id] ?? ''),
                 'is_overdue' => $open($t) && $t->end_date && $t->end_date < $today,
             ])->values(),
