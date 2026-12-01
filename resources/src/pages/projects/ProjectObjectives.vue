@@ -11,6 +11,7 @@
             </a-tooltip>
           </template>
           <template #extra>
+            <a-switch size="small" :checked="onlyPending" @change="setOnlyPending" /> <span class="only-pend" @click="setOnlyPending(!onlyPending)">{{ tr('Only pending', 'Solo pendientes') }}</span>
             <span class="legend-av"><span class="av" /> {{ ownName }}</span><span class="legend-av"><span class="av client" /> {{ clientName }}</span>
             <span class="sum">{{ doneCount }}/{{ objectives.length }} {{ tr('met', 'cumplidos') }}</span>
             <template v-if="!readonly">
@@ -59,7 +60,11 @@
                   <!-- The project manager drags tasks into their order inside the objective (2026-11-22). -->
                   <HolderOutlined v-if="canReorder" class="grip" :title="tr('Drag to reorder', 'Arrastra para ordenar')" />
                   <a-tag :color="projectStatusColor(t.status)" class="t-tag">{{ projectStatusLabel(t.status) }}</a-tag>
-                  <span class="t-title">{{ t.title }}</span>
+                  <span class="t-title">{{ t.title }}
+                    <a-tooltip v-if="qOf[t.id]" :title="tr(`${qOf[t.id].pending} questions pending, ${qOf[t.id].answered} answered: open the task to see them`, `${qOf[t.id].pending} preguntas pendientes, ${qOf[t.id].answered} respondidas: abra la tarea para verlas`)">
+                      <span class="q-badge" :class="{ pend: qOf[t.id].pending }"><QuestionCircleOutlined /> {{ qOf[t.id].pending ? qOf[t.id].pending : qOf[t.id].answered }}</span>
+                    </a-tooltip>
+                  </span>
                   <!-- Stage and assigned as columns; assigned as avatars: our staff / the client's in two colours (2026-11-22). -->
                   <span class="t-stage" :title="t.stage || ''"><template v-if="t.stage"><FlagOutlined /> {{ t.stage }}</template></span>
                   <span class="t-avs">
@@ -185,7 +190,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { Modal, message } from 'ant-design-vue';
 import {
   AimOutlined, EditOutlined, DeleteOutlined, PlusOutlined, CheckOutlined, InfoCircleOutlined,
-  FlagOutlined, UserOutlined, DisconnectOutlined, TeamOutlined, RightOutlined, DownOutlined, HolderOutlined,
+  FlagOutlined, UserOutlined, DisconnectOutlined, TeamOutlined, RightOutlined, DownOutlined, HolderOutlined, QuestionCircleOutlined,
 } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
@@ -207,6 +212,26 @@ const tr = useTr();
 const { date } = useFormat();
 
 const loading = ref(false);
+// Only the tasks still to finish (2026-11-30), remembered in this browser.
+const PENDING_KEY = 'murano.objectivesOnlyPending';
+const onlyPending = ref((() => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; } })());
+function setOnlyPending(v) {
+  onlyPending.value = v;
+  try { localStorage.setItem(PENDING_KEY, v ? '1' : '0'); } catch (e) { /* private window */ }
+  // Showing only what is left: open those objectives.
+  if (v) groups.value.forEach(g => g.items.forEach(({ key }) => { open[key] = true; }));
+}
+// Questions per task (2026-11-30): a task with questions shows how many are still unanswered.
+const questions = ref([]);
+const qOf = computed(() => {
+  const m = {};
+  for (const q of questions.value) {
+    if (!q.task_id) continue;
+    m[q.task_id] ??= { pending: 0, answered: 0 };
+    m[q.task_id][q.status === 'pending' ? 'pending' : 'answered']++;
+  }
+  return m;
+});
 const info = ref({ description: '', objectives: [] });
 const objectives = computed(() => info.value.objectives || []);
 const entities = computed(() => info.value.entities || []);
@@ -224,6 +249,9 @@ const groups = computed(() => {
   // Each objective sits in ONE pillar (its own, else where most of its tasks are) with all its tasks (2026-11-22).
   objectives.value.forEach(o => {
     const tasks = o.tasks || [];
+    // "Solo pendientes" (user, 2026-11-30): only the tasks still to finish; an objective with none left is hidden.
+    const shownTs = onlyPending.value ? tasks.filter(t => !['completed', 'cancelled'].includes(t.status)) : tasks;
+    if (onlyPending.value && !shownTs.length) return;
     let pillar = PILLARS.some(p => p.name === o.pillar) ? o.pillar : null;
     if (!pillar) {
       const counts = {};
@@ -231,7 +259,7 @@ const groups = computed(() => {
       pillar = PILLARS.map(p => p.name).reduce((best, p) => ((counts[p] || 0) > (counts[best] || 0) ? p : best), null);
     }
     const g = out.find(x => x.key === pillar) || other;
-    g.items.push({ o, ts: tasks, key: `${g.key}:${o.id}` });
+    g.items.push({ o, ts: shownTs, key: `${g.key}:${o.id}` });
     g.total += tasks.filter(t => t.status !== 'cancelled').length;
     g.done += tasks.filter(t => t.status === 'completed').length;
   });  return other.items.length ? [...out, other] : out;
@@ -362,6 +390,7 @@ async function load() {
     const [a, b] = await Promise.all([http.get(`projects/${props.projectId}/objectives`), http.get(`projects/${props.projectId}/task-meta`)]);
     info.value = a;
     meta.value = b;
+    http.get(`projects/${props.projectId}/questions`).then(r => { questions.value = r.questions || []; }).catch(() => { questions.value = []; });
     if (!Object.keys(open).length) {
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(OPEN_KEY()) || 'null'); } catch (e) { saved = null; }
@@ -511,6 +540,9 @@ onMounted(load);
 .otask:hover { background: rgba(128, 128, 128, 0.06); }
 .t-tag { margin: 0; min-width: 84px; text-align: center; }
 .t-title { flex: 1; min-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.only-pend { margin: 0 12px 0 4px; font-size: 12px; cursor: pointer; user-select: none; }
+.q-badge { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 11px; background: rgba(82, 196, 26, 0.15); color: #389e0d; }
+.q-badge.pend { background: rgba(229, 72, 77, 0.14); color: #cf1322; }
 .link-add { font-size: 12px; }
 .t-stage { font-size: 11.5px; opacity: 0.7; white-space: nowrap; width: 190px; flex: none; overflow: hidden; text-overflow: ellipsis; }
 .t-avs { width: 92px; flex: none; display: flex; gap: 3px; flex-wrap: wrap; }

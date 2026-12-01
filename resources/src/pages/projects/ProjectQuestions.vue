@@ -3,16 +3,21 @@
        desde las tareas?"): in a task's panel (only that task's) and as the project's "Preguntas" view (all). -->
   <div class="pq">
     <div class="pq-bar">
-      <span class="muted">{{ tr(`${pendingCount} pending · ${rows.length - pendingCount} answered`, `${pendingCount} pendientes · ${rows.length - pendingCount} respondidas`) }}</span>
+      <!-- The project's questions as a tab (user, 2026-11-30): pending / answered / all, each with its task (a click opens it). -->
+      <a-segmented v-if="!taskId" v-model:value="show" size="small" :options="[
+        { value: 'pending', label: tr(`Pending (${pendingCount})`, `Pendientes (${pendingCount})`) },
+        { value: 'answered', label: tr(`Answered (${rows.length - pendingCount})`, `Respondidas (${rows.length - pendingCount})`) },
+        { value: 'all', label: tr(`All (${rows.length})`, `Todas (${rows.length})`) }]" />
+      <span v-else class="muted">{{ tr(`${pendingCount} pending · ${rows.length - pendingCount} answered`, `${pendingCount} pendientes · ${rows.length - pendingCount} respondidas`) }}</span>
       <a-button v-if="!readonly" type="primary" size="small" @click="openNew"><PlusOutlined /> {{ tr('New question', 'Nueva pregunta') }}</a-button>
     </div>
     <a-spin :spinning="loading">
-      <div v-for="q in rows" :key="q.id" class="pq-row" :class="q.status">
+      <div v-for="q in shown" :key="q.id" class="pq-row" :class="q.status">
         <div class="pq-top">
           <a-tag :color="q.status === 'pending' ? 'red' : 'green'">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : tr('Answered', 'Respondida') }}</a-tag>
           <a-tag v-if="q.urgent" color="volcano">{{ tr('Urgent', 'Urgente') }}</a-tag>
           <span class="pq-who"><UserOutlined /> {{ q.person }}<span v-if="q.person_company" class="muted"> · {{ q.person_company }}</span></span>
-          <span v-if="!taskId && q.task" class="muted pq-task">· {{ q.task }}</span>
+          <a v-if="!taskId && q.task" class="pq-task" @click="$emit('open-task', q.task_id)">· {{ q.task }}</a>
           <span class="grow" />
           <a-space v-if="!readonly" :size="0">
             <a-tooltip v-if="q.status === 'pending'" :title="$t('Edit')"><a-button type="text" size="small" @click="openEdit(q)"><EditOutlined /></a-button></a-tooltip>
@@ -29,7 +34,7 @@
           <div v-if="q.comment" class="muted">{{ q.comment }}</div>
         </div>
       </div>
-      <a-empty v-if="!loading && !rows.length" :description="tr('No questions yet', 'Todavía no hay preguntas')" />
+      <a-empty v-if="!loading && !shown.length" :description="rows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
     </a-spin>
 
     <a-modal v-model:open="form.open" :title="form.id ? tr('Edit question', 'Editar pregunta') : tr('New question', 'Nueva pregunta')"
@@ -81,11 +86,15 @@ const props = defineProps({
   taskId: { type: Number, default: null },
   readonly: { type: Boolean, default: false },
 });
+const emit = defineEmits(['open-task', 'loaded']);
 const tr = useTr();
 const { dateTime } = useFormat();
 
 const loading = ref(false);
 const rows = ref([]);
+// The tab opens on the pending ones; a task's panel shows all of that task.
+const show = ref('pending');
+const shown = computed(() => (props.taskId || show.value === 'all' ? rows.value : rows.value.filter(q => (show.value === 'pending' ? q.status === 'pending' : q.status !== 'pending'))));
 const members = ref([]);
 const tasks = ref([]);
 const pendingCount = computed(() => rows.value.filter(q => q.status === 'pending').length);
@@ -105,6 +114,7 @@ async function load() {
     rows.value = r.questions || [];
     members.value = r.members || [];
     tasks.value = r.tasks || [];
+    emit('loaded', rows.value);
   } catch (e) {
     rows.value = [];
   } finally { loading.value = false; }
@@ -147,6 +157,7 @@ async function remove(q) {
 .pq-row.pending { border-left: 3px solid #e5484d; }
 .pq-row.answered { border-left: 3px solid #52c41a; }
 .pq-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+a.pq-task { font-size: 12px; }
 .pq-who { font-size: 12.5px; font-weight: 600; }
 .pq-task { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grow { flex: 1; }

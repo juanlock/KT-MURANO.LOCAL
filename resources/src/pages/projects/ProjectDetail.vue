@@ -114,6 +114,11 @@
           <ProjectObjectives v-if="tab === 'goals'" :readonly="ro" :mine="member ? me.task_ids : []" :project-id="id" :data="data" @changed="load" @open-task="editTask" />
         </a-tab-pane>
 
+        <!-- Questions and answers as a tab of their own, next to Objectives (user, 2026-11-30). -->
+        <a-tab-pane v-if="!member || me.is_manager || me.can_edit" key="questions"><template #tab><a-tooltip :title="hints['questions']" placement="bottom" :mouse-enter-delay="0.5"><span><QuestionCircleOutlined />{{ tr('Questions', 'Preguntas') }}</span></a-tooltip></template>
+          <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" @open-task="editTask" /></a-card>
+        </a-tab-pane>
+
         <!-- Stages (the old "Hitos", 2026-11-21): each stage with its tasks + templates -->
         <a-tab-pane v-if="can('project_milestones')" key="milestones"><template #tab><a-tooltip :title="hints['milestones']" placement="bottom" :mouse-enter-delay="0.5"><span><FlagOutlined />{{ tr('Project stages', 'Etapas del proyecto') }}</span></a-tooltip></template>
           <ProjectStages v-if="tab === 'milestones'" :readonly="ro" :project-id="id" :data="data" @changed="load" @open-task="editTask" @new-task="newTask" />
@@ -217,7 +222,6 @@
         <ProjectDocuments v-else-if="tab === 'documents'" :readonly="ro" :project-id="id" :tasks="data.tasks || []" />
         <Timesheets v-else-if="tab === 'time'" :readonly="ro" :project-id="id" @changed="load" />
         <ProjectConfig v-else-if="tab === 'config'" :project-id="id" :title="p.title || ''" />
-        <ProjectQuestions v-else-if="tab === 'questions'" :project-id="id" :readonly="ro" />
       </div>
     </a-spin>
 
@@ -304,14 +308,12 @@ const secondary = computed(() => [
   (!props.member || me.value.is_manager || me.value.can_edit) && { key: 'members', icon: TeamOutlined, label: tr('Members', 'Miembros') },
   can('tasks') && (!props.member || me.value.is_manager || me.value.can_edit) && { key: 'documents', icon: PaperClipOutlined, label: tr('Documents', 'Documentos') },
   can('project_timesheets') && { key: 'time', icon: ClockCircleOutlined, label: tr('Timesheets', 'Horas') },
-  // Questions to the members (2026-11-23): the team asks, the member answers from PREGUNTAS.
-  (!props.member || me.value.is_manager || me.value.can_edit) && { key: 'questions', icon: QuestionCircleOutlined, label: tr('Questions', 'Preguntas') },
   can('projects') && { key: 'config', icon: SettingOutlined, label: tr('Configuration', 'Configuración') },
 ].filter(Boolean));
 const isSecondary = computed(() => secondary.value.some(s => s.key === tab.value));
 const secondaryNow = computed(() => secondary.value.find(s => s.key === tab.value) || {});
 const lastMain = ref('overview');
-watch(tab, v => { if (!['list', 'members', 'documents', 'time', 'config', 'questions'].includes(v)) lastMain.value = v; }, { immediate: true });
+watch(tab, v => { if (!['list', 'members', 'documents', 'time', 'config'].includes(v)) lastMain.value = v; }, { immediate: true });
 
 // The description, edited in the overview.
 const descEditing = ref(false);

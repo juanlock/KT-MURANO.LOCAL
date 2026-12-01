@@ -161,9 +161,10 @@
       </div>
 
       <!-- Questions to the members about this task (2026-11-23): they answer from PREGUNTAS; the answer lands in the log above. -->
-      <div v-if="!member && taskId" class="sec">
-        <div class="sec-title fold" @click="toggle('questions')"><component :is="fold.questions ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Questions to the members', 'Preguntas a los miembros') }}</div>
-        <ProjectQuestions v-if="!fold.questions" :project-id="projectId" :task-id="taskId" />
+      <div v-if="taskId && (!member || !ro)" class="sec">
+        <div class="sec-title fold" @click="toggle('questions')"><component :is="fold.questions ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Questions to the members', 'Preguntas a los miembros') }}
+          <span v-if="qCount.total" class="q-count" :class="{ pend: qCount.pending }">{{ qCount.pending ? tr(`${qCount.pending} pending`, `${qCount.pending} pendientes`) : tr(`${qCount.total} answered`, `${qCount.total} respondidas`) }}</span></div>
+        <ProjectQuestions v-if="!fold.questions" :project-id="projectId" :task-id="taskId" :readonly="ro" />
       </div>
     </a-spin>
   </a-drawer>
@@ -260,7 +261,19 @@ async function load() {
     emit('close');
   } finally { loading.value = false; }
 }
-watch(() => [props.open, props.taskId], ([o]) => { if (o) load(); }, { immediate: true });
+// The task's questions (2026-11-30): how many, and the section opens by itself when one is still unanswered.
+const qCount = ref({ total: 0, pending: 0 });
+watch(() => [props.open, props.taskId], ([o]) => { if (o) { load(); loadQCount(); } }, { immediate: true });
+async function loadQCount() {
+  qCount.value = { total: 0, pending: 0 };
+  if (!props.taskId) return;
+  try {
+    const r = await http.get(`projects/${props.projectId}/questions`, { task_id: props.taskId });
+    const qs = r.questions || [];
+    qCount.value = { total: qs.length, pending: qs.filter(q => q.status === 'pending').length };
+    if (qCount.value.pending) fold.questions = false;
+  } catch (e) { /* only a help */ }
+}
 watch(form, () => { dirty.value = true; }, { deep: true, flush: 'sync' });
 
 async function saveAndClose() {
@@ -450,6 +463,8 @@ function removeActivity(a) {
 .prog { padding: 0 6px; }
 .sec { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(128, 128, 128, 0.18); }
 .sec-title { font-weight: 600; font-size: 13px; margin-bottom: 8px; color: #4f46e5; }
+.q-count { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 500; background: rgba(82, 196, 26, 0.15); color: #389e0d; }
+.q-count.pend { background: rgba(229, 72, 77, 0.14); color: #cf1322; }
 .fold { cursor: pointer; user-select: none; }
 .fold:hover { opacity: 0.85; }
 .caret { font-size: 10px; margin-inline-end: 5px; }
