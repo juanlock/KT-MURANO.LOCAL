@@ -417,7 +417,10 @@ a.pq-task { font-size: 12px; }
 .sg-task { font-size: 12px; }
 .sg-task.big { font-size: 13px; font-weight: 600; }
 /* The agenda by file (2026-11-30). */
-.sec-h { margin: 8px 0 2px 10px; padding: 6px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
+.sec-h { margin: 8px 0 2px 18px; padding: 6px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
+/* Visual guide (2026-11-30): the questions sit to the right of their task / meeting (and of its file's section). */
+.sg .ar-cols, .sg .ar-row { margin-left: 28px; }
+.sg .sec-h ~ .ar-cols, .sg .sec-h ~ .ar-row { margin-left: 36px; }
 .sec-t { font-weight: 700; color: #4338ca; }
 .sec-n { font-weight: 400; font-size: 11.5px; opacity: 0.75; margin-left: 6px; }
 .sec-i { color: #b45309; }
