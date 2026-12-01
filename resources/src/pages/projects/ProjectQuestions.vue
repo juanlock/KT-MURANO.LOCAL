@@ -16,6 +16,7 @@
           { value: 'members', label: tr('Questions to the members', 'Preguntas a los miembros') },
           { value: 'meetings', label: tr('Meeting points', 'Puntos de reuniones') }]" />
         <a-select v-model:value="stageFilter" size="small" class="pq-sel" allow-clear :placeholder="tr('Every stage', 'Todas las etapas')" :options="stageOptions" />
+        <a-button size="small" type="link" @click="setAll(!allExpanded)">{{ allExpanded ? tr('Collapse all', 'Contraer todo') : tr('Expand all', 'Expandir todo') }}</a-button>
       </span>
       <span v-else class="muted">{{ tr(`${pendingCount} pending · ${rows.length - pendingCount} answered`, `${pendingCount} pendientes · ${rows.length - pendingCount} respondidas`) }}</span>
       <a-button v-if="!readonly" type="primary" size="small" @click="openNew"><PlusOutlined /> {{ tr('New question', 'Nueva pregunta') }}</a-button>
@@ -50,10 +51,13 @@
            its answer on the right, the ones still waiting shaded. -->
       <template v-else-if="!taskId">
         <div v-for="g in byArea" :key="g.area" class="ar">
-          <div class="ar-h" :class="'ar-' + g.cls">
+          <!-- Each department (area) and each meeting / task folds (2026-11-30). -->
+          <div class="ar-h" :class="'ar-' + g.cls" @click="openArea[g.area] = !areaOpen(g.area)">
+            <component :is="areaOpen(g.area) ? DownOutlined : RightOutlined" class="caret" />
             <span class="ar-name">{{ g.area }}</span>
-            <span class="ar-sum">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }}</span>
+            <span class="ar-sum">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }} · {{ g.groups.length }} {{ g.groups.length === 1 ? tr('group', 'grupo') : tr('groups', 'grupos') }}</span>
           </div>
+          <template v-if="areaOpen(g.area)">
           <div v-for="sg in g.groups" :key="sg.key" class="sg">
           <div class="sg-h" @click="openGroup[`${g.area}|${sg.key}`] = !isOpen(g.area, sg.key)">
             <component :is="isOpen(g.area, sg.key) ? DownOutlined : RightOutlined" class="caret" />
@@ -99,6 +103,7 @@
           </div>
           </template>
           </div>
+          </template>
         </div>
       </template>
       <template v-else>
@@ -272,6 +277,16 @@ const byArea = computed(() => {
 });
 const openGroup = reactive({});
 const isOpen = (area, key) => openGroup[`${area}|${key}`] !== false;
+// Departments (areas) fold too; "Expandir / Contraer todo" sets every area and every group.
+const openArea = reactive({});
+const areaOpen = a => openArea[a] !== false;
+const allExpanded = computed(() => byArea.value.every(g => areaOpen(g.area) && g.groups.every(sg => isOpen(g.area, sg.key))));
+function setAll(v) {
+  for (const g of byArea.value) {
+    openArea[g.area] = v;
+    for (const sg of g.groups) openGroup[`${g.area}|${sg.key}`] = v;
+  }
+}
 const allPending = computed(() => allRows.value.filter(q => q.status === 'pending').length);
 const stageOptions = computed(() => [...(props.stages || []).map(s => ({ value: s.id, label: s.title })), { value: 'none', label: tr('No stage', 'Sin etapa') }]);
 const shown = computed(() => {
@@ -347,7 +362,8 @@ a.pq-task { font-size: 12px; }
 .only-pend { margin: 0 8px 0 0; font-size: 12px; cursor: pointer; user-select: none; }
 /* By area: question | answer, the ones waiting shaded (2026-11-30). */
 .ar { margin-bottom: 14px; }
-.ar-h { display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; border-radius: 6px 6px 0 0; font-weight: 700; }
+.ar-h { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; font-weight: 700; cursor: pointer; user-select: none; }
+.ar-h .caret { font-size: 10px; }
 .ar-h .ar-sum { font-weight: 400; font-size: 12px; opacity: 0.8; }
 .ar-ops { background: rgba(37, 125, 224, 0.14); color: #1d5fae; }
 .ar-adm { background: rgba(244, 114, 48, 0.14); color: #b4501c; }
