@@ -203,6 +203,28 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-01 (Thundera)
+
+- **Tablero móvil (Turismo, Julio):** on a phone the dashboard opens six big buttons -- Resumen, Cobertura, Ventas,
+  Gastos, Producción, Reclamos -- compact and read only, with a period picker and a share button (image to WhatsApp).
+  "Ver el tablero completo" opens the full one.
+- **WhatsApp sign-in link for the Director:** an admin login whose role has the new permission "Entrar por link de
+  WhatsApp" (only Turismo's Director) can get the one-device link, like employees.
+- **Combustible Repsol:** the menu option opened the dashboard (broken link) and the uploaded files list opened empty;
+  both fixed. The loads open on all of them, newest first.
+- **The browser no longer translates Murano** (Chrome turned "Empleados" into "Empalados"): the pages declare their real
+  language and ask not to be translated.
+- **Protocolo Preparación** (before a meeting): checks the menu and the links in the code, then opens every menu option and
+  board as the presenting login and reports what is broken or empty.
+- **Flota -> Valor y depreciación de buses:** purchase date, value, residual and useful life per bus; the Gastos board
+  shows each bus's depreciation and no longer allows corrections (it is a command board). Turismo's 19 buses have
+  estimated values and purchase dates (marked "estimado").
+- **Boards:** Cobertura (ex Mando) with its own days ahead, Riesgos rebuilt (sales / operation / complaints), the red
+  "falta información de personal y mantenimiento" banner, Gastos -> Por rubro detail, one tools line per board with the
+  period's dates, direction (Ambos / LIM -> CIX / CIX -> LIM), one PDF (screen capture) and Excel exports one value per cell.
+- **Update forms** (Jelaf, AuraSoft, Combustible Repsol) only for IT Admin, Director, Manager and Operaciones.
+- Setup: `php artisan migrate` and `npm run build`.
+
 ### 2026-11-30 (Optimum)
 
 - **Projects -> Preguntas (new tab, next to Objetivos):** every question of the project -- members' questions and meeting
@@ -296,32 +318,6 @@ Setup: `php artisan migrate`, `npm run build`.
   (type fields, LAN / Wi-Fi / WAN / MGMT IPs checked against the location's networks, MACs with their maker, additional IPs).
   The other screens show "being migrated: phase N".
 - Setup: `php artisan migrate`, `npm run build`.
-
-### 2026-11-25 (Thundera)
-
-- **Turismo -> Base de pasajeros -> «Por verificar»:** the names that appear with several DNI / RUC numbers, each with
-  its documents and the names the base and SUNAT give them. Read only: AuraSoft's imported data is never changed.
-- **Forms dashboard, suggested replies:** a window shows the text to confirm and turn it on, without opening the form
-  editor (new permission "Respuestas sugeridas"; editing the form stays with the IT Admin).
-- **Hordex invoices and guides:** invoices linked to the guides they came from, the purchase orders corrected, and the
-  guides still to invoice reviewed.
-- **Hordex online store** at `/hordex`: grocery template, in Spanish, the client's logo, its products with their prices
-  and basic pictures (to be replaced with real photos), cash on delivery or pickup only.
-- **Each online store shows only its company:** its products, categories, pages and its own language; the visit stays
-  in the store last entered.
-- **Security:** a store page whose company is unknown, the install's own (999) or one with the Store module off answers
-  404 (before, `/online_store` from a new PC showed the install's store, and stores with the module off were public).
-- **Turismo boards say where their figures come from:** every dashboard tab has a line with its name, its source
-  (which AuraSoft file, Murano...) and the filter it follows; the (i) lists AuraSoft's files with their dates. In
-  Producción por bus each departure is tagged AS (AuraSoft), RD (daily report, no parcels / excess) or M (Murano); the
-  PDF and Excel downloads carry the same source and filter.
-- **A company's IT Admin is that company's SuperAdmin:** every dashboard tab and every permission any other role of
-  the company has, kept up to date after each update.
-- **Date filter "Día":** the calendar now changes month and year.
-- **AuraSoft:** a departure of the client's daily report recorded with another bus (same route, time and passengers) is
-  recognised as the same departure. November's production per bus (01-25) imported for Turismo: parcels and excess
-  complete.
-- Setup: `php artisan migrate` and `npm run build`.
 
 ## Session protocols
 

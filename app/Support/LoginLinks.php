@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
  *  - the link works on ONE device only: the first one that opens it claims it (its device key, the HttpOnly cookie
  *    LoginSecurity::DEVICE_COOKIE, is bound to the link); any other device is refused and the attempt is logged;
  *  - a link nobody opened stops working after UNUSED_DAYS; the admin can make a new one (the old one dies) or remove it;
- *  - only staff logins (employee, sales agent, supplier): never an admin, a SuperAdmin or a customer;
+ *  - only staff logins (employee, sales agent, supplier), or an admin login whose role has ADMIN_PERMISSION (2026-12-01):
+ *    never a SuperAdmin or a customer;
  *  - a disabled or deleted login, or a locked one, can't enter; everything goes to login_events;
  *  - no password and no two-step code are asked: the bound device is the second factor.
  */
@@ -26,9 +27,22 @@ class LoginLinks
 
     public const TYPES = ['employee', 'sales_agent', 'supplier'];
 
+    /** The permission that lets an ADMIN login have a link too (user, 2026-12-01: Julio, Turismo's Director, enters from
+     *  his phone with a WhatsApp link; an older person, no passwords). Given to a role on purpose, never by default. */
+    public const ADMIN_PERMISSION = 'login_link_admin';
+
     public static function allowedFor(object $user): bool
     {
-        return in_array((string) $user->type, self::TYPES, true);
+        if (in_array((string) $user->type, self::TYPES, true)) {
+            return true;
+        }
+        if ((string) $user->type !== 'admin') {
+            return false;   // never a SuperAdmin or a customer
+        }
+
+        return DB::table('role_user')->join('permission_role', 'permission_role.role_id', '=', 'role_user.role_id')
+            ->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
+            ->where('role_user.user_id', $user->id)->where('permissions.name', self::ADMIN_PERMISSION)->exists();
     }
 
     /** A new link for this login (any previous one stops working). Returns the link's address. */

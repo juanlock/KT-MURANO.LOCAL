@@ -1471,6 +1471,16 @@ export const PERMISSION_GROUPS = [
                 "f": "Integration: upload the Repsol fleet card report (fuel)"
             },
             {
+                "v": "transport_mobile_board",
+                "l": "Perm_Transport_Mobile",
+                "f": "Phone board: summary, coverage, sales, expenses, production and complaints"
+            },
+            {
+                "v": "login_link_admin",
+                "l": "Perm_Login_Link_Admin",
+                "f": "Admin login may enter with a one-device WhatsApp link"
+            },
+            {
                 "v": "transport_agency_view",
                 "l": "Perm_Transport_Agency",
                 "f": "My agency: summary, parcels, complaints and incidents"
