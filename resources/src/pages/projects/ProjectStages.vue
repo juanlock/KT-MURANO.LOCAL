@@ -16,6 +16,9 @@
       </a-button>
       </template>
       <span class="grow" />
+      <!-- "Solo pendientes" (user, 2026-11-30): only the tasks still to finish; the stage's count stays its whole. -->
+      <a-switch size="small" :checked="onlyPending" @change="setOnlyPending" />
+      <span class="only-pend" @click="setOnlyPending(!onlyPending)">{{ tr('Only pending', 'Solo pendientes') }}</span>
       <a-button size="small" type="link" @click="toggleAll">
         {{ allOpen ? tr('Collapse all', 'Contraer todo') : tr('Expand all', 'Expandir todo') }}
       </a-button>
@@ -50,8 +53,8 @@
       </div>
       <div v-if="open[s.key]" class="stage-body">
         <div v-if="s.raw && s.raw.description" class="stage-desc">{{ s.raw.description }}</div>
-        <div v-if="!s.tasks.length" class="muted pad">{{ tr('No tasks in this stage.', 'Sin tareas en esta etapa.') }}</div>
-        <div v-for="t in s.tasks" :key="t.id" class="task" @click="editTask(t.id)">
+        <div v-if="!s.shown.length" class="muted pad">{{ onlyPending && s.tasks.length ? tr('Nothing pending in this stage.', 'Nada pendiente en esta etapa.') : tr('No tasks in this stage.', 'Sin tareas en esta etapa.') }}</div>
+        <div v-for="t in s.shown" :key="t.id" class="task" @click="editTask(t.id)">
           <CheckCircleFilled v-if="t.status === 'completed'" class="ic done" />
           <ClockCircleOutlined v-else-if="t.status === 'progress'" class="ic prog-ic" />
           <BorderOutlined v-else class="ic" />
@@ -190,6 +193,13 @@ const tr = useTr();
 const router = useRouter();
 const { date } = useFormat();
 
+// Only the tasks still to finish (2026-11-30), the same switch as in Objectives (remembered per browser).
+const PENDING_KEY = 'murano.stagesOnlyPending';
+const onlyPending = ref((() => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; } })());
+function setOnlyPending(v) {
+  onlyPending.value = v;
+  try { localStorage.setItem(PENDING_KEY, v ? '1' : '0'); } catch (e) { /* private window */ }
+}
 const stages = computed(() => props.data.milestones || []);
 const tasks = computed(() => props.data.tasks || []);
 const loose = computed(() => tasks.value.filter(t => !t.milestone_id || !stages.value.some(s => s.id === t.milestone_id)));
@@ -206,7 +216,7 @@ function summarize(key, raw, list) {
   return {
     key, raw, id: raw ? raw.id : null, title: raw ? raw.title : tr('Tasks without a stage', 'Tareas sin etapa'),
     status: raw ? raw.status : null, due_date: raw ? raw.due_date : null, from: starts[0] || null,
-    tasks: sorted, done, pct: raw && raw.status === 'completed' ? 100 : (counted.length ? Math.round(done * 100 / counted.length) : (raw ? raw.progress || 0 : 0)),
+    tasks: sorted, shown: onlyPending.value ? sorted.filter(t => !['completed', 'cancelled'].includes(t.status)) : sorted, done, pct: raw && raw.status === 'completed' ? 100 : (counted.length ? Math.round(done * 100 / counted.length) : (raw ? raw.progress || 0 : 0)),
   };
 }
 
@@ -323,6 +333,7 @@ async function saveTemplate() {
 </script>
 
 <style scoped>
+.only-pend { margin: 0 10px 0 4px; font-size: 12px; cursor: pointer; user-select: none; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .grow { flex: 1; }
 .stage { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
