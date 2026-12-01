@@ -50,7 +50,8 @@
               <td class="md-wk-d">{{ dm(w.from) }} – {{ dm(w.to) }}</td>
               <template v-for="sd in shownSides" :key="sd.key + w.from">
                 <td class="r">{{ w.sides?.[sd.key]?.departures || 0 }}</td>
-                <td class="r" :class="{ 'md-bad': w.sides?.[sd.key]?.loss }">{{ w.sides?.[sd.key]?.loss || 0 }}</td>
+                <!-- A click shows where the loss is (2026-12-01). -->
+                <td class="r" :class="{ 'md-bad': w.sides?.[sd.key]?.loss, 'md-click': w.sides?.[sd.key]?.loss }" @click="w.sides?.[sd.key]?.loss && openLoss(w, i, sd)">{{ w.sides?.[sd.key]?.loss || 0 }}</td>
                 <td v-if="data.money" class="r"><b :class="(w.sides?.[sd.key]?.result || 0) < 0 ? 'md-bad' : 'md-good'">{{ signed(w.sides?.[sd.key]?.result || 0) }}</b></td>
               </template>
               <td v-if="data.money" class="r"><b :class="w.result < 0 ? 'md-bad' : 'md-good'">{{ signed(w.result) }}</b></td>
@@ -59,6 +60,33 @@
           </tbody>
         </table>
         <div class="md-chart"><TransportChartBlock :chart="projChart" /></div>
+      </div>
+      <!-- Where the loss is (2026-12-01): the departures at a loss of that week and direction. -->
+      <a-modal v-model:open="loss.open" :title="loss.title" :footer="null" width="980px">
+        <table class="md-wk md-loss-t">
+          <thead><tr><th>{{ L('Day', 'Día') }}</th><th>{{ L('Time', 'Hora') }}</th><th>Bus</th><th>{{ L('Service', 'Servicio') }}</th>
+            <th class="r">{{ L('Seats', 'Asientos') }}</th><th class="r">{{ L('Sold', 'Vendidos') }}</th><th class="r">{{ L('Expected', 'Esperados') }}</th>
+            <th class="r">{{ L('Still to sell', 'Faltan vender') }}</th>
+            <template v-if="data.money"><th class="r">{{ L('Income', 'Ingreso') }}</th><th class="r">{{ L('Expenses', 'Egreso') }}</th><th class="r">{{ L('Loss', 'Pérdida') }}</th></template></tr></thead>
+          <tbody>
+            <tr v-for="(x, k) in loss.rows" :key="k">
+              <td>{{ x.day }}</td><td>{{ ampm(x.time) }}</td><td>{{ x.bus || '—' }}</td><td class="md-wk-d">{{ x.tag || '' }}</td>
+              <td class="r">{{ x.seats || '—' }}</td><td class="r">{{ x.sold }}</td><td class="r">{{ x.forecast }}</td>
+              <td class="r" :class="{ 'md-bad': x.missing > 0 }">{{ x.gone ? L('left', 'ya salió') : (x.missing ?? '—') }}</td>
+              <template v-if="data.money"><td class="r">{{ money0(x.income) }}</td><td class="r">{{ money0(x.cost) }}</td><td class="r"><b class="md-bad">−{{ money0(Math.abs(x.result || 0)) }}</b></td></template>
+            </tr>
+          </tbody>
+          <tfoot v-if="data.money"><tr><td colspan="8"><b>Total</b></td><td class="r">{{ money0(loss.rows.reduce((n, x) => n + Number(x.income || 0), 0)) }}</td>
+            <td class="r">{{ money0(loss.rows.reduce((n, x) => n + Number(x.cost || 0), 0)) }}</td>
+            <td class="r"><b class="md-bad">−{{ money0(Math.abs(loss.rows.reduce((n, x) => n + Number(x.result || 0), 0))) }}</b></td></tr></tfoot>
+        </table>
+        <div class="md-loss-n">{{ L('Expected = passengers expected when the bus leaves; "still to sell" = tickets missing to cover its expenses.', 'Esperados = pasajeros que se esperan al salir el bus; «faltan vender» = pasajes que faltan para cubrir sus egresos.') }}</div>
+      </a-modal>
+      <!-- One tab per day (2026-12-01: "que cada día sea un tab, con el nombre del día y su número"). -->
+      <div v-if="groups.length > 1" class="md-days">
+        <button v-for="g in groups" :key="g.date" type="button" class="md-dtab" :class="{ on: g.date === curDay }" @click="dayPick = g.date">
+          {{ g.label }}<span class="md-dtab-n" :class="{ bad: g.sides.some(s => s.loss) }">{{ g.count }}</span>
+        </button>
       </div>
       <!-- The table (the user, 2026-11-27): soft Power BI colours (navy / orange only on the tabs), seats centred, "Pasajes
            vendidos por medio" and "Egresos" as groups with their columns, the estimated profit / loss last, a loss row on 10 % red. -->
@@ -97,8 +125,8 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="g in groups" :key="g.date">
-              <tr class="md-day"><td :colspan="colCount">{{ g.label }} <small>· {{ g.count }} {{ L('departures', 'salidas') }}</small></td></tr>
+            <template v-for="g in groups.filter(x => groups.length < 2 || x.date === curDay)" :key="g.date">
+              <tr v-if="groups.length < 2" class="md-day"><td :colspan="colCount">{{ g.label }} <small>· {{ g.count }} {{ L('departures', 'salidas') }}</small></td></tr>
               <template v-for="sg in g.sides" :key="g.date + sg.key">
               <!-- Each direction of the day with its own result (the user, 2026-11-27: Julio sees each route apart). -->
               <!-- Each direction apart: a space, then its shaded heading (user, 2026-12-01: "no es digerible en uno"). -->
@@ -171,17 +199,27 @@ const loading = ref(false);
 const today = dayjs().format('YYYY-MM-DD');
 // The date asked for: in this week or later = today and the next days; in an earlier week = that week as it went.
 const pick = ref(today);
-// On the Dashboard the table runs from today to the end of the filter's period (never before today; at most 21 days).
+// On the Dashboard the table is the filter's period, never before today (Cobertura's own periods, 2026-12-01).
+const filterFrom = computed(() => (props.range?.[0] && props.range[0] > today ? props.range[0] : today));
 const filterDays = computed(() => {
   const to = props.range?.[1];
   if (!to || to < today) return 3;
-  return Math.max(1, Math.min(21, dayjs(to).diff(dayjs(today), 'day') + 1));
+  return Math.max(1, Math.min(35, dayjs(to).diff(dayjs(filterFrom.value), 'day') + 1));
 });
 async function load() {
   loading.value = true;
-  const days = boardTab ? filterDays.value : 3;
-  try { data.value = await http.get('transport/programming/outlook', { days, ...(!boardTab && pick.value < today ? { start: pick.value } : {}) }); } catch (e) { /* the board shows empty */ }
+  const q = boardTab ? { days: filterDays.value, from: filterFrom.value } : { days: 3, ...(pick.value < today ? { start: pick.value } : {}) };
+  try { data.value = await http.get('transport/programming/outlook', q); } catch (e) { /* the board shows empty */ }
   loading.value = false;
+}
+// The day tab shown (the first day of the period until another is picked).
+const dayPick = ref(null);
+const curDay = computed(() => (groups.value.some(g => g.date === dayPick.value) ? dayPick.value : groups.value[0]?.date));
+// The departures at a loss of a week and direction (the modal).
+const loss = ref({ open: false, title: '', rows: [] });
+function openLoss(w, i, sd) {
+  loss.value = { open: true, rows: w.sides?.[sd.key]?.losses || [],
+    title: `${L('Departures at a loss', 'Salidas en pérdida')} · ${weekName(w, i)} (${dm(w.from)} – ${dm(w.to)}) · ${L(sd.en, sd.es)}` };
 }
 onMounted(load);
 watch(() => props.range, () => { if (boardTab) load(); });
@@ -309,6 +347,25 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-wk th.r, .md-wk td.r { text-align: right; }
 .md-wk-d { color: #667085; }
 .md-chart { border: 1px solid #e1e4e8; border-radius: 8px; padding: 2px 6px; min-width: 0; }
+.md-click { cursor: pointer; text-decoration: underline dotted; font-weight: 700; }
+.md-click:hover { background: #fde8e9; }
+.md-loss-t { width: 100%; }
+.md-loss-t tfoot td { background: #f3f2f1; padding: 4px 6px; }
+.md-loss-n { font-size: 11.5px; color: #605e5c; margin-top: 6px; }
+/* Day tabs, Power BI style (2026-12-01): light grey strip, the open day white with a blue line. */
+.md-days { display: flex; gap: 2px; flex-wrap: nowrap; overflow-x: auto; background: #f3f2f1; border: 1px solid #e1dfdd; border-bottom: 0; border-radius: 8px 8px 0 0; padding: 4px 4px 0; }
+.md-dtab { flex: none; white-space: nowrap; border: 0; background: transparent; padding: 5px 12px; font-size: 12.5px; color: #605e5c; cursor: pointer; border-radius: 6px 6px 0 0; font-weight: 600; }
+.md-dtab:hover { background: #e9e7e5; color: #252423; }
+.md-dtab.on { background: #fff; color: #118dff; box-shadow: inset 0 -3px 0 #118dff; }
+.md-dtab-n { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 8px; background: #e1dfdd; color: #252423; }
+.md-dtab-n.bad { background: #d64550; color: #fff; }
+.md-days + .md-wrap { border-radius: 0 0 8px 8px; }
+/* Power BI theme colours on the table groups (2026-12-01). */
+.md-t th.md-g-sold { background: #e6f1fc !important; color: #118dff !important; }
+.md-t th.md-g-inc { background: #e8f6ec !important; color: #1aab40 !important; }
+.md-t th.md-g-cost { background: #fdeee6 !important; color: #e66c37 !important; }
+.md-wk th { background: #f3f2f1; color: #252423; }
+.md-wk th.md-wk-side { background: #e6f1fc; color: #12239e; }
 .md-wrap { overflow: auto; max-height: calc(100vh - 330px); border: 1px solid #e1e4e8; border-radius: 8px; }
 .md-t { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #252423; }
 .md-t thead th { position: sticky; top: 0; background: #f3f4f6; color: #252423; font-weight: 600; font-size: 12px; font-weight: 700; padding: 5px 3px; text-align: left; white-space: nowrap; z-index: 1; border-bottom: 1px solid #e1e4e8; }

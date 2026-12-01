@@ -49,7 +49,8 @@ class TransportProgrammingController extends Controller
         // ?start=YYYY-MM-DD in an earlier week = that week as it went (2026-11-27).
         $start = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('start')) ? (string) $request->input('start') : null;
         // Cobertura follows the date filter from today on (2026-12-01): up to the three weeks it covers.
-        $out = TransportProgramming::outlook($cid, max(1, min(21, (int) $request->input('days', 3))), 14, $start);
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('from')) ? (string) $request->input('from') : null;
+        $out = TransportProgramming::outlook($cid, max(1, min(35, (int) $request->input('days', 3))), 14, $start, $from);
         $money = HelpdeskAccess::can($request->user('api'), 'transport_profit');
         if (! $money) {
             $noMoney = array_flip(['price', 'income', 'cost', 'result', 'costs', 'income_parts']);
@@ -62,6 +63,9 @@ class TransportProgrammingController extends Controller
                 unset($out['weeks'][$i]['result']);
                 foreach ($w['sides'] ?? [] as $k => $sd) {
                     unset($out['weeks'][$i]['sides'][$k]['result']);
+                    foreach ($sd['losses'] ?? [] as $j => $x) {
+                        $out['weeks'][$i]['sides'][$k]['losses'][$j] = array_diff_key($x, $noMoney);
+                    }
                 }
             }
             // The projection chart's money too (2026-12-01).

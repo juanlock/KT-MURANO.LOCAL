@@ -31,7 +31,12 @@
           <!-- "Día" (2026-11-24): a calendar day, ‹ › to move it; between the dates and "All". -->
           <DayPresetControl :active="period === 'day' || (dayOnly && period === 'today')" :single="period === 'today' && !dayOnly" :disabled="loading"
             @pick="period = 'day'; load()" />
-          <div v-if="!dayOnly" class="preset-buttons" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(period)">
+          <!-- Cobertura's own periods, all from today on (user, 2026-12-01: "siguiente semana, próximos 15 días, lo que queda
+               del mes"). -->
+          <a-radio-group v-if="isAhead" :value="aheadKey" button-style="solid" :disabled="loading" @change="e => pickAhead(e.target.value)">
+            <a-radio-button v-for="a in AHEAD_OPTS" :key="a.key" :value="a.key">{{ a.label }}</a-radio-button>
+          </a-radio-group>
+          <div v-if="!dayOnly && !isAhead" class="preset-buttons" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(period)">
             <a-radio-group v-model:value="period" button-style="solid" :disabled="loading" @change="load()">
               <a-radio-button v-for="p in PERIOD_PRESETS" :key="p.value" :value="p.value" :disabled="pastBlocked(p.value)">
                 {{ $t(p.labelKey) }}<StarFilled v-if="savedDatePreset === p.value" class="def-star" />
@@ -714,7 +719,7 @@ const periodRange = computed(() => {
   return r[0] === r[1] ? dMon(r[0]) : `${dMon(r[0])} ${es.value ? 'a' : 'to'} ${dMon(r[1])}`;
 });
 const periodFull = computed(() => {
-  const name = PERIOD_PRESETS.find(x => x.value === period.value) || period.value === 'all' ? periodText.value : '';
+  const name = aheadName.value || (PERIOD_PRESETS.find(x => x.value === period.value) || period.value === 'all' ? periodText.value : '');
   return name && periodRange.value ? `${name} (${periodRange.value})` : (periodRange.value || periodText.value);
 });const tabLabel = k => (TAB_LABELS[k] ? TAB_LABELS[k][es.value ? 1 : 0] : k);
 const panelOn = {
@@ -774,6 +779,28 @@ const BOARD_DATE_DEFAULT = {
 const AHEAD_ONLY = ['transport_outlook'];
 const PAST_PRESETS = ['all', 'year', 'last_week', 'last_month', 'last_year'];
 const pastBlocked = v => boardMode.value && AHEAD_ONLY.includes(transportTab.value) && PAST_PRESETS.includes(v);
+const isAhead = computed(() => boardMode.value && AHEAD_ONLY.includes(transportTab.value));
+// Cobertura's periods (2026-12-01), each a range from today on.
+const AHEAD_OPTS = computed(() => {
+  const d0 = dayjs();
+  const f = d => d.format('YYYY-MM-DD');
+  const nextMon = d0.add(((8 - d0.day()) % 7) || 7, 'day');
+  return [
+    { key: 'today', label: es.value ? 'Hoy' : 'Today', range: [f(d0), f(d0)] },
+    { key: 'week', label: es.value ? 'Esta semana' : 'This week', range: [f(d0), f(d0.day() === 0 ? d0 : d0.add(7 - d0.day(), 'day'))] },
+    { key: 'next_week', label: es.value ? 'Siguiente semana' : 'Next week', range: [f(nextMon), f(nextMon.add(6, 'day'))] },
+    { key: 'next_15', label: es.value ? 'Próximos 15 días' : 'Next 15 days', range: [f(d0), f(d0.add(14, 'day'))] },
+    { key: 'rest_month', label: es.value ? 'Lo que queda del mes' : 'Rest of the month', range: [f(d0), f(d0.endOf('month'))] },
+  ];
+});
+const aheadKey = ref('week');
+function pickAhead(key) {
+  const a = AHEAD_OPTS.value.find(x => x.key === key);
+  if (!a) return;
+  aheadKey.value = key;
+  onRangeEdit(a.range);
+}
+const aheadName = computed(() => (isAhead.value ? AHEAD_OPTS.value.find(x => x.key === aheadKey.value)?.label : null));
 function applyBoardDefault(reload = true) {
   // The user's pinned period (★, double-click) wins over the board's own default (user, 2026-12-01: "ancle la semana pasada
   // y en los tableros el filtro está en último mes"); the board's default is only for whoever has none pinned.
@@ -784,7 +811,8 @@ function applyBoardDefault(reload = true) {
   if (reload) load();
   return true;
 }
-watch(transportTab, () => { applyBoardDefault(); });
+// Cobertura opens on its own "Esta semana" (today to Sunday), the other boards on their default / the pinned one.
+watch(transportTab, () => { if (isAhead.value) pickAhead(aheadKey.value || 'week'); else applyBoardDefault(); });
 
 const customStart = computed(() => auth.user?.start_page_mode === 'custom');
 // Admin-picked shortcut buttons, empty slots filled with the user's most used forms.

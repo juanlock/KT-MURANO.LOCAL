@@ -511,7 +511,7 @@ class TransportProgramming
      * date in an earlier week shows that week as it went: its departures with their REAL income and expenses (TransportProfit's
      * trip, else Jelaf's amount and the route's average expenses), the week boxes = that week and the two before it.
      */
-    public static function outlook(int $cid, int $days = 3, int $summaryDays = 14, ?string $start = null): array
+    public static function outlook(int $cid, int $days = 3, int $summaryDays = 14, ?string $start = null, ?string $from = null): array
     {
         $today = now()->toDateString();
         $thisMon = now()->startOfWeek(Carbon::MONDAY);
@@ -524,14 +524,20 @@ class TransportProgramming
             $first = $weekStarts[0];
             $last = $tableLast;
         } else {
-            $tableFrom = $today;
-            $tableLast = now()->addDays($days - 1)->toDateString();
+            // Cobertura's period (2026-12-01): from a day not before today (next week, the next 15 days, the rest of the month).
+            $tableFrom = $from && $from > $today ? $from : $today;
+            $tableLast = Carbon::parse($tableFrom)->addDays($days - 1)->toDateString();
             $weekStarts = [$thisMon->toDateString(), $thisMon->copy()->addDays(7)->toDateString(), $thisMon->copy()->addDays(14)->toDateString()];
             $first = $weekStarts[0];
-            $last = $thisMon->copy()->addDays(20)->toDateString();
+            $last = max($thisMon->copy()->addDays(20)->toDateString(), $tableLast);
         }
         $weekDays = [];
-        foreach ($weekStarts as $d) {
+        // The table may reach past the three weeks (the rest of the month): those weeks are read too, for the rows only.
+        $readWeeks = $weekStarts;
+        for ($m = Carbon::parse(end($weekStarts))->addDays(7); $m->toDateString() <= $last; $m->addDays(7)) {
+            $readWeeks[] = $m->toDateString();
+        }
+        foreach ($readWeeks as $d) {
             foreach (self::week($cid, $d)['days'] as $day) {
                 $weekDays[$day['date']] = $day;
             }
@@ -622,6 +628,12 @@ class TransportProgramming
             $sd['departures'] = ($sd['departures'] ?? 0) + 1;
             $sd['loss'] = ($sd['loss'] ?? 0) + ($lost ? 1 : 0);
             $sd['result'] = round(($sd['result'] ?? 0) + (float) $r['result'], 2);
+            // Which departures lose (2026-12-01: a click on "En pérdida" shows where the loss is).
+            if ($lost) {
+                $sd['losses'][] = ['date' => $r['date'], 'day' => $r['day'], 'time' => $r['time'], 'bus' => $r['bus'], 'tag' => $r['tag'],
+                    'seats' => $r['seats'], 'sold' => $r['sold'], 'forecast' => $r['forecast'], 'missing' => $r['missing'], 'gone' => $r['gone'],
+                    'income' => $r['income'], 'cost' => $r['cost'], 'result' => $r['result']];
+            }
             unset($w, $sd);
         }
         foreach ($weeks as &$w) {
