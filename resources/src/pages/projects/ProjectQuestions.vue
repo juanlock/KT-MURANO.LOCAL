@@ -7,10 +7,10 @@
       <!-- Every question of the project in one place (user, 2026-11-30): the questions to the members and the meetings'
            points, each with its task and its stage; filter by state, by origin and by stage. -->
       <span v-if="!taskId" class="pq-filters">
-        <a-segmented v-model:value="show" size="small" :options="[
-          { value: 'pending', label: tr(`Pending (${allPending})`, `Pendientes (${allPending})`) },
-          { value: 'answered', label: tr(`Answered (${allRows.length - allPending})`, `Respondidas (${allRows.length - allPending})`) },
-          { value: 'all', label: tr(`All (${allRows.length})`, `Todas (${allRows.length})`) }]" />
+        <!-- The same "Solo pendientes" switch as Objectives and Stages (user, 2026-11-30: "no hagas diferente"). -->
+        <a-switch size="small" :checked="onlyPending" @change="setOnlyPending" />
+        <span class="only-pend" @click="setOnlyPending(!onlyPending)">{{ tr('Only pending', 'Solo pendientes') }}</span>
+        <span class="muted">{{ allPending }} {{ tr('pending', 'pendientes') }} · {{ allRows.length - allPending }} {{ tr('answered', 'respondidas') }}</span>
         <a-select v-model:value="origin" size="small" class="pq-sel" :options="[
           { value: 'all', label: tr('Members and meetings', 'Miembros y reuniones') },
           { value: 'members', label: tr('Questions to the members', 'Preguntas a los miembros') },
@@ -54,16 +54,26 @@
             <span class="ar-name">{{ g.area }}</span>
             <span class="ar-sum">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }}</span>
           </div>
+          <div v-for="sg in g.groups" :key="sg.key" class="sg">
+          <div class="sg-h" @click="openGroup[`${g.area}|${sg.key}`] = !isOpen(g.area, sg.key)">
+            <component :is="isOpen(g.area, sg.key) ? DownOutlined : RightOutlined" class="caret" />
+            <TeamOutlined v-if="sg.meeting" /><UserOutlined v-else />
+            <b>{{ sg.meeting ? tr('Meeting', 'Reunión') + (sg.date ? ' ' + date(sg.date) : '') : sg.title }}</b>
+            <a v-if="sg.meeting" class="sg-task" @click.stop="$emit('open-task', sg.task_id)"><span class="task-id">#{{ sg.task_id }}</span>{{ sg.title }}</a>
+            <span v-if="sg.meeting && stageOf(sg.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(sg.task_id) }}</span>
+            <span class="grow" />
+            <span class="sg-sum" :class="{ pend: sg.pending }">{{ sg.pending ? tr(`${sg.pending} pending`, `${sg.pending} pendientes`) : tr('all answered', 'todo respondido') }} · {{ sg.rows.length }}</span>
+          </div>
+          <template v-if="isOpen(g.area, sg.key)">
           <div class="ar-cols"><span>{{ tr('Question', 'Pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span></div>
-          <div v-for="q in g.rows" :key="q.id" class="ar-row" :class="q.status">
+          <div v-for="q in sg.rows" :key="q.id" class="ar-row" :class="q.status">
             <div class="ar-q">
               <div class="ar-text">{{ q.question }}</div>
               <div class="ar-meta">
-                <a-tag v-if="q.meeting" color="purple" class="t0"><TeamOutlined /> {{ tr('Meeting', 'Reunión') }}<template v-if="q.meeting_date"> {{ date(q.meeting_date) }}</template></a-tag>
-                <span v-else><UserOutlined /> {{ q.person }}</span>
+                <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
-                <a v-if="q.task_id" @click="$emit('open-task', q.task_id)"><span class="task-id">#{{ q.task_id }}</span>{{ q.task || taskTitle(q.task_id) }}</a>
-                <span v-if="stageOf(q.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(q.task_id) }}</span>
+                <a v-if="q.task_id && !q.meeting" @click="$emit('open-task', q.task_id)"><span class="task-id">#{{ q.task_id }}</span>{{ q.task || taskTitle(q.task_id) }}</a>
+                <span v-if="stageOf(q.task_id) && !q.meeting" class="pq-stage"><FlagOutlined /> {{ stageOf(q.task_id) }}</span>
               </div>
             </div>
             <div class="ar-a">
@@ -82,6 +92,8 @@
                 </template>
               </div>
             </div>
+          </div>
+          </template>
           </div>
         </div>
       </template>
@@ -153,7 +165,7 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
@@ -178,8 +190,13 @@ const { dateTime, date } = useFormat();
 
 const loading = ref(false);
 const rows = ref([]);
-// The tab opens on the pending ones; a task's panel shows all of that task.
-const show = ref('pending');
+// "Solo pendientes", remembered per browser like Objectives and Stages; a task's panel shows all of that task.
+const PENDING_KEY = 'murano.questionsOnlyPending';
+const onlyPending = ref((() => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; } })());
+function setOnlyPending(v) {
+  onlyPending.value = v;
+  try { localStorage.setItem(PENDING_KEY, v ? '1' : '0'); } catch (e) { /* private window */ }
+}
 const origin = ref('all');
 const stageFilter = ref(undefined);
 // The meetings' points (tasks marked as a meeting: point + answer), as questions of the tab (2026-11-30).
@@ -204,15 +221,31 @@ const byArea = computed(() => {
   const m = {};
   for (const q of shown.value) (m[areaOfQ(q)] ??= []).push(q);
   return Object.keys(m).sort(areaSort).map(area => {
-    const list = m[area].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
-    return { area, cls: areaClass(area), rows: list, pending: list.filter(q => q.status === 'pending').length };
+    const list = m[area];
+    // Inside an area, one group per meeting (user, 2026-11-30: "la reunión del 23 es un grupo") and one for the questions
+    // asked directly (PREGUNTAS); groups with something pending first, then the latest meeting first.
+    const sub = {};
+    for (const q of list) {
+      const k = q.meeting ? `m${q.task_id}` : 'direct';
+      sub[k] ??= { key: k, meeting: !!q.meeting, task_id: q.meeting ? q.task_id : null, title: q.meeting ? (q.task || taskTitle(q.task_id)) : tr('Questions asked directly (PREGUNTAS)', 'Preguntas directas (ventana PREGUNTAS)'),
+        date: q.meeting ? q.meeting_date : null, rows: [] };
+      sub[k].rows.push(q);
+    }
+    const groups = Object.values(sub).map(g => {
+      g.rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+      g.pending = g.rows.filter(q => q.status === 'pending').length;
+      return g;
+    }).sort((a, b) => (b.pending ? 1 : 0) - (a.pending ? 1 : 0) || String(b.date || '').localeCompare(String(a.date || '')));
+    return { area, cls: areaClass(area), rows: list, groups, pending: list.filter(q => q.status === 'pending').length };
   });
 });
+const openGroup = reactive({});
+const isOpen = (area, key) => openGroup[`${area}|${key}`] !== false;
 const allPending = computed(() => allRows.value.filter(q => q.status === 'pending').length);
 const stageOptions = computed(() => [...(props.stages || []).map(s => ({ value: s.id, label: s.title })), { value: 'none', label: tr('No stage', 'Sin etapa') }]);
 const shown = computed(() => {
   if (props.taskId) return rows.value;
-  return allRows.value.filter(q => (show.value === 'all' || (show.value === 'pending' ? q.status === 'pending' : q.status !== 'pending'))
+  return allRows.value.filter(q => (!onlyPending.value || q.status === 'pending')
     && (origin.value === 'all' || (origin.value === 'meetings' ? q.meeting : !q.meeting))
     && (stageFilter.value == null || (stageFilter.value === 'none' ? !taskById.value[q.task_id]?.milestone_id : taskById.value[q.task_id]?.milestone_id === stageFilter.value)));
 });
@@ -280,6 +313,7 @@ async function remove(q) {
 .pq-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 a.pq-task { font-size: 12px; }
 .pq-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.only-pend { margin: 0 8px 0 0; font-size: 12px; cursor: pointer; user-select: none; }
 /* By area: question | answer, the ones waiting shaded (2026-11-30). */
 .ar { margin-bottom: 14px; }
 .ar-h { display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; border-radius: 6px 6px 0 0; font-weight: 700; }
@@ -302,6 +336,15 @@ a.pq-task { font-size: 12px; }
 .ar-acts { display: flex; gap: 10px; margin-top: 3px; font-size: 12px; }
 .ar-acts .danger { color: #cf1322; }
 .t0 { margin: 0; }
+/* One group per meeting inside an area (2026-11-30). */
+.sg { margin: 6px 0 0 8px; border-left: 2px solid rgba(128, 128, 128, 0.25); }
+.sg-h { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; background: rgba(128, 128, 128, 0.06); font-size: 13px; }
+.sg-h:hover { background: rgba(128, 128, 128, 0.12); }
+.sg-h .caret { font-size: 10px; opacity: 0.6; }
+.sg-task { font-size: 12px; }
+.sg-sum { font-size: 11.5px; opacity: 0.8; }
+.sg-sum.pend { color: #cf1322; opacity: 1; font-weight: 600; }
+.grow { flex: 1; }
 @media (max-width: 640px) { .ar-row, .ar-cols { grid-template-columns: 1fr; } .ar-a { border-left: none; padding-left: 0; } }
 .pq-sel { min-width: 190px; }
 .pq-stage { font-size: 11.5px; padding: 0 6px; border-radius: 8px; background: rgba(99, 102, 241, 0.1); color: #4f46e5; }

@@ -3,11 +3,10 @@
        every task marked as a meeting, the ones still to hold first, then the ones held; a click opens it. -->
   <div class="pm">
     <div class="pm-bar">
-      <a-segmented v-model:value="view" size="small" :options="[
-        { value: 'todo', label: tr(`To hold (${todo.length})`, `Por realizar (${todo.length})`) },
-        { value: 'done', label: tr(`Held (${done.length})`, `Realizadas (${done.length})`) },
-        { value: 'all', label: tr(`All (${meetings.length})`, `Todas (${meetings.length})`) }]" />
-      <span class="muted">{{ tr('A meeting is held when its task is completed.', 'Una reunión queda como realizada cuando su tarea se completa.') }}</span>
+      <!-- The same "Solo pendientes" switch as the other tabs (2026-11-30). -->
+      <a-switch size="small" :checked="onlyPending" @change="setOnlyPending" />
+      <span class="only-pend" @click="setOnlyPending(!onlyPending)">{{ tr('Only pending', 'Solo pendientes') }}</span>
+      <span class="muted">{{ todo.length }} {{ tr('to hold', 'por realizar') }} · {{ done.length }} {{ tr('held', 'realizadas') }} — {{ tr('a meeting is held when its task is completed', 'una reunión queda realizada cuando su tarea se completa') }}</span>
       <span class="grow" />
       <a-button v-if="!readonly" type="primary" size="small" @click="$emit('new-meeting')"><PlusOutlined /> {{ tr('New meeting', 'Nueva reunión') }}</a-button>
     </div>
@@ -67,7 +66,12 @@ const props = defineProps({
 defineEmits(['open-task', 'new-meeting']);
 const tr = useTr();
 const { date } = useFormat();
-const view = ref('todo');
+const PENDING_KEY = 'murano.meetingsOnlyPending';
+const onlyPending = ref((() => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; } })());
+function setOnlyPending(v) {
+  onlyPending.value = v;
+  try { localStorage.setItem(PENDING_KEY, v ? '1' : '0'); } catch (e) { /* private window */ }
+}
 const today = dayjs().format('YYYY-MM-DD');
 const stageName = computed(() => Object.fromEntries(props.stages.map(s => [s.id, s.title])));
 const meetings = computed(() => props.tasks.filter(t => t.is_meeting && t.status !== 'cancelled').map(t => {
@@ -92,7 +96,7 @@ const maxArea = computed(() => Math.max(1, ...areas.value.map(a => a.total)));
 const inArea = computed(() => (areaPick.value ? meetings.value.filter(m => m.area === areaPick.value) : meetings.value));
 const todo = computed(() => inArea.value.filter(m => !m.held).sort((a, b) => String(a.when || '9999').localeCompare(String(b.when || '9999'))));
 const done = computed(() => inArea.value.filter(m => m.held).sort((a, b) => String(b.when || '').localeCompare(String(a.when || ''))));
-const list = computed(() => (view.value === 'todo' ? todo.value : view.value === 'done' ? done.value : [...todo.value, ...done.value]));
+const list = computed(() => (onlyPending.value ? todo.value : [...todo.value, ...done.value]));
 </script>
 
 <style scoped>
@@ -111,6 +115,7 @@ const list = computed(() => (view.value === 'todo' ? todo.value : view.value ===
 .pm-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 3px; font-size: 12px; }
 .pm-stage { padding: 0 6px; border-radius: 8px; background: rgba(99, 102, 241, 0.1); color: #4f46e5; }
 .pm-points { text-align: center; }
+.only-pend { margin: 0 4px 0 -4px; font-size: 12px; cursor: pointer; user-select: none; }
 .pm-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .pm-area { border-radius: 8px; padding: 6px 10px; cursor: pointer; border: 2px solid transparent; }
 .pm-area.on { border-color: currentColor; }
