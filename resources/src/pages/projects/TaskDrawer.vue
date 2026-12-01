@@ -6,7 +6,7 @@
     <template #title>
       <div class="td-head">
         <CheckSquareOutlined class="td-ic" />
-        <span class="td-title">{{ form.title || tr('New task', 'Nueva tarea') }}</span>
+        <span class="td-title"><span v-if="taskId" class="task-id">#{{ taskId }}</span>{{ form.title || tr('New task', 'Nueva tarea') }}</span>
       </div>
     </template>
     <template #extra>

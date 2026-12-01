@@ -43,7 +43,7 @@
           <a-tag :color="q.status === 'pending' ? 'red' : 'green'">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : tr('Answered', 'Respondida') }}</a-tag>
           <a-tag v-if="q.urgent" color="volcano">{{ tr('Urgent', 'Urgente') }}</a-tag>
           <span class="pq-who"><UserOutlined /> {{ q.person }}<span v-if="q.person_company" class="muted"> · {{ q.person_company }}</span></span>
-          <a v-if="!taskId && q.task" class="pq-task" @click="$emit('open-task', q.task_id)">· {{ q.task }}</a>
+          <a v-if="!taskId && q.task" class="pq-task" @click="$emit('open-task', q.task_id)">· <span class="task-id">#{{ q.task_id }}</span>{{ q.task }}</a>
           <span class="grow" />
           <a-space v-if="!readonly" :size="0">
             <a-tooltip v-if="q.status === 'pending'" :title="$t('Edit')"><a-button type="text" size="small" @click="openEdit(q)"><EditOutlined /></a-button></a-tooltip>
@@ -134,7 +134,7 @@ const KINDS = [
 const kindOptions = computed(() => KINDS.map(([v, en, es]) => ({ value: v, label: tr(en, es) })));
 const kindLabel = k => { const x = KINDS.find(r => r[0] === k); return x ? tr(x[1], x[2]) : k; };
 const memberOptions = computed(() => sortByLabel(members.value.map(m => ({ value: m.user_id, label: m.company ? `${m.name} · ${m.company}` : m.name }))));
-const taskOptions = computed(() => sortByLabel(tasks.value.map(t => ({ value: t.id, label: t.title }))));
+const taskOptions = computed(() => sortByLabel(tasks.value.map(t => ({ value: t.id, label: `#${t.id} ${t.title}` }))));
 
 async function load() {
   loading.value = true;

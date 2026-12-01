@@ -35,7 +35,7 @@
           <a-empty v-if="!myTasks.length" :image="simpleEmpty" :description="tr('No task assigned to you.', 'No tienes tareas asignadas.')" />
           <div v-for="t in myTasks" :key="t.id" class="mt" :class="{ late: isLate(t) }" @click="openTask(t.id)">
             <a-tag :color="projectStatusColor(t.status)" class="t-tag">{{ projectStatusLabel(t.status) }}</a-tag>
-            <span class="t-title">{{ t.title }}</span>
+            <span class="t-title"><span class="task-id">#{{ t.id }}</span>{{ t.title }}</span>
             <span class="t-stage">{{ t.stage || '' }}</span>
             <span class="t-prog"><a-progress :percent="t.status === 'completed' ? 100 : t.progress" size="small" :stroke-color="progressColor(t.progress)" /></span>
             <span class="t-date">{{ t.end_date ? date(t.end_date) : '' }}</span>

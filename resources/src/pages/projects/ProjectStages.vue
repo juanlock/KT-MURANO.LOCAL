@@ -58,7 +58,7 @@
           <CheckCircleFilled v-if="t.status === 'completed'" class="ic done" />
           <ClockCircleOutlined v-else-if="t.status === 'progress'" class="ic prog-ic" />
           <BorderOutlined v-else class="ic" />
-          <span class="t-title" :class="{ striked: t.status === 'completed' }">{{ t.title }}</span>
+          <span class="t-title" :class="{ striked: t.status === 'completed' }"><span class="task-id">#{{ t.id }}</span>{{ t.title }}</span>
           <span class="t-who">{{ t.assignees || '—' }}</span>
           <span class="t-date" :class="{ late: t.is_overdue }">{{ t.start_date ? date(t.start_date) : '' }} → {{ t.end_date ? date(t.end_date) : '' }}</span>
           <a-tag :color="projectStatusColor(t.status)" class="t-tag">{{ projectStatusLabel(t.status) }}</a-tag>

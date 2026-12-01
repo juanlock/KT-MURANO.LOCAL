@@ -60,7 +60,7 @@
             <div v-else class="stage-tasks">
               <div v-for="t in stageModalTasks[stageModal.view]" :key="t.id" class="stage-task" @click="openStageTask(t.id)">
                 <span class="st-dot" :style="{ background: STATUS_COLOR[t.status] || '#c9ced6' }" />
-                <span class="st-title">{{ t.title }}</span>
+                <span class="st-title"><span class="task-id">#{{ t.id }}</span>{{ t.title }}</span>
                 <span class="st-meta">{{ t.assignees }}</span>
                 <span class="st-meta st-num">{{ stageModal.view === 'done' ? (t.done_at ? date(t.done_at) : '') : (t.end_date ? date(t.end_date) : '') }}</span>
                 <a-tag :color="t.is_overdue ? 'red' : STATUS_TAG[t.status]" style="margin: 0">{{ t.is_overdue ? tr('Overdue', 'Atrasada') : statusText(t) }}</a-tag>
@@ -198,7 +198,7 @@
                 </template>
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'title'">
-                    <a class="link" @click="editTask(record.id)">{{ record.title }}</a>
+                    <a class="link" @click="editTask(record.id)"><span class="task-id">#{{ record.id }}</span>{{ record.title }}</a>
                   </template>
                   <template v-else-if="column.key === 'start_date'">{{ record.start_date ? date(record.start_date) : '—' }}</template>
                   <template v-else-if="column.key === 'end_date'">{{ record.end_date ? date(record.end_date) : '—' }}</template>
@@ -471,7 +471,7 @@ const items = computed(() => {
   (data.value.tasks || []).forEach(t => {
     if (!t.end_date) return;
     const done = ['completed', 'cancelled'].includes(t.status);
-    out.push({ key: `t${t.id}`, kind: 'task', id: t.id, title: t.title, date: String(t.end_date).slice(0, 10), late: t.is_overdue, done, what: projectStatusLabel(t.status) });
+    out.push({ key: `t${t.id}`, kind: 'task', id: t.id, title: `#${t.id} ${t.title}`, date: String(t.end_date).slice(0, 10), late: t.is_overdue, done, what: projectStatusLabel(t.status) });
   });
   (data.value.milestones || []).forEach(m => {
     if (!m.due_date) return;

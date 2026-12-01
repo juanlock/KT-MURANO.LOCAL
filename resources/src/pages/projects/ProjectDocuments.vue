@@ -140,7 +140,7 @@ const note = ref('');
 const view = ref('grid');
 const thumbs = ref({});
 
-const taskOptions = computed(() => sortByLabel(props.tasks.map(t => ({ value: t.id, label: t.title }))));
+const taskOptions = computed(() => sortByLabel(props.tasks.map(t => ({ value: t.id, label: `#${t.id} ${t.title}` }))));
 const shown = computed(() => (filterTask.value ? docs.value.filter(d => d.task_id === filterTask.value) : docs.value));
 const columns = computed(() => [
   { title: tr('File', 'Archivo'), key: 'name', dataIndex: 'name' },

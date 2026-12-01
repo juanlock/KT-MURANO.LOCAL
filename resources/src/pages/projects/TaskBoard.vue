@@ -57,7 +57,7 @@
               @click="projectId ? $emit('open-task', task.id) : $router.push(`/tasks/${task.id}/edit`)"
             >
               <div class="card-top">
-                <span class="card-title">{{ task.title }}</span>
+                <span class="card-title"><span class="task-id">#{{ task.id }}</span>{{ task.title }}</span>
                 <a-tag
                   v-if="task.priority" :color="optionOf(TASK_PRIORITIES, task.priority).color"
                   class="card-prio"

@@ -231,3 +231,6 @@ html.gdt-density-large .ant-table-wrapper:not(.dt-managed) .ant-table-tbody > tr
 .fuel-calc { color: #dc2626 !important; }
 .fuel-legend { font-size: 11px; opacity: 0.85; }
 .fuel-legend .fuel-ok, .fuel-legend .fuel-calc { font-weight: 600; }
+
+/* A task's number before its name, everywhere in Projects (user, 2026-11-30: "enumera las tareas para una mejor identificación"). */
+.task-id { opacity: 0.55; font-variant-numeric: tabular-nums; margin-right: 4px; font-size: 0.92em; font-weight: 500; }

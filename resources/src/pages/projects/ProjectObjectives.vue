@@ -60,7 +60,7 @@
                   <!-- The project manager drags tasks into their order inside the objective (2026-11-22). -->
                   <HolderOutlined v-if="canReorder" class="grip" :title="tr('Drag to reorder', 'Arrastra para ordenar')" />
                   <a-tag :color="projectStatusColor(t.status)" class="t-tag">{{ projectStatusLabel(t.status) }}</a-tag>
-                  <span class="t-title">{{ t.title }}
+                  <span class="t-title"><span class="task-id">#{{ t.id }}</span>{{ t.title }}
                     <a-tooltip v-if="qOf[t.id]" :title="tr(`${qOf[t.id].pending} questions pending, ${qOf[t.id].answered} answered: open the task to see them`, `${qOf[t.id].pending} preguntas pendientes, ${qOf[t.id].answered} respondidas: abra la tarea para verlas`)">
                       <span class="q-badge" :class="{ pend: qOf[t.id].pending }"><QuestionCircleOutlined /> {{ qOf[t.id].pending ? qOf[t.id].pending : qOf[t.id].answered }}</span>
                     </a-tooltip>
@@ -289,7 +289,7 @@ const memberOptions = computed(() => [
   ...(meta.value.members || []).map(m => ({ value: m.id, label: `${m.name}${m.role ? ' · ' + m.role : ''}${m.is_manager ? ' ★' : ''}` })),
   ...(meta.value.staff || []).map(m => ({ value: m.id, label: m.name })),
 ]);
-const looseTaskOptions = computed(() => sortByLabel((props.data.tasks || []).filter(t => !t.objective_id).map(t => ({ value: t.id, label: t.title }))));
+const looseTaskOptions = computed(() => sortByLabel((props.data.tasks || []).filter(t => !t.objective_id).map(t => ({ value: t.id, label: `#${t.id} ${t.title}` }))));
 const linkPick = reactive({});
 const linkShow = reactive({});
 const moreOpen = reactive({});

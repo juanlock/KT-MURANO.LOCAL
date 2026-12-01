@@ -63,7 +63,7 @@
               <td class="bar-col"><div class="mini"><i v-if="ph.start && ph.end" :style="miniStyle(ph.start, ph.end, ph.color)" /></div></td>
             </tr>
             <tr v-for="t in ph.tasks" :key="t.key" class="t-row" @click="$emit('open-task', t.id)">
-              <td class="indent">{{ t.title }}</td>
+              <td class="indent"><span class="task-id">#{{ t.id }}</span>{{ t.title }}</td>
               <td class="muted">{{ t.assignees || '—' }}</td>
               <td class="d">{{ t.start ? date(t.start) : '—' }}</td>
               <td class="d" :class="{ late: t.late }">{{ t.end ? date(t.end) : '—' }}</td>
@@ -102,7 +102,7 @@
               </div>
             </div>
             <div v-for="t in ph.tasks" :key="'g' + t.key" class="g-row" @click="$emit('open-task', t.id)">
-              <div class="g-label indent" :title="t.title">{{ t.title }}</div>
+              <div class="g-label indent" :title="t.title"><span class="task-id">#{{ t.id }}</span>{{ t.title }}</div>
               <div class="g-track">
                 <a-tooltip v-if="t.start && t.end && visible(t.start, t.end)" :title="taskTip(t)">
                   <div class="g-bar" :class="{ late: t.late, done: t.status === 'completed', cancelled: t.status === 'cancelled' }" :style="barStyle(t.start, t.end, barColor(t, ph))">
