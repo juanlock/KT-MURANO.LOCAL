@@ -148,7 +148,7 @@ Route::match(['get', 'post'], '/store/sslcommerz/return', [\App\Http\Controllers
 Route::match(['get', 'post'], '/store/sslcommerz/fail', [\App\Http\Controllers\Api\Store\CheckoutController::class, 'sslcommerzFail'])->name('store.sslcommerz.fail');
 Route::match(['get', 'post'], '/store/sslcommerz/cancel', [\App\Http\Controllers\Api\Store\CheckoutController::class, 'sslcommerzCancel'])->name('store.sslcommerz.cancel');
 
-Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout'])->group(function () {
+Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', 'project.actor'])->group(function () {
 
     Route::get('/admin/store/settings', [SettingsApiController::class, 'show']);
     Route::post('/admin/store/settings', [SettingsApiController::class, 'update']);
