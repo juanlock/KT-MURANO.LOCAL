@@ -203,6 +203,23 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-11-30 (Optimum)
+
+- **Projects -> Preguntas (new tab, next to Objetivos):** every question of the project -- members' questions and meeting
+  points -- grouped by area (Operaciones, Administración, Dirección...), then by meeting or task; the question on the left,
+  the answer on the right (typed right there), pending ones shaded; collapse / expand per area and meeting; the same
+  "Solo pendientes" switch as Objetivos and Etapas.
+- **Projects -> Reuniones (new tab):** meetings held and to hold, by area, with summary cards.
+- **Task panel redesigned:** the task's information on top, the requirement on the left and the solution on the right,
+  questions paired with their answers; task numbers (#id) everywhere.
+- **Meeting agenda by file (Turismo, task #223 with Mayte):** a section per file (Producción por bus, Reporte del día
+  ventas, Combustible Repsol) with its figures as a table (Mayte / Murano / Diferencia / Por qué), how it affects the
+  company, and the three files (Mayte's, Murano's, the differences) to download from the section's title.
+- **"Ver en el Excel":** a click on a difference or on a question opens the cases, each one shown in Mayte's sheet and in
+  Murano's side by side, drawn like Excel, with the cell that does not match marked, and what to do.
+- **Turismo's admin works on the project as the SuperAdmin** and can save answers even without the Projects module.
+
+Setup: `npm run build`.
 ### 2026-11-30 (Thundera)
 
 - **Turismo -> Integración -> Combustible Repsol (new):** Repsol has no connector, so the fleet card's "Reporte Consumo
@@ -304,25 +321,6 @@ Setup: `php artisan migrate`, `npm run build`.
 - **AuraSoft:** a departure of the client's daily report recorded with another bus (same route, time and passengers) is
   recognised as the same departure. November's production per bus (01-25) imported for Turismo: parcels and excess
   complete.
-- Setup: `php artisan migrate` and `npm run build`.
-
-### 2026-11-24 (Thundera)
-
-- **Mayte's reports from AuraSoft's files:** Ventas del día and Producción por bus fill in fuel per round trip (typed once,
-  shared half and half), the route's toll when none was recorded, the timetable's boarding points and the service type
-  (confort / premium); both download as Excel and PDF in her own layout. Ventas del día has **Subir AuraSoft**, **Archivos**
-  and **Completar** (after an upload: what the file brought, what changed, and the round trips still missing fuel).
-- **Every AuraSoft file through one button**, the kind detected from the file, nothing ever counted twice:
-  Reporte producción por bus, **Liquidación General** (tab **Ventas por punto de venta**: branch → point → cashier, how much
-  was sold online), **Liquidación Detallada** (tab **Caja y clientes**: how it was paid -- cash, Visa, Yape, web, RedBus --,
-  cancelled documents by cashier, cash expenses by point, the customers with DNI / RUC who buy most) and the **Kardex de
-  encomiendas por entregar** (tab **Encomiendas AuraSoft**: parcels to deliver by age and status, the late ones, and what is
-  left to collect at destination).
-- **Date filter:** "Semana pasada / Mes pasado / Año pasado" and a new **Día** button with a calendar and ‹ › arrows, part of
-  the standard filter everywhere; the start / end boxes follow the dark theme.
-- **Short names for the menu groups** when the menu sits in the top bar (Manage Menu → "Aa", with proposals).
-- **Transport boards with a Power BI look:** flat cards with an accent and a soft shadow, the period's trend under the
-  Indicators figures, AuraSoft's name instead of Jelaf.
 - Setup: `php artisan migrate` and `npm run build`.
 
 ## Session protocols
