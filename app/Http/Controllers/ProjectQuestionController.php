@@ -190,6 +190,54 @@ class ProjectQuestionController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * The team records the answer (user, 2026-11-30: "da la opción de responder en la sección respuesta"), e.g. what the
+     * client said in a meeting: the same as the member answering from PREGUNTAS (activity in the task), signed by whoever
+     * types it. POST project-questions/{id}/answer {answer, comment?}
+     */
+    public function teamAnswer(Request $request, int $id)
+    {
+        $q = DB::table('project_questions')->where('id', $id)->whereNull('deleted_at')->first();
+        abort_unless($q, 404);
+        $this->project($request, $q->project_id);
+        abort_if($q->status !== 'pending', 422, __('This question was already answered.'));
+        $d = $request->validate(['answer' => 'required|string|max:5000', 'comment' => 'nullable|string|max:2000']);
+        $uid = (int) $request->user('api')->id;
+        $answer = trim($d['answer']);
+        DB::transaction(function () use ($q, $answer, $d, $uid) {
+            $activity = null;
+            if ($q->task_id) {
+                $activity = DB::table('task_activities')->insertGetId([
+                    'company_id' => $q->company_id, 'project_id' => $q->project_id, 'task_id' => $q->task_id, 'user_id' => $uid,
+                    'note' => "**Pregunta:** {$q->question}\n\n**Respuesta:** $answer".(! empty($d['comment']) ? "\n\n**Comentario:** ".trim($d['comment']) : ''),
+                    'progress' => null, 'hours' => null, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+            DB::table('project_questions')->where('id', $q->id)->update(['status' => 'answered', 'answer' => $answer, 'comment' => $d['comment'] ?? null,
+                'answered_at' => now(), 'answered_by' => $uid, 'activity_id' => $activity, 'updated_at' => now()]);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * The answer of one point of a meeting (tasks.meeting_points[index].a), typed from the Preguntas tab (2026-11-30).
+     * POST tasks/{id}/meeting-points/{index} {answer}
+     */
+    public function meetingAnswer(Request $request, int $id, int $index)
+    {
+        $t = DB::table('tasks')->where('id', $id)->whereNull('deleted_at')->first();
+        abort_unless($t && $t->project_id, 404);
+        $this->project($request, $t->project_id);
+        $d = $request->validate(['answer' => 'nullable|string|max:5000']);
+        $points = json_decode((string) $t->meeting_points, true) ?: [];
+        abort_unless(isset($points[$index]), 404);
+        $points[$index]['a'] = trim((string) ($d['answer'] ?? ''));
+        DB::table('tasks')->where('id', $id)->update(['meeting_points' => json_encode($points, JSON_UNESCAPED_UNICODE), 'updated_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
     public function destroy(Request $request, int $id)
     {
         $q = DB::table('project_questions')->where('id', $id)->whereNull('deleted_at')->first();

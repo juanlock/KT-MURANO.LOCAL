@@ -1842,6 +1842,8 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
     Route::get('projects/{id}/questions', 'ProjectQuestionController@index')->whereNumber('id');
     Route::post('projects/{id}/questions', 'ProjectQuestionController@store')->whereNumber('id');
     Route::put('project-questions/{id}', 'ProjectQuestionController@update')->whereNumber('id');
+    Route::post('project-questions/{id}/answer', 'ProjectQuestionController@teamAnswer')->whereNumber('id');
+    Route::post('tasks/{id}/meeting-points/{index}', 'ProjectQuestionController@meetingAnswer')->whereNumber('id')->whereNumber('index');
     Route::delete('project-questions/{id}', 'ProjectQuestionController@destroy')->whereNumber('id');
     Route::get('projects/{id}/config', 'ProjectTeamController@config')->whereNumber('id');
     Route::put('projects/{id}/config', 'ProjectTeamController@saveConfig')->whereNumber('id');

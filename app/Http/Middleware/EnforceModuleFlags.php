@@ -126,6 +126,15 @@ class EnforceModuleFlags
     /** projects/{id}/(task-meta|objectives|documents|link-preview) or tasks/{id}/activities of a project the user is a member of. */
     private static function memberRequest(array $segments, int $userId, ?Request $request = null): bool
     {
+        // Any request about a project (ProjectActor::projectOf: the project, its tasks, activities, questions, documents,
+        // stages, time logs) whose project this login works on as another (users.project_actor_projects) or is a member of
+        // (2026-11-30: turismo-admin as Juan Lock got "projects module turned off" saving a task or a question's answer).
+        if ($request && ($pid = \App\Http\Middleware\ProjectActor::projectOf($request))) {
+            $actorOf = (string) \Illuminate\Support\Facades\DB::table('users')->where('id', $userId)->value('project_actor_projects');
+            if (in_array($pid, array_map('intval', (array) json_decode($actorOf, true)), true) || \App\Support\ProjectMembers::isMember($userId, $pid)) {
+                return true;
+            }
+        }
         $projectId = null;
         if (($segments[0] ?? '') === 'projects' && ctype_digit((string) ($segments[1] ?? ''))
             && in_array($segments[2] ?? '', ['task-meta', 'objectives', 'documents', 'link-preview', 'members', 'hours', '', 'objectives-order', 'tasks'], true)) {

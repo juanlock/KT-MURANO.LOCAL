@@ -58,9 +58,10 @@
           <div class="sg-h" @click="openGroup[`${g.area}|${sg.key}`] = !isOpen(g.area, sg.key)">
             <component :is="isOpen(g.area, sg.key) ? DownOutlined : RightOutlined" class="caret" />
             <TeamOutlined v-if="sg.meeting" /><UserOutlined v-else />
-            <b>{{ sg.meeting ? tr('Meeting', 'Reunión') + (sg.date ? ' ' + date(sg.date) : '') : sg.title }}</b>
-            <a v-if="sg.meeting" class="sg-task" @click.stop="$emit('open-task', sg.task_id)"><span class="task-id">#{{ sg.task_id }}</span>{{ sg.title }}</a>
-            <span v-if="sg.meeting && stageOf(sg.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(sg.task_id) }}</span>
+            <b v-if="sg.meeting">{{ tr('Meeting', 'Reunión') + (sg.date ? ' ' + date(sg.date) : '') }}</b>
+            <b v-else-if="!sg.task_id">{{ sg.title }}</b>
+            <a v-if="sg.task_id" class="sg-task" :class="{ big: !sg.meeting }" @click.stop="$emit('open-task', sg.task_id)"><span class="task-id">#{{ sg.task_id }}</span>{{ sg.title }}</a>
+            <span v-if="sg.task_id && stageOf(sg.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(sg.task_id) }}</span>
             <span class="grow" />
             <span class="sg-sum" :class="{ pend: sg.pending }">{{ sg.pending ? tr(`${sg.pending} pending`, `${sg.pending} pendientes`) : tr('all answered', 'todo respondido') }} · {{ sg.rows.length }}</span>
           </div>
@@ -72,8 +73,6 @@
               <div class="ar-meta">
                 <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
-                <a v-if="q.task_id && !q.meeting" @click="$emit('open-task', q.task_id)"><span class="task-id">#{{ q.task_id }}</span>{{ q.task || taskTitle(q.task_id) }}</a>
-                <span v-if="stageOf(q.task_id) && !q.meeting" class="pq-stage"><FlagOutlined /> {{ stageOf(q.task_id) }}</span>
               </div>
             </div>
             <div class="ar-a">
@@ -82,11 +81,16 @@
                 <div v-if="q.comment" class="ar-c">{{ q.comment }}</div>
                 <div v-if="q.answered_at" class="ar-meta">{{ dateTime(q.answered_at) }}</div>
               </template>
+              <!-- Answer right here (2026-11-30): what the client said, typed by the team. -->
+              <div v-else-if="!readonly" class="ar-in">
+                <a-textarea v-model:value="draft[q.id]" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('Waiting for the answer — type it here', 'Esperando la respuesta — escríbala aquí')" />
+                <a-button type="primary" size="small" :disabled="!(draft[q.id] || '').trim()" :loading="saving[q.id]" @click="saveAnswer(q)">{{ tr('Save', 'Guardar') }}</a-button>
+              </div>
               <div v-else class="pend-txt">{{ tr('Waiting for the answer', 'Esperando la respuesta') }}</div>
               <div class="ar-acts">
-                <a v-if="q.meeting" @click="$emit('open-task', q.task_id)">{{ tr('Answer in the meeting', 'Responder en la reunión') }}</a>
-                <template v-else-if="!readonly">
-                  <a v-if="q.status === 'pending'" @click="openEdit(q)">{{ $t('Edit') }}</a>
+                <a v-if="q.meeting && q.status === 'answered' && !readonly" @click="editMeetingAnswer(q)">{{ $t('Edit') }}</a>
+                <template v-else-if="!q.meeting && !readonly">
+                  <a v-if="q.status === 'pending'" @click="openEdit(q)">{{ tr('Edit question', 'Editar pregunta') }}</a>
                   <a v-else @click="reopen(q)">{{ tr('Ask again', 'Volver a preguntar') }}</a>
                   <a-popconfirm :title="tr('Delete this question?', '¿Eliminar esta pregunta?')" @confirm="remove(q)"><a class="danger">{{ $t('Delete') }}</a></a-popconfirm>
                 </template>
@@ -184,7 +188,7 @@ const props = defineProps({
   // The project's members with their role and side (areas of the meetings).
   team: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['open-task', 'loaded']);
+const emit = defineEmits(['open-task', 'loaded', 'changed']);
 const tr = useTr();
 const { dateTime, date } = useFormat();
 
@@ -205,9 +209,33 @@ const stageName = computed(() => Object.fromEntries((props.stages || []).map(s =
 const stageOf = id => { const t = taskById.value[id]; return t && t.milestone_id ? stageName.value[t.milestone_id] || '' : ''; };
 const taskTitle = id => taskById.value[id]?.title || '';
 const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_meeting).flatMap(t => (t.meeting_points || [])
-  .filter(p => (p.q || '').trim())
-  .map((p, i) => ({ id: `m${t.id}-${i}`, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
-    question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending' }))));
+  .map((p, i) => ({ id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
+    question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending' }))
+  .filter(r => (r.question || '').trim())));
+// Typing the answer in the answer column (2026-11-30).
+const draft = reactive({});
+const saving = reactive({});
+async function saveAnswer(q) {
+  const text = (draft[q.id] || '').trim();
+  if (!text) return;
+  saving[q.id] = true;
+  try {
+    if (q.meeting) {
+      await http.post(`tasks/${q.task_id}/meeting-points/${q.index}`, { answer: text });
+      emit('changed');
+    } else {
+      await http.post(`project-questions/${q.id}/answer`, { answer: text });
+      await load();
+    }
+    draft[q.id] = '';
+    message.success(tr('Answer saved', 'Respuesta guardada'), 1.5);
+  } catch (e) { message.error(e?.data?.message || tr('Could not save', 'No se pudo guardar')); } finally { saving[q.id] = false; }
+}
+// A meeting point's answer back to the box to correct it.
+async function editMeetingAnswer(q) {
+  draft[q.id] = q.answer;
+  try { await http.post(`tasks/${q.task_id}/meeting-points/${q.index}`, { answer: '' }); emit('changed'); } catch (e) { message.error(e?.data?.message || 'Error'); }
+}
 const allRows = computed(() => (props.taskId ? rows.value : [...rows.value, ...meetingRows.value]));
 // By area (2026-11-30): a member's question by the asked person's project role, a meeting point by its meeting.
 const memberRole = computed(() => Object.fromEntries(members.value.map(m => [m.user_id, m.role])));
@@ -226,8 +254,11 @@ const byArea = computed(() => {
     // asked directly (PREGUNTAS); groups with something pending first, then the latest meeting first.
     const sub = {};
     for (const q of list) {
-      const k = q.meeting ? `m${q.task_id}` : 'direct';
-      sub[k] ??= { key: k, meeting: !!q.meeting, task_id: q.meeting ? q.task_id : null, title: q.meeting ? (q.task || taskTitle(q.task_id)) : tr('Questions asked directly (PREGUNTAS)', 'Preguntas directas (ventana PREGUNTAS)'),
+      // A meeting's points together; the questions asked directly together per task (user, 2026-11-30: "si hay preguntas
+      // de la misma tarea agrúpalas, para no repetir ese texto").
+      const k = q.meeting ? `m${q.task_id}` : (q.task_id ? `t${q.task_id}` : 'direct');
+      sub[k] ??= { key: k, meeting: !!q.meeting, task_id: q.task_id || null,
+        title: q.task_id ? (q.task || taskTitle(q.task_id)) : tr('Questions without a task', 'Preguntas sin tarea'),
         date: q.meeting ? q.meeting_date : null, rows: [] };
       sub[k].rows.push(q);
     }
@@ -340,6 +371,9 @@ a.pq-task { font-size: 12px; }
 .sg-h:hover { background: rgba(128, 128, 128, 0.12); }
 .sg-h .caret { font-size: 10px; opacity: 0.6; }
 .sg-task { font-size: 12px; }
+.sg-task.big { font-size: 13px; font-weight: 600; }
+.ar-in { display: flex; gap: 6px; align-items: flex-start; }
+.ar-in :deep(textarea) { background: #fff; }
 .sg-sum { font-size: 11.5px; opacity: 0.8; }
 .sg-sum.pend { color: #cf1322; opacity: 1; font-weight: 600; }
 .grow { flex: 1; }
