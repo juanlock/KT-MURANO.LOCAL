@@ -1030,6 +1030,8 @@ const routes = [
             { path: 'settings/company-status', name: 'company-status', component: () => import('../pages/settings/CompanyStatus.vue'), meta: { title: 'Company status', permission: 'company_status_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/roles-matrix', name: 'roles-matrix', component: () => import('../pages/settings/RolesMatrix.vue'), meta: { title: 'Roles by company', permission: 'roles_matrix_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/audit-log', name: 'audit-log', component: () => import('../pages/settings/AuditLog.vue'), meta: { title: 'Change history', permission: 'audit_log_view', superAdminOnly: true } },
+            // Jarvis's answers as they come (2026-12-01): to read on another screen while working.
+            { path: 'settings/kt-log/respuestas', name: 'kt-log-feed', component: () => import('../pages/settings/KtLogFeed.vue'), meta: { title: 'Respuestas', permission: 'kt_logs_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/kt-log', name: 'kt-log', component: () => import('../pages/settings/KtLog.vue'), meta: { title: 'KT-Log', permission: 'kt_logs_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/sms-templates', name: 'sms-templates', component: SmsTemplates, meta: { title: 'SMS Templates', permission: 'sms_templates' } },
             { path: 'settings/email-templates', name: 'email-templates', component: EmailTemplates, meta: { title: 'Email Templates', permission: 'notification_template' } },

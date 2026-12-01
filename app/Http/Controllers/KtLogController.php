@@ -59,6 +59,26 @@ class KtLogController extends Controller
         ]);
     }
 
+    /**
+     * GET kt_logs/feed?date=&location= (user, 2026-12-01: "en una pantalla aparte... tener todas las respuestas a medida que
+     * trabajamos"): a day's requests with Jarvis's closing message, newest first, to read on another screen while working.
+     */
+    public function feed(Request $request)
+    {
+        $this->authorizeSystem($request);
+        [$conn, $source] = KtLogSource::resolve();
+        $day = $request->filled('date') ? (string) $request->date : now()->toDateString();
+        $q = KtLog::on($conn)->whereDate('log_date', $day)
+            ->when($request->filled('location'), fn ($q) => $q->where('location', $request->location));
+
+        return response()->json([
+            'logs' => (clone $q)->orderByDesc('id')->limit(200)->get(['id', 'log_date', 'location', 'category', 'summary', 'request_user', 'done', 'created_at']),
+            'locations' => KtLog::on($conn)->whereDate('log_date', $day)->whereNotNull('location')->distinct()->orderBy('location')->pluck('location'),
+            'date' => $day,
+            'source' => $source,
+        ]);
+    }
+
     public function show(Request $request, $id)
     {
         $this->authorizeSystem($request);

@@ -7,6 +7,8 @@
     >
       <!-- Where the rows come from (KtLogSource): production's kt_logs, or this database's copy. -->
       <template v-if="source" #actions>
+        <!-- Jarvis's answers as they come, to keep open on another screen (2026-12-01). -->
+        <a-button size="small" type="primary" ghost @click="openFeed">{{ tx('Answers (live)', 'Respuestas (en vivo)') }}</a-button>
         <a-tooltip :title="source === 'production'
           ? tx('kt_logs lives in production: this list reads it directly (read only).', 'kt_logs vive en producción: esta lista la lee directamente (solo lectura).')
           : tx('Production did not answer: this is the copy of this database (last Wake-up).', 'Producción no respondió: es la copia de esta base (último Wake-up).')">
@@ -246,6 +248,9 @@ function neighbor(step) {
   const i = rows.findIndex(r => r.id === log.value?.id);
   return i < 0 ? null : rows[i + step]?.id || null;
 }
+
+// The live answers in a new browser window (to put on another screen).
+function openFeed() { window.open(`${window.location.pathname.replace(/settings\/kt-log.*$/, '')}settings/kt-log/respuestas`, '_blank', 'width=1000,height=900'); }
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); message.success(tx('Copied', 'Copiado')); } catch (e) { /* clipboard blocked */ }

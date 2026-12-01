@@ -50,14 +50,19 @@
       <!-- The tab (user, 2026-11-30): by area -- Operaciones, Administración, Dirección... --, the question on the left and
            its answer on the right, the ones still waiting shaded. -->
       <template v-else-if="!taskId">
-        <div v-for="g in byArea" :key="g.area" class="ar">
-          <!-- Each department (area) and each meeting / task folds (2026-11-30). -->
-          <div class="ar-h" :class="'ar-' + g.cls" @click="openArea[g.area] = !areaOpen(g.area)">
-            <component :is="areaOpen(g.area) ? DownOutlined : RightOutlined" class="caret" />
-            <span class="ar-name">{{ g.area }}</span>
-            <span class="ar-sum">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }} · {{ g.groups.length }} {{ g.groups.length === 1 ? tr('group', 'grupo') : tr('groups', 'grupos') }}</span>
-          </div>
-          <template v-if="areaOpen(g.area)">
+        <!-- One tab per department (user, 2026-12-01: "convierte esas secciones en tab"): Operaciones, Administración,
+             Jelaf / AuraSoft, KcolTech..., each with its pending count; one at a time, so it is easy to fill in. -->
+        <a-tabs v-if="byArea.length" v-model:activeKey="areaTab" size="small" class="ar-tabs">
+          <a-tab-pane v-for="g in byArea" :key="g.area">
+            <template #tab>
+              <span class="ar-tab" :class="'ar-' + g.cls"><span class="ar-dot" />{{ g.area }}
+                <span class="ar-cnt" :class="{ pend: g.pending }">{{ g.pending || '✓' }}</span></span>
+            </template>
+          </a-tab-pane>
+        </a-tabs>
+        <div v-for="g in byArea.filter(x => x.area === currentArea)" :key="g.area" class="ar">
+          <div class="ar-sum ar-sum-line">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }} · {{ g.groups.length }} {{ g.groups.length === 1 ? tr('group', 'grupo') : tr('groups', 'grupos') }}</div>
+          <template v-if="true">
           <div v-for="sg in g.groups" :key="sg.key" class="sg">
           <div class="sg-h" @click="openGroup[`${g.area}|${sg.key}`] = !isOpen(g.area, sg.key)">
             <component :is="isOpen(g.area, sg.key) ? DownOutlined : RightOutlined" class="caret" />
@@ -366,7 +371,7 @@ const isOpen = (area, key) => openGroup[`${area}|${key}`] !== false;
 // Departments (areas) fold too; "Expandir / Contraer todo" sets every area and every group.
 const openArea = reactive({});
 const areaOpen = a => openArea[a] !== false;
-const allExpanded = computed(() => byArea.value.every(g => areaOpen(g.area) && g.groups.every(sg => isOpen(g.area, sg.key))));
+const allExpanded = computed(() => byArea.value.every(g => g.groups.every(sg => isOpen(g.area, sg.key))));
 function setAll(v) {
   for (const g of byArea.value) {
     openArea[g.area] = v;
@@ -385,6 +390,16 @@ const members = ref([]);
 const tasks = ref([]);
 const docs = ref([]);
 const pendingCount = computed(() => rows.value.filter(q => q.status === 'pending').length);
+// The department tab (2026-12-01): remembered per project in this browser; else the first one with something pending.
+const AREA_KEY = () => `pq_area_${props.projectId}`;
+const areaTab = ref((() => { try { return localStorage.getItem(AREA_KEY()) || ''; } catch (e) { return ''; } })());
+const currentArea = computed(() => {
+  const list = byArea.value;
+  if (list.some(g => g.area === areaTab.value)) return areaTab.value;
+  return (list.find(g => g.pending) || list[0] || {}).area || '';
+});
+watch(currentArea, (a) => { if (a && areaTab.value !== a) areaTab.value = a; });
+watch(areaTab, (a) => { try { if (a) localStorage.setItem(AREA_KEY(), a); } catch (e) { /* only remembers */ } });
 const KINDS = [
   ['text', 'Text', 'Texto'], ['number', 'Number', 'Número'], ['yesno', 'Yes / No', 'Sí / No'],
   ['choice', 'Choice', 'Opciones'], ['confirm', 'Confirm a value we have', 'Confirmar un dato que tenemos'],
@@ -461,6 +476,13 @@ a.pq-task { font-size: 12px; }
 .only-pend { margin: 0 8px 0 0; font-size: 12px; cursor: pointer; user-select: none; }
 /* By area: question | answer, the ones waiting shaded (2026-11-30). */
 .ar { margin-bottom: 14px; }
+.ar-tabs { margin-bottom: 4px; }
+.ar-tabs :deep(.ant-tabs-nav) { margin-bottom: 6px; }
+.ar-tab { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 14px; font-weight: 700; }
+.ar-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ar-cnt { font-size: 11px; min-width: 20px; padding: 0 6px; border-radius: 10px; text-align: center; background: #d9f7be; color: #237804; }
+.ar-cnt.pend { background: #ff4d4f; color: #fff; }
+.ar-sum-line { font-size: 12px; opacity: 0.75; margin: 0 0 6px 4px; }
 .ar-h { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; font-weight: 700; cursor: pointer; user-select: none; }
 .ar-h .caret { font-size: 10px; }
 .ar-h .ar-sum { font-weight: 400; font-size: 12px; opacity: 0.8; }
