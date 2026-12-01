@@ -25,13 +25,13 @@
           </span>
         </div>
         <!-- The day's figures split by direction, side by side with a vertical line between them (the user, 2026-11-27). -->
-        <div class="ds-tiles">
+        <div class="ds-tiles" :class="{ single: halves.length === 1 }">
           <div v-for="h in halves" :key="h.key" class="ds-tside">
             <div class="ds-tside-h">{{ h.key === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
             <TransportStrip :items="halfTiles(h)" :toggle="false" />
           </div>
         </div>
-        <div class="ds-grid">
+        <div class="ds-grid" :class="{ single: halves.length === 1 }">
           <div v-for="h in halves" :key="h.key" class="ds-half">
             <div class="ds-head" :class="'ds-' + h.key">{{ h.title }} <span>{{ h.rows.length }} {{ tr('departures', 'salidas') }}</span></div>
             <a-empty v-if="!h.rows.length" :description="tr('No departures.', 'Sin salidas.')" />
@@ -136,6 +136,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/es';
 import { LeftOutlined, RightOutlined, InfoCircleOutlined, FileExcelOutlined, FilePdfOutlined } from '@ant-design/icons-vue';
 import ExcelOptionsButton from './ExcelOptionsButton.vue';
+import { showSide } from '../lib/boardDirection';
 import { screenPdf } from '../lib/screenPdf';
 import { message } from 'ant-design-vue';
 import http from '../lib/http';
@@ -252,7 +253,7 @@ const chans = k => Object.entries(data.value.channels?.[k] || {}).filter(([, n])
 const halves = computed(() => [
   { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: data.value.lima || [], channels: chans('lima') },
   { key: 'chiclayo', title: tr('Departures from Chiclayo', 'Salidas de Chiclayo'), rows: data.value.chiclayo || [], channels: chans('chiclayo') },
-].map(h => ({ ...h, costs: h.rows.some(r => r.toll != null || r.fuel != null) })));
+].map(h => ({ ...h, costs: h.rows.some(r => r.toll != null || r.fuel != null) })).filter(h => showSide(h.key)));
 
 // Fuel: typed by hand (Mayte's Excel / Completar); a red figure is the system's estimate until she types it (2026-11-27).
 const FUEL_EST_HELP = tr('Fuel: blue = validated with Repsol\'s fleet card loads (Integración -> Combustible Repsol); red = typed by hand or an estimate (the bus\'s cost per km × the route\'s km).',
@@ -347,6 +348,8 @@ const tiles = computed(() => {
 .ds-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 8px; }
 @media (min-width: 1100px) { .ds-tiles { grid-template-columns: 1fr 1fr; gap: 0; } .ds-tside + .ds-tside { border-left: 2px solid #c8d1dc; padding-left: 10px; margin-left: 10px; } }
 .ds-tside { min-width: 0; }
+/* One direction picked (2026-12-01): it takes the whole width. */
+.ds-grid.single, .ds-tiles.single { grid-template-columns: 1fr !important; }
 .ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
 .ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
 .ds-tside :deep(.ts-item) { flex: 1 1 calc(25% - 6px); padding: 4px 6px; }

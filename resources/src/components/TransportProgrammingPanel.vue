@@ -67,7 +67,7 @@
             </div>
           </div>
         </div>
-        <template v-for="side in SIDES" :key="side.key">
+        <template v-for="side in SIDES.filter(x => showSide(x.key))" :key="side.key">
           <div class="pg-band"><span>{{ L(side.en, side.es) }}</span></div>
           <div class="pg-grid pg-lists">
             <div v-for="d in data.days" :key="d.date + side.key" class="pg-col" :class="{ past: d.past, today: d.today }">
@@ -281,6 +281,7 @@ const ui = useUiStore();
 const es = computed(() => String(ui.locale || 'en').startsWith('es'));
 const L = (e, s) => (es.value ? s : e);
 const fmt = useFormat();
+import { showSide } from '../lib/boardDirection';
 const SIDES = [{ key: 'lima', en: 'LIMA → CHICLAYO', es: 'LIMA → CHICLAYO' }, { key: 'chiclayo', en: 'CHICLAYO → LIMA', es: 'CHICLAYO → LIMA' }];
 const sideName = k => SIDES.find(x => x.key === k) || SIDES[0];
 

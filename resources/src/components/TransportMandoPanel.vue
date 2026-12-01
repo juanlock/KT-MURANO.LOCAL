@@ -162,9 +162,11 @@ function openWeek(w) {
 }
 
 // The direction (2026-11-27): both, each one under its own heading with its result, or only one.
+import { boardDir } from '../lib/boardDirection';
 const SIDES = [{ key: 'lima', en: 'Lima → Chiclayo', es: 'Lima → Chiclayo' }, { key: 'chiclayo', en: 'Chiclayo → Lima', es: 'Chiclayo → Lima' }];
 const sideOf = k => SIDES.find(x => x.key === k) || SIDES[0];
-const dir = ref('all');
+// The direction is the boards' shared one (lib/boardDirection, 2026-12-01): picked here or in the tab bar.
+const dir = boardDir;
 const dirOptions = computed(() => [{ value: 'all', label: L('Both', 'Ambas') }, ...SIDES.map(x => ({ value: x.key, label: L(x.en, x.es) }))]);
 const weekName = (w, i) => {
   if (!data.value.past) return [L('This week', 'Esta semana'), L('Next week', 'Próxima semana'), L('The week after', 'Subsiguiente')][i];

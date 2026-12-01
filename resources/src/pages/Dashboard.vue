@@ -102,11 +102,28 @@
           <!-- The date filter is hidden by default (the user, 2026-11-27: changing boards should not show it); this button opens it
                and says which period is on. -->
           <!-- Text size of the boards (the user, 2026-11-27: "los números no se ven"): 3 sizes, saved on the user's account. -->
+          <!-- Direction + PDF on their own line, bottom right (2026-12-01: on the size line they covered the tabs). -->
+          <span class="bt-act">
+            <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
+            <span v-if="DIR_BOARDS.includes(transportTab)" class="bt-dir">
+              <button v-for="o in DIR_OPTS" :key="o.v" type="button" :class="{ on: curDir === o.v }" :title="o.full || o.t" @click.stop="setDir(o.v)">{{ o.t }}</button>
+            </span>
+            <a-dropdown :trigger="['click']" placement="bottomRight">
+              <button type="button" class="bt-pdf" :disabled="pdfBusy" :title="es ? 'El tablero tal como lo ve, en PDF' : 'The board as you see it, as a PDF'" @click.stop>
+                <FilePdfOutlined /> {{ pdfBusy ? '…' : 'PDF' }} <DownOutlined style="font-size: 9px" />
+              </button>
+              <template #overlay>
+                <a-menu @click="({ key }) => boardPdf(key)">
+                  <a-menu-item key="one">{{ es ? 'En una hoja' : 'On one page' }}</a-menu-item>
+                  <a-menu-item key="multi">{{ es ? 'En varias hojas (más legible)' : 'On several pages (easier to read)' }}</a-menu-item>
+                  <a-menu-item v-if="DIR_BOARDS.includes(transportTab) && curDir === 'all'" key="dirs">{{ es ? 'Una dirección por hoja' : 'One direction per page' }}</a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </span>
           <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
             <!-- PDF of ANY board = a print screen of what is on screen (user's rule, 2026-12-01), one A4 landscape page. -->
-            <button type="button" class="bt-pdf" :disabled="pdfBusy" :title="es ? 'El tablero tal como lo ve, en una hoja PDF' : 'The board as you see it, on one PDF page'" @click.stop="boardPdf">
-              <FilePdfOutlined /> {{ pdfBusy ? '…' : 'PDF' }}
-            </button>
+
             <button type="button" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</button>
             <span>{{ SIZE_NAMES[boardSize][es ? 1 : 0] }}</span>
             <button type="button" :disabled="boardSize >= 2" @click="setBoardSize(boardSize + 1)">A+</button>
@@ -486,9 +503,10 @@ import {
   TagOutlined, AppstoreOutlined, InfoCircleOutlined,
   CreditCardOutlined, BankOutlined, WarningOutlined, ShopOutlined,
   CalculatorOutlined, TeamOutlined, ExclamationCircleOutlined, ClockCircleOutlined,
-  LineChartOutlined, FundOutlined, AimOutlined, CarOutlined, BarChartOutlined, AuditOutlined, ScheduleOutlined, InboxOutlined, CalendarOutlined, TableOutlined, FilePdfOutlined,
+  LineChartOutlined, FundOutlined, AimOutlined, CarOutlined, BarChartOutlined, AuditOutlined, ScheduleOutlined, InboxOutlined, CalendarOutlined, TableOutlined, FilePdfOutlined, DownOutlined,
 } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
+import { boardDir, DIR_BOARDS } from '../lib/boardDirection';
 import { useI18n } from 'vue-i18n';
 import http from '../lib/http';
 import { useAuthStore } from '../stores/auth';
@@ -640,15 +658,32 @@ const SIZES = [1, 1.15, 1.3];
 const SIZE_NAMES = [['Normal', 'Normal'], ['Large', 'Grande'], ['Larger', 'Muy grande']];
 // PDF = print screen of the open board (2026-12-01): the active tab's content as it is on screen, one A4 landscape page.
 const pdfBusy = ref(false);
-async function boardPdf() {
-  const el = document.querySelector('.bt-body .transport-tabs > .ant-tabs-content-holder .ant-tabs-tabpane-active')
+const curDir = computed(() => boardDir.value);
+const setDir = v => { boardDir.value = v; };
+const DIR_OPTS = computed(() => [{ v: 'all', t: es.value ? 'Ambos' : 'Both' }, { v: 'lima', t: 'LIM → CIX', full: 'Lima → Chiclayo' }, { v: 'chiclayo', t: 'CIX → LIM', full: 'Chiclayo → Lima' }]);
+// mode: 'one' (one page), 'multi' (fitted to the width, several pages), 'dirs' (one direction per page, then back to both).
+async function boardPdf(mode = 'one') {
+  const pane = () => document.querySelector('.bt-body .transport-tabs > .ant-tabs-content-holder .ant-tabs-tabpane-active')
     || document.querySelector('.bt-body .ant-tabs-tabpane-active');
-  if (!el) return;
+  if (!pane()) return;
   pdfBusy.value = true;
   try {
-    const { screenPdf } = await import('../lib/screenPdf');
+    const { captureEl, canvasesToPdf } = await import('../lib/screenPdf');
     const name = tabLabel(transportTab.value);
-    await screenPdf(el, { fileName: `${name} ${dayjs().format('DD-MM-YYYY')}.pdf`, title: name, subtitle: boardUsesDates.value ? periodText.value : dayjs().format('DD-MM-YYYY') });
+    const opts = { fileName: `${name} ${dayjs().format('DD-MM-YYYY')}.pdf`, title: name, subtitle: boardUsesDates.value ? periodText.value : dayjs().format('DD-MM-YYYY') };
+    if (mode === 'dirs') {
+      const shots = [];
+      for (const side of ['lima', 'chiclayo']) {
+        boardDir.value = side;
+        await nextTick();
+        await new Promise(r => setTimeout(r, 400));
+        shots.push(await captureEl(pane()));
+      }
+      boardDir.value = 'all';
+      canvasesToPdf(shots, { ...opts, mode: 'one', labels: ['Lima → Chiclayo', 'Chiclayo → Lima'] });
+    } else {
+      canvasesToPdf([await captureEl(pane())], { ...opts, mode, labels: [boardDir.value === 'lima' ? 'Lima → Chiclayo' : boardDir.value === 'chiclayo' ? 'Chiclayo → Lima' : ''] });
+    }
   } finally { pdfBusy.value = false; }
 }
 const boardSize = computed(() => { const v = Number(getUserPref('board_text_size')); return v >= 0 && v <= 2 ? v : 0; });
@@ -1230,12 +1265,18 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-source { margin-top: 10px; }
 .bt-bar { position: relative; }
 .bt-bar.with-date, .bt-bar { padding-right: 150px !important; }
-.bt-size { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px; color: #fff; font-size: 11px; }
+.bt-size { position: absolute; right: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; color: #fff; font-size: 11px; }
 .bt-size button { border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 6px; padding: 2px 7px; font-weight: 700; cursor: pointer; line-height: 18px; }
 .bt-size button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
 .bt-size button:disabled { opacity: .35; cursor: default; }
 .bt-size span { min-width: 62px; text-align: center; opacity: .85; }
-.bt-size .bt-pdf { margin-right: 10px; font-weight: 600; }
+.bt-act { position: absolute; right: 8px; bottom: 6px; display: inline-flex; align-items: center; gap: 0; color: #fff; font-size: 11px; }
+.bt-act button { border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.1); color: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 700; cursor: pointer; line-height: 18px; }
+.bt-act button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+.bt-act .bt-pdf { font-weight: 600; }
+.bt-dir { display: inline-flex; margin-right: 10px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; overflow: hidden; min-width: 0 !important; }
+.bt-act .bt-dir button { border: 0; border-radius: 0; background: transparent; }
+.bt-act .bt-dir button.on { background: #f28c13; }
 .bt-body.bt-size-1, .bt-body.bt-size-2 { overflow-x: auto; }
 @media (max-width: 900px) { .bt-size { top: 8px; transform: none; } }
 .bt-bar.with-date { padding-left: 158px !important; }
