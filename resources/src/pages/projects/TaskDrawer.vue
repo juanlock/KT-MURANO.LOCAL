@@ -153,7 +153,8 @@
                 <div v-if="p.diff" class="pt-sec-d"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
                 <table v-if="p.table && p.table.rows?.length" class="sec-tbl">
                   <thead><tr><th v-for="(c, ci) in p.table.cols" :key="ci" :class="cellClass(p.table, ci)">{{ c }}</th></tr></thead>
-                  <tbody><tr v-for="(r, ri) in p.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(p.table, ci, c)">{{ c }}</td></tr></tbody>
+                  <tbody><tr v-for="(r, ri) in p.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(p.table, ci, c, canDrill(p, ri))"
+                    @click="cellClass(p.table, ci, c, canDrill(p, ri)).link && openDrill(p, p.table.drill[ri], `${r[0]}: ${c}`)">{{ c }}<SearchOutlined v-if="cellClass(p.table, ci, c, canDrill(p, ri)).link" class="drill-ic" /></td></tr></tbody>
                 </table>
                 <div v-if="p.impact" class="pt-sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ p.impact }}</div>
               </div>
@@ -164,13 +165,16 @@
                   <div v-if="p.diff || p.impact" class="pt-det">
                     <div v-if="p.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
                     <div v-if="p.impact"><b>{{ tr('Affects', 'Afecta') }}:</b> {{ p.impact }}</div>
+                    <div v-if="p.fix" class="pt-fix"><b>{{ tr('What to do', 'Qué hacer') }}:</b> {{ p.fix }}</div>
                   </div>
+                  <a-button v-if="p.drill && sectionAt(i)?.src?.diff" size="small" type="primary" ghost class="drill-btn" @click="openDrill(sectionAt(i), p.drill, p.q, p.fix)"><SearchOutlined /> {{ tr('See it in the Excel', 'Ver en el Excel') }}</a-button>
                 </div>
                 <a-textarea v-model:value="p.a" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 8 }" :placeholder="tr('Answer given at the meeting', 'Respuesta dada en la reunión')" />
                 <a-button v-if="!ro" type="text" size="small" danger @click="form.meeting_points.splice(i, 1)"><template #icon><DeleteOutlined /></template></a-button>
                 <span v-else />
               </div>
             </template>
+            <DiffDrill :open="drillState.open" :title="drillState.title" :src="drillState.src" :drill="drillState.drill" :fix="drillState.fix" @close="drillState.open = false" />
             <a-button v-if="!ro" size="small" type="dashed" @click="form.meeting_points.push({ q: '', a: '' })"><template #icon><PlusOutlined /></template>{{ tr('Add point', 'Agregar punto') }}</a-button>
           </div>
           <ProjectQuestions v-if="taskId && (!member || !ro)" :project-id="projectId" :task-id="taskId" :readonly="ro" paired />
@@ -196,9 +200,21 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { markdown } from '../../lib/markdown';
 import { Modal, message } from 'ant-design-vue';
-import { CheckSquareOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined, FileTextOutlined, CheckCircleOutlined, DownloadOutlined } from '@ant-design/icons-vue';
+import { CheckSquareOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined, FileTextOutlined, CheckCircleOutlined, DownloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
-import { cellClass, downloadFile } from './agendaSections';
+import { cellClass, canDrill, downloadFile } from './agendaSections';
+import DiffDrill from './DiffDrill.vue';
+
+// The drill-down modal (2026-11-30) and the section a point of the agenda sits under.
+const drillState = reactive({ open: false, title: '', src: null, drill: null, fix: '' });
+function openDrill(section, drill, title, fix = '') {
+  Object.assign(drillState, { open: true, title, src: section?.src || null, drill, fix: fix || '' });
+}
+function sectionAt(i) {
+  const pts = form.meeting_points || [];
+  for (let k = i; k >= 0; k--) if (pts[k]?.kind === 'section') return pts[k];
+  return null;
+}
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
 import { useIsPhone } from '../../lib/useIsPhone';
@@ -461,6 +477,11 @@ function removeActivity(a) {
 .sec-tbl .r { text-align: right; }
 .sec-tbl td.neg { color: #cf1322; font-weight: 600; }
 .sec-tbl td.pos { color: #15803d; font-weight: 600; }
+.sec-tbl td.link { cursor: pointer; text-decoration: underline dotted; }
+.sec-tbl td.link:hover { background: rgba(79, 70, 229, 0.12) !important; }
+.drill-ic { margin-left: 4px; font-size: 11px; color: #4f46e5; }
+.drill-btn { margin-top: 4px; }
+.pt-fix { color: #065f46; }
 .sec-tbl td.why { white-space: normal; min-width: 220px; color: #475569; }
 .pt-sec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pt-sec-top .pt-sec-t { flex: 1; min-width: 160px; }

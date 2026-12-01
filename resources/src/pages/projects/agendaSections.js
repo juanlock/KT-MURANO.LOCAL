@@ -9,7 +9,7 @@ import http from '../../lib/http';
 const isDiffCol = (name) => /^(diferencia|difference|dif\.?)$/i.test(String(name || '').trim());
 const isTextCol = (name) => /^(por qu[eé]|why|motivo|explicaci[oó]n)$/i.test(String(name || '').trim());
 
-export function cellClass(table, ci, value) {
+export function cellClass(table, ci, value, drillable = false) {
   const cols = table?.cols || [];
   const name = cols[ci];
   const diffAt = cols.findIndex(isDiffCol);
@@ -21,7 +21,14 @@ export function cellClass(table, ci, value) {
     why: text,
     neg: value !== undefined && isDiff && /^[-−]/.test(v),
     pos: value !== undefined && isDiff && /^\+/.test(v),
+    // The difference opens the drill-down (2026-11-30) when the row says which cases it is about.
+    link: value !== undefined && isDiff && drillable,
   };
+}
+
+// A table row of the section can be opened in the drill-down modal.
+export function canDrill(section, ri) {
+  return !!(section?.src?.diff && section?.table?.drill?.[ri]);
 }
 
 export function downloadFile(f) {

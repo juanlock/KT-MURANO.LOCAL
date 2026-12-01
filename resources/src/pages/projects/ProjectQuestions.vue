@@ -84,7 +84,8 @@
             <!-- The figures as a table (2026-11-30: "en tipo tabla, algo más digerible"), with why each one differs. -->
             <table v-if="sec.section.table && sec.section.table.rows?.length" class="sec-tbl">
               <thead><tr><th v-for="(c, ci) in sec.section.table.cols" :key="ci" :class="cellClass(sec.section.table, ci)">{{ c }}</th></tr></thead>
-              <tbody><tr v-for="(r, ri) in sec.section.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(sec.section.table, ci, c)">{{ c }}</td></tr></tbody>
+              <tbody><tr v-for="(r, ri) in sec.section.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(sec.section.table, ci, c, canDrill(sec.section, ri))"
+                @click="cellClass(sec.section.table, ci, c, canDrill(sec.section, ri)).link && openDrill(sec.section, sec.section.table.drill[ri], `${r[0]}: ${c}`)">{{ c }}<SearchOutlined v-if="cellClass(sec.section.table, ci, c, canDrill(sec.section, ri)).link" class="drill-ic" /></td></tr></tbody>
             </table>
             <div v-if="sec.section.impact" class="sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ sec.section.impact }}</div>
           </div>
@@ -95,7 +96,10 @@
               <div v-if="q.diff || q.impact" class="ar-det">
                 <div v-if="q.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ q.diff }}</div>
                 <div v-if="q.impact" class="sec-i"><b>{{ tr('Affects', 'Afecta') }}:</b> {{ q.impact }}</div>
+                <div v-if="q.fix" class="sec-fix"><b>{{ tr('What to do', 'Qué hacer') }}:</b> {{ q.fix }}</div>
               </div>
+              <!-- See it in the Excel (2026-11-30): the cases, Mayte's sheet and Murano's side by side with the cell marked. -->
+              <a-button v-if="q.drill && q.section?.src?.diff" size="small" type="primary" ghost class="drill-btn" @click="openDrill(q.section, q.drill, q.question, q.fix)"><SearchOutlined /> {{ tr('See it in the Excel', 'Ver en el Excel') }}</a-button>
               <div class="ar-meta">
                 <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
@@ -159,6 +163,7 @@
       <a-empty v-if="!loading && !shown.length" :description="allRows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
     </a-spin>
 
+    <DiffDrill :open="drillState.open" :title="drillState.title" :src="drillState.src" :drill="drillState.drill" :fix="drillState.fix" @close="drillState.open = false" />
     <a-modal v-model:open="form.open" :title="form.id ? tr('Edit question', 'Editar pregunta') : tr('New question', 'Nueva pregunta')"
       :ok-text="tr('Save', 'Guardar')" :cancel-text="tr('Cancel', 'Cancelar')" :confirm-loading="form.saving" width="560px" @ok="save">
       <a-form layout="vertical" class="tight">
@@ -197,9 +202,16 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
-import { cellClass, downloadFile } from './agendaSections';
+import { cellClass, canDrill, downloadFile } from './agendaSections';
+import DiffDrill from './DiffDrill.vue';
+
+// The drill-down modal (2026-11-30): a difference seen in Mayte's Excel and Murano's.
+const drillState = reactive({ open: false, title: '', src: null, drill: null, fix: '' });
+function openDrill(section, drill, title, fix = '') {
+  Object.assign(drillState, { open: true, title, src: section?.src || null, drill, fix: fix || drill?.fix || '' });
+}
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -241,9 +253,10 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
   // A point under a section header (the agenda by file, 2026-11-30) carries that section.
   let section = null;
   return (t.meeting_points || []).map((p, i) => {
-    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, files: p.files || [], index: i }; return null; }
+    if (p.kind === 'section') { section = { title: p.title, diff: p.diff, impact: p.impact, table: p.table || null, files: p.files || [], src: p.src || null, index: i }; return null; }
     return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
-      question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact, section };
+      question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending', diff: p.diff, impact: p.impact,
+      drill: p.drill || null, fix: p.fix || '', section };
   }).filter(r => r && (r.question || '').trim());
 }));
 // The rows of a group split by section, in the agenda's order (a group without sections = one block).
@@ -443,6 +456,11 @@ a.pq-task { font-size: 12px; }
 .sec-tbl .r { text-align: right; }
 .sec-tbl td.neg { color: #cf1322; font-weight: 600; }
 .sec-tbl td.pos { color: #15803d; font-weight: 600; }
+.sec-tbl td.link { cursor: pointer; text-decoration: underline dotted; }
+.sec-tbl td.link:hover { background: rgba(79, 70, 229, 0.12) !important; }
+.drill-ic { margin-left: 4px; font-size: 11px; color: #4f46e5; }
+.drill-btn { margin-top: 4px; }
+.sec-fix { color: #065f46; }
 .sec-tbl td.why { white-space: normal; min-width: 260px; max-width: 520px; color: #475569; }
 .sec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sec-top .sec-t { flex: 1; min-width: 200px; }

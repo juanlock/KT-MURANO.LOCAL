@@ -365,6 +365,83 @@ class ProjectTeamController extends Controller
             'Content-Disposition' => 'inline; filename="'.addslashes($d->name).'"']);
     }
 
+    /**
+     * GET project_files/{doc}/diffs?cols=K,L&match=texto -- the rows of a "differences" workbook (2026-11-30, the agenda's
+     * drill-down): Hoja | Celda Mayte | Valor Mayte | Celda Murano | Valor Murano | Por qué, filtered by the column of the
+     * Murano cell (`cols`) and / or a text in the row (`match`). Read only.
+     */
+    public function fileDiffs(Request $request, $docId)
+    {
+        $d = $this->doc($request, $docId);
+        abort_if($d->url || ! preg_match('/\.xlsx?$/i', (string) $d->path), 422);
+        $cols = array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) $request->query('cols', ''))));
+        // `match`: texts separated by "|" (any of them).
+        $matches = array_filter(array_map('trim', explode('|', (string) $request->query('match', ''))), fn ($m) => $m !== '');
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load(public_path($d->path))->getSheet(0)->toArray(null, true, true, false);
+        $out = [];
+        $ref = fn ($v) => preg_match('/([A-Z]{1,3}\d+)\s*$/i', trim((string) $v), $m) ? strtoupper($m[1]) : '';
+        foreach (array_slice($sheet, 1) as $r) {
+            if (trim((string) ($r[0] ?? '')) === '') continue;
+            // The Murano cell may name another sheet: "hoja 220 C14" (the departure is in another bus).
+            $uc = $ref($r[3] ?? '');
+            $us = preg_match('/hoja\s+(\S+)/iu', (string) ($r[3] ?? ''), $hm) ? $hm[1] : (string) $r[0];
+            $col = preg_replace('/\d+/', '', $uc);
+            $text = implode(' ', array_map('strval', $r));
+            $okCol = $cols && in_array($col, $cols, true);
+            $okText = $matches && collect($matches)->contains(fn ($m) => mb_stripos($text, $m) !== false);
+            if ((! $cols && ! $matches) || $okCol || $okText) {
+                $out[] = ['sheet' => (string) $r[0], 'mc' => (string) ($r[1] ?? ''), 'mcell' => $ref($r[1] ?? ''), 'mv' => (string) ($r[2] ?? ''),
+                    'uc' => (string) ($r[3] ?? ''), 'ucell' => $uc, 'us' => $us, 'uv' => (string) ($r[4] ?? ''), 'why' => (string) ($r[5] ?? '')];
+            }
+            if (count($out) >= 600) break;
+        }
+
+        return response()->json(['rows' => $out]);
+    }
+
+    /**
+     * GET project_files/{doc}/window?sheet=170&cell=K9 -- a piece of a workbook around one cell, to show it as in Excel
+     * (2026-11-30): the header row of the sheet and the rows around the cell, every used column. Read only.
+     */
+    public function fileWindow(Request $request, $docId)
+    {
+        $d = $this->doc($request, $docId);
+        abort_if($d->url || ! preg_match('/\.xlsx?$/i', (string) $d->path), 422);
+        $want = trim((string) $request->query('sheet', ''));
+        $cell = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $request->query('cell', '')));
+        $file = public_path($d->path);
+        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($file);
+        $names = $reader->listWorksheetNames($file);
+        $name = collect($names)->first(fn ($n) => trim($n) === $want) ?? collect($names)->first(fn ($n) => mb_strtolower(trim($n)) === mb_strtolower($want));
+        if ($name === null) return response()->json(['found' => false, 'sheets' => $names]);
+        $reader->setLoadSheetsOnly([$name]);
+        $ws = $reader->load($file)->getSheetByName($name);
+        $grid = $ws->toArray(null, true, true, true);
+        $row = preg_match('/^([A-Z]{1,3})(\d+)$/', $cell, $m) ? (int) $m[2] : 0;
+        $col = $m[1] ?? null;
+        // The columns in use (none past the last one with data in the first 60 rows), at most 26.
+        $last = 1;
+        foreach (array_slice($grid, 0, 60, true) as $r) {
+            $i = 0;
+            foreach ($r as $v) { $i++; if (trim((string) $v) !== '') $last = max($last, $i); }
+        }
+        $letters = array_slice(array_keys(reset($grid) ?: []), 0, min(26, max($last, $col ? \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($col) : 1)));
+        // The header row: the row of the first 12 (before the cell) with the most text labels.
+        $head = null; $best = 2;
+        foreach (array_slice($grid, 0, 12, true) as $n => $r) {
+            if ($row && $n >= $row) break;
+            $k = count(array_filter($r, fn ($v) => trim((string) $v) !== '' && ! is_numeric(str_replace([',', 'S/', ' '], '', (string) $v))));
+            if ($k > $best) { $best = $k; $head = $n; }
+        }
+        $from = max(1, $row - 3); $to = $row ? $row + 3 : 10;
+        $pick = fn ($n) => ['n' => $n, 'cells' => array_map(fn ($l) => trim((string) ($grid[$n][$l] ?? '')), $letters)];
+        $rows = [];
+        if ($head && $head < $from) $rows[] = $pick($head) + ['head' => true];
+        for ($n = $from; $n <= min($to, count($grid)); $n++) $rows[] = $pick($n) + ($n === $head ? ['head' => true] : []);
+
+        return response()->json(['found' => true, 'sheet' => $name, 'cols' => $letters, 'rows' => $rows, 'cell' => $cell, 'row' => $row, 'col' => $col]);
+    }
+
     /** DELETE project_files/{doc} -- soft delete; the file stays on disk. */
     public function deleteFile(Request $request, $docId)
     {

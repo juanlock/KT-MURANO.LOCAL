@@ -317,20 +317,28 @@ class TaskController extends Controller
     private function meetingPoints(Request $request): ?string
     {
         $cut = fn ($v, $n) => mb_substr(trim((string) ($v ?? '')), 0, $n);
+        // {cols: 'K,L', match: 'texto|otro'}: the rows of the section's differences workbook a point / table row is about.
+        $drill = fn ($d) => is_array($d) && (trim((string) ($d['cols'] ?? '')) !== '' || trim((string) ($d['match'] ?? '')) !== '')
+            ? ['cols' => $cut(preg_replace('/[^A-Za-z,]/', '', (string) ($d['cols'] ?? '')), 80), 'match' => $cut($d['match'] ?? '', 200)] : null;
         $rows = collect((array) $request->input('meeting_points', []))
             ->map(fn ($p) => ($p['kind'] ?? '') === 'section'
                 ? array_filter(['kind' => 'section', 'title' => $cut($p['title'] ?? '', 300), 'diff' => $cut($p['diff'] ?? '', 2000), 'impact' => $cut($p['impact'] ?? '', 2000),
                     // The section's figures as a small table {cols: [...], rows: [[...]]} (2026-11-30: "en tipo tabla").
                     'table' => is_array($p['table'] ?? null) ? [
                         'cols' => array_map(fn ($c) => $cut($c, 60), array_slice((array) ($p['table']['cols'] ?? []), 0, 8)),
-                        'rows' => array_map(fn ($r) => array_map(fn ($c) => $cut($c, 120), array_slice((array) $r, 0, 8)), array_slice((array) ($p['table']['rows'] ?? []), 0, 20)),
+                        'rows' => array_map(fn ($r) => array_map(fn ($c) => $cut($c, 200), array_slice((array) $r, 0, 8)), array_slice((array) ($p['table']['rows'] ?? []), 0, 20)),
+                        // Per row: which differences of the workbook it is about (the drill-down modal, 2026-11-30).
+                        'drill' => array_map($drill, array_slice((array) ($p['table']['drill'] ?? []), 0, 20)),
                     ] : null,
+                    // The workbooks behind the section: the differences one, Mayte's and Murano's (project_documents ids).
+                    'src' => is_array($p['src'] ?? null) ? array_map('intval', array_intersect_key($p['src'], array_flip(['diff', 'mayte', 'murano']))) : null,
                     // The section's files (project_documents ids) to download from its header (2026-11-30).
                     'files' => is_array($p['files'] ?? null) ? array_values(array_map(fn ($f) => ['id' => (int) ($f['id'] ?? 0), 'label' => $cut($f['label'] ?? '', 80), 'name' => $cut($f['name'] ?? '', 200)],
                         array_slice(array_filter((array) $p['files'], fn ($f) => (int) ($f['id'] ?? 0) > 0), 0, 8))) : null,
                 ], fn ($v) => $v !== null)
-                : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000)],
-                    fn ($v, $k) => $v !== '' || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
+                : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000),
+                    'fix' => $cut($p['fix'] ?? '', 1000), 'drill' => $drill($p['drill'] ?? null)],
+                    fn ($v, $k) => ($v !== '' && $v !== null) || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
             ->filter(fn ($p) => ($p['kind'] ?? '') === 'section' ? $p['title'] !== '' : ($p['q'] !== '' || $p['a'] !== ''))->take(80)->values();
 
         return $rows->isEmpty() ? null : json_encode($rows, JSON_UNESCAPED_UNICODE);

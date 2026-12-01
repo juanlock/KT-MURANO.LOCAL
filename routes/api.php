@@ -1824,6 +1824,9 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
     Route::post('projects/{id}/documents', 'ProjectTeamController@upload')->whereNumber('id');
     Route::get('projects/{id}/link-preview', 'ProjectTeamController@linkPreview')->whereNumber('id')->middleware('throttle:60,1');
     Route::get('project_files/{doc}', 'ProjectTeamController@file')->whereNumber('doc');
+    // The agenda's drill-down (2026-11-30): rows of a differences workbook, a piece of a workbook around a cell.
+    Route::get('project_files/{doc}/diffs', 'ProjectTeamController@fileDiffs')->whereNumber('doc');
+    Route::get('project_files/{doc}/window', 'ProjectTeamController@fileWindow')->whereNumber('doc');
     Route::delete('project_files/{doc}', 'ProjectTeamController@deleteFile')->whereNumber('doc');
     Route::get('project_templates', 'ProjectTeamController@templates');
     Route::delete('project_templates/{id}', 'ProjectTeamController@deleteTemplate')->whereNumber('id');
