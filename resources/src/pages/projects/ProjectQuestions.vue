@@ -46,6 +46,45 @@
           </div>
         </div>
       </template>
+      <!-- The tab (user, 2026-11-30): by area -- Operaciones, Administración, Dirección... --, the question on the left and
+           its answer on the right, the ones still waiting shaded. -->
+      <template v-else-if="!taskId">
+        <div v-for="g in byArea" :key="g.area" class="ar">
+          <div class="ar-h" :class="'ar-' + g.cls">
+            <span class="ar-name">{{ g.area }}</span>
+            <span class="ar-sum">{{ g.pending }} {{ tr('pending', 'pendientes') }} · {{ g.rows.length - g.pending }} {{ tr('answered', 'respondidas') }}</span>
+          </div>
+          <div class="ar-cols"><span>{{ tr('Question', 'Pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span></div>
+          <div v-for="q in g.rows" :key="q.id" class="ar-row" :class="q.status">
+            <div class="ar-q">
+              <div class="ar-text">{{ q.question }}</div>
+              <div class="ar-meta">
+                <a-tag v-if="q.meeting" color="purple" class="t0"><TeamOutlined /> {{ tr('Meeting', 'Reunión') }}<template v-if="q.meeting_date"> {{ date(q.meeting_date) }}</template></a-tag>
+                <span v-else><UserOutlined /> {{ q.person }}</span>
+                <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
+                <a v-if="q.task_id" @click="$emit('open-task', q.task_id)"><span class="task-id">#{{ q.task_id }}</span>{{ q.task || taskTitle(q.task_id) }}</a>
+                <span v-if="stageOf(q.task_id)" class="pq-stage"><FlagOutlined /> {{ stageOf(q.task_id) }}</span>
+              </div>
+            </div>
+            <div class="ar-a">
+              <template v-if="q.status === 'answered'">
+                <div class="ar-ans"><CheckCircleFilled class="ok" /> {{ q.answer === 'Correcto' && q.current_value ? `${q.answer} (${q.current_value})` : q.answer }}</div>
+                <div v-if="q.comment" class="ar-c">{{ q.comment }}</div>
+                <div v-if="q.answered_at" class="ar-meta">{{ dateTime(q.answered_at) }}</div>
+              </template>
+              <div v-else class="pend-txt">{{ tr('Waiting for the answer', 'Esperando la respuesta') }}</div>
+              <div class="ar-acts">
+                <a v-if="q.meeting" @click="$emit('open-task', q.task_id)">{{ tr('Answer in the meeting', 'Responder en la reunión') }}</a>
+                <template v-else-if="!readonly">
+                  <a v-if="q.status === 'pending'" @click="openEdit(q)">{{ $t('Edit') }}</a>
+                  <a v-else @click="reopen(q)">{{ tr('Ask again', 'Volver a preguntar') }}</a>
+                  <a-popconfirm :title="tr('Delete this question?', '¿Eliminar esta pregunta?')" @confirm="remove(q)"><a class="danger">{{ $t('Delete') }}</a></a-popconfirm>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
       <template v-else>
       <div v-for="q in shown" :key="q.id" class="pq-row" :class="q.status">
         <div class="pq-top">
@@ -119,6 +158,7 @@ import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
 import { sortByLabel } from '../../lib/filterOptions';
+import { areaOfRole, areaOfTask, areaSort, areaClass } from './projectAreas';
 
 const props = defineProps({
   projectId: { type: Number, required: true },
@@ -129,6 +169,8 @@ const props = defineProps({
   // The tab: the project's tasks (meeting points, stage of each question) and stages.
   projectTasks: { type: Array, default: () => [] },
   stages: { type: Array, default: () => [] },
+  // The project's members with their role and side (areas of the meetings).
+  team: { type: Array, default: () => [] },
 });
 const emit = defineEmits(['open-task', 'loaded']);
 const tr = useTr();
@@ -150,6 +192,22 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
   .map((p, i) => ({ id: `m${t.id}-${i}`, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
     question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : 'pending' }))));
 const allRows = computed(() => (props.taskId ? rows.value : [...rows.value, ...meetingRows.value]));
+// By area (2026-11-30): a member's question by the asked person's project role, a meeting point by its meeting.
+const memberRole = computed(() => Object.fromEntries(members.value.map(m => [m.user_id, m.role])));
+const areaOfQ = q => {
+  if (q.meeting) return areaOfTask(taskById.value[q.task_id] || { title: q.task }, props.team);
+  const a = areaOfRole(memberRole.value[q.user_id]);
+  if (a === 'KcolTech' && /jelaf|aurasoft/i.test(q.task || taskTitle(q.task_id))) return 'Jelaf / AuraSoft';
+  return a || 'General';
+};
+const byArea = computed(() => {
+  const m = {};
+  for (const q of shown.value) (m[areaOfQ(q)] ??= []).push(q);
+  return Object.keys(m).sort(areaSort).map(area => {
+    const list = m[area].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+    return { area, cls: areaClass(area), rows: list, pending: list.filter(q => q.status === 'pending').length };
+  });
+});
 const allPending = computed(() => allRows.value.filter(q => q.status === 'pending').length);
 const stageOptions = computed(() => [...(props.stages || []).map(s => ({ value: s.id, label: s.title })), { value: 'none', label: tr('No stage', 'Sin etapa') }]);
 const shown = computed(() => {
@@ -222,6 +280,29 @@ async function remove(q) {
 .pq-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 a.pq-task { font-size: 12px; }
 .pq-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* By area: question | answer, the ones waiting shaded (2026-11-30). */
+.ar { margin-bottom: 14px; }
+.ar-h { display: flex; align-items: baseline; gap: 10px; padding: 5px 10px; border-radius: 6px 6px 0 0; font-weight: 700; }
+.ar-h .ar-sum { font-weight: 400; font-size: 12px; opacity: 0.8; }
+.ar-ops { background: rgba(37, 125, 224, 0.14); color: #1d5fae; }
+.ar-adm { background: rgba(244, 114, 48, 0.14); color: #b4501c; }
+.ar-dir { background: rgba(106, 76, 226, 0.14); color: #4f37b0; }
+.ar-kt { background: rgba(0, 184, 148, 0.14); color: #00785f; }
+.ar-oth { background: rgba(128, 128, 128, 0.14); }
+.ar-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 10px; font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; border-bottom: 1px solid rgba(128, 128, 128, 0.2); }
+.ar-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 7px 10px; border-bottom: 1px solid rgba(128, 128, 128, 0.14); font-size: 13px; }
+.ar-row.pending { background: rgba(229, 72, 77, 0.07); }
+.ar-row.pending .ar-q { border-left: 3px solid #e5484d; padding-left: 7px; }
+.ar-row.answered .ar-q { border-left: 3px solid #52c41a; padding-left: 7px; }
+.ar-text { white-space: pre-wrap; }
+.ar-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: 11.5px; opacity: 0.85; }
+.ar-a { border-left: 1px dashed rgba(128, 128, 128, 0.35); padding-left: 10px; }
+.ar-ans { font-weight: 600; white-space: pre-wrap; }
+.ar-c { font-size: 12px; margin-top: 2px; white-space: pre-wrap; }
+.ar-acts { display: flex; gap: 10px; margin-top: 3px; font-size: 12px; }
+.ar-acts .danger { color: #cf1322; }
+.t0 { margin: 0; }
+@media (max-width: 640px) { .ar-row, .ar-cols { grid-template-columns: 1fr; } .ar-a { border-left: none; padding-left: 0; } }
 .pq-sel { min-width: 190px; }
 .pq-stage { font-size: 11.5px; padding: 0 6px; border-radius: 8px; background: rgba(99, 102, 241, 0.1); color: #4f46e5; }
 .pp-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 11px; font-weight: 600; opacity: 0.65; padding: 0 8px 4px; }

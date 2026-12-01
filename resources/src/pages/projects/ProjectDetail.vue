@@ -116,12 +116,12 @@
 
         <!-- Questions and answers as a tab of their own, next to Objectives (user, 2026-11-30). -->
         <a-tab-pane v-if="!member || me.is_manager || me.can_edit" key="questions"><template #tab><a-tooltip :title="hints['questions']" placement="bottom" :mouse-enter-delay="0.5"><span><QuestionCircleOutlined />{{ tr('Questions', 'Preguntas') }}</span></a-tooltip></template>
-          <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" :project-tasks="data.tasks || []" :stages="data.milestones || []" @open-task="editTask" /></a-card>
+          <a-card v-if="tab === 'questions'" size="small"><ProjectQuestions :project-id="id" :readonly="ro" :project-tasks="data.tasks || []" :stages="data.milestones || []" :team="team" @open-task="editTask" /></a-card>
         </a-tab-pane>
 
         <!-- Meetings (user, 2026-11-30): the ones still to hold and the ones held. -->
         <a-tab-pane key="meetings"><template #tab><a-tooltip :title="tr('The project\'s meetings: to hold and held, with their points answered', 'Las reuniones del proyecto: por realizar y realizadas, con sus puntos respondidos')" placement="bottom" :mouse-enter-delay="0.5"><span><TeamOutlined />{{ tr('Meetings', 'Reuniones') }}</span></a-tooltip></template>
-          <a-card v-if="tab === 'meetings'" size="small"><ProjectMeetings :tasks="data.tasks || []" :stages="data.milestones || []" :readonly="ro" @open-task="editTask" @new-meeting="newMeeting" /></a-card>
+          <a-card v-if="tab === 'meetings'" size="small"><ProjectMeetings :tasks="data.tasks || []" :stages="data.milestones || []" :team="team" :readonly="ro" @open-task="editTask" @new-meeting="newMeeting" /></a-card>
         </a-tab-pane>
 
         <!-- Stages (the old "Hitos", 2026-11-21): each stage with its tasks + templates -->

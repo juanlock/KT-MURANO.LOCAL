@@ -127,7 +127,7 @@ class ProjectQuestionController extends Controller
         // Who can be asked: the project's members with a login; the tasks to tie a question to.
         $members = DB::table('employee_project as ep')->join('employees as e', 'e.id', '=', 'ep.employee_id')->leftJoin('companies as c', 'c.id', '=', 'e.company_id')
             ->where('ep.project_id', $p->id)->whereNull('e.deleted_at')->whereNotNull('e.user_id')
-            ->orderBy('e.firstname')->get(['e.user_id', DB::raw("TRIM(CONCAT(e.firstname, ' ', e.lastname)) as name"), 'c.name as company'])->unique('user_id')->values();
+            ->orderBy('e.firstname')->get(['e.user_id', DB::raw("TRIM(CONCAT(e.firstname, ' ', e.lastname)) as name"), 'e.firstname', 'c.name as company', 'ep.role'])->unique('user_id')->values();
         $tasks = DB::table('tasks')->where('project_id', $p->id)->whereNull('deleted_at')->orderBy('title')->get(['id', 'title']);
 
         return response()->json(['questions' => $rows, 'members' => $members, 'tasks' => $tasks]);
