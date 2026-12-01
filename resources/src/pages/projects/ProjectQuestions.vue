@@ -73,12 +73,18 @@
           <template v-for="sec in (sg.meeting ? bySection(sg.rows) : [{ key: -1, rows: sg.rows }])" :key="sec.key">
           <!-- A file of the agenda: what differs and how it affects the company (2026-11-30). -->
           <div v-if="sec.section" class="sec-h">
-            <div class="sec-t">{{ sec.section.title }} <span class="sec-n">{{ sec.rows.filter(q => q.status === 'pending').length }} {{ tr('pending', 'pendientes') }} · {{ sec.rows.length }}</span></div>
+            <div class="sec-top">
+              <div class="sec-t">{{ sec.section.title }} <span class="sec-n">{{ sec.rows.filter(q => q.status === 'pending').length }} {{ tr('pending', 'pendientes') }} · {{ sec.rows.length }}</span></div>
+              <!-- The section's files (Mayte's, Murano's, the differences), at the far right (2026-11-30). -->
+              <div v-if="sec.section.files?.length" class="sec-files">
+                <a-button v-for="f in sec.section.files" :key="f.id" size="small" :title="f.name" @click.stop="downloadFile(f)"><DownloadOutlined /> {{ f.label || f.name }}</a-button>
+              </div>
+            </div>
             <div v-if="sec.section.diff"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ sec.section.diff }}</div>
-            <!-- The figures as a table (2026-11-30: "en tipo tabla, algo más digerible"). -->
+            <!-- The figures as a table (2026-11-30: "en tipo tabla, algo más digerible"), with why each one differs. -->
             <table v-if="sec.section.table && sec.section.table.rows?.length" class="sec-tbl">
-              <thead><tr><th v-for="(c, ci) in sec.section.table.cols" :key="ci" :class="{ r: ci > 0 }">{{ c }}</th></tr></thead>
-              <tbody><tr v-for="(r, ri) in sec.section.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="{ r: ci > 0, neg: ci === r.length - 1 && /^[-−]/.test(String(c)), pos: ci === r.length - 1 && /^\+/.test(String(c)) }">{{ c }}</td></tr></tbody>
+              <thead><tr><th v-for="(c, ci) in sec.section.table.cols" :key="ci" :class="cellClass(sec.section.table, ci)">{{ c }}</th></tr></thead>
+              <tbody><tr v-for="(r, ri) in sec.section.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(sec.section.table, ci, c)">{{ c }}</td></tr></tbody>
             </table>
             <div v-if="sec.section.impact" class="sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ sec.section.impact }}</div>
           </div>
@@ -191,8 +197,9 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
+import { cellClass, downloadFile } from './agendaSections';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -436,6 +443,10 @@ a.pq-task { font-size: 12px; }
 .sec-tbl .r { text-align: right; }
 .sec-tbl td.neg { color: #cf1322; font-weight: 600; }
 .sec-tbl td.pos { color: #15803d; font-weight: 600; }
+.sec-tbl td.why { white-space: normal; min-width: 260px; max-width: 520px; color: #475569; }
+.sec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sec-top .sec-t { flex: 1; min-width: 200px; }
+.sec-files { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
 .ar-det { font-size: 11.5px; opacity: 0.85; margin-top: 3px; }
 .ar-in { display: flex; gap: 6px; align-items: flex-start; }
 .ar-in :deep(textarea) { background: #fff; }

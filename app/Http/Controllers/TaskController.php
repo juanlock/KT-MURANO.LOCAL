@@ -324,7 +324,11 @@ class TaskController extends Controller
                     'table' => is_array($p['table'] ?? null) ? [
                         'cols' => array_map(fn ($c) => $cut($c, 60), array_slice((array) ($p['table']['cols'] ?? []), 0, 8)),
                         'rows' => array_map(fn ($r) => array_map(fn ($c) => $cut($c, 120), array_slice((array) $r, 0, 8)), array_slice((array) ($p['table']['rows'] ?? []), 0, 20)),
-                    ] : null], fn ($v) => $v !== null)
+                    ] : null,
+                    // The section's files (project_documents ids) to download from its header (2026-11-30).
+                    'files' => is_array($p['files'] ?? null) ? array_values(array_map(fn ($f) => ['id' => (int) ($f['id'] ?? 0), 'label' => $cut($f['label'] ?? '', 80), 'name' => $cut($f['name'] ?? '', 200)],
+                        array_slice(array_filter((array) $p['files'], fn ($f) => (int) ($f['id'] ?? 0) > 0), 0, 8))) : null,
+                ], fn ($v) => $v !== null)
                 : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000)],
                     fn ($v, $k) => $v !== '' || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
             ->filter(fn ($p) => ($p['kind'] ?? '') === 'section' ? $p['title'] !== '' : ($p['q'] !== '' || $p['a'] !== ''))->take(80)->values();

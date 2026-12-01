@@ -144,11 +144,16 @@
             <template v-for="(p, i) in form.meeting_points" :key="i">
               <!-- A section of the agenda (a file): what differs and how it affects the company (2026-11-30). -->
               <div v-if="p.kind === 'section'" class="pt-sec">
-                <div class="pt-sec-t">{{ p.title }}</div>
+                <div class="pt-sec-top">
+                  <div class="pt-sec-t">{{ p.title }}</div>
+                  <div v-if="p.files?.length" class="pt-sec-files">
+                    <a-button v-for="f in p.files" :key="f.id" size="small" :title="f.name" @click.stop="downloadFile(f)"><DownloadOutlined /> {{ f.label || f.name }}</a-button>
+                  </div>
+                </div>
                 <div v-if="p.diff" class="pt-sec-d"><b>{{ tr('Difference', 'Diferencia') }}:</b> {{ p.diff }}</div>
                 <table v-if="p.table && p.table.rows?.length" class="sec-tbl">
-                  <thead><tr><th v-for="(c, ci) in p.table.cols" :key="ci" :class="{ r: ci > 0 }">{{ c }}</th></tr></thead>
-                  <tbody><tr v-for="(r, ri) in p.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="{ r: ci > 0, neg: ci === r.length - 1 && /^[-−]/.test(String(c)), pos: ci === r.length - 1 && /^\+/.test(String(c)) }">{{ c }}</td></tr></tbody>
+                  <thead><tr><th v-for="(c, ci) in p.table.cols" :key="ci" :class="cellClass(p.table, ci)">{{ c }}</th></tr></thead>
+                  <tbody><tr v-for="(r, ri) in p.table.rows" :key="ri"><td v-for="(c, ci) in r" :key="ci" :class="cellClass(p.table, ci, c)">{{ c }}</td></tr></tbody>
                 </table>
                 <div v-if="p.impact" class="pt-sec-i"><b>{{ tr('How it affects the company', 'En qué afecta a la empresa') }}:</b> {{ p.impact }}</div>
               </div>
@@ -191,8 +196,9 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { markdown } from '../../lib/markdown';
 import { Modal, message } from 'ant-design-vue';
-import { CheckSquareOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined, FileTextOutlined, CheckCircleOutlined } from '@ant-design/icons-vue';
+import { CheckSquareOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined, FileTextOutlined, CheckCircleOutlined, DownloadOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
+import { cellClass, downloadFile } from './agendaSections';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
 import { useIsPhone } from '../../lib/useIsPhone';
@@ -455,6 +461,10 @@ function removeActivity(a) {
 .sec-tbl .r { text-align: right; }
 .sec-tbl td.neg { color: #cf1322; font-weight: 600; }
 .sec-tbl td.pos { color: #15803d; font-weight: 600; }
+.sec-tbl td.why { white-space: normal; min-width: 220px; color: #475569; }
+.pt-sec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pt-sec-top .pt-sec-t { flex: 1; min-width: 160px; }
+.pt-sec-files { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
 .pt-det div:last-child { color: #b45309; }
 @media (max-width: 767px) { .pt-head { display: none; } .pt { grid-template-columns: 22px 1fr 28px; } .pt > :nth-child(3) { grid-column: 2; } }
 /* A long task name ends in … instead of running under the buttons. */
