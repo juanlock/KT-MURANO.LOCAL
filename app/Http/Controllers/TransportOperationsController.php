@@ -914,7 +914,12 @@ class TransportOperationsController extends Controller
                 'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'"']);
         }
 
-        $book = $kind === 'daysales' ? $P::daySalesXlsx($cid, $from, $to, $scope) : $P::productionXlsx($cid, $from, $to, $scope);
+        // Ventas del día: like the board (default, with the header / colour / cards options) or Mayte's own sheet (2026-12-01).
+        $board = $kind === 'daysales' && $request->input('layout', 'board') === 'board';
+        $book = $kind === 'daysales'
+            ? ($board ? $P::daySalesBoardXlsx($cid, $from, $to, $scope, ['header' => $request->boolean('header', true), 'color' => $request->boolean('color', true),
+                'cards' => $request->boolean('cards', true)], $this->companyName($cid)) : $P::daySalesXlsx($cid, $from, $to, $scope))
+            : $P::productionXlsx($cid, $from, $to, $scope);
         // Where it comes from and the filter, in a "Fuente" sheet (her layout's sheets stay as they are).
         $src = $book->createSheet();
         $src->setTitle('Fuente');
@@ -935,7 +940,7 @@ class TransportOperationsController extends Controller
         $src->getColumnDimension('A')->setWidth(18);
         $src->getColumnDimension('B')->setWidth(110);
         $book->setActiveSheetIndex(0);
-        $name = ($kind === 'daysales' ? 'REPORTE DEL DIA VENTAS ' : 'PRODUCCION POR BUS ').$stamp.'.xlsx';
+        $name = ($kind === 'daysales' ? ($board ? 'VENTAS DEL DIA ' : 'REPORTE DEL DIA VENTAS ') : 'PRODUCCION POR BUS ').$stamp.'.xlsx';
         $tmp = tempnam(sys_get_temp_dir(), 'tpx');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($tmp);
 

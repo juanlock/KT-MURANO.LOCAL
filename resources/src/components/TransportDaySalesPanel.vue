@@ -1,7 +1,7 @@
 <template>
   <!-- "Reporte del día de ventas" (2026-11-23): Mayte's daily report as a board -- one day, Lima's and Chiclayo's departures
        side by side, as on her sheet (App\Services\TransportProduction::daySales). -->
-  <div>
+  <div ref="rootEl">
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
         <!-- The period comes from the filter above (2026-11-29, a range again): the board shows one day of it -- the last --,
@@ -13,13 +13,15 @@
             <a-button size="small" :disabled="!nextInRange" @click="go(data.next)"><RightOutlined /></a-button>
             <span class="ds-per">{{ tr('day of the period', 'día del período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</span>
           </template>
-          <span class="ds-tools">
+          <span class="ds-tools no-print">
             <!-- No upload on a board (user, 2026-11-29): AuraSoft's files are uploaded in Integración -> Producción AuraSoft. -->
             <a-button v-if="canFuel" size="small" @click="openComplete()"><EditOutlined /> {{ tr('Complete', 'Completar') }}</a-button>
             <a-tooltip :title="tr('One sheet per day of the period in the filter above', 'Una hoja por día del período del filtro de arriba')">
-              <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
+              <ExcelOptionsButton board="transport_daysales" :options="XLSX_OPTIONS" :layouts="XLSX_LAYOUTS" :loading="exporting === 'xlsx'" @export="o => exportFile('xlsx', o)" />
             </a-tooltip>
-            <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
+            <a-tooltip :title="tr('The board as you see it, on one page', 'El tablero tal como lo ve, en una hoja')">
+              <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
+            </a-tooltip>
           </span>
         </div>
         <!-- The day's figures split by direction, side by side with a vertical line between them (the user, 2026-11-27). -->
@@ -133,6 +135,8 @@ import PresetRangeFilter from './PresetRangeFilter.vue';
 import dayjs from 'dayjs';
 import 'dayjs/locale/es';
 import { LeftOutlined, RightOutlined, InfoCircleOutlined, FileExcelOutlined, FilePdfOutlined } from '@ant-design/icons-vue';
+import ExcelOptionsButton from './ExcelOptionsButton.vue';
+import { screenPdf } from '../lib/screenPdf';
 import { message } from 'ant-design-vue';
 import http from '../lib/http';
 import { getActingCompanyId } from '../lib/actingCompany';
@@ -150,6 +154,7 @@ const { date: fmtDate } = useFormat();
 const lowAmount = 2000; // as Reporte de salidas (TransportDepartures::LOW_AMOUNT)
 
 const loading = ref(false);
+const rootEl = ref(null);
 const day = ref(null);
 const data = ref({ enabled: false, lima: [], chiclayo: [], channels: {} });
 async function load() {
@@ -201,18 +206,27 @@ const exporting = ref('');
 const multiDay = computed(() => !!(props.range?.[0] && props.range?.[1] && props.range[0] !== props.range[1]));
 const prevInRange = computed(() => multiDay.value && data.value.prev && data.value.prev >= props.range[0]);
 const nextInRange = computed(() => multiDay.value && data.value.next && data.value.next <= props.range[1]);
-async function exportFile(format) {
+// The Excel's options (2026-12-01): like the board (header / colour / cards, saved per user) or Mayte's own sheet.
+const XLSX_OPTIONS = computed(() => [{ key: 'header', label: tr('Header (title and date)', 'Cabecera (título y fecha)') },
+  { key: 'color', label: tr('Colours', 'Colores') }, { key: 'cards', label: tr('Cards (key figures)', 'Tarjetas (cifras clave)') }]);
+const XLSX_LAYOUTS = computed(() => [{ value: 'board', label: tr('Like the board', 'Como el tablero') }, { value: 'mayte', label: tr("Mayte's sheet", 'Planilla de Mayte') }]);
+async function exportFile(format, opts = {}) {
   exporting.value = format;
   try {
     const today = dayjs().format('YYYY-MM-DD');
     const shown = data.value.date || today;
-    // Excel: the filter's period, one sheet per day (the day shown when there is none); PDF: the day shown.
-    const from = format === 'xlsx' && props.range?.[0] ? props.range[0] : shown;
-    const to = format === 'xlsx' && props.range?.[1] ? (props.range[1] < today ? props.range[1] : today) : shown;
+    // PDF = a print screen of the board as it is (user's rule, 2026-12-01).
+    if (format === 'pdf') {
+      await screenPdf(rootEl.value, { fileName: `Ventas del dia ${dayjs(shown).format('DD-MM-YYYY')}.pdf`, title: tr('Day sales', 'Ventas del día'), subtitle: longDate(shown) });
+      return;
+    }
+    // Excel: the filter's period, one sheet per day (the day shown when there is none).
+    const from = props.range?.[0] ? props.range[0] : shown;
+    const to = props.range?.[1] ? (props.range[1] < today ? props.range[1] : today) : shown;
     const cid = getActingCompanyId();
-    const q = new URLSearchParams({ kind: 'daysales', format, from, to, date: shown, ...(cid ? { company_id: cid } : {}) });
-    const name = format === 'pdf' ? `Reporte del dia ventas ${dayjs(shown).format('DD-MM-YYYY')}.pdf`
-      : `REPORTE DEL DIA VENTAS ${dayjs(from).format('DD-MM-YYYY')}_al_${dayjs(to).format('DD-MM-YYYY')}.xlsx`;
+    const b = v => (v === false ? '0' : '1');
+    const q = new URLSearchParams({ kind: 'daysales', format, from, to, date: shown, layout: opts.layout || 'board', header: b(opts.header), color: b(opts.color), cards: b(opts.cards), ...(cid ? { company_id: cid } : {}) });
+    const name = `${opts.layout === 'mayte' ? 'REPORTE DEL DIA VENTAS' : 'VENTAS DEL DIA'} ${dayjs(from).format('DD-MM-YYYY')}_al_${dayjs(to).format('DD-MM-YYYY')}.xlsx`;
     await http.download(`transport/production/export?${q}`, name);
   } catch (e) { message.error(tr('The file could not be made.', 'No se pudo generar el archivo.')); } finally { exporting.value = ''; }
 }

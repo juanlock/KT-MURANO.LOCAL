@@ -103,6 +103,10 @@
                and says which period is on. -->
           <!-- Text size of the boards (the user, 2026-11-27: "los números no se ven"): 3 sizes, saved on the user's account. -->
           <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
+            <!-- PDF of ANY board = a print screen of what is on screen (user's rule, 2026-12-01), one A4 landscape page. -->
+            <button type="button" class="bt-pdf" :disabled="pdfBusy" :title="es ? 'El tablero tal como lo ve, en una hoja PDF' : 'The board as you see it, on one PDF page'" @click.stop="boardPdf">
+              <FilePdfOutlined /> {{ pdfBusy ? '…' : 'PDF' }}
+            </button>
             <button type="button" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</button>
             <span>{{ SIZE_NAMES[boardSize][es ? 1 : 0] }}</span>
             <button type="button" :disabled="boardSize >= 2" @click="setBoardSize(boardSize + 1)">A+</button>
@@ -482,7 +486,7 @@ import {
   TagOutlined, AppstoreOutlined, InfoCircleOutlined,
   CreditCardOutlined, BankOutlined, WarningOutlined, ShopOutlined,
   CalculatorOutlined, TeamOutlined, ExclamationCircleOutlined, ClockCircleOutlined,
-  LineChartOutlined, FundOutlined, AimOutlined, CarOutlined, BarChartOutlined, AuditOutlined, ScheduleOutlined, InboxOutlined, CalendarOutlined, TableOutlined,
+  LineChartOutlined, FundOutlined, AimOutlined, CarOutlined, BarChartOutlined, AuditOutlined, ScheduleOutlined, InboxOutlined, CalendarOutlined, TableOutlined, FilePdfOutlined,
 } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
@@ -634,6 +638,19 @@ function lagNote(k) {
 // The boards' text size (2026-11-27): Normal, Grande (+15 %), Muy grande (+30 %); on the user's account (lib/userPrefs).
 const SIZES = [1, 1.15, 1.3];
 const SIZE_NAMES = [['Normal', 'Normal'], ['Large', 'Grande'], ['Larger', 'Muy grande']];
+// PDF = print screen of the open board (2026-12-01): the active tab's content as it is on screen, one A4 landscape page.
+const pdfBusy = ref(false);
+async function boardPdf() {
+  const el = document.querySelector('.bt-body .transport-tabs > .ant-tabs-content-holder .ant-tabs-tabpane-active')
+    || document.querySelector('.bt-body .ant-tabs-tabpane-active');
+  if (!el) return;
+  pdfBusy.value = true;
+  try {
+    const { screenPdf } = await import('../lib/screenPdf');
+    const name = tabLabel(transportTab.value);
+    await screenPdf(el, { fileName: `${name} ${dayjs().format('DD-MM-YYYY')}.pdf`, title: name, subtitle: boardUsesDates.value ? periodText.value : dayjs().format('DD-MM-YYYY') });
+  } finally { pdfBusy.value = false; }
+}
 const boardSize = computed(() => { const v = Number(getUserPref('board_text_size')); return v >= 0 && v <= 2 ? v : 0; });
 const setBoardSize = v => { setUserPref('board_text_size', Math.max(0, Math.min(2, v)) || null); nextTick(() => window.dispatchEvent(new Event('resize'))); };// The date filter of the boards (2026-11-27): hidden by default, opened by "Filtrar por fecha" beside the board titles; it
 // closes again when another board is picked, so switching boards shows only the board.
@@ -1218,6 +1235,7 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-size button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
 .bt-size button:disabled { opacity: .35; cursor: default; }
 .bt-size span { min-width: 62px; text-align: center; opacity: .85; }
+.bt-size .bt-pdf { margin-right: 10px; font-weight: 600; }
 .bt-body.bt-size-1, .bt-body.bt-size-2 { overflow-x: auto; }
 @media (max-width: 900px) { .bt-size { top: 8px; transform: none; } }
 .bt-bar.with-date { padding-left: 158px !important; }

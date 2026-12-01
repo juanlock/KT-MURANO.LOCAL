@@ -710,34 +710,93 @@ class TransportProgramming
         DB::table('transport_schedule_changes')->where('company_id', $cid)->where('id', $id)->delete();
     }
 
-    /** The week as an Excel grid like Operaciones' own: a column per day, the Lima side then the north side, one line per departure. */
+    /**
+     * The week as an Excel like the board (the client, 2026-12-01: "las data deben estar en cada celda así como en el
+     * cuadro y no 4 datos en una sola celda"): each day its own block of columns -- Bus | Servicio | one column per terminal
+     * with the time | Vendidos | Pronóstico | Asientos --, LIMA -> CHICLAYO on top and CHICLAYO -> LIMA below, one value per
+     * cell (numbers as numbers), both bands lined up across the days.
+     */
     public static function export(int $cid, string $start): string
     {
         $w = self::week($cid, $start);
+        $C = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+        $thin = ['borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'C9CED6']]]];
+        $fill = fn (string $rgb) => ['fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $rgb]]];
+        $sides = ['lima' => 'LIMA → CHICLAYO', 'chiclayo' => 'CHICLAYO → LIMA'];
+        $tcols = self::TERMINAL_COLS;
+        $maxT = max(array_map('count', $tcols));
+        $width = 2 + $maxT + 3; // Bus, Servicio, terminals, Vendidos, Pronóstico, Asientos
+        $gap = 1;               // an empty column between days
+        $live = fn ($d, $side) => array_values(array_filter($d['departures'], fn ($x) => $x['side'] === $side && ! $x['removed']));
+        $limaRows = max(1, ...array_map(fn ($d) => count($live($d, 'lima')), $w['days']));
+        $starts = ['lima' => 4, 'chiclayo' => 4 + 2 + $limaRows + 1];
+
         $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sh = $book->getActiveSheet()->setTitle('Programación');
         $sh->setCellValue('A1', 'Programación de buses '.Carbon::parse($w['from'])->format('d-m-Y').' al '.Carbon::parse($w['to'])->format('d-m-Y'));
         $sh->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         foreach ($w['days'] as $i => $d) {
-            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
-            $sh->setCellValue($col.'3', mb_strtoupper($d['label']));
-            $sh->getStyle($col.'3')->getFont()->setBold(true);
-            $sh->getColumnDimension($col)->setWidth(30);
-            $row = 4;
-            foreach (['lima' => 'DESDE LIMA', 'chiclayo' => 'DESDE EL NORTE'] as $side => $title) {
-                $sh->setCellValue($col.$row, $title);
-                $sh->getStyle($col.$row)->getFont()->setBold(true)->getColor()->setRGB('F28C13');
-                $row++;
-                foreach ($d['departures'] as $dep) {
-                    if ($dep['side'] !== $side || $dep['removed']) {
-                        continue;
-                    }
-                    $t = Carbon::createFromFormat('H:i', $dep['time'])->format('g:i A');
-                    $sh->setCellValue($col.$row++, trim("$t  ".($dep['terminal'] ?? '').'  '.($dep['bus'] ?? '').'  '.($dep['tag'] ?? '').'  '.$dep['sold'].($dep['seats'] ? '/'.$dep['seats'] : '')));
+            $c0 = 1 + $i * ($width + $gap);
+            $last = $C($c0 + $width - 1);
+            // The day: name, then sold -> forecast of the day.
+            $sh->setCellValue($C($c0).'3', mb_strtoupper($d['label']).'   '.($d['past'] ? "{$d['sold']} pax" : "{$d['sold']} vend. → {$d['forecast']}"));
+            $sh->mergeCells($C($c0).'3:'.$last.'3');
+            $sh->getStyle($C($c0).'3:'.$last.'3')->applyFromArray($fill($d['today'] ? '1677FF' : '152D4A'))->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+            foreach ([0 => 6, 1 => 9] as $k => $wd) {
+                $sh->getColumnDimension($C($c0 + $k))->setWidth($wd);
+            }
+            for ($k = 2; $k < $width; $k++) {
+                $sh->getColumnDimension($C($c0 + $k))->setWidth($k < 2 + $maxT ? 8 : 9);
+            }
+            $sh->getColumnDimension($C($c0 + $width))->setWidth(2);
+            foreach ($sides as $side => $title) {
+                $r = $starts[$side];
+                // The band and the headers, like the board.
+                $sh->setCellValue($C($c0).$r, $title);
+                $sh->mergeCells($C($c0).$r.':'.$last.$r);
+                $sh->getStyle($C($c0).$r)->applyFromArray($fill('FDEBD3'))->getFont()->setBold(true)->getColor()->setRGB('B4501C');
+                $r++;
+                $heads = array_merge(['Bus', 'Servicio'], $tcols[$side], array_fill(0, $maxT - count($tcols[$side]), ''), ['Vendidos', 'Pronóstico', 'Asientos']);
+                foreach ($heads as $k => $h) {
+                    $sh->setCellValue($C($c0 + $k).$r, $h);
                 }
-                $row++;
+                $sh->getStyle($C($c0).$r.':'.$last.$r)->applyFromArray($fill('EEF2FF') + $thin)->getFont()->setBold(true)->setSize(9);
+                $first = $r + 1;
+                foreach ($live($d, $side) as $x) {
+                    $r++;
+                    $sh->setCellValue($C($c0).$r, $x['bus'] ? preg_replace('/^bus\s*/i', '', (string) $x['bus']) : '—');
+                    $sh->setCellValue($C($c0 + 1).$r, (string) ($x['tag'] ?? ''));
+                    // The time under the terminal it leaves from (a terminal without its column: the first one).
+                    $has = false;
+                    foreach ($tcols[$side] as $k => $t) {
+                        $tm = $x['stops'][$t]['time'] ?? null;
+                        if ($tm) {
+                            $sh->setCellValue($C($c0 + 2 + $k).$r, Carbon::createFromFormat('H:i', substr($tm, 0, 5))->format('g:i A'));
+                            $has = true;
+                        }
+                    }
+                    if (! $has && ! empty($tcols[$side])) {
+                        $sh->setCellValue($C($c0 + 2).$r, Carbon::createFromFormat('H:i', substr($x['time'], 0, 5))->format('g:i A'));
+                    }
+                    $sh->setCellValue($C($c0 + 2 + $maxT).$r, (int) $x['sold']);
+                    if (empty($x['gone'])) {
+                        $sh->setCellValue($C($c0 + 3 + $maxT).$r, (int) $x['forecast']);
+                    }
+                    if ($x['seats']) {
+                        $sh->setCellValue($C($c0 + 4 + $maxT).$r, (int) $x['seats']);
+                    }
+                }
+                if ($r >= $first) {
+                    $sh->getStyle($C($c0).$first.':'.$last.$r)->applyFromArray($thin)->getFont()->setSize(10);
+                    $sh->getStyle($C($c0 + 2).$first.':'.$last.$r)->getAlignment()->setHorizontal('center');
+                    $sh->getStyle($C($c0).$first.':'.$C($c0).$r)->getFont()->setBold(true);
+                    if ($d['past']) {
+                        $sh->getStyle($C($c0).$first.':'.$last.$r)->getFont()->getColor()->setRGB('667085');
+                    }
+                }
             }
         }
+        $sh->freezePane('A4');
         $path = storage_path('app/programacion-'.$w['from'].'.xlsx');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
 

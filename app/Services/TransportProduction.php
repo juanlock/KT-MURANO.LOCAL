@@ -520,6 +520,129 @@ class TransportProduction
     }
 
     /**
+     * "Ventas del día" as the BOARD shows it (the client, 2026-12-01: "les agrada lo que ven en el tablero pero el Excel no se
+     * parece... varias opciones: con cabecera, sin cabecera, con color, sin color, con tarjetas, sin tarjetas"): one sheet per
+     * day; Lima -> Chiclayo on the left, Chiclayo -> Lima on the right; one value per cell (each boarding point and its time
+     * in their own cells). $opt: header (title line), color (fills, red amounts, blue / red fuel), cards (the key figures).
+     */
+    public static function daySalesBoardXlsx(int $cid, string $from, string $to, ?array $warehouses, array $opt, string $company = ''): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $opt += ['header' => true, 'color' => true, 'cards' => true];
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $book->removeSheetByIndex(0);
+        $book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
+        $days = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '!=', 'cancelled')
+            ->whereBetween('departure_at', [$from.' 00:00:00', $to.' 23:59:59'])->selectRaw('DATE(departure_at) d')->distinct()->orderBy('d')->pluck('d');
+        $Col = fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+        $money = '#,##0.00';
+        $thin = ['borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'C9CED6']]]];
+        $fill = fn ($rgb) => $opt['color'] ? ['fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $rgb]]] : [];
+        $font = fn ($sh, $range, $rgb) => $opt['color'] ? $sh->getStyle($range)->getFont()->getColor()->setRGB($rgb) : null;
+        $DAYS = [1 => 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        // The board's cards, each with its colour (TransportStrip).
+        $CARDS = [['Salidas', '2563EB'], ['Pasajeros', '1E3A8A'], ['Ocupación', 'EA580C'], ['Pasajes', '7C3AED'],
+            ['Encom. + exceso', 'DB2777'], ['Ingreso del día', '6D28D9'], ['Peaje', '16A34A'], ['Combustible', 'CA8A04']];
+        foreach ($days as $d) {
+            $day = self::daySales($cid, (string) $d, $warehouses);
+            $sh = $book->createSheet()->setTitle(date('d-m', strtotime($d)));
+            $maxPts = min(4, max(1, ...array_map(fn ($r) => count($r['points'] ?? []), array_merge($day['lima'], $day['chiclayo'], [['points' => [1]]]))));
+            $head = ['Bus', 'Serv.'];
+            for ($k = 1; $k <= $maxPts; $k++) {
+                array_push($head, $maxPts > 1 ? "Embarque $k" : 'Embarque', $maxPts > 1 ? "Hora $k" : 'Hora');
+            }
+            $head = array_merge($head, ['Pax', 'Asientos', 'Libres', 'Monto', 'Encom.', 'Exceso', 'Peaje', 'Combustible']);
+            $n = count($head);
+            $r0 = 1;
+            if ($opt['header']) {
+                $dt = \Illuminate\Support\Carbon::parse($d);
+                $sh->setCellValue('A1', 'VENTAS DEL DÍA — '.$DAYS[$dt->isoWeekday()].' '.$dt->format('d-m-Y').($company ? ' · '.$company : ''));
+                $sh->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+                $font($sh, 'A1', '152D4A');
+                $r0 = 3;
+            }
+            foreach (['lima' => 'LIMA → CHICLAYO', 'chiclayo' => 'CHICLAYO → LIMA'] as $side => $title) {
+                $c = $side === 'lima' ? 1 : $n + 2;
+                $L = $Col($c + $n - 1);
+                $rows = $day[$side];
+                $r = $r0;
+                $sum = fn ($k) => array_sum(array_map(fn ($x) => (float) ($x[$k] ?? 0), $rows));
+                $seats = $sum('seats');
+                $sh->setCellValue($Col($c).$r, $title.'   '.count($rows).' salidas');
+                $sh->mergeCells($Col($c).$r.':'.$L.$r);
+                $sh->getStyle($Col($c).$r)->getFont()->setBold(true)->setSize(12);
+                $font($sh, $Col($c).$r, '152D4A');
+                $r++;
+                if ($opt['cards']) {
+                    // Two rows of four cards (label over figure), each card two columns wide.
+                    $vals = [count($rows), (int) $sum('pax'), $seats ? round($sum('pax') / $seats, 3) : null, $sum('amount'),
+                        $sum('parcels') + $sum('excess'), $sum('amount') + $sum('parcels') + $sum('excess'), $sum('toll'), $sum('fuel')];
+                    foreach ($CARDS as $i => [$label, $rgb]) {
+                        $cc = $c + ($i % 4) * 2;
+                        $rr = $r + intdiv($i, 4) * 2;
+                        $a = $Col($cc).$rr.':'.$Col($cc + 1).$rr;
+                        $b = $Col($cc).($rr + 1).':'.$Col($cc + 1).($rr + 1);
+                        $sh->setCellValue($Col($cc).$rr, $label)->mergeCells($a);
+                        $sh->setCellValue($Col($cc).($rr + 1), $vals[$i])->mergeCells($b);
+                        $sh->getStyle($a.':'.$Col($cc + 1).($rr + 1))->applyFromArray($thin + $fill('F8FAFC') + ['alignment' => ['horizontal' => 'center']]);
+                        $sh->getStyle($a)->getFont()->setSize(9);
+                        $sh->getStyle($b)->getFont()->setBold(true)->setSize(13);
+                        $font($sh, $a, $rgb);
+                        $font($sh, $b, $rgb);
+                        $sh->getStyle($Col($cc).($rr + 1))->getNumberFormat()->setFormatCode($i === 2 ? '0%' : ($i >= 3 ? '"S/ "#,##0' : '0'));
+                    }
+                    $r += 5;
+                }
+                $sh->fromArray($head, null, $Col($c).$r);
+                $sh->getStyle($Col($c).$r.':'.$L.$r)->applyFromArray($thin + $fill('152D4A'))->getFont()->setBold(true);
+                $font($sh, $Col($c).$r.':'.$L.$r, 'FFFFFF');
+                $first = $r + 1;
+                foreach ($rows as $i => $x) {
+                    $r++;
+                    $line = [preg_replace('/^bus\s*/i', '', (string) $x['bus']), mb_strtoupper(mb_substr((string) $x['category'], 0, 3))];
+                    $pts = array_values($x['points'] ?? []);
+                    for ($k = 0; $k < $maxPts; $k++) {
+                        $p = $pts[$k] ?? null;
+                        array_push($line, $p['name'] ?? null, ! empty($p['at']) ? date('g:i A', strtotime($p['at'])) : null);
+                    }
+                    array_push($line, (int) $x['pax'], $x['seats'] ?: null, $x['free'], (float) $x['amount'], $x['parcels'] ?: null, $x['excess'] ?: null,
+                        $x['toll'] !== null ? (float) $x['toll'] : null, $x['fuel'] !== null ? round((float) $x['fuel'], 2) : null);
+                    $sh->fromArray($line, null, $Col($c).$r, true);
+                    if ($i % 2 === 0) {
+                        $sh->getStyle($Col($c).$r.':'.$L.$r)->applyFromArray($fill('F4F6FA'));
+                    }
+                    if ((float) $x['amount'] < 3000) {
+                        $font($sh, $Col($c + $n - 5).$r, 'DC2626');
+                    }
+                    if ($x['fuel'] !== null) {
+                        $font($sh, $L.$r, ($x['fuel_src'] ?? null) === 'validated' ? '2563EB' : 'DC2626');
+                    }
+                }
+                // Totals, as the board's foot.
+                $r++;
+                $sh->setCellValue($Col($c).$r, 'Total');
+                foreach (['Pax' => 'pax', 'Asientos' => 'seats', 'Libres' => 'free', 'Monto' => 'amount', 'Encom.' => 'parcels', 'Exceso' => 'excess', 'Peaje' => 'toll', 'Combustible' => 'fuel'] as $h => $k) {
+                    $sh->setCellValue($Col($c + array_search($h, $head, true)).$r, round($sum($k), 2));
+                }
+                $sh->getStyle($Col($c).$first.':'.$L.$r)->applyFromArray($thin);
+                $sh->getStyle($Col($c).$r.':'.$L.$r)->applyFromArray($fill('E8EEF9'))->getFont()->setBold(true);
+                $sh->getStyle($Col($c + $n - 5).$first.':'.$L.$r)->getNumberFormat()->setFormatCode($money);
+                $sh->getStyle($Col($c).$first.':'.$Col($c).$r)->getFont()->setBold(true);
+                foreach ($head as $k => $h) {
+                    $sh->getColumnDimension($Col($c + $k))->setWidth(str_starts_with($h, 'Embarque') ? 12 : ($k < 2 ? 7 : 10.5));
+                }
+            }
+            $sh->getColumnDimension($Col($n + 1))->setWidth(3);
+            $sh->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE)->setFitToWidth(1)->setFitToHeight(1);
+        }
+        if (! $book->getSheetCount()) {
+            $book->createSheet()->setTitle('SIN SALIDAS')->setCellValue('A1', 'Sin salidas en el período.');
+        }
+        $book->setActiveSheetIndex(0);
+
+        return $book;
+    }
+
+    /**
      * The round trip's toll and fuel per Lima departure id (her daily sheet puts both on the Lima row): the departure plus
      * the bus's next return with passengers within 4 days, before its next Lima departure -- the pairing of busTrips().
      * Fuel only when typed (null when neither leg has it).

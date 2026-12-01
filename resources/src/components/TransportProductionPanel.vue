@@ -1,7 +1,7 @@
 <template>
   <!-- "Producción por bus" (2026-11-23): Mayte's report as a board -- per bus, Lima and Chiclayo, income, fuel, toll and
        what is left; a bus opens its round trips (App\Services\TransportProduction). -->
-  <div>
+  <div ref="rootEl">
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
         <TransportStrip :items="tiles" :toggle="false" />
@@ -18,7 +18,7 @@
           </div>
         </div>
         <!-- Her own file, in her own layout (2026-11-24): the summary and one sheet per bus. -->
-        <div class="pb-tools">
+        <div class="pb-tools no-print">
           <span class="pb-hint">{{ tr('Click a bus to see its round trips and type the fuel.', 'Clic en un bus para ver sus vueltas y escribir el combustible.') }}</span>
           <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
           <a-button size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
@@ -182,10 +182,18 @@ const canFuel = computed(() => auth.can('transport_departures_manage'));
 
 // Excel / PDF of the period (2026-11-24): her "PRODUCCION POR BUS" file.
 const exporting = ref('');
+const rootEl = ref(null);
 async function exportFile(format) {
   exporting.value = format;
   try {
     const p = period();
+    // PDF = a print screen of the board as it is (user's rule, 2026-12-01).
+    if (format === 'pdf') {
+      const { screenPdf } = await import('../lib/screenPdf');
+      await screenPdf(rootEl.value, { fileName: `Produccion por bus ${dayjs(p.from).format('DD-MM-YYYY')}_al_${dayjs(p.to).format('DD-MM-YYYY')}.pdf`,
+        title: tr('Production per bus', 'Producción por bus'), subtitle: `${dayjs(p.from).format('DD-MM-YYYY')} – ${dayjs(p.to).format('DD-MM-YYYY')}` });
+      return;
+    }
     const cid = getActingCompanyId();
     const q = new URLSearchParams({ kind: 'production', format, from: p.from, to: p.to, ...(cid ? { company_id: cid } : {}) });
     const stamp = `${dayjs(p.from).format('DD-MM-YYYY')}_al_${dayjs(p.to).format('DD-MM-YYYY')}`;

@@ -104,10 +104,13 @@
                 <div v-if="q.fix" class="sec-fix"><b>{{ tr('What to do', 'Qué hacer') }}:</b> {{ q.fix }}</div>
               </div>
               <!-- See it in the Excel (2026-11-30): the cases, Mayte's sheet and Murano's side by side with the cell marked. -->
-              <a-button v-if="q.drill && q.section?.src?.diff" size="small" type="primary" ghost class="drill-btn" @click="openDrill(q.section, q.drill, q.question, q.fix)"><SearchOutlined /> {{ tr('See it in the Excel', 'Ver en el Excel') }}</a-button>
-              <!-- Where a point comes from (2026-12-01): the piece of the file with the cell marked. -->
-              <a-button v-else-if="q.peek && q.peek.doc" size="small" type="primary" ghost class="drill-btn" @click="openPeek(q)"><FileExcelOutlined /> {{ tr('Where it comes from', 'De dónde sale') }}</a-button>
-              <div v-if="q.peek && q.peek.where" class="peek-w"><EnvironmentOutlined /> {{ q.peek.where }}</div>
+              <!-- Compact (2026-12-01): the Excel button and where the point comes from on one line. -->
+              <div v-if="(q.drill && q.section?.src?.diff) || (q.peek && (q.peek.doc || q.peek.where))" class="ar-src">
+                <a v-if="q.drill && q.section?.src?.diff" class="src-btn" @click="openDrill(q.section, q.drill, q.question, q.fix)"><SearchOutlined /> {{ tr('See it in the Excel', 'Ver en el Excel') }}</a>
+                <!-- Where a point comes from (2026-12-01): the piece of the file with the cell marked. -->
+                <a v-else-if="q.peek && q.peek.doc" class="src-btn" @click="openPeek(q)"><FileExcelOutlined /> {{ tr('Where it comes from', 'De dónde sale') }}</a>
+                <span v-if="q.peek && q.peek.where" class="peek-w"><EnvironmentOutlined /> {{ q.peek.where }}</span>
+              </div>
               <div class="ar-meta">
                 <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
@@ -492,7 +495,10 @@ a.pq-task { font-size: 12px; }
 .ar-kt { background: rgba(0, 184, 148, 0.14); color: #00785f; }
 .ar-oth { background: rgba(128, 128, 128, 0.14); }
 .ar-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 10px; font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; border-bottom: 1px solid rgba(128, 128, 128, 0.2); }
-.ar-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 7px 10px; border-bottom: 1px solid rgba(128, 128, 128, 0.14); font-size: 13px; }
+.ar-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; padding: 3px 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.14); font-size: 12.5px; line-height: 1.4; }
+.ar-src { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 1px; font-size: 11.5px; }
+.src-btn { font-weight: 600; white-space: nowrap; }
+.ar-row :deep(textarea) { font-size: 12.5px; padding: 2px 6px; }
 .ar-row.pending { background: rgba(229, 72, 77, 0.07); }
 .ar-text { white-space: pre-wrap; }
 .ar-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: 11.5px; opacity: 0.85; }
@@ -504,16 +510,17 @@ a.pq-task { font-size: 12px; }
 .t0 { margin: 0; }
 /* One group per meeting inside an area (2026-11-30). */
 .sg { margin: 6px 0 0 8px; border-left: 2px solid rgba(128, 128, 128, 0.25); }
-.sg-h { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; background: rgba(128, 128, 128, 0.06); font-size: 13px; }
+.sg-h { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; background: rgba(128, 128, 128, 0.06); font-size: 13px; }
 .sg-h:hover { background: rgba(128, 128, 128, 0.12); }
 .sg-h .caret { font-size: 10px; opacity: 0.6; }
 .sg-task { font-size: 12px; }
 .sg-task.big { font-size: 13px; font-weight: 600; }
 /* The agenda by file (2026-11-30). */
-.sec-h { margin: 8px 0 2px 18px; padding: 6px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
+.sec-h { margin: 6px 0 2px 12px; padding: 4px 10px; border-radius: 6px; background: rgba(79, 70, 229, 0.08); font-size: 12.5px; }
 /* Visual guide (2026-11-30): the questions sit to the right of their task / meeting (and of its file's section). */
-.sg .ar-cols, .sg .ar-row { margin-left: 28px; }
-.sg .sec-h ~ .ar-cols, .sg .sec-h ~ .ar-row { margin-left: 36px; }
+.sg .ar-cols, .sg .ar-row { margin-left: 16px; }
+.sg .sec-h ~ .ar-cols, .sg .sec-h ~ .ar-row { margin-left: 22px; }
+.ar-cols { padding-top: 2px; padding-bottom: 2px; }
 .sec-t { font-weight: 700; color: #4338ca; }
 .sec-n { font-weight: 400; font-size: 11.5px; opacity: 0.75; margin-left: 6px; }
 .sec-i { color: #b45309; }
@@ -533,7 +540,7 @@ a.pq-task { font-size: 12px; }
 .sec-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sec-top .sec-t { flex: 1; min-width: 200px; }
 .sec-files { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
-.ar-det { font-size: 11.5px; opacity: 0.85; margin-top: 3px; }
+.ar-det { font-size: 11px; opacity: 0.85; margin-top: 1px; line-height: 1.35; }
 .ar-in { display: flex; gap: 6px; align-items: flex-start; }
 .ar-in :deep(textarea) { background: #fff; }
 .sg-sum { font-size: 11.5px; opacity: 0.8; }
@@ -553,7 +560,7 @@ a.pq-task { font-size: 12px; }
 .pp-tag { margin-left: 4px; }
 .ok { color: #52c41a; }
 .pend-txt { color: #cf1322; font-size: 12px; font-style: italic; }
-.peek-w { font-size: 12px; color: #0f766e; margin-top: 3px; }
+.peek-w { font-size: 11.5px; color: #0f766e; }
 .closed-txt { color: #8c8c8c; font-size: 12px; font-style: italic; }
 @media (max-width: 640px) { .pp-row, .pp-head { grid-template-columns: 1fr; } .pp-a { border-left: none; padding-left: 0; } }
 .pq-who { font-size: 12.5px; font-weight: 600; }

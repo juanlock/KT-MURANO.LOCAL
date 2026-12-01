@@ -1084,6 +1084,13 @@ the start of each session).
   "Egresos", never "Gastos"; Ingresos header green, Egresos orange. Headers: the first column and every header that stands
   alone or groups others (Ruta, Pasajes, Ingresos, Egresos, Ganancia) bigger and bold; the sub-headers under a group smaller. A cost without real data shows 0 with the
   `lib/transportNoData.js` helper. `TransportProfit` gives each trip `income.tickets / parcels / excess` apart.
+- **Board exports (user's rule, 2026-12-01): the PDF is a print screen, the Excel is the one that gets customised.** The PDF
+  of any board = what the user sees on screen, on one A4 landscape page (`lib/screenPdf.js`, html2canvas + jsPDF; the
+  Dashboard's tab bar has a PDF button for every board; a board's own PDF button calls the same) -- never a text-only PDF.
+  The Excel looks like the board (one value per cell, never several figures in one cell) and has options -- header with the
+  date, colours, cards, another layout -- that each user's choice keeps (`components/ExcelOptionsButton.vue`, saved in
+  `users.ui_preferences` key `xlsx.<board>`). Done: Ventas (como el tablero / planilla de Mayte), Producción (PDF), Programación
+  (Excel one value per cell). Elements with class `no-print` are left out of the capture.
 - **A dashboard fits one screen (user's rule, 2026-11-05).** Almost never a vertical or horizontal
   scroll: compact it, or move the rest to another tab. The critical information holds the center. No
   explanatory text on the board: it goes in an (i) popup (`a-tooltip`) or is cut down. Only a super critical
