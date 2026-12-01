@@ -100,6 +100,9 @@
               </div>
               <!-- See it in the Excel (2026-11-30): the cases, Mayte's sheet and Murano's side by side with the cell marked. -->
               <a-button v-if="q.drill && q.section?.src?.diff" size="small" type="primary" ghost class="drill-btn" @click="openDrill(q.section, q.drill, q.question, q.fix)"><SearchOutlined /> {{ tr('See it in the Excel', 'Ver en el Excel') }}</a-button>
+              <!-- Where a point comes from (2026-12-01): the piece of the file with the cell marked. -->
+              <a-button v-else-if="q.peek && q.peek.doc" size="small" type="primary" ghost class="drill-btn" @click="openPeek(q)"><FileExcelOutlined /> {{ tr('Where it comes from', 'De dónde sale') }}</a-button>
+              <div v-if="q.peek && q.peek.where" class="peek-w"><EnvironmentOutlined /> {{ q.peek.where }}</div>
               <div class="ar-meta">
                 <span v-if="!q.meeting"><UserOutlined /> {{ q.person }}</span>
                 <a-tag v-if="q.urgent" color="volcano" class="t0">{{ tr('Urgent', 'Urgente') }}</a-tag>
@@ -164,6 +167,8 @@
       <a-empty v-if="!loading && !shown.length" :description="allRows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
     </a-spin>
 
+    <ExcelPeek :open="peekState.open" :doc-id="peekState.docId" :file-name="peekState.name" :sheet="peekState.sheet" :cell="peekState.cell"
+      :where="peekState.where" :title="peekState.title" @close="peekState.open = false" />
     <DiffDrill :open="drillState.open" :title="drillState.title" :src="drillState.src" :drill="drillState.drill" :fix="drillState.fix" @close="drillState.open = false" />
     <a-modal v-model:open="form.open" :title="form.id ? tr('Edit question', 'Editar pregunta') : tr('New question', 'Nueva pregunta')"
       :ok-text="tr('Save', 'Guardar')" :cancel-text="tr('Cancel', 'Cancelar')" :confirm-loading="form.saving" width="560px" @ok="save">
@@ -221,7 +226,8 @@
  */
 import { ref, reactive, computed, watch } from 'vue';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined, SearchOutlined, StopOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, RedoOutlined, UserOutlined, CheckCircleFilled, TeamOutlined, FlagOutlined, DownOutlined, RightOutlined, DownloadOutlined, SearchOutlined, StopOutlined, FileExcelOutlined, EnvironmentOutlined } from '@ant-design/icons-vue';
+import ExcelPeek from '../../components/ExcelPeek.vue';
 import http from '../../lib/http';
 import { cellClass, canDrill, downloadFile } from './agendaSections';
 import DiffDrill from './DiffDrill.vue';
@@ -276,10 +282,16 @@ const meetingRows = computed(() => (props.projectTasks || []).filter(t => t.is_m
     return { id: `m${t.id}-${i}`, index: i, meeting: true, meeting_date: t.meeting_at || t.start_date, task_id: t.id, task: t.title,
       // A point closed without an answer (2026-12-01: duplicated in another meeting) is not pending: it says why.
       question: p.q, answer: (p.a || '').trim(), status: (p.a || '').trim() ? 'answered' : (p.closed ? 'closed' : 'pending'), closed: p.closed || '',
-      diff: p.diff, impact: p.impact,
+      diff: p.diff, impact: p.impact, peek: p.peek || null,
       drill: p.drill || null, fix: p.fix || '', section };
   }).filter(r => r && (r.question || '').trim());
 }));
+const peekState = reactive({ open: false, docId: null, name: '', sheet: '', cell: '', where: '', title: '' });
+function openPeek(q) {
+  const p = q.peek || {};
+  const f = (q.section?.files || []).find(x => x.id === p.doc);
+  Object.assign(peekState, { open: true, docId: p.doc, name: p.name || f?.name || '', sheet: p.sheet || '', cell: p.cell || '', where: p.where || '', title: q.question });
+}
 // The rows of a group split by section, in the agenda's order (a group without sections = one block).
 const bySection = rows => {
   const out = [];
@@ -519,6 +531,7 @@ a.pq-task { font-size: 12px; }
 .pp-tag { margin-left: 4px; }
 .ok { color: #52c41a; }
 .pend-txt { color: #cf1322; font-size: 12px; font-style: italic; }
+.peek-w { font-size: 12px; color: #0f766e; margin-top: 3px; }
 .closed-txt { color: #8c8c8c; font-size: 12px; font-style: italic; }
 @media (max-width: 640px) { .pp-row, .pp-head { grid-template-columns: 1fr; } .pp-a { border-left: none; padding-left: 0; } }
 .pq-who { font-size: 12.5px; font-weight: 600; }

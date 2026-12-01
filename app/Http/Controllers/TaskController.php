@@ -337,7 +337,12 @@ class TaskController extends Controller
                         array_slice(array_filter((array) $p['files'], fn ($f) => (int) ($f['id'] ?? 0) > 0), 0, 8))) : null,
                 ], fn ($v) => $v !== null)
                 : array_filter(['q' => $cut($p['q'] ?? '', 1000), 'a' => $cut($p['a'] ?? '', 4000), 'diff' => $cut($p['diff'] ?? '', 1000), 'impact' => $cut($p['impact'] ?? '', 1000),
-                    'fix' => $cut($p['fix'] ?? '', 1000), 'drill' => $drill($p['drill'] ?? null)],
+                    'fix' => $cut($p['fix'] ?? '', 1000), 'drill' => $drill($p['drill'] ?? null),
+                    // Closed without an answer (why) and where the point comes from (2026-12-01).
+                    'closed' => $cut($p['closed'] ?? '', 300),
+                    'peek' => is_array($p['peek'] ?? null) && (int) ($p['peek']['doc'] ?? 0) > 0
+                        ? ['doc' => (int) $p['peek']['doc'], 'name' => $cut($p['peek']['name'] ?? '', 200), 'sheet' => $cut($p['peek']['sheet'] ?? '', 100),
+                            'cell' => $cut($p['peek']['cell'] ?? '', 12), 'where' => $cut($p['peek']['where'] ?? '', 300)] : null],
                     fn ($v, $k) => ($v !== '' && $v !== null) || in_array($k, ['q', 'a'], true), ARRAY_FILTER_USE_BOTH))
             ->filter(fn ($p) => ($p['kind'] ?? '') === 'section' ? $p['title'] !== '' : ($p['q'] !== '' || $p['a'] !== ''))->take(80)->values();
 
