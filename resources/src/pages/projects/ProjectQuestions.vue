@@ -12,6 +12,32 @@
       <a-button v-if="!readonly" type="primary" size="small" @click="openNew"><PlusOutlined /> {{ tr('New question', 'Nueva pregunta') }}</a-button>
     </div>
     <a-spin :spinning="loading">
+      <!-- In a task's panel (2026-11-30): the question on the left, its answer on the right. -->
+      <template v-if="paired">
+        <div v-if="shown.length" class="pp-head"><span>{{ tr('Question to the members', 'Pregunta a los miembros') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span></div>
+        <div v-for="q in shown" :key="q.id" class="pp-row" :class="q.status">
+          <div class="pp-q">
+            <div>{{ q.question }}</div>
+            <div class="muted"><UserOutlined /> {{ q.person }}<span v-if="q.person_company"> · {{ q.person_company }}</span> · {{ kindLabel(q.kind) }}
+              <a-tag v-if="q.urgent" color="volcano" class="pp-tag">{{ tr('Urgent', 'Urgente') }}</a-tag>
+              <template v-if="!readonly">
+                <a v-if="q.status === 'pending'" class="pp-act" @click="openEdit(q)">{{ $t('Edit') }}</a>
+                <a v-else class="pp-act" @click="reopen(q)">{{ tr('Ask again', 'Volver a preguntar') }}</a>
+                <a-popconfirm :title="tr('Delete this question?', '¿Eliminar esta pregunta?')" @confirm="remove(q)"><a class="pp-act danger">{{ $t('Delete') }}</a></a-popconfirm>
+              </template>
+            </div>
+          </div>
+          <div class="pp-a">
+            <template v-if="q.status === 'answered'">
+              <div><CheckCircleFilled class="ok" /> <b>{{ q.answer === 'Correcto' && q.current_value ? `${q.answer} (${q.current_value})` : q.answer }}</b></div>
+              <div v-if="q.comment" class="pp-c">{{ q.comment }}</div>
+              <div class="muted">{{ dateTime(q.answered_at) }}</div>
+            </template>
+            <span v-else class="pend-txt">{{ tr('Waiting for the answer', 'Esperando la respuesta') }}</span>
+          </div>
+        </div>
+      </template>
+      <template v-else>
       <div v-for="q in shown" :key="q.id" class="pq-row" :class="q.status">
         <div class="pq-top">
           <a-tag :color="q.status === 'pending' ? 'red' : 'green'">{{ q.status === 'pending' ? tr('Pending', 'Pendiente') : tr('Answered', 'Respondida') }}</a-tag>
@@ -34,6 +60,7 @@
           <div v-if="q.comment" class="muted">{{ q.comment }}</div>
         </div>
       </div>
+      </template>
       <a-empty v-if="!loading && !shown.length" :description="rows.length ? tr('Nothing here with this filter', 'Nada con este filtro') : tr('No questions yet', 'Todavía no hay preguntas')" />
     </a-spin>
 
@@ -85,6 +112,8 @@ const props = defineProps({
   projectId: { type: Number, required: true },
   taskId: { type: Number, default: null },
   readonly: { type: Boolean, default: false },
+  // Question | answer side by side (a task's panel).
+  paired: { type: Boolean, default: false },
 });
 const emit = defineEmits(['open-task', 'loaded']);
 const tr = useTr();
@@ -158,6 +187,18 @@ async function remove(q) {
 .pq-row.answered { border-left: 3px solid #52c41a; }
 .pq-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 a.pq-task { font-size: 12px; }
+.pp-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 11px; font-weight: 600; opacity: 0.65; padding: 0 8px 4px; }
+.pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 1px solid rgba(128, 128, 128, 0.22); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 13px; }
+.pp-row.pending { border-left: 3px solid #e5484d; }
+.pp-row.answered { border-left: 3px solid #52c41a; }
+.pp-a { border-left: 1px dashed rgba(128, 128, 128, 0.3); padding-left: 10px; }
+.pp-c { font-size: 12px; margin-top: 2px; }
+.pp-act { margin-left: 8px; font-size: 12px; }
+.pp-act.danger { color: #cf1322; }
+.pp-tag { margin-left: 4px; }
+.ok { color: #52c41a; }
+.pend-txt { color: #cf1322; font-size: 12px; font-style: italic; }
+@media (max-width: 640px) { .pp-row, .pp-head { grid-template-columns: 1fr; } .pp-a { border-left: none; padding-left: 0; } }
 .pq-who { font-size: 12.5px; font-weight: 600; }
 .pq-task { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grow { flex: 1; }

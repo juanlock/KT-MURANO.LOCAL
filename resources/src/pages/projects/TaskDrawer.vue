@@ -20,52 +20,34 @@
     </template>
 
     <a-spin :spinning="loading">
-      <a-row :gutter="14" align="stretch">
-        <!-- What the task is: both texts end level with the box on the right (2026-11-22) -->
-        <a-col :xs="24" :md="14" class="left-col">
-          <div class="lbl task-lbl"><span>{{ tr('Task', 'Tarea') }}</span><a-checkbox v-model:checked="form.is_meeting" class="is-meet" :disabled="ro">{{ tr('It is a meeting', 'Es una reunión') }}</a-checkbox></div>
+      <!-- 1. The task's information, across the top (user, 2026-11-30: "una sección para la información de la tarea,
+           todo superior; abajo a la izquierda los requerimientos y a la derecha las respuestas"). -->
+      <div class="tinfo" :class="'st-' + (form.status || 'not_started')">
+        <div class="tinfo-title">
           <a-input :disabled="ro" v-model:value="form.title" class="title-in" :placeholder="tr('Task name', 'Nombre de la tarea')" />
-          <div class="lbl mt fold" @click="toggle('req')"><component :is="fold.req ? RightOutlined : DownOutlined" class="caret" />{{ tr('Requirement / What we seek', 'Requerimiento / Qué buscamos') }}</div>
-          <a-textarea :disabled="ro" v-show="!fold.req" v-model:value="form.requirement" class="desc grow" />
-          <div class="lbl mt fold" @click="toggle('why')"><component :is="fold.why ? RightOutlined : DownOutlined" class="caret" />{{ tr('Why', 'Por qué') }}</div>
-          <a-textarea :disabled="ro" v-show="!fold.why" v-model:value="form.reason" class="desc grow why" />
-        </a-col>
-        <!-- Informative, grouped on the right -->
-        <a-col :xs="24" :md="10">
-          <div class="info" :class="'st-' + (form.status || 'not_started')">
-            <div class="row"><span class="k">{{ tr('Objective', 'Objetivo') }}</span>
-              <a-select :disabled="ro" v-model:value="form.objective_id" size="small" allow-clear :bordered="false" class="v" :options="objectiveOptions" :placeholder="tr('No objective', 'Sin objetivo')" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Stage', 'Etapa') }}</span>
-              <a-select :disabled="ro" v-model:value="form.milestone_id" size="small" allow-clear :bordered="false" class="v" :options="stageOptions" :placeholder="tr('No stage', 'Sin etapa')" />
-            </div>
-            <div class="row top"><span class="k">{{ tr('Assigned', 'Asignada') }}</span>
-              <a-select :disabled="ro"
-                v-model:value="form.assigned_to" mode="multiple" size="small" :bordered="false" class="v" option-filter-prop="label"
-                :options="memberOptions" :placeholder="tr('Nobody', 'Nadie')"
-              />
-            </div>
-            <div class="row"><span class="k">{{ tr('Status', 'Estado') }}</span>
-              <a-select :disabled="ro" v-model:value="form.status" size="small" :bordered="false" class="v" :options="PROJECT_STATUSES()" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Priority', 'Prioridad') }}</span>
-              <a-select :disabled="ro" v-model:value="form.priority" size="small" :bordered="false" class="v" :options="TASK_PRIORITIES()" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Starts', 'Inicio') }}</span>
-              <a-date-picker :disabled="ro" v-model:value="form.start_date" size="small" :bordered="false" class="v" value-format="YYYY-MM-DD" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Due', 'Vence') }}</span>
-              <a-date-picker :disabled="ro" v-model:value="form.end_date" size="small" :bordered="false" class="v" value-format="YYYY-MM-DD" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Hours', 'Horas') }}</span>
-              <a-input-number :disabled="ro" v-model:value="form.estimated_hour" size="small" :bordered="false" class="v" :min="0" :step="0.5" />
-            </div>
-            <div class="row"><span class="k">{{ tr('Progress', 'Avance') }}</span>
-              <span class="v prog"><a-progress :percent="form.task_progress || 0" size="small" :stroke-color="progressColor(form.task_progress || 0)" /></span>
-            </div>
-          </div>
-        </a-col>
-      </a-row>
+          <a-checkbox v-model:checked="form.is_meeting" class="is-meet" :disabled="ro">{{ tr('It is a meeting', 'Es una reunión') }}</a-checkbox>
+        </div>
+        <div class="tgrid">
+          <div class="f"><span class="k">{{ tr('Objective', 'Objetivo') }}</span>
+            <a-select :disabled="ro" v-model:value="form.objective_id" size="small" allow-clear class="v" :options="objectiveOptions" :placeholder="tr('No objective', 'Sin objetivo')" /></div>
+          <div class="f"><span class="k">{{ tr('Stage', 'Etapa') }}</span>
+            <a-select :disabled="ro" v-model:value="form.milestone_id" size="small" allow-clear class="v" :options="stageOptions" :placeholder="tr('No stage', 'Sin etapa')" /></div>
+          <div class="f"><span class="k">{{ tr('Status', 'Estado') }}</span>
+            <a-select :disabled="ro" v-model:value="form.status" size="small" class="v" :options="PROJECT_STATUSES()" /></div>
+          <div class="f wide"><span class="k">{{ tr('Assigned', 'Asignada') }}</span>
+            <a-select :disabled="ro" v-model:value="form.assigned_to" mode="multiple" size="small" class="v" option-filter-prop="label" :options="memberOptions" :placeholder="tr('Nobody', 'Nadie')" /></div>
+          <div class="f"><span class="k">{{ tr('Priority', 'Prioridad') }}</span>
+            <a-select :disabled="ro" v-model:value="form.priority" size="small" class="v" :options="TASK_PRIORITIES()" /></div>
+          <div class="f"><span class="k">{{ tr('Starts', 'Inicio') }}</span>
+            <a-date-picker :disabled="ro" v-model:value="form.start_date" size="small" class="v" value-format="YYYY-MM-DD" /></div>
+          <div class="f"><span class="k">{{ tr('Due', 'Vence') }}</span>
+            <a-date-picker :disabled="ro" v-model:value="form.end_date" size="small" class="v" value-format="YYYY-MM-DD" /></div>
+          <div class="f"><span class="k">{{ tr('Hours', 'Horas') }}</span>
+            <a-input-number :disabled="ro" v-model:value="form.estimated_hour" size="small" class="v" :min="0" :step="0.5" /></div>
+          <div class="f"><span class="k">{{ tr('Progress', 'Avance') }}</span>
+            <span class="v prog"><a-progress :percent="form.task_progress || 0" size="small" :stroke-color="progressColor(form.task_progress || 0)" /></span></div>
+        </div>
+      </div>
 
       <!-- A meeting (user, 2026-11-22): date and time, medium, link or place, the Outlook invitation. -->
       <div v-if="form.is_meeting" class="sec">
@@ -100,28 +82,23 @@
         </div>
       </div>
 
-      <!-- The meeting's points / questions, each with its answer beside it (user, 2026-11-22). -->
-      <div v-if="form.is_meeting" class="sec">
-        <div class="sec-title fold" @click="toggle('points')"><component :is="fold.points ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Points to cover / Questions', 'Puntos a tratar / Consultas') }}
-          <span v-if="form.meeting_points.length" class="cnt">{{ answeredCount }}/{{ form.meeting_points.length }} {{ tr('answered', 'respondidas') }}</span>
-        </div>
-        <div v-show="!fold.points" class="pts">
-          <div v-if="form.meeting_points.length" class="pt-head"><span /><span>{{ tr('Point / question', 'Punto / pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span><span /></div>
-          <div v-for="(p, i) in form.meeting_points" :key="i" class="pt" :class="{ done: !!(p.a || '').trim() }">
-            <span class="pt-n">{{ i + 1 }}</span>
-            <a-textarea v-model:value="p.q" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('What to ask or cover', 'Qué preguntar o tratar')" />
-            <a-textarea v-model:value="p.a" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 8 }" :placeholder="tr('Answer given at the meeting', 'Respuesta dada en la reunión')" />
-            <a-button v-if="!ro" type="text" size="small" danger @click="form.meeting_points.splice(i, 1)"><template #icon><DeleteOutlined /></template></a-button>
-            <span v-else />
+      <!-- 2. Requirement on the left, the solution / answer on the right. -->
+      <a-row :gutter="14" class="rs">
+        <a-col :xs="24" :md="12">
+          <div class="side side-req">
+            <div class="side-h"><FileTextOutlined /> {{ tr('Requirement', 'Requerimiento') }}</div>
+            <div class="lbl">{{ tr('What we seek', 'Qué buscamos') }}</div>
+            <a-textarea :disabled="ro" v-model:value="form.requirement" class="desc" :auto-size="{ minRows: 4, maxRows: 16 }" :placeholder="tr('What the client needs from this task', 'Qué necesita el cliente con esta tarea')" />
+            <div class="lbl mt">{{ tr('Why', 'Por qué') }}</div>
+            <a-textarea :disabled="ro" v-model:value="form.reason" class="desc why" :auto-size="{ minRows: 2, maxRows: 10 }" />
           </div>
-          <a-button v-if="!ro" size="small" type="dashed" @click="form.meeting_points.push({ q: '', a: '' })"><template #icon><PlusOutlined /></template>{{ tr('Add point', 'Agregar punto') }}</a-button>
-        </div>
-      </div>
-
-      <div class="sec">
-        <div class="sec-title fold" @click="toggle('log')"><component :is="fold.log ? RightOutlined : DownOutlined" class="caret" /><MessageOutlined /> {{ tr('Agreements / Activity log', 'Acuerdos / Registro de actividades') }}<span v-if="activities.length" class="cnt">{{ activities.length }}</span></div>
-        <div v-if="!taskId && !fold.log" class="muted small">{{ tr('Save the task first.', 'Guarda la tarea primero.') }}</div>
-        <template v-else-if="!fold.log">
+        </a-col>
+        <a-col :xs="24" :md="12">
+          <div class="side side-sol">
+            <div class="side-h"><CheckCircleOutlined /> {{ tr('Solution / answer', 'Solución / respuesta') }}<span v-if="activities.length" class="cnt">{{ activities.length }}</span>
+              <span class="side-sub">{{ tr('what was done or agreed', 'lo que se hizo o se acordó') }}</span></div>
+        <div v-if="!taskId" class="muted small">{{ tr('Save the task first.', 'Guarda la tarea primero.') }}</div>
+        <template v-else>
           <div v-if="canWork" class="act-new">
             <a-textarea
               v-model:value="act.note" :auto-size="{ minRows: 4, maxRows: 12 }" class="act-note"
@@ -151,6 +128,30 @@
             <a v-if="a.note.length > 400" class="more" @click="expanded[a.id] = !expanded[a.id]">{{ expanded[a.id] ? tr('See less', 'Ver menos') : tr('See more', 'Ver más') }}</a>
           </div>
         </template>
+          </div>
+        </a-col>
+      </a-row>
+
+      <!-- 3. Questions and answers in pairs: the question on the left, its answer on the right -- the meeting's points
+           and the questions to the members (they answer from PREGUNTAS). -->
+      <div v-if="form.is_meeting || (taskId && (!member || !ro))" class="sec">
+        <div class="sec-title fold" @click="toggle('questions')"><component :is="fold.questions ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Questions and answers', 'Preguntas y respuestas') }}
+          <span v-if="qCount.total" class="q-count" :class="{ pend: qCount.pending }">{{ qCount.pending ? tr(`${qCount.pending} pending`, `${qCount.pending} pendientes`) : tr(`${qCount.total} answered`, `${qCount.total} respondidas`) }}</span>
+          <span v-if="form.is_meeting && form.meeting_points.length" class="cnt">{{ tr('meeting', 'reunión') }} {{ answeredCount }}/{{ form.meeting_points.length }}</span></div>
+        <template v-if="!fold.questions">
+          <div v-if="form.is_meeting" class="pts">
+            <div class="pt-head"><span /><span>{{ tr('Meeting point / question', 'Punto de la reunión / pregunta') }}</span><span>{{ tr('Answer', 'Respuesta') }}</span><span /></div>
+            <div v-for="(p, i) in form.meeting_points" :key="i" class="pt" :class="{ done: !!(p.a || '').trim() }">
+              <span class="pt-n">{{ i + 1 }}</span>
+              <a-textarea v-model:value="p.q" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 6 }" :placeholder="tr('What to ask or cover', 'Qué preguntar o tratar')" />
+              <a-textarea v-model:value="p.a" :disabled="ro" :auto-size="{ minRows: 1, maxRows: 8 }" :placeholder="tr('Answer given at the meeting', 'Respuesta dada en la reunión')" />
+              <a-button v-if="!ro" type="text" size="small" danger @click="form.meeting_points.splice(i, 1)"><template #icon><DeleteOutlined /></template></a-button>
+              <span v-else />
+            </div>
+            <a-button v-if="!ro" size="small" type="dashed" @click="form.meeting_points.push({ q: '', a: '' })"><template #icon><PlusOutlined /></template>{{ tr('Add point', 'Agregar punto') }}</a-button>
+          </div>
+          <ProjectQuestions v-if="taskId && (!member || !ro)" :project-id="projectId" :task-id="taskId" :readonly="ro" paired />
+        </template>
       </div>
 
       <!-- Documents, links and gallery -->
@@ -158,13 +159,6 @@
         <div class="sec-title fold" @click="toggle('docs')"><component :is="fold.docs ? RightOutlined : DownOutlined" class="caret" /><PaperClipOutlined /> {{ tr('Documents, links and gallery', 'Documentos, enlaces y galería') }}</div>
         <div v-if="!taskId && !fold.docs" class="muted small">{{ tr('Save the task first.', 'Guarda la tarea primero.') }}</div>
         <ProjectDocuments v-else-if="!fold.docs" :key="docsKey" :readonly="!canWork" :project-id="projectId" :task-id="taskId" />
-      </div>
-
-      <!-- Questions to the members about this task (2026-11-23): they answer from PREGUNTAS; the answer lands in the log above. -->
-      <div v-if="taskId && (!member || !ro)" class="sec">
-        <div class="sec-title fold" @click="toggle('questions')"><component :is="fold.questions ? RightOutlined : DownOutlined" class="caret" /><QuestionCircleOutlined /> {{ tr('Questions to the members', 'Preguntas a los miembros') }}
-          <span v-if="qCount.total" class="q-count" :class="{ pend: qCount.pending }">{{ qCount.pending ? tr(`${qCount.pending} pending`, `${qCount.pending} pendientes`) : tr(`${qCount.total} answered`, `${qCount.total} respondidas`) }}</span></div>
-        <ProjectQuestions v-if="!fold.questions" :project-id="projectId" :task-id="taskId" :readonly="ro" />
       </div>
     </a-spin>
   </a-drawer>
@@ -179,7 +173,7 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { markdown } from '../../lib/markdown';
 import { Modal, message } from 'ant-design-vue';
-import { CheckSquareOutlined, MessageOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue';
+import { CheckSquareOutlined, PaperClipOutlined, PlusOutlined, DeleteOutlined, RightOutlined, DownOutlined, VideoCameraOutlined, CalendarOutlined, ExportOutlined, QuestionCircleOutlined, FileTextOutlined, CheckCircleOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useFormat } from '../../composables/useFormat';
@@ -450,6 +444,29 @@ function removeActivity(a) {
 .info.st-progress { background: rgba(37, 99, 235, 0.09); border-color: rgba(37, 99, 235, 0.32); }
 .info.st-cancelled { background: rgba(220, 38, 38, 0.09); border-color: rgba(220, 38, 38, 0.32); }
 .info.st-not_started, .info.st-hold { background: rgba(100, 116, 139, 0.10); border-color: rgba(100, 116, 139, 0.28); }
+/* 1. The task's information across the top, coloured by its status (2026-11-30). */
+.tinfo { border: 1px solid rgba(100, 116, 139, 0.28); background: rgba(100, 116, 139, 0.08); border-radius: 8px; padding: 8px 10px; }
+.tinfo.st-completed { background: rgba(22, 163, 74, 0.09); border-color: rgba(22, 163, 74, 0.35); }
+.tinfo.st-progress { background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.32); }
+.tinfo.st-cancelled { background: rgba(220, 38, 38, 0.08); border-color: rgba(220, 38, 38, 0.32); }
+.tinfo-title { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tinfo-title .title-in { flex: 1; font-size: 15px; }
+.tgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+.tgrid .f { display: flex; flex-direction: column; min-width: 0; }
+.tgrid .f.wide { grid-column: span 3; }
+.tgrid .k { font-size: 11px; font-weight: 600; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.3px; }
+.tgrid .v { width: 100%; }
+@media (max-width: 640px) { .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tgrid .f.wide { grid-column: span 2; } }
+/* 2. Requirement (left) / solution (right). */
+.rs { margin-top: 12px; }
+.side { border-radius: 8px; padding: 8px 10px; height: 100%; border: 1px solid; }
+.side-req { background: rgba(245, 158, 11, 0.07); border-color: rgba(245, 158, 11, 0.35); }
+.side-sol { background: rgba(22, 163, 74, 0.06); border-color: rgba(22, 163, 74, 0.32); }
+.side-h { font-weight: 700; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.side-req .side-h { color: #b45309; }
+.side-sol .side-h { color: #15803d; }
+.side-sub { font-weight: 400; font-size: 11.5px; opacity: 0.7; }
+@media (max-width: 767px) { .side-sol { margin-top: 10px; } }
 .row { display: flex; align-items: center; gap: 6px; min-height: 30px; border-bottom: 1px dashed rgba(128, 128, 128, 0.15); }
 .row:last-child { border-bottom: 0; }
 .row.top { align-items: flex-start; padding-top: 3px; }
