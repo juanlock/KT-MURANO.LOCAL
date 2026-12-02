@@ -24,6 +24,24 @@
     <a-empty v-else-if="!TAB_ORDER.some(canView)" :description="tx(`Your role can't see any tab of the employee details. Ask an admin (Users → Roles → HRM → Employees).`,
       'Su rol no puede ver ninguna pestaña de la ficha del empleado. Pídaselo a un administrador (Usuarios → Roles → RRHH → Empleados).')" />
     <a-tabs v-else v-model:activeKey="tab">
+      <!-- ============ General information + Contracts (2026-12-02) ============ -->
+      <a-tab-pane v-if="canView('general')" key="general" :tab="tx('General information', 'Información general')">
+        <a-card size="small">
+          <div class="ph">
+            <a-image v-if="photoUrl(employee.avatar)" :src="photoUrl(employee.avatar)" :width="96" :height="96" class="ph-img" />
+            <a-avatar v-else :size="96" class="ph-empty">{{ initials(employee.firstname, employee.lastname) }}</a-avatar>
+            <div v-if="canEdit('general') || canEdit('basic')" class="ph-actions">
+              <a-upload :show-upload-list="false" accept="image/*" :before-upload="f => uploadPhoto('employee', f)">
+                <a-button size="small" :loading="photoBusy === 'employee'"><template #icon><UploadOutlined /></template> {{ photoUrl(employee.avatar) ? tx('Change photo', 'Cambiar foto') : tx('Upload photo', 'Subir foto') }}</a-button>
+              </a-upload>
+            </div>
+          </div>
+          <EmployeeHrGeneral :employee-id="id" />
+        </a-card>
+      </a-tab-pane>
+      <a-tab-pane v-if="canView('contracts')" key="contracts" :tab="tx('Contracts', 'Contratos')">
+        <a-card size="small"><EmployeeHrContracts :employee-id="id" :name="savedName" /></a-card>
+      </a-tab-pane>
       <!-- ============ Basic information ============ -->
       <!-- Each tab: shown with its View permission, editable with its Edit one (Users -> Roles). -->
       <a-tab-pane v-if="canView('basic')" key="basic" :tab="$t('Basic_Information')">
@@ -607,6 +625,8 @@ import { message } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
 import { LeftOutlined, PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined, PrinterOutlined } from '@ant-design/icons-vue';
 import PageHeader from '../../components/PageHeader.vue';
+import EmployeeHrGeneral from './EmployeeHrGeneral.vue';
+import EmployeeHrContracts from './EmployeeHrContracts.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';
 import http from '../../lib/http';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -625,7 +645,7 @@ const { money, dateTime: fmtDateTime } = useFormat();
 
 const loading = ref(true);
 // ?tab=production etc. opens that tab.
-const tab = ref(['basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'].includes(route.query.tab) ? route.query.tab : 'basic');
+const tab = ref(['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'].includes(route.query.tab) ? route.query.tab : 'general');
 const employee = ref({});
 const linkedUser = ref(null);
 // The employee's name in the page header (as saved -- it follows the form only after Submit).
@@ -634,7 +654,7 @@ const savedName = ref('');
 const tabPerms = ref({});
 const canView = key => !!tabPerms.value[key]?.view;
 const canEdit = key => !!tabPerms.value[key]?.edit;
-const TAB_ORDER = ['basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
+const TAB_ORDER = ['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
 const companies = ref([]);
 const departments = ref([]);
 const designations = ref([]);
@@ -1095,6 +1115,8 @@ async function loadEmployee() {
   employee.value = data?.employee || {};
   linkedUser.value = data?.user || null;
   tabPerms.value = data?.tabs || {};
+  // the first tab this role may see (General information when it has it)
+  if (!tabPerms.value[tab.value]?.view) tab.value = TAB_ORDER.find(k => tabPerms.value[k]?.view) || tab.value;
   savedName.value = [employee.value.firstname, employee.value.lastname].map(s => String(s || '').trim()).filter(Boolean).join(' ');
   companies.value = data?.companies || [];
   departments.value = data?.departments || [];

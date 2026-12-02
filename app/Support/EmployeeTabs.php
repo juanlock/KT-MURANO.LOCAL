@@ -14,7 +14,8 @@ use Illuminate\Http\Request;
  */
 class EmployeeTabs
 {
-    public const TABS = ['basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
+    // general / contracts (2026-12-02): DNI, position, sede, pay parts; every contract with its signed file.
+    public const TABS = ['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
 
     /** Basic information tab fields (employees table). */
     public const BASIC_FIELDS = ['firstname', 'lastname', 'gender', 'marital_status', 'birth_date', 'email', 'phone', 'country', 'city', 'province', 'zipcode', 'address'];

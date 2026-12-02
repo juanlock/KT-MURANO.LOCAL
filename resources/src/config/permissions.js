@@ -981,6 +981,13 @@ export const PERMISSION_GROUPS = [
                 "f": "View all employees"
             },
             // Employee details: View / Edit per tab (App\Support\EmployeeTabs).
+            // General information + Contracts (2026-12-02), the "Personal" board and the contracts (create / print / upload).
+            { "v": "employee_tab_general_view", "l": "Employee_Tab_General_View", "f": "Tab General information: see" },
+            { "v": "employee_tab_general_edit", "l": "Employee_Tab_General_Edit", "f": "Tab General information: edit" },
+            { "v": "employee_tab_contracts_view", "l": "Employee_Tab_Contracts_View", "f": "Tab Contracts: see" },
+            { "v": "employee_tab_contracts_edit", "l": "Employee_Tab_Contracts_Edit", "f": "Tab Contracts: edit" },
+            { "v": "hr_contracts", "l": "Perm_Hr_Contracts", "f": "Employee contracts: create, print and upload the signed one" },
+            { "v": "hr_board", "l": "Perm_Hr_Board", "f": "Dashboard: Personal (contracts, alerts, payroll)" },
             { "v": "employee_tab_basic_view", "l": "Employee_Tab_Basic_View", "f": "Tab Basic information: see" },
             { "v": "employee_tab_basic_edit", "l": "Employee_Tab_Basic_Edit", "f": "Tab Basic information: edit (incl. photo)" },
             { "v": "employee_tab_company_view", "l": "Employee_Tab_Company_View", "f": "Tab Company: see" },

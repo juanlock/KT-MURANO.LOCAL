@@ -920,6 +920,22 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/{id}/file', 'file')->whereNumber('id');
         Route::delete('/{id}', 'destroy')->whereNumber('id');
     });
+    // RRHH contracts + the "Personal" board (2026-12-02, Turismo's November payroll).
+    Route::controller(\App\Http\Controllers\HrContractsController::class)->group(function () {
+        Route::get('hr/board', 'board');
+        Route::get('hr/contract-templates', 'templates');
+        Route::post('hr/contracts/create', 'create');
+        Route::post('hr/contracts/print', 'print');
+        Route::get('hr/salary-scales', 'scales');
+        Route::post('hr/salary-scales', 'saveScale');
+        Route::put('hr/salary-scales/{id}', 'saveScale')->whereNumber('id');
+        Route::delete('hr/contracts/{id}', 'destroy')->whereNumber('id');
+        Route::post('hr/contracts/{id}/file', 'upload')->whereNumber('id');
+        Route::get('hr/contracts/{id}/file', 'file')->whereNumber('id');
+        Route::get('employees/{id}/hr', 'show')->whereNumber('id');
+        Route::put('employees/{id}/hr', 'update')->whereNumber('id');
+        Route::post('employees/{id}/contracts', 'store')->whereNumber('id');
+    });
     // Facturas de proveedores (2026-12-02, task #225): invoices, payments and the week's payment schedule (soles / dollars).
     Route::prefix('transport/payables')->controller(\App\Http\Controllers\TransportPayablesController::class)->group(function () {
         Route::get('/', 'index');
