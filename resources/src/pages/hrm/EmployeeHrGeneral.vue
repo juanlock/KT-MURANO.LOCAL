@@ -4,8 +4,10 @@
   <a-spin :spinning="loading">
     <a-form v-if="f" layout="vertical" :disabled="!canEdit" class="gen">
       <div class="g3">
-        <a-form-item :label="L('Joining date', 'Fecha de ingreso')"><a-date-picker v-model:value="f.joining_date" value-format="YYYY-MM-DD" style="width: 100%" /></a-form-item>
-        <a-form-item label="DNI"><a-input v-model:value="f.dni" :maxlength="20" /></a-form-item>
+        <template v-if="!embedded">
+          <a-form-item :label="L('Joining date', 'Fecha de ingreso')"><a-date-picker v-model:value="f.joining_date" value-format="YYYY-MM-DD" style="width: 100%" /></a-form-item>
+          <a-form-item label="DNI"><a-input v-model:value="f.dni" :maxlength="20" /></a-form-item>
+        </template>
         <a-form-item :label="L('Position (payroll)', 'Cargo (planilla)')"><a-input v-model:value="f.position_title" /></a-form-item>
         <a-form-item label="Sede"><a-input v-model:value="f.sede" /></a-form-item>
         <a-form-item :label="L('CTS account', 'Cuenta CTS')"><a-input v-model:value="f.cts_bank" /></a-form-item>
@@ -23,7 +25,7 @@
       </div>
       <div class="real">{{ L('Real salary', 'Sueldo real') }}: <b>S/ {{ money(real) }}</b>
         <span v-if="payroll != null && Math.abs(payroll - real) > 0.005" class="diff">· {{ L('the payroll says', 'la planilla dice') }} S/ {{ money(payroll) }}</span></div>
-      <a-button v-if="canEdit" type="primary" :loading="saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
+      <a-button v-if="canEdit && !embedded" type="primary" :loading="saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
     </a-form>
   </a-spin>
 </template>
@@ -35,7 +37,9 @@ import http from '../../lib/http';
 import { sortByLabel } from '../../lib/filterOptions';
 import { useUiStore } from '../../stores/ui';
 
-const props = defineProps({ employeeId: { type: [Number, String], required: true } });
+// embedded (2026-12-02): inside the employee's single "Información general" tab -- the joining date and DNI are in the
+// page's own sections there, and the page's Save calls save() (no button of its own).
+const props = defineProps({ employeeId: { type: [Number, String], required: true }, embedded: { type: Boolean, default: false } });
 const emit = defineEmits(['saved']);
 const ui = useUiStore();
 const L = (en, es) => (String(ui.locale || 'en').startsWith('es') ? es : en);
@@ -65,10 +69,18 @@ function fill(r) {
 }
 async function load() { loading.value = true; try { fill(await http.get(`employees/${props.employeeId}/hr`)); } finally { loading.value = false; } }
 async function save() {
+  if (!canEdit.value) return true;
   saving.value = true;
-  try { fill(await http.put(`employees/${props.employeeId}/hr`, { ...f.value, salary_scale_id: f.value.salary_scale_id || null })); message.success(L('Saved', 'Guardado')); emit('saved'); }
-  catch (e) { message.error(e?.data?.message || L('Could not save.', 'No se pudo guardar.')); } finally { saving.value = false; }
+  try {
+    const body = { ...f.value, salary_scale_id: f.value.salary_scale_id || null };
+    if (props.embedded) { delete body.dni; delete body.joining_date; }   // the page's own fields
+    fill(await http.put(`employees/${props.employeeId}/hr`, body));
+    if (!props.embedded) message.success(L('Saved', 'Guardado'));
+    emit('saved');
+    return true;
+  } catch (e) { message.error(e?.data?.message || L('Could not save.', 'No se pudo guardar.')); return false; } finally { saving.value = false; }
 }
+defineExpose({ save, reload: load });
 onMounted(load);
 </script>
 

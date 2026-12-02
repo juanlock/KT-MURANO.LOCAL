@@ -49,7 +49,8 @@ const body = () => ({ employee_ids: props.people.map(p => p.employee_id), templa
 watch(() => props.open, async o => {
   if (!o) return;
   months.value = props.defaultMonths || 3;
-  if (!templates.value.length) templates.value = await http.get('hr/contract-templates');
+  // the employee's company's models (a SuperAdmin on AdminSystem works on any company's employee)
+  if (!templates.value.length) templates.value = await http.get('hr/contract-templates', { employee_id: props.people[0]?.employee_id });
   tpl.value = shown.value[0]?.key || null;
 });
 async function preview() {

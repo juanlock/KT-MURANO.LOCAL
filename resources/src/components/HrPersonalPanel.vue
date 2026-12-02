@@ -70,21 +70,29 @@
             </div>
           </a-card>
           <!-- Contracts ending in each of the next 8 weeks (a click opens the list) -->
-          <a-card size="small" :title="L('Contracts ending, next 8 weeks', 'Vencimientos, próximas 8 semanas')">
-            <div class="cols click" @click="expOpen = true">
-              <div v-for="w in d.weeks || []" :key="w.from" class="col" :title="`${date(w.from)} – ${date(w.to)}: ${w.n}`">
+          <a-card size="small" :title="L('Employment contracts ending, next 8 weeks', 'Contratos de trabajo que vencen, próximas 8 semanas')">
+            <template #extra><a-tooltip :title="L('How many employees\' contracts end each week (Monday to Sunday). Click a week to see who they are and renew them.', 'Cuántos contratos de empleados terminan cada semana (lunes a domingo). Haga clic en una semana para ver quiénes son y renovarlos.')"><InfoCircleOutlined class="i" /></a-tooltip></template>
+            <div class="cols">
+              <div v-for="w in d.weeks || []" :key="w.from" class="col" :class="{ click: w.n }" :title="`${date(w.from)} – ${date(w.to)}: ${w.n}`" @click="w.n && openWeek(w)">
                 <span class="cv">{{ w.n || '' }}</span>
                 <span class="cb" :style="{ height: barH(w.n, maxWeek) }" :class="{ hot: w.n >= 8 }" />
                 <span class="cl">{{ dm(w.from) }}</span>
               </div>
             </div>
           </a-card>
-          <!-- Hires per month this year (the people on today's payroll) -->
-          <a-card size="small" :title="L('Hires per month (today\'s staff)', 'Ingresos por mes (personal actual)')">
+          <!-- Hires and exits per month this year: each month two bars, with its figure even when it is 0 (2026-12-02). -->
+          <a-card size="small" :title="L('Staff in and out per month', 'Ingresos y salidas de personal por mes')">
+            <template #extra>
+              <span class="lg"><i class="dot green" />{{ L('In', 'Ingresos') }} {{ sumHire }}</span>
+              <span class="lg"><i class="dot red" />{{ L('Out', 'Salidas') }} {{ sumExit }}</span>
+              <a-tooltip :title="L('In: the joining month of the people on today\'s payroll. Out: people with a leaving date this year (none recorded yet).', 'Ingresos: el mes de ingreso de quienes están hoy en planilla. Salidas: personas con fecha de cese este año (aún no hay ninguna registrada).')"><InfoCircleOutlined class="i" /></a-tooltip>
+            </template>
             <div class="cols">
-              <div v-for="(n, i) in d.hires_by_month || []" :key="i" class="col" :title="`${MES[i]}: ${n}`">
-                <span class="cv">{{ n || '' }}</span>
-                <span class="cb green" :style="{ height: barH(n, maxHire) }" />
+              <div v-for="(n, i) in (d.hires_by_month || []).slice(0, d.month_now || 12)" :key="i" class="col pair" :title="`${MES[i]}: ${L('in', 'ingresos')} ${n} · ${L('out', 'salidas')} ${d.exits_by_month?.[i] || 0}`">
+                <div class="pb">
+                  <div class="pc"><span class="cv">{{ n }}</span><span class="cb green" :style="{ height: barH(n, maxHire) }" /></div>
+                  <div class="pc"><span class="cv out">{{ d.exits_by_month?.[i] || 0 }}</span><span class="cb red" :style="{ height: barH(d.exits_by_month?.[i] || 0, maxHire) }" /></div>
+                </div>
                 <span class="cl">{{ MES[i] }}</span>
               </div>
             </div>
@@ -94,16 +102,16 @@
     </a-spin>
 
     <!-- The contracts about to end: select one or several, then "Crear contrato" -->
-    <a-modal v-model:open="expOpen" :title="L(`Contracts ending in the next ${d.soon_days || 31} days`, `Contratos que vencen en los próximos ${d.soon_days || 31} días`)" :footer="null" width="980px">
+    <a-modal v-model:open="expOpen" :title="listTitle || L(`Employment contracts ending in the next ${d.soon_days || 31} days`, `Contratos de trabajo que vencen en los próximos ${d.soon_days || 31} días`)" :footer="null" width="980px" @after-close="listRows = null; listTitle = ''; sel = []">
       <div class="exp-top">
         <a-checkbox :checked="allSel" :indeterminate="sel.length > 0 && !allSel" @change="toggleAll">{{ L('Select all', 'Seleccionar todos') }}</a-checkbox>
         <span class="mut">{{ sel.length }} {{ L('selected', 'seleccionados') }}</span>
-        <a-button type="primary" :disabled="!sel.length" @click="openCreate(d.expiring.filter(x => sel.includes(x.employee_id)))">{{ L('Create contract', 'Crear contrato') }}</a-button>
+        <a-button type="primary" :disabled="!sel.length" @click="openCreate(rowsShown.filter(x => sel.includes(x.employee_id)))">{{ L('Create contract', 'Crear contrato') }}</a-button>
       </div>
       <table class="t">
         <thead><tr><th /><th>{{ L('Employee', 'Empleado') }}</th><th>{{ L('Position', 'Cargo') }}</th><th>Sede</th><th>{{ L('Contract', 'Contrato') }}</th><th>{{ L('Ends', 'Vence') }}</th><th class="r">{{ L('Days', 'Días') }}</th></tr></thead>
         <tbody>
-          <tr v-for="x in d.expiring || []" :key="x.employee_id" :class="{ on: sel.includes(x.employee_id) }" @click="toggle(x.employee_id)">
+          <tr v-for="x in rowsShown" :key="x.employee_id" :class="{ on: sel.includes(x.employee_id) }" @click="toggle(x.employee_id)">
             <td><a-checkbox :checked="sel.includes(x.employee_id)" @click.stop @change="toggle(x.employee_id)" /></td>
             <td class="nm">{{ x.name }}</td><td class="mut">{{ x.position }}</td><td class="mut">{{ x.sede }}</td>
             <td class="mut">{{ x.period }}</td><td>{{ date(x.end) }}</td><td class="r" :class="{ bad: x.days <= 7 }">{{ x.days }}</td>
@@ -119,6 +127,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import dayjs from 'dayjs';
+import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import HrContractModal from './HrContractModal.vue';
 import http from '../lib/http';
 import { useFormat } from '../composables/useFormat';
@@ -149,14 +158,26 @@ const areaRows = computed(() => {
   return Object.entries(d.value.areas || {}).map(([key, a]) => ({ key, label: AREA[key][es.value ? 1 : 0], color: AREA[key][2], n: a.n, amount: a.amount, pct: Math.round(a.amount / total * 100) }));
 });
 const maxWeek = computed(() => Math.max(1, ...(d.value.weeks || []).map(w => w.n)));
-const maxHire = computed(() => Math.max(1, ...(d.value.hires_by_month || [])));
+const maxHire = computed(() => Math.max(1, ...(d.value.hires_by_month || []), ...(d.value.exits_by_month || [])));
+const sumHire = computed(() => (d.value.hires_by_month || []).reduce((a, b) => a + b, 0));
+const sumExit = computed(() => (d.value.exits_by_month || []).reduce((a, b) => a + b, 0));
 const barH = (n, max) => `${Math.max(n ? 6 : 0, Math.round((n / max) * 64))}px`;
 
 const expOpen = ref(false);
 const sel = ref([]);
-const allSel = computed(() => (d.value.expiring || []).length > 0 && sel.value.length === d.value.expiring.length);
+// The list in the modal: the 31-day card's, or one week's (a click on a bar of the chart, 2026-12-02).
+const listRows = ref(null);
+const listTitle = ref('');
+const rowsShown = computed(() => listRows.value || d.value.expiring || []);
+function openWeek(w) {
+  listRows.value = w.people || [];
+  listTitle.value = L(`Employment contracts ending ${date(w.from)} – ${date(w.to)}`, `Contratos de trabajo que vencen del ${date(w.from)} al ${date(w.to)}`);
+  sel.value = [];
+  expOpen.value = true;
+}
+const allSel = computed(() => rowsShown.value.length > 0 && sel.value.length === rowsShown.value.length);
 const toggle = id => { sel.value = sel.value.includes(id) ? sel.value.filter(x => x !== id) : [...sel.value, id]; };
-const toggleAll = () => { sel.value = allSel.value ? [] : (d.value.expiring || []).map(x => x.employee_id); };
+const toggleAll = () => { sel.value = allSel.value ? [] : rowsShown.value.map(x => x.employee_id); };
 
 const createOpen = ref(false);
 const createPeople = ref([]);
@@ -172,7 +193,9 @@ function openCreate(people, only = ['necesidades_mercado', 'renovacion']) { crea
 .card span { font-size: 12px; font-weight: 600; }
 .card b { font-size: 21px; font-variant-numeric: tabular-nums; }
 .card small { font-size: 11px; opacity: 0.85; }
-.card.click, .cols.click { cursor: pointer; }
+.card.click, .col.click { cursor: pointer; }
+.col.click:hover .cb { filter: brightness(1.15); }
+.i { opacity: 0.6; cursor: help; }
 .card.click:hover { filter: brightness(0.96); }
 .c-navy { background: rgba(30, 58, 138, 0.08); color: #1e3a8a; }
 .c-purple { background: rgba(92, 46, 145, 0.08); color: #5c2e91; }
@@ -212,6 +235,14 @@ function openCreate(people, only = ['necesidades_mercado', 'renovacion']) { crea
 .cb { width: 70%; border-radius: 4px 4px 0 0; background: #d97706; }
 .cb.hot { background: #c62828; }
 .cb.green { background: #12873a; }
+.cb.red { background: #c62828; }
+.pair .pb { display: flex; align-items: flex-end; gap: 2px; width: 100%; justify-content: center; flex: 1; }
+.pair .pc { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 45%; height: 100%; }
+.pair .cb { width: 100%; min-height: 2px; }
+.cv.out { color: #c62828; }
+.lg { font-size: 11px; margin-right: 8px; white-space: nowrap; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+.dot.green { background: #12873a; } .dot.red { background: #c62828; }
 .cv { font-size: 11px; font-weight: 700; margin-bottom: 2px; }
 .cl { font-size: 10.5px; opacity: 0.7; margin-top: 3px; white-space: nowrap; }
 .exp-top { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }

@@ -235,6 +235,13 @@ class HrContracts
                 if ($j->diffInMonths($today) < 3) $under3++;
             }
         }
+        // people who left this year, by month (leaving_date; removed records included) -- 0 when nobody left (2026-12-02)
+        $exitsByMonth = array_fill(1, 12, 0);
+        // only people of the payroll (position_title): the removed system logins (supervisor / admin accounts) are not exits
+        foreach (DB::table('employees')->where('company_id', $cid)->whereNotNull('leaving_date')->whereNotNull('position_title')->whereYear('leaving_date', $today->year)
+            ->where('leaving_date', '<=', $today->toDateString())->pluck('leaving_date') as $ld) {
+            $exitsByMonth[Carbon::parse($ld)->month]++;
+        }
         $current = array_filter($latest, fn ($c) => $emps->has($c->employee_id));
         $valid = count(array_filter($current, fn ($c) => ! $c->end_date || $c->end_date >= $today->toDateString()));
         $indef = count(array_filter($current, fn ($c) => $c->modality === 'indefinite'));
@@ -245,8 +252,16 @@ class HrContracts
         for ($i = 0; $i < 8; $i++) {
             $from = $mon->copy()->addWeeks($i);
             $to = $from->copy()->addDays(6);
-            $weeks[] = ['from' => $from->toDateString(), 'to' => $to->toDateString(),
-                'n' => count(array_filter($current, fn ($c) => $c->end_date && $c->end_date >= max($from->toDateString(), $today->toDateString()) && $c->end_date <= $to->toDateString()))];
+            // the contracts themselves (2026-12-02: a click on a week opens who they are)
+            $inWeek = array_filter($current, fn ($c) => $c->end_date && $c->end_date >= max($from->toDateString(), $today->toDateString()) && $c->end_date <= $to->toDateString());
+            $people = [];
+            foreach ($inWeek as $c) {
+                $e = $emps[$c->employee_id];
+                $people[] = ['employee_id' => $e->id, 'name' => trim($e->lastname.' '.$e->firstname), 'position' => $e->position_title, 'sede' => $e->sede,
+                    'end' => $c->end_date, 'period' => $c->period_label, 'days' => $today->diffInDays(Carbon::parse($c->end_date))];
+            }
+            usort($people, fn ($a, $b) => [$a['end'], $a['name']] <=> [$b['end'], $b['name']]);
+            $weeks[] = ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'n' => count($people), 'people' => $people];
         }
         $buses = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->count();
         $drivers = $emps->filter(fn ($e) => mb_strtoupper(trim((string) $e->position_title)) === 'CONDUCTOR')->count();
@@ -271,7 +286,7 @@ class HrContracts
 
         return [
             'claims' => self::claimsOnTrips($cid),
-            'kpis' => $kpis, 'areas' => $areas, 'hires_by_month' => array_values($hiresByMonth), 'weeks' => $weeks,
+            'kpis' => $kpis, 'areas' => $areas, 'hires_by_month' => array_values($hiresByMonth), 'exits_by_month' => array_values($exitsByMonth), 'month_now' => $today->month, 'weeks' => $weeks,
             'cards' => ['people' => $emps->count(), 'payroll' => round($total, 2), 'family_allowance' => round((float) $emps->sum('family_allowance'), 2),
                 'drivers' => $emps->filter(fn ($e) => preg_match('/^CONDUCTOR/i', (string) $e->position_title))->count(),
                 'expiring' => count($expiring), 'expired' => count(array_filter($alerts, fn ($a) => $a['kind'] === 'expired')), 'alerts' => count($alerts)],

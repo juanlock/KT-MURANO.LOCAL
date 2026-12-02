@@ -43,6 +43,31 @@ class HrContractsController extends Controller
         return $cid;
     }
 
+    /**
+     * The company of the employees / contracts a request is about (2026-12-02): a SuperAdmin on AdminSystem (999) works on
+     * an employee of any company, so the company comes from the records, never from the header pick. Others: their own.
+     */
+    private function companyOf(Request $request): int
+    {
+        $u = $request->user('api');
+        $empId = (int) ($request->input('employee_ids.0') ?: $request->input('employee_id'));
+        if (! $empId && ($cId = (int) $request->input('contract_ids.0'))) {
+            $empId = (int) DB::table('employee_contracts')->where('id', $cId)->value('employee_id');
+        }
+        if ($empId) {
+            $cid = (int) DB::table('employees')->where('id', $empId)->value('company_id');
+            abort_unless($cid, 404);
+            if (strcasecmp((string) $u->type, 'SuperAdmin') !== 0) {
+                abort_unless($cid === (int) $u->company_id, 403);
+            }
+            ModuleFlags::abortUnlessEnabled($cid, 'hrm');
+
+            return $cid;
+        }
+
+        return $this->company($request);
+    }
+
     private function canContracts(Request $request): bool
     {
         $u = $request->user('api');
@@ -57,14 +82,14 @@ class HrContractsController extends Controller
 
     public function templates(Request $request)
     {
-        $cid = $this->company($request);
+        $cid = $this->companyOf($request);
 
         return HrContracts::templates($cid)->map(fn ($t) => ['key' => $t->key, 'name' => $t->name, 'modality' => $t->modality])->values();
     }
 
     public function create(Request $request)
     {
-        $cid = $this->company($request);
+        $cid = $this->companyOf($request);
         abort_unless($this->canContracts($request), 403, __('You do not have permission for this.'));
         $d = $request->validate(['employee_ids' => 'required|array|min:1', 'employee_ids.*' => 'integer', 'template_key' => 'required|string|max:40', 'months' => 'required|integer|min:1|max:36']);
         $ids = HrContracts::createNext($cid, $d['employee_ids'], $d['template_key'], (int) $d['months'], (int) $request->user('api')->id);
@@ -75,7 +100,7 @@ class HrContractsController extends Controller
     /** The contracts "Crear contrato" would make, rendered but NOT saved (2026-12-02: "ver el documento antes de imprimir"). */
     public function preview(Request $request)
     {
-        $cid = $this->company($request);
+        $cid = $this->companyOf($request);
         abort_unless($this->canContracts($request), 403, __('You do not have permission for this.'));
         $d = $request->validate(['employee_ids' => 'required|array|min:1', 'employee_ids.*' => 'integer', 'template_key' => 'required|string|max:40', 'months' => 'required|integer|min:1|max:36']);
         DB::beginTransaction();
@@ -91,7 +116,7 @@ class HrContractsController extends Controller
 
     public function print(Request $request)
     {
-        $cid = $this->company($request);
+        $cid = $this->companyOf($request);
         abort_unless($this->canContracts($request) || EmployeeTabs::can($request->user('api'), 'contracts', 'view'), 403);
         $d = $request->validate(['contract_ids' => 'required|array|min:1', 'contract_ids.*' => 'integer', 'template_key' => 'nullable|string|max:40']);
 
@@ -100,7 +125,7 @@ class HrContractsController extends Controller
 
     public function scales(Request $request)
     {
-        $cid = $this->company($request);
+        $cid = $this->companyOf($request);
 
         return DB::table('salary_scales')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('name')->get();
     }

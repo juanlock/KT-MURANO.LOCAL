@@ -6,7 +6,7 @@
     >
       <template #actions>
         <!-- The whole profile on paper / PDF: every tab this role may see, with the photo. -->
-        <a-button v-if="!loading && TAB_ORDER.some(canView)" :loading="printing" @click="printProfile">
+        <a-button v-if="!loading && TAB_ORDER.some(tabVisible)" :loading="printing" @click="printProfile">
           <template #icon><PrinterOutlined /></template>
           {{ $t('tx_Print_profile_68047') }}
         </a-button>
@@ -21,48 +21,34 @@
       <a-spin size="large" />
     </div>
 
-    <a-empty v-else-if="!TAB_ORDER.some(canView)" :description="tx(`Your role can't see any tab of the employee details. Ask an admin (Users → Roles → HRM → Employees).`,
+    <a-empty v-else-if="!TAB_ORDER.some(tabVisible)" :description="tx(`Your role can't see any tab of the employee details. Ask an admin (Users → Roles → HRM → Employees).`,
       'Su rol no puede ver ninguna pestaña de la ficha del empleado. Pídaselo a un administrador (Usuarios → Roles → RRHH → Empleados).')" />
     <a-tabs v-else v-model:activeKey="tab">
-      <!-- ============ General information + Contracts (2026-12-02) ============ -->
-      <a-tab-pane v-if="canView('general')" key="general" :tab="tx('General information', 'Información general')">
+      <!-- ============ General information (2026-12-02: ONE tab = the old General information, Basic information and
+           Company tabs): one photo for the person (also their login's picture), the ID card ("fotocheck"), then
+           "Información personal" and "Información laboral", one Save. Each part keeps its own View / Edit permission. ============ -->
+      <a-tab-pane v-if="showFicha" key="general" :tab="tx('General information', 'Información general')">
         <a-card size="small">
           <div class="ph">
             <a-image v-if="photoUrl(employee.avatar)" :src="photoUrl(employee.avatar)" :width="96" :height="96" class="ph-img" />
             <a-avatar v-else :size="96" class="ph-empty">{{ initials(employee.firstname, employee.lastname) }}</a-avatar>
-            <div v-if="canEdit('general') || canEdit('basic')" class="ph-actions">
-              <a-upload :show-upload-list="false" accept="image/*" :before-upload="f => uploadPhoto('employee', f)">
-                <a-button size="small" :loading="photoBusy === 'employee'"><template #icon><UploadOutlined /></template> {{ photoUrl(employee.avatar) ? tx('Change photo', 'Cambiar foto') : tx('Upload photo', 'Subir foto') }}</a-button>
-              </a-upload>
-            </div>
-          </div>
-          <EmployeeHrGeneral :employee-id="id" />
-        </a-card>
-      </a-tab-pane>
-      <a-tab-pane v-if="canView('contracts')" key="contracts" :tab="tx('Contracts', 'Contratos')">
-        <a-card size="small"><EmployeeHrContracts :employee-id="id" :name="savedName" /></a-card>
-      </a-tab-pane>
-      <!-- ============ Basic information ============ -->
-      <!-- Each tab: shown with its View permission, editable with its Edit one (Users -> Roles). -->
-      <a-tab-pane v-if="canView('basic')" key="basic" :tab="$t('Basic_Information')">
-        <a-card size="small">
-          <!-- Employee photo (also used on the booking calendar when the user has none). -->
-          <div class="ph">
-            <a-image v-if="photoUrl(employee.avatar)" :src="photoUrl(employee.avatar)" :width="96" :height="96" class="ph-img" />
-            <a-avatar v-else :size="96" class="ph-empty">{{ initials(employee.firstname, employee.lastname) }}</a-avatar>
-            <div v-if="canEdit('basic')" class="ph-actions">
-              <a-space>
-                <a-upload :show-upload-list="false" accept="image/*" :before-upload="f => uploadPhoto('employee', f)">
-                  <a-button size="small" :loading="photoBusy === 'employee'"><template #icon><UploadOutlined /></template> {{ photoUrl(employee.avatar) ? tx('Change photo', 'Cambiar foto') : tx('Upload photo', 'Subir foto') }}</a-button>
-                </a-upload>
-                <a-popconfirm v-if="photoUrl(employee.avatar)" :title="tx(`Remove the employee's photo?`, '¿Quitar la foto del empleado?')" :ok-text="tx('Yes', 'Sí')" :cancel-text="tx('No', 'No')" @confirm="removePhoto('employee')">
-                  <a-button size="small" danger>{{ tx('Remove', 'Quitar') }}</a-button>
-                </a-popconfirm>
+            <div class="ph-actions">
+              <a-space wrap>
+                <template v-if="canEdit('general') || canEdit('basic')">
+                  <a-upload :show-upload-list="false" accept="image/*" :before-upload="f => uploadPhoto('employee', f)">
+                    <a-button size="small" :loading="photoBusy === 'employee'"><template #icon><UploadOutlined /></template> {{ photoUrl(employee.avatar) ? tx('Change photo', 'Cambiar foto') : tx('Upload photo', 'Subir foto') }}</a-button>
+                  </a-upload>
+                  <a-popconfirm v-if="photoUrl(employee.avatar)" :title="tx(`Remove the employee's photo?`, '¿Quitar la foto del empleado?')" :ok-text="tx('Yes', 'Sí')" :cancel-text="tx('No', 'No')" @confirm="removePhoto('employee')">
+                    <a-button size="small" danger>{{ tx('Remove', 'Quitar') }}</a-button>
+                  </a-popconfirm>
+                </template>
+                <a-button size="small" type="primary" ghost @click="printIdCard"><template #icon><IdcardOutlined /></template> {{ tx('Print ID card', 'Imprimir fotocheck') }}</a-button>
               </a-space>
-              <div class="prod-muted">{{ tx('JPG, PNG or WebP, up to 5 MB — cropped square. Click the photo to view it.', 'JPG, PNG o WebP, hasta 5 MB, recortada en cuadrado. Haga clic en la foto para verla.') }}</div>
+              <div class="prod-muted">{{ tx('Employee code', 'Código de empleado') }}: <b>{{ empCode }}</b> · {{ tx('One photo for the person: it is also their login\'s picture. JPG, PNG or WebP, up to 5 MB.', 'Una sola foto para la persona: también es la de su usuario. JPG, PNG o WebP, hasta 5 MB.') }}</div>
             </div>
           </div>
-          <a-form ref="basicRef" :model="employee" :rules="basicRules" layout="vertical" :disabled="!canEdit('basic')">
+          <h3 v-if="canView('basic')" class="sec-h">{{ tx('Personal information', 'Información personal') }}</h3>
+          <a-form v-if="canView('basic')" ref="basicRef" :model="employee" :rules="basicRules" layout="vertical" :disabled="!canEdit('basic')">
             <a-row :gutter="16">
               <a-col :xs="24" :md="8">
                 <a-form-item :label="$t('FirstName') + ' *'" name="firstname">
@@ -72,6 +58,11 @@
               <a-col :xs="24" :md="8">
                 <a-form-item :label="$t('LastName') + ' *'" name="lastname">
                   <a-input v-model:value="employee.lastname" :placeholder="$t('Enter_LastName')" />
+                </a-form-item>
+              </a-col>
+              <a-col :xs="24" :md="8">
+                <a-form-item label="DNI">
+                  <a-input v-model:value="employee.dni" :maxlength="20" />
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="8">
@@ -136,15 +127,11 @@
               </a-col>
             </a-row>
 
-            <a-button v-if="canEdit('basic')" type="primary" :loading="savingBasic" @click="saveBasic">{{ $t('submit') }}</a-button>
           </a-form>
-        </a-card>
-      </a-tab-pane>
 
-      <!-- ============ Company: where and how they work ============ -->
-      <a-tab-pane v-if="canView('company')" key="company" :tab="$t('Company')" force-render>
-        <a-card size="small">
-          <a-form ref="companyRef" :model="employee" :rules="basicRules" layout="vertical" :disabled="!canEdit('company')">
+          <!-- Información laboral: where and how they work (the old Company tab) + position, sede and salary (the payroll's). -->
+          <h3 v-if="canView('company') || canView('general')" class="sec-h">{{ tx('Work information', 'Información laboral') }}</h3>
+          <a-form v-if="canView('company')" ref="companyRef" :model="employee" :rules="basicRules" layout="vertical" :disabled="!canEdit('company')">
             <a-row :gutter="16">
               <a-col :xs="24" :md="8">
                 <a-form-item :label="$t('Employment_type')">
@@ -245,16 +232,21 @@
                   <a-date-picker v-model:value="employee.pay_effective_from" value-format="YYYY-MM-DD" style="width: 100%" />
                 </a-form-item>
               </a-col>
-              <a-col :xs="24" :md="6">
+              <!-- the salary is set below by its parts (payroll) when this role sees them -->
+              <a-col v-if="!canView('general')" :xs="24" :md="6">
                 <a-form-item :label="$t('Basic_salary')">
                   <a-input-number v-model:value="employee.basic_salary" :min="0" style="width: 100%" />
                 </a-form-item>
               </a-col>
             </a-row>
-
-            <a-button v-if="canEdit('company')" type="primary" :loading="savingBasic" @click="saveBasic">{{ $t('submit') }}</a-button>
           </a-form>
+          <EmployeeHrGeneral v-if="canView('general')" ref="hrGeneralRef" :employee-id="id" embedded />
+          <a-button v-if="canEdit('basic') || canEdit('company') || canEdit('general')" type="primary" :loading="savingBasic" @click="saveFicha">{{ tx('Save', 'Guardar') }}</a-button>
         </a-card>
+      </a-tab-pane>
+
+      <a-tab-pane v-if="canView('contracts')" key="contracts" :tab="tx('Contracts', 'Contratos')">
+        <a-card size="small"><EmployeeHrContracts :employee-id="id" :name="savedName" /></a-card>
       </a-tab-pane>
 
       <!-- ============ Social ============ -->
@@ -345,17 +337,8 @@
             <div class="ph">
               <a-image v-if="photoUrl(linkedUser.avatar)" :src="photoUrl(linkedUser.avatar)" :width="96" :height="96" class="ph-img" />
               <a-avatar v-else :size="96" class="ph-empty">{{ initials(linkedUser.firstname, linkedUser.lastname) }}</a-avatar>
-              <div v-if="canEdit('user')" class="ph-actions">
-                <a-space>
-                  <a-upload :show-upload-list="false" accept="image/*" :before-upload="f => uploadPhoto('user', f)">
-                    <a-button size="small" :loading="photoBusy === 'user'"><template #icon><UploadOutlined /></template> {{ photoUrl(linkedUser.avatar) ? tx('Change picture', 'Cambiar imagen') : tx('Upload picture', 'Subir imagen') }}</a-button>
-                  </a-upload>
-                  <a-popconfirm v-if="photoUrl(linkedUser.avatar)" :title="tx(`Remove the user's picture?`, '¿Quitar la imagen del usuario?')" :ok-text="tx('Yes', 'Sí')" :cancel-text="tx('No', 'No')" @confirm="removePhoto('user')">
-                    <a-button size="small" danger>{{ tx('Remove', 'Quitar') }}</a-button>
-                  </a-popconfirm>
-                </a-space>
-                <div class="prod-muted">{{ tx(`The user's profile picture — JPG, PNG or WebP, up to 5 MB.`, 'La imagen de perfil del usuario: JPG, PNG o WebP, hasta 5 MB.') }}</div>
-              </div>
+              <!-- One photo for the person (2026-12-02): it is changed in General information and copied here. -->
+              <div class="ph-actions"><div class="prod-muted">{{ tx('The photo is the one in General information (one photo for the person).', 'La foto es la de Información general (una sola foto para la persona).') }}</div></div>
             </div>
             <a-descriptions :column="{ xs: 1, md: 2 }" size="small" bordered>
               <a-descriptions-item :label="tx('Username', 'Usuario')">{{ linkedUser.username }}</a-descriptions-item>
@@ -623,7 +606,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
-import { LeftOutlined, PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined, PrinterOutlined } from '@ant-design/icons-vue';
+import { LeftOutlined, PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined, PrinterOutlined, IdcardOutlined } from '@ant-design/icons-vue';
 import PageHeader from '../../components/PageHeader.vue';
 import EmployeeHrGeneral from './EmployeeHrGeneral.vue';
 import EmployeeHrContracts from './EmployeeHrContracts.vue';
@@ -645,7 +628,7 @@ const { money, dateTime: fmtDateTime } = useFormat();
 
 const loading = ref(true);
 // ?tab=production etc. opens that tab.
-const tab = ref(['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'].includes(route.query.tab) ? route.query.tab : 'general');
+const tab = ref(['basic', 'company'].includes(route.query.tab) ? 'general' : (['general', 'contracts', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'].includes(route.query.tab) ? route.query.tab : 'general'));
 const employee = ref({});
 const linkedUser = ref(null);
 // The employee's name in the page header (as saved -- it follows the form only after Submit).
@@ -654,7 +637,10 @@ const savedName = ref('');
 const tabPerms = ref({});
 const canView = key => !!tabPerms.value[key]?.view;
 const canEdit = key => !!tabPerms.value[key]?.edit;
-const TAB_ORDER = ['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
+// "general" = the single tab of General information + Basic information + Company (2026-12-02): shown with any of their View.
+const showFicha = computed(() => canView('general') || canView('basic') || canView('company'));
+const TAB_ORDER = ['general', 'contracts', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
+const tabVisible = k => (k === 'general' ? showFicha.value : canView(k));
 const companies = ref([]);
 const departments = ref([]);
 const designations = ref([]);
@@ -681,8 +667,9 @@ const savingSocial = ref(false);
 const basicRules = computed(() => ({
   firstname: [req()], lastname: [req()], gender: [req()], total_leave: [req()],
   company_id: [req()], department_id: [req()], designation_id: [req()], office_shift_id: [req()],
-  // The server requires these two even though legacy never validated them.
-  country: [req()], phone: [req()],
+  // The country is required; the phone no longer (2026-12-02: 37 of Turismo's people came from the payroll without one,
+  // and the server takes it nullable) -- it is filled when known (the WhatsApp group).
+  country: [req()],
 }));
 
 // ---------------- cascading selects ----------------
@@ -726,20 +713,33 @@ const BASIC_KEYS = [
 
 // Basic information and Company are one record: either Submit saves both tabs
 // (each tab's form checks its own required fields).
+// The single "Información general" tab saves the personal + work data (employees) and the payroll part (employees/{id}/hr).
+const hrGeneralRef = ref(null);
+async function saveFicha() {
+  if (canEdit('basic') || canEdit('company')) {
+    const ok = await saveBasic();
+    if (ok === false) return;
+  }
+  if (hrGeneralRef.value && canEdit('general')) {
+    const ok = await hrGeneralRef.value.save();
+    if (ok && !(canEdit('basic') || canEdit('company'))) message.success(t('Updated_in_successfully'));
+    if (ok) hrGeneralRef.value.reload?.();
+  }
+}
 async function saveBasic() {
   try {
     await basicRef.value?.validate();
   } catch (e) {
-    tab.value = 'basic';
+    tab.value = 'general';
     message.error(t('Please_fill_the_form_correctly'));
-    return;
+    return false;
   }
   try {
     await companyRef.value?.validate();
   } catch (e) {
-    tab.value = 'company';
+    tab.value = 'general';
     message.error(t('Please_fill_the_form_correctly'));
-    return;
+    return false;
   }
   savingBasic.value = true;
   const body = {};
@@ -748,11 +748,65 @@ async function saveBasic() {
     await http.put(`employees/${employee.value.id}`, body);
     message.success(t('Updated_in_successfully'));
     await loadEmployee();
+    return true;
   } catch (e) {
     message.error(e?.data?.message || t('InvalidData'));
+    return false;
   } finally {
     savingBasic.value = false;
   }
+}
+
+// ---------------- ID card ("fotocheck", 2026-12-02): photo, name, position, joining date and a barcode of the employee
+// code -- to be scanned later (attendance, boarding). CR80 card size (85.6 x 54 mm), printed from the browser.
+const empCode = computed(() => String(employee.value.id || '').padStart(6, '0'));
+async function printIdCard() {
+  const w = window.open('', '_blank');
+  if (!w) { message.warning(tx('Allow pop-ups to print.', 'Permita las ventanas emergentes para imprimir.')); return; }
+  let hr = null;
+  let pr = null;
+  try { if (canView('general')) hr = await http.get(`employees/${id}/hr`); } catch (e) { hr = null; }
+  try { pr = await http.get(`employees/${id}/print`); } catch (e) { pr = null; }   // the company's name and logo
+  const e = { ...employee.value, ...(hr?.employee || {}) };
+  const { default: JsBarcode } = await import('jsbarcode');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  JsBarcode(svg, empCode.value, { format: 'CODE128', width: 2, height: 40, displayValue: true, fontSize: 14, textMargin: 1, margin: 0 });
+  const photo = photoUrl(e.avatar) ? window.location.origin + photoUrl(e.avatar) : null;
+  const logoRaw = pr?.company?.logo || null;
+  const logo = logoRaw ? (String(logoRaw).startsWith('http') || String(logoRaw).startsWith('data:') ? logoRaw : window.location.origin + '/' + String(logoRaw).replace(/^\/+/, '')) : null;
+  const companyName = pr?.company?.name || '';
+  const name = [e.firstname, e.lastname].filter(Boolean).join(' ');
+  const joined = e.joining_date ? String(e.joining_date).slice(0, 10).split('-').reverse().join('-') : '—';
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(tx('ID card', 'Fotocheck'))} — ${esc(name)}</title><style>
+    @page{size:85.6mm 54mm;margin:0}
+    *{box-sizing:border-box} body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}
+    .card{width:85.6mm;height:54mm;border:0.3mm solid #999;border-radius:3mm;overflow:hidden;display:flex;flex-direction:column}
+    .top{background:#5c2e91;color:#fff;padding:1.6mm 3mm;display:flex;align-items:center;gap:2mm;font-weight:700;font-size:8.5pt}
+    .top img{max-height:6.5mm;max-width:26mm}
+    .mid{flex:1;display:flex;gap:3mm;padding:2mm 3mm 0}
+    .ph{width:20mm;height:25mm;border-radius:1.5mm;object-fit:cover;border:0.3mm solid #ccc;background:#eee;display:flex;align-items:center;justify-content:center;font-size:14pt;color:#888}
+    .info{flex:1;min-width:0} .nm{font-size:10pt;font-weight:700;line-height:1.15;margin-bottom:1mm}
+    .k{font-size:6.5pt;color:#666;text-transform:uppercase;margin-top:0.8mm} .v{font-size:8.5pt;font-weight:600}
+    .bc{text-align:center;padding:0 3mm 1.5mm} .bc svg{height:12.5mm;width:auto;max-width:100%}
+    @media screen{body{padding:10mm;background:#f3f3f3}}
+  </style></head><body><div class="card">
+    <div class="top">${logo ? `<img src="${esc(logo)}" alt="">` : ''}<span>${esc(companyName)}</span></div>
+    <div class="mid">
+      ${photo ? `<img class="ph" src="${esc(photo)}" alt="">` : `<div class="ph">${esc(initials(e.firstname, e.lastname))}</div>`}
+      <div class="info">
+        <div class="nm">${esc(name)}</div>
+        <div class="k">${esc(tx('Position', 'Cargo'))}</div><div class="v">${esc(e.position_title || '—')}</div>
+        <div class="k">${esc(tx('Joining date', 'Fecha de ingreso'))}</div><div class="v">${esc(joined)}</div>
+        ${e.dni ? `<div class="k">DNI</div><div class="v">${esc(e.dni)}</div>` : ''}
+      </div>
+    </div>
+    <div class="bc">${svg.outerHTML}</div>
+  </div></body></html>`);
+  w.document.close();
+  const imgs = Array.from(w.document.images);
+  await Promise.all(imgs.map(i => (i.complete ? null : new Promise(res => { i.onload = i.onerror = res; }))));
+  w.focus();
+  w.print();
 }
 
 async function saveSocial() {
@@ -1058,40 +1112,70 @@ async function printProfile() {
   const w = window.open('', '_blank'); // opened on the click, so pop-up blockers allow it
   try {
     const d = await http.get(`employees/${id}/print`);
+    // General information + contracts (2026-12-02), when this role may see them.
+    let hr = null;
+    try { if (canView('general') || canView('contracts')) hr = await http.get(`employees/${id}/hr`); } catch (e) { hr = null; }
     // The company's language (the server says which; labels / values come translated from it).
     const L = (en, es) => (d.es ? es : en);
-    const sec = (title, html) => (html === null ? '' : `<section><h2>${esc(title)}</h2>${html}</section>`);
+    // ONE compact page (user, 2026-12-02: "que el pdf sea de 1 hoja máximo, compacta"): two columns, empty sections left out.
+    const filled = o => o && Object.values(o).some(v => v !== null && v !== '' && v !== undefined);
+    const sec = (title, html, wide = false) => (html ? `<section${wide ? ' class="wide"' : ''}><h2>${esc(title)}</h2>${html}</section>` : '');
+    const money = v => (v == null || v === '' ? null : `S/ ${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+    const fmt = v => (v ? String(v).split('-').reverse().join('-') : null);
+    const e = hr?.employee || {};
+    const today = new Date().toISOString().slice(0, 10);
+    const cur = (hr?.contracts || []).find(c => c.start_date <= today && (!c.end_date || c.end_date >= today)) || (hr?.contracts || [])[0];
+    const years = e.joining_date ? ((Date.now() - new Date(e.joining_date)) / 31557600000).toFixed(1) : null;
+    const scale = (hr?.scales || []).find(s => s.id === e.salary_scale_id);
+    const MODS = { fixed: L('Fixed term', 'Plazo fijo'), indefinite: L('Indefinite', 'Indefinido'), services: L('Services', 'Locación de servicios'), internship: L('Internship', 'Prácticas') };
+    const general = hr ? {
+      DNI: e.dni, [L('Position', 'Cargo')]: e.position_title, Sede: e.sede, [L('Joining date', 'Fecha de ingreso')]: fmt(e.joining_date),
+      [L('Tenure', 'Antigüedad')]: years ? `${years} ${L('years', 'años')}` : null, [L('CTS account', 'Cuenta CTS')]: e.cts_bank, [L('Family allowance', 'Asig. familiar')]: money(e.family_allowance),
+    } : null;
+    const pay = hr ? {
+      [L('Salary scale', 'Tipo de sueldo')]: scale?.name, [L('Contract salary', 'Sueldo en contrato')]: money(e.salary_contract), [L('Mobility', 'Movilidad')]: Number(e.salary_mobility) ? money(e.salary_mobility) : null,
+      [L('Work condition', 'Condición de trabajo')]: Number(e.salary_condition) ? money(e.salary_condition) : null, [L('Internal bonus', 'Bono interno')]: Number(e.salary_bonus) ? money(e.salary_bonus) : null,
+      [L('Real salary', 'Sueldo real')]: money(e.basic_salary),
+    } : null;
+    const contract = cur ? {
+      [L('Modality', 'Modalidad')]: MODS[cur.modality] || cur.modality, [L('From', 'Desde')]: fmt(cur.start_date), [L('To', 'Hasta')]: cur.end_date ? fmt(cur.end_date) : L('indefinite', 'indefinido'),
+      [L('Period', 'Periodo')]: cur.period_label, [L('Contracts this year', 'Contratos del año')]: String((hr?.contracts || []).filter(c => (c.end_date || today) >= today.slice(0, 4) + '-01-01').length),
+      [L('Signed', 'Firmado')]: cur.signed_file ? L('yes', 'sí') : L('no', 'no'),
+    } : null;
     const body = [
-      d.basic ? sec(L('Basic information', 'Datos básicos'), kvTable(d.basic)) : '',
-      d.company_info ? sec(L('Company', 'Empresa'), kvTable(d.company_info)) : '',
-      d.social ? sec(L('Social media', 'Redes sociales'), kvTable(d.social)) : '',
-      d.experiences ? sec(L('Experiences', 'Experiencia'), listTable([[L('Title', 'Cargo'), 'title'], [L('Company', 'Empresa'), 'company_name'], [L('Location', 'Lugar'), 'location'],
-        [L('Type', 'Tipo'), 'employment_type'], [L('From', 'Desde'), 'start_date'], [L('To', 'Hasta'), 'end_date']], d.experiences)) : '',
-      d.accounts ? sec(L('Bank accounts', 'Cuentas bancarias'), listTable([[L('Bank', 'Banco'), 'bank_name'], [L('Branch', 'Sucursal'), 'bank_branch'], [L('Account', 'Cuenta'), 'account_no']], d.accounts)) : '',
-      d.user ? sec(L('User (login)', 'Usuario (login)'), kvTable(d.user)) : '',
-      d.assets ? sec(L('Assets assigned', 'Activos asignados'), listTable([[L('Asset', 'Activo'), r => [r.name, r.tag].filter(Boolean).join(' · ')], [L('Category', 'Categoría'), 'category'],
-        [L('Serial', 'Serie'), 'serial_number'], [L('Assigned', 'Asignado'), 'assigned_on'], [L('Due back', 'Devolver'), 'due_back_on'], [L('Returned', 'Devuelto'), 'returned_on'],
-        [L('Status', 'Estado'), r => (r.overdue ? L('Overdue', 'Vencido') : r.status)]], d.assets)) : '',
+      filled(general) ? sec(L('General information', 'Información general'), kvTable(general)) : '',
+      filled(pay) ? sec(L('Salary', 'Sueldo'), kvTable(pay)) : '',
+      filled(contract) ? sec(L('Contract in force', 'Contrato vigente'), kvTable(contract)) : '',
+      filled(d.basic) ? sec(L('Basic information', 'Datos básicos'), kvTable(d.basic)) : '',
+      filled(d.company_info) ? sec(L('Company', 'Empresa'), kvTable(d.company_info)) : '',
+      filled(d.user) ? sec(L('User (login)', 'Usuario (login)'), kvTable(d.user)) : '',
+      filled(d.social) ? sec(L('Social media', 'Redes sociales'), kvTable(d.social)) : '',
+      d.experiences?.length ? sec(L('Experiences', 'Experiencia'), listTable([[L('Title', 'Cargo'), 'title'], [L('Company', 'Empresa'), 'company_name'], [L('From', 'Desde'), 'start_date'], [L('To', 'Hasta'), 'end_date']], d.experiences), true) : '',
+      d.accounts?.length ? sec(L('Bank accounts', 'Cuentas bancarias'), listTable([[L('Bank', 'Banco'), 'bank_name'], [L('Account', 'Cuenta'), 'account_no']], d.accounts)) : '',
+      d.assets?.length ? sec(L('Assets assigned', 'Activos asignados'), listTable([[L('Asset', 'Activo'), r => [r.name, r.tag].filter(Boolean).join(' · ')], [L('Assigned', 'Asignado'), 'assigned_on'],
+        [L('Status', 'Estado'), r => (r.overdue ? L('Overdue', 'Vencido') : r.status)]], d.assets), true) : '',
     ].join('');
     const initials = (d.name || '?').split(/\s+/).map(s => s[0]).slice(0, 2).join('').toUpperCase();
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.name)} — ${L('Employee profile', 'Ficha del empleado')}</title><style>
-      body{font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2937;margin:28px}
-      header{display:flex;gap:20px;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:14px;margin-bottom:6px}
-      .photo{width:110px;height:110px;border-radius:12px;object-fit:cover;border:1px solid #ddd}
-      .noph{width:110px;height:110px;border-radius:12px;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;color:#6b7280}
-      h1{margin:0 0 4px;font-size:24px} .sub{color:#6b7280} .co{margin-left:auto;text-align:right} .co img{max-height:48px;max-width:160px}
-      h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px;color:#374151;border-bottom:1px solid #e5e7eb;padding-bottom:4px}
-      table{border-collapse:collapse;width:100%} .kv th{text-align:left;width:190px;color:#6b7280;font-weight:500;padding:3px 8px 3px 0;vertical-align:top} .kv td{padding:3px 0}
-      .list th,.list td{border:1px solid #e5e7eb;padding:4px 6px;text-align:left} .list th{background:#f9fafb}
-      section{break-inside:avoid} .muted{color:#9ca3af;margin:0} footer{margin-top:22px;color:#9ca3af;font-size:11px}
-      @media print{body{margin:12mm}}
+      @page{size:A4;margin:10mm}
+      body{font:11px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2937;margin:14px}
+      header{display:flex;gap:14px;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:8px;margin-bottom:4px}
+      .photo{width:72px;height:72px;border-radius:10px;object-fit:cover;border:1px solid #ddd}
+      .noph{width:72px;height:72px;border-radius:10px;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#6b7280}
+      h1{margin:0 0 2px;font-size:18px} .sub{color:#6b7280} .co{margin-left:auto;text-align:right} .co img{max-height:38px;max-width:140px}
+      main{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+      h2{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:9px 0 3px;color:#374151;border-bottom:1px solid #e5e7eb;padding-bottom:2px}
+      table{border-collapse:collapse;width:100%} .kv th{text-align:left;width:42%;color:#6b7280;font-weight:500;padding:1px 6px 1px 0;vertical-align:top} .kv td{padding:1px 0}
+      .list th,.list td{border:1px solid #e5e7eb;padding:2px 4px;text-align:left} .list th{background:#f9fafb}
+      section{break-inside:avoid} section.wide{grid-column:1 / -1} .muted{color:#9ca3af;margin:0} footer{margin-top:10px;color:#9ca3af;font-size:9.5px}
+      @media print{body{margin:0}}
     </style></head><body>
       <header>
         ${d.photo ? `<img class="photo" src="${esc(d.photo)}" alt="">` : `<div class="noph">${esc(initials)}</div>`}
-        <div><h1>${esc(d.name)}</h1><div class="sub">${esc([d.company_info?.Designation, d.company_info?.Department].filter(Boolean).join(' · '))}</div></div>
+        <div><h1>${esc(d.name)}</h1><div class="sub">${esc([e.position_title || d.company_info?.Designation, e.sede || d.company_info?.Department, e.dni ? 'DNI ' + e.dni : null].filter(Boolean).join(' · '))}</div></div>
         <div class="co">${d.company.logo ? `<img src="${esc(d.company.logo)}" alt=""><br>` : ''}<b>${esc(d.company.name || '')}</b></div>
       </header>
-      ${body}
+      <main>${body}</main>
       <footer>${L('Printed', 'Impreso el')} ${esc(d.printed_at)} ${L('by', 'por')} ${esc(d.printed_by)} · ${L('Confidential employee information', 'Información confidencial del empleado')}</footer>
     </body></html>`);
     w.document.close();
@@ -1116,7 +1200,7 @@ async function loadEmployee() {
   linkedUser.value = data?.user || null;
   tabPerms.value = data?.tabs || {};
   // the first tab this role may see (General information when it has it)
-  if (!tabPerms.value[tab.value]?.view) tab.value = TAB_ORDER.find(k => tabPerms.value[k]?.view) || tab.value;
+  if (!tabVisible(tab.value)) tab.value = TAB_ORDER.find(tabVisible) || tab.value;
   savedName.value = [employee.value.firstname, employee.value.lastname].map(s => String(s || '').trim()).filter(Boolean).join(' ');
   companies.value = data?.companies || [];
   departments.value = data?.departments || [];
@@ -1133,7 +1217,7 @@ onMounted(async () => {
     loading.value = false;
   }
   // The asked tab (?tab=) only if this role may see it, else the first one it may.
-  if (!canView(tab.value)) tab.value = TAB_ORDER.find(canView) || 'basic';
+  if (!tabVisible(tab.value)) tab.value = TAB_ORDER.find(tabVisible) || 'general';
   if (canView('experiences')) fetchExperiences();
   if (canView('accounts')) fetchAccounts();
   if (canView('assets')) fetchAssets();
@@ -1170,6 +1254,7 @@ onMounted(async () => {
   font-size: 30px;
   background: #d9d9d9;
 }
+.sec-h { margin: 14px 0 6px; font-size: 14px; font-weight: 700; border-bottom: 1px solid rgba(128,128,128,.2); padding-bottom: 4px; }
 .ph-actions {
   display: flex;
   flex-direction: column;

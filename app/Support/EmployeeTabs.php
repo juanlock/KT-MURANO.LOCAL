@@ -18,7 +18,7 @@ class EmployeeTabs
     public const TABS = ['general', 'contracts', 'basic', 'company', 'social', 'experiences', 'accounts', 'user', 'assets', 'production', 'payments'];
 
     /** Basic information tab fields (employees table). */
-    public const BASIC_FIELDS = ['firstname', 'lastname', 'gender', 'marital_status', 'birth_date', 'email', 'phone', 'country', 'city', 'province', 'zipcode', 'address'];
+    public const BASIC_FIELDS = ['firstname', 'lastname', 'gender', 'marital_status', 'birth_date', 'email', 'phone', 'country', 'city', 'province', 'zipcode', 'address', 'dni'];
 
     /** Company tab fields. */
     public const COMPANY_FIELDS = ['employment_type', 'joining_date', 'leaving_date', 'total_leave', 'company_id', 'department_id', 'designation_id', 'office_shift_id', 'hourly_rate', 'basic_salary', 'pay_type', 'commission_rate', 'pay_effective_from',

@@ -277,8 +277,12 @@ class EmployeesController extends Controller
         }
         $cid = (int) $employee->company_id;
         $forUser = $request->input('for') === 'user';
-        // Employee photo = Basic information tab; user picture = User tab.
-        \App\Support\EmployeeTabs::abortUnless($actingUser, $forUser ? 'user' : 'basic', 'edit');
+        // Employee photo = the employee's General information (or Basic) tab; user picture = User tab.
+        if ($forUser) {
+            \App\Support\EmployeeTabs::abortUnless($actingUser, 'user', 'edit');
+        } else {
+            abort_unless(\App\Support\EmployeeTabs::can($actingUser, 'general', 'edit') || \App\Support\EmployeeTabs::can($actingUser, 'basic', 'edit'), 403, "You do not have permission to edit this employee's photo.");
+        }
         if ($forUser) {
             abort_unless($employee->user_id, 422, 'No user is linked to this employee.');
             $user = \App\Models\User::findOrFail($employee->user_id);
@@ -313,6 +317,22 @@ class EmployeesController extends Controller
         } else {
             $employee->avatar = $path;
             $employee->save();
+            // ONE photo for the person (user, 2026-12-02: "una sola foto para todo, no una foto por usuario y empleado"):
+            // the employee's photo is also their login's picture (128 px copy in the users' avatar folder).
+            if ($employee->user_id && ($user = \App\Models\User::find($employee->user_id)) && (int) $user->company_id === $cid) {
+                $old = $user->avatar;
+                $userPath = 'no_avatar.png';
+                if ($path !== 'no_avatar.png') {
+                    $udir = \App\Support\CompanyFiles::dir($cid, 'avatar');
+                    $userPath = $udir.'/'.\Illuminate\Support\Str::random(10).'-'.basename($path);
+                    \Intervention\Image\ImageManagerStatic::make(public_path($path))->fit(128, 128)->save(public_path($userPath), 85, 'jpg');
+                }
+                if ($old && str_starts_with((string) $old, 'files/company_'.$cid.'/') && ! str_contains((string) $old, '..') && is_file(public_path($old))) {
+                    @unlink(public_path($old));
+                }
+                $user->avatar = $userPath;
+                $user->save();
+            }
         }
 
         return response()->json(['success' => true, 'avatar' => $path === 'no_avatar.png' ? null : $path]);
@@ -680,7 +700,7 @@ class EmployeesController extends Controller
         $fields = ['firstname', 'lastname', 'country', 'email', 'gender', 'phone', 'birth_date', 'company_id', 'department_id',
             'designation_id', 'office_shift_id', 'joining_date', 'role_users_id', 'leaving_date', 'marital_status', 'employment_type',
             'city', 'province', 'zipcode', 'address', 'basic_salary', 'hourly_rate', 'pay_type', 'commission_rate', 'pay_effective_from',
-            'staff_type', 'trip_rate'];
+            'staff_type', 'trip_rate', 'dni'];
         $data = [];
         foreach ($fields as $f) {
             if ($request->exists($f)) {
