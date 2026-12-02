@@ -42,11 +42,13 @@ export function toggleDatePreset(preset) {
     return;
   }
   const label = t(DATE_PRESETS.find(p => p.value === preset).labelKey);
+  // In the screen's language (2026-12-02: a Spanish company saw "Mes pasado is now your default date range...").
+  const es = String(document.documentElement.lang || '').toLowerCase().startsWith('es');
   if (savedDatePreset.value === preset) {
     setUserPref(DATE_DEFAULT_KEY, null);
-    message.info(`${label}: no longer your default date range`);
+    message.info(es ? `«${label}» ya no es su rango de fechas predeterminado` : `${label}: no longer your default date range`);
   } else {
     setUserPref(DATE_DEFAULT_KEY, preset);
-    message.success(`${label} is now your default date range on every page`);
+    message.success(es ? `«${label}» es ahora su rango de fechas predeterminado en todas las páginas` : `${label} is now your default date range on every page`);
   }
 }

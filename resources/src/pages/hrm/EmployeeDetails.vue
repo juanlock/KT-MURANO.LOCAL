@@ -969,9 +969,9 @@ function uploadPhoto(target, file) {
     .then(res => {
       if (target === 'user') linkedUser.value = { ...linkedUser.value, avatar: res.avatar };
       else employee.value = { ...employee.value, avatar: res.avatar };
-      message.success(target === 'user' ? 'Picture updated.' : 'Photo updated.');
+      message.success(tx('Photo updated.', 'Foto actualizada.'));
     })
-    .catch(e => message.error(e?.data?.errors?.photo?.[0] || e?.data?.message || 'Could not upload the image.'))
+    .catch(e => message.error(e?.data?.errors?.photo?.[0] || e?.data?.message || tx('Could not upload the image.', 'No se pudo subir la imagen.')))
     .finally(() => { photoBusy.value = null; });
   return false;
 }
@@ -983,7 +983,7 @@ async function removePhoto(target) {
     else employee.value = { ...employee.value, avatar: null };
     message.success(tEs('tx_Removed_69c20', 'Removed.'));
   } catch (e) {
-    message.error(e?.data?.message || 'Could not remove it.');
+    message.error(e?.data?.message || tx('Could not remove it.', 'No se pudo quitar.'));
   } finally {
     photoBusy.value = null;
   }
@@ -1029,7 +1029,7 @@ async function fetchProduction() {
     production.payments = data?.payments || [];
     production.summary = data?.summary || null;
   } catch (e) {
-    message.error(e?.data?.message || 'Could not load the production.');
+    message.error(e?.data?.message || tx('Could not load the production.', 'No se pudo cargar la producción.'));
   } finally {
     production.loading = false;
   }
@@ -1043,7 +1043,7 @@ async function fetchAssets() {
   try {
     assets.rows = (await http.get(`employees/${id}/assets`))?.assets || [];
   } catch (e) {
-    message.error(e?.data?.message || 'Could not load the assets.');
+    message.error(e?.data?.message || tx('Could not load the assets.', 'No se pudieron cargar los activos.'));
   } finally {
     assets.loading = false;
   }

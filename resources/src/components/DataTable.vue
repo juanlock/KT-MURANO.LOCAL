@@ -406,7 +406,7 @@ async function persistCustomize(columns) {
     customizeOpen.value = false;
     message.success(tEs('Saved', 'Saved'));
   } catch (e) {
-    message.error(e?.data?.message || 'Could not save');
+    message.error(e?.data?.message || (String(document.documentElement.lang || '').startsWith('es') ? 'No se pudo guardar' : 'Could not save'));
   } finally {
     customizeSaving.value = false;
   }

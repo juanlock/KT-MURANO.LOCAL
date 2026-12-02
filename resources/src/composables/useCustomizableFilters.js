@@ -90,9 +90,9 @@ export function useCustomizableFilters(tableKey, defaultFilters) {
       const res = await http.put('datatable_filters', { table_key: tableKey, filters: payload });
       if (auth.user) auth.user.datatable_filters = res?.datatable_filters || {};
       customizeOpen.value = false;
-      message.success('Saved');
+      message.success((String(document.documentElement.lang || '').startsWith('es') ? 'Guardado' : 'Saved'));
     } catch (e) {
-      message.error(e?.data?.message || 'Could not save');
+      message.error(e?.data?.message || (String(document.documentElement.lang || '').startsWith('es') ? 'No se pudo guardar' : 'Could not save'));
     } finally {
       customizeSaving.value = false;
     }

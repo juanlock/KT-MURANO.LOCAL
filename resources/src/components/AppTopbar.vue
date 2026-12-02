@@ -433,7 +433,7 @@ async function toggleClock() {
     clock.value.since = d.clocked_in ? d.time : null;
     message.success(d.clocked_in ? `Clocked in at ${d.time}.` : `Clocked out at ${d.time} — ${d.total_work} worked today.`);
   } catch (e) {
-    message.error(e?.data?.message || 'Could not record the attendance.');
+    message.error(e?.data?.message || (String(document.documentElement.lang || '').startsWith('es') ? 'No se pudo registrar la asistencia.' : 'Could not record the attendance.'));
   } finally {
     clock.value.busy = false;
   }
@@ -564,7 +564,7 @@ async function backToSuperAdmin() {
     try { window.localStorage.removeItem('murano_auth_cache_v1'); } catch (e) { /* storage unavailable */ }
     window.location.replace(data.redirect || '/login/choose');
   } catch (e) {
-    message.error(e.message || 'Could not go back to SuperAdmin.');
+    message.error(e.message || (String(document.documentElement.lang || '').startsWith('es') ? 'No se pudo volver al SuperAdmin.' : 'Could not go back to SuperAdmin.'));
     saBackBusy.value = false;
   }
 }
@@ -578,7 +578,7 @@ async function backToAdmin() {
     try { window.localStorage.removeItem('murano_auth_cache_v1'); } catch (e) { /* storage unavailable */ }
     window.location.replace(data?.redirect || '/');
   } catch (e) {
-    message.error(e?.data?.message || 'Could not go back to the admin.');
+    message.error(e?.data?.message || (String(document.documentElement.lang || '').startsWith('es') ? 'No se pudo volver al administrador.' : 'Could not go back to the admin.'));
     adminBackBusy.value = false;
   }
 }

@@ -407,6 +407,50 @@ class TransportProduction
      * formula on pink, MONTO on green (red under S/ 3,000); the round trip's toll and fuel on the Lima departure's row.
      * Columns: Lima B..M, Chiclayo O..X (her O..V + parcels and excess, which AuraSoft brings for the return too).
      */
+    /**
+     * Ventas over a PERIOD (2026-12-02, the user: "escogí el mes pasado, ¿por qué me sigue mostrando el lunes 30-11?"): one
+     * row per day with departures, passengers, seats, tickets, parcels + excess, toll and fuel per direction, and the
+     * period's totals. A day's detail is still daySales().
+     */
+    public static function daySalesPeriod(int $cid, string $from, string $to, ?array $warehouses): array
+    {
+        $days = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '!=', 'cancelled')
+            ->whereBetween('departure_at', [$from.' 00:00:00', $to.' 23:59:59'])->selectRaw('DATE(departure_at) d')->distinct()->orderBy('d')->pluck('d');
+        $blank = fn () => ['departures' => 0, 'pax' => 0, 'seats' => 0, 'tickets' => 0.0, 'parcels' => 0.0, 'toll' => 0.0, 'fuel' => 0.0];
+        $sum = function (array $rows) use ($blank) {
+            $s = $blank();
+            foreach ($rows as $r) {
+                $s['departures']++;
+                $s['pax'] += (int) ($r['pax'] ?? 0);
+                $s['seats'] += (int) ($r['seats'] ?? 0);
+                $s['tickets'] += (float) ($r['amount'] ?? 0);
+                $s['parcels'] += (float) ($r['parcels'] ?? 0) + (float) ($r['excess'] ?? 0);
+                $s['toll'] += (float) ($r['toll'] ?? 0);
+                $s['fuel'] += (float) ($r['fuel'] ?? 0);
+            }
+
+            return $s;
+        };
+        $out = [];
+        $tot = ['lima' => $blank(), 'chiclayo' => $blank()];
+        foreach ($days as $d) {
+            $day = self::daySales($cid, $d, $warehouses);
+            if (($day['date'] ?? $d) !== $d) {
+                continue;   // daySales fell back to another day: nothing on this one
+            }
+            $row = ['date' => $d];
+            foreach (['lima', 'chiclayo'] as $side) {
+                $row[$side] = $sum($day[$side] ?? []);
+                foreach ($row[$side] as $k => $v) {
+                    $tot[$side][$k] += $v;
+                }
+            }
+            $out[] = $row;
+        }
+
+        return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $out, 'totals' => $tot];
+    }
+
     public static function daySalesXlsx(int $cid, string $from, string $to, ?array $warehouses): \PhpOffice\PhpSpreadsheet\Spreadsheet
     {
         $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();

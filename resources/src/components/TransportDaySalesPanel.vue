@@ -9,8 +9,15 @@
         <div class="ds-day">
           <!-- ONE date filter (user, 2026-12-02: "¿por qué 2 filtros?"): the board shows the day of the filter above (the last
                day of its range); the day is moved with the filter's own "Día" control and its ‹ ›. -->
-          <b v-if="data.date" class="ds-date">{{ longDate(data.date) }}</b>
-          <span v-if="multiDay" class="ds-per">{{ tr('(last day of the period; pick "Day" in the filter to see another one)', '(último día del período; elija «Día» en el filtro para ver otro)') }}</span>
+          <!-- A period in the filter (2026-12-02: "escogí el mes pasado"): the period day by day; a day opens its detail. -->
+          <template v-if="periodMode">
+            <b class="ds-date">{{ tr('Period', 'Período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</b>
+            <span class="ds-per">{{ period.days?.length || 0 }} {{ tr('days with departures · click a day to see its departures', 'días con salidas · haga clic en un día para ver sus salidas') }}</span>
+          </template>
+          <template v-else>
+            <a-button v-if="multiDay" size="small" @click="backToPeriod"><LeftOutlined /> {{ tr('Back to the period', 'Volver al período') }}</a-button>
+            <b v-if="data.date" class="ds-date">{{ longDate(data.date) }}</b>
+          </template>
           <!-- The board's buttons go to the Dashboard's tools line, beside direction / PDF / size (user's rule, 2026-12-01);
                the PDF is the tools line's (no second one here). Outside the Dashboard they stay here. -->
           <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">
@@ -24,6 +31,45 @@
             </span>
           </Teleport>
         </div>
+        <!-- The PERIOD: its totals per direction, then one row per day (both directions side by side). -->
+        <template v-if="periodMode">
+          <div class="ds-tiles" :class="{ single: periodSides.length === 1 }">
+            <div v-for="s in periodSides" :key="s" class="ds-tside">
+              <div class="ds-tside-h">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
+              <TransportStrip :items="periodTiles(period.totals?.[s])" :toggle="false" />
+            </div>
+          </div>
+          <div class="ds-pscroll">
+            <table class="ds-table ds-period">
+              <thead>
+                <tr><th rowspan="2">{{ tr('Day', 'Día') }}</th>
+                  <th v-for="s in periodSides" :key="s" :colspan="6" class="c" :class="'ds-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</th></tr>
+                <tr><template v-for="s in periodSides" :key="s + 'h'">
+                  <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">Pax</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
+                  <th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Parcels+exc.', 'Encom.+exc.') }}</th><th class="r">{{ tr('Fuel', 'Comb.') }}</th>
+                </template></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(d, i) in period.days || []" :key="d.date" class="ds-prow" :class="{ tint: i % 2 === 0 }" @click="go(d.date)">
+                  <td class="nw"><b>{{ shortDay(d.date) }}</b></td>
+                  <template v-for="s in periodSides" :key="s + d.date">
+                    <td class="r">{{ d[s].departures }}</td><td class="r">{{ d[s].pax }}</td><td class="r">{{ pct(d[s].pax, d[s].seats) }}</td>
+                    <td class="r">{{ plain(d[s].tickets) }}</td><td class="r">{{ plain(d[s].parcels) }}</td><td class="r">{{ plain(d[s].fuel) }}</td>
+                  </template>
+                </tr>
+                <tr v-if="!(period.days || []).length"><td :colspan="1 + periodSides.length * 6" class="mut">{{ tr('No departures in this period.', 'Sin salidas en este período.') }}</td></tr>
+              </tbody>
+              <tfoot v-if="(period.days || []).length">
+                <tr><td><b>Total</b></td>
+                  <template v-for="s in periodSides" :key="s + 't'">
+                    <td class="r"><b>{{ period.totals[s].departures }}</b></td><td class="r"><b>{{ period.totals[s].pax }}</b></td><td class="r"><b>{{ pct(period.totals[s].pax, period.totals[s].seats) }}</b></td>
+                    <td class="r"><b>{{ plain(period.totals[s].tickets) }}</b></td><td class="r"><b>{{ plain(period.totals[s].parcels) }}</b></td><td class="r"><b>{{ plain(period.totals[s].fuel) }}</b></td>
+                  </template></tr>
+              </tfoot>
+            </table>
+          </div>
+        </template>
+        <template v-else>
         <!-- The day's figures split by direction, side by side with a vertical line between them (the user, 2026-11-27). -->
         <div class="ds-tiles" :class="{ single: halves.length === 1 }">
           <div v-for="h in halves" :key="h.key" class="ds-tside">
@@ -82,6 +128,7 @@
 
           </div>
         </div>
+        </template>
       </a-spin>
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
@@ -161,15 +208,38 @@ const boardTab = inject('boardTab', null);
 const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_daysales');
 const day = ref(null);
 const data = ref({ enabled: false, lima: [], chiclayo: [], channels: {} });
+// A period in the filter shows the period (one row per day); a day picked in it shows that day (2026-12-02).
+const period = ref({ days: [], totals: {} });
+const periodMode = computed(() => !!(props.range?.[0] && props.range?.[1] && props.range[0] !== props.range[1]) && !day.value);
 async function load() {
   loading.value = true;
   try {
     const today = dayjs().format('YYYY-MM-DD');
+    if (periodMode.value) {
+      const to = props.range[1] < today ? props.range[1] : today;
+      period.value = await http.get('transport/day-sales/period', { from: props.range[0], to });
+      data.value = { enabled: period.value.enabled !== false, lima: [], chiclayo: [], channels: {} };
+      return;
+    }
     const end = day.value || (props.range?.[1] && props.range[1] < today ? props.range[1] : today);
     data.value = await http.get('transport/day-sales', { date: end });
   } catch (e) { data.value = { enabled: false, lima: [], chiclayo: [], channels: {} }; } finally { loading.value = false; }
 }
 function go(d) { day.value = d; load(); }
+function backToPeriod() { day.value = null; load(); }
+const periodSides = computed(() => ['lima', 'chiclayo'].filter(s => showSide(s)));
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : '—');
+const shortDay = d => dayjs(d).locale(String(ui.locale || 'es').startsWith('es') ? 'es' : 'en').format('ddd DD-MM');
+const periodTiles = t => (!t ? [] : [
+  { label: tr('Departures', 'Salidas'), value: t.departures },
+  { label: tr('Passengers', 'Pasajeros'), value: t.pax },
+  { label: tr('Occupancy', 'Ocupación'), value: pct(t.pax, t.seats) },
+  { label: tr('Tickets', 'Pasajes'), value: soles(t.tickets) },
+  { label: tr('Parcels + excess', 'Encom. + exceso'), value: soles(t.parcels) },
+  { label: tr('Income', 'Ingresos'), value: soles(t.tickets + t.parcels) },
+  { label: tr('Tolls', 'Peaje'), value: soles(t.toll) },
+  { label: tr('Fuel', 'Combustible'), value: soles(t.fuel) },
+]);
 
 // ---- complete the report: the round trips' fuel (2026-11-24, for Mayte). AuraSoft's files are uploaded in Integración.
 const auth = useAuthStore();
@@ -235,7 +305,7 @@ async function exportFile(format, opts = {}) {
   } catch (e) { message.error(tr('The file could not be made.', 'No se pudo generar el archivo.')); } finally { exporting.value = ''; }
 }
 onMounted(load);
-watch(() => props.range?.[1], () => { day.value = null; load(); });
+watch(() => [props.range?.[0], props.range?.[1]], () => { day.value = null; load(); });
 // Each boarding code with its full name on hover (the user, 2026-11-27); codes as in the client's report.
 const POINT_NAMES = { CV: 'Terminal Cavassa (La Victoria, Lima)', PN: 'Terminal Plaza Lima Norte (Independencia, Lima)', TOLIVOS: 'Terminal Los Olivos (Lima)',
   OLIVOS: 'Terminal Los Olivos (Lima)', CIX: 'Terminal Chiclayo', TCIX: 'Terminal Chiclayo', CHEPEN: 'Agencia Chepén', TRUX: 'Agencia Trujillo',
@@ -353,6 +423,15 @@ const tiles = computed(() => {
 .ds-tside { min-width: 0; }
 /* One direction picked (2026-12-01): it takes the whole width. */
 .ds-grid.single, .ds-tiles.single { grid-template-columns: 1fr !important; }
+/* The period (2026-12-02): one row per day, the table scrolls inside so the board fits the screen; a row opens its day. */
+.ds-pscroll { max-height: calc(100vh - 470px); min-height: 220px; overflow: auto; margin-top: 8px; }
+.ds-period { table-layout: auto; }
+.ds-period thead th { position: sticky; top: 0; z-index: 1; background: var(--ant-color-bg-container, #fff); }
+.ds-period thead tr:nth-child(2) th { top: 22px; }
+.ds-prow { cursor: pointer; }
+.ds-prow:hover td { background: rgba(37, 99, 235, 0.08); }
+.ds-period tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); }
+.nw { white-space: nowrap; }
 .ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
 .ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
 .ds-tside :deep(.ts-item) { flex: 1 1 calc(25% - 6px); padding: 4px 6px; }

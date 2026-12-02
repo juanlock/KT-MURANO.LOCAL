@@ -985,6 +985,20 @@ class TransportOperationsController extends Controller
         return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds()));
     }
 
+    /** GET transport/day-sales/period?from&to (2026-12-02): Ventas over a period, one row per day and direction. */
+    public function daySalesPeriod(Request $request)
+    {
+        $this->allow($request, 'transport_profit');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
+            return response()->json(['enabled' => false]);
+        }
+        $d = $request->validate(['from' => 'required|date', 'to' => 'required|date|after_or_equal:from']);
+        abort_if(\Carbon\Carbon::parse($d['from'])->diffInDays(\Carbon\Carbon::parse($d['to'])) > 400, 422, __('Up to :n days at a time.', ['n' => 400]));
+
+        return response()->json(\App\Services\TransportProduction::daySalesPeriod($cid, $d['from'], $d['to'], $this->warehouseScopeIds()));
+    }
+
     /** A round trip's fuel typed on Producción por bus (2026-11-24): {trip_ids: [out, back], amount}; shared half and half. */
     public function productionFuel(Request $request)
     {

@@ -78,7 +78,7 @@ const MURANO_TRIPS = () => L('Murano departures (loaded from AuraSoft\'s product
 
 // What each board reads and which date it follows: range = the period, day = the period's last day, none = the current state.
 const BOARDS = {
-  transport_daysales: { t: ['Day\'s sales', 'Ventas del día'], s: () => `${AURA.production()} + ${L('fuel and tolls typed in Murano', 'combustible y peajes registrados en Murano')}`, files: ['production'], date: 'day' },
+  transport_daysales: { t: ['Sales', 'Ventas'], s: () => `${AURA.production()} + ${L('fuel and tolls typed in Murano', 'combustible y peajes registrados en Murano')}`, files: ['production'], date: 'range' },
   transport_production: { t: ['Production per bus', 'Producción por bus'], s: () => `${AURA.production()} + ${L('fuel and tolls typed in Murano', 'combustible y peajes registrados en Murano')}`, files: ['production'], date: 'range' },
   transport_pointsales: { t: ['Sales by point of sale', 'Ventas por punto de venta'], s: () => AURA.liquidation(), files: ['liquidation'], date: 'range' },
   transport_cashbook: { t: ['Cash and customers', 'Caja y clientes'], s: () => AURA.detail(), files: ['detail'], date: 'range' },
@@ -110,7 +110,7 @@ const BOARDS = {
 
 // What each board is for (the user, 2026-11-26: "cada tablero debe mostrar abajo su objetivo").
 const GOALS = {
-  transport_daysales: ['shows how much each departure of a day sold, Lima and Chiclayo side by side, like the daily sales report.', 'muestra cuánto vendió cada salida de un día, Lima y Chiclayo lado a lado, como el reporte diario de ventas.'],
+  transport_daysales: ['shows how much each departure sold on the selected day or days, Lima and Chiclayo side by side, like the daily sales report; a period shows one row per day and a click opens that day.', 'muestra cuánto vendió cada salida en el día o los días seleccionados, Lima y Chiclayo lado a lado, como el reporte diario de ventas; un período muestra una fila por día y un clic abre ese día.'],
   transport_production: ['sums up per bus and period the tickets, parcels, excess, tolls and fuel, to know how much each unit produced.', 'resume por bus y período los pasajes, encomiendas, exceso, peajes y combustible, para saber cuánto produjo cada unidad.'],
   transport_pointsales: ['shows how much each point of sale and each cashier sold, and the cash each one hands in.', 'muestra cuánto vendió cada punto de venta y cada cajero, y el efectivo que entrega cada uno.'],
   transport_cashbook: ['shows the cash movements (income, expenses, cards) and the customers with the DNI / RUC of each sale.', 'muestra los movimientos de caja (ingresos, egresos, tarjetas) y los clientes con el DNI / RUC de cada venta.'],
