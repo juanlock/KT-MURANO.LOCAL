@@ -200,7 +200,9 @@ const today = dayjs().format('YYYY-MM-DD');
 // The date asked for: in this week or later = today and the next days; in an earlier week = that week as it went.
 const pick = ref(today);
 // On the Dashboard the table is the filter's period, never before today (Cobertura's own periods, 2026-12-01).
-const filterFrom = computed(() => (props.range?.[0] && props.range[0] > today ? props.range[0] : today));
+// From this week's Monday at the earliest (2026-12-02: "Esta semana" = Monday to Sunday, earlier days as they went).
+const thisMonday = dayjs().subtract((dayjs().day() + 6) % 7, 'day').format('YYYY-MM-DD');
+const filterFrom = computed(() => (props.range?.[0] && props.range[0] >= thisMonday ? props.range[0] : today));
 const filterDays = computed(() => {
   const to = props.range?.[1];
   if (!to || to < today) return 3;
@@ -214,7 +216,9 @@ async function load() {
 }
 // The day tab shown (the first day of the period until another is picked).
 const dayPick = ref(null);
-const curDay = computed(() => (groups.value.some(g => g.date === dayPick.value) ? dayPick.value : groups.value[0]?.date));
+// Today's tab first when the period includes it (2026-12-02), else the period's first day.
+const curDay = computed(() => (groups.value.some(g => g.date === dayPick.value) ? dayPick.value
+  : (groups.value.some(g => g.date === today) ? today : groups.value[0]?.date)));
 // The departures at a loss of a week and direction (the modal).
 const loss = ref({ open: false, title: '', rows: [] });
 function openLoss(w, i, sd) {

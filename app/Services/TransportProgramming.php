@@ -525,7 +525,8 @@ class TransportProgramming
             $last = $tableLast;
         } else {
             // Cobertura's period (2026-12-01): from a day not before today (next week, the next 15 days, the rest of the month).
-            $tableFrom = $from && $from > $today ? $from : $today;
+            // This week's earlier days too (2026-12-02, the user: "Esta semana" = Monday to Sunday, today picked, earlier days shown as they went).
+            $tableFrom = $from && $from >= $thisMon->toDateString() ? $from : $today;
             $tableLast = Carbon::parse($tableFrom)->addDays($days - 1)->toDateString();
             $weekStarts = [$thisMon->toDateString(), $thisMon->copy()->addDays(7)->toDateString(), $thisMon->copy()->addDays(14)->toDateString()];
             $first = $weekStarts[0];
@@ -657,7 +658,7 @@ class TransportProgramming
             unset($d, $sd);
         }
         ksort($daily);
-        $rows = array_values(array_filter($rows, fn ($r) => $r['date'] >= $tableFrom && $r['date'] <= $tableLast && ($past || ! $r['gone'])));
+        $rows = array_values(array_filter($rows, fn ($r) => $r['date'] >= $tableFrom && $r['date'] <= $tableLast && ($past || ! $r['gone'] || $r['date'] < $today)));
         $sum = function ($c) {
             $channels = [];
             foreach ($c as $r) {

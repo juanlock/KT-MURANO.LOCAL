@@ -796,7 +796,8 @@ const AHEAD_OPTS = computed(() => {
   const nextMon = d0.add(((8 - d0.day()) % 7) || 7, 'day');
   return [
     { key: 'today', label: es.value ? 'Hoy' : 'Today', range: [f(d0), f(d0)] },
-    { key: 'week', label: es.value ? 'Esta semana' : 'This week', range: [f(d0), f(d0.day() === 0 ? d0 : d0.add(7 - d0.day(), 'day'))] },
+    // Monday to Sunday (2026-12-02, the user): the days already gone show as they went; the board opens on today's tab.
+    { key: 'week', label: es.value ? 'Esta semana' : 'This week', range: [f(d0.subtract((d0.day() + 6) % 7, 'day')), f(d0.day() === 0 ? d0 : d0.add(7 - d0.day(), 'day'))] },
     { key: 'next_week', label: es.value ? 'Siguiente semana' : 'Next week', range: [f(nextMon), f(nextMon.add(6, 'day'))] },
     { key: 'next_15', label: es.value ? 'Próximos 15 días' : 'Next 15 days', range: [f(d0), f(d0.add(14, 'day'))] },
     { key: 'rest_month', label: es.value ? 'Lo que queda del mes' : 'Rest of the month', range: [f(d0), f(d0.endOf('month'))] },
