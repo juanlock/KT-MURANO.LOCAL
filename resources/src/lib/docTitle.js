@@ -20,7 +20,8 @@ let suffix = window.__PAGE_TITLE_SUFFIX__ || '';
 function render() {
     if (!pageTitle) return;
     const title = looseTranslation(pageTitle) ?? pageTitle;
-    document.title = suffix ? `${title} — ${suffix}` : title;
+    // "<page> - Developed by KcolTech" (user, 2026-12-02: a plain hyphen).
+    document.title = suffix ? `${title} - ${suffix}` : title;
 }
 
 // The language, or its texts arriving (the first page's title is set before
