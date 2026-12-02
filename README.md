@@ -203,6 +203,21 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-01 (Optimum)
+
+- **Tablero móvil:** Ventas shows each departure's profit or loss in green / red and opens its income and expenses;
+  Reclamos lists each complaint in a few words (tap = full text, never the person's data) and says when the last one
+  came; Cobertura has Próximos 7 días / Esta semana / Siguiente semana; no menu on that screen; "Hola, <name>";
+  small Actualizar and Salir buttons at the foot.
+- **AuraSoft lines without passengers** (only excess or parcels) are no longer departures: "no salió", no fuel, toll or
+  loss (12 since March); project 34 task #224 asks Mayte which bus carried them.
+- **Settings -> Logins de la compañía** in every company (IT Admin and SuperAdmin): Link web (browser, username filled
+  in, password asked) and Link móvil (no password, one phone only). The SuperAdmin with a company picked can use it too.
+- **Turismo's menu by default:** dark, colour #5c2e91, menu in the top bar (applied once per person and browser).
+- **Jelaf automático:** an Excel column to download what each import brought (several files in a .zip).
+- **KT-TOOLS pull** no longer waits forever when a folder differs only in upper / lower case.
+
+Setup: `php artisan migrate`, `npm run build`.
 ### 2026-12-01 (Thundera)
 
 - **Tablero móvil (Turismo, Julio):** on a phone the dashboard opens six big buttons -- Resumen, Cobertura, Ventas,
@@ -296,27 +311,6 @@ Setup: `php artisan migrate`, `npm run build`.
 - **Jelaf / AuraSoft nightly sync (22:00):** production only, never a developer PC nor the standby server.
 - **Project 34:** meeting tasks with Mayte (30-11) listing, sheet and cell, the differences between Murano's
   PRODUCCION POR BUS / REPORTE DEL DIA VENTAS and hers, both files attached.
-- Setup: `php artisan migrate`, `npm run build`.
-
-### 2026-11-28 (Optimum)
-
-- **RRHH (Turismo Cautivo):** RRHH is its own menu group for Director and Administración, with every HRM screen
-  (departments, designations, shifts, attendance, leaves, holidays, payroll, contracts); Operaciones still doesn't see it.
-- **RRHH -> Asistencia del día** (from HTD-IT): the whole staff on one screen by agency (or department), everyone present
-  by default, a tap marks an absence with its type / half day / reason; a 10-day strip (taken, skipped, pending, holiday),
-  saving jumps to the next day to take, the absent list with "Presente", the day's PDF. Clocked-in people stay present;
-  approved leaves show as absences. Turismo: by agency, every day, pilots left out.
-- **RRHH -> Calendario de ausencias:** the month with approved and pending leaves, the sheet's absences and holidays,
-  coloured by type, filter by agency, print, the pending requests aside.
-- **Planilla mensual:** each company pays by week or by month (Turismo: month). A monthly salary is the whole month, or
-  salary / 30 x days for whoever joined / left in it; unjustified absences are shown (not deducted yet). Waiting for the
-  meeting with Mayte (salaries, deductions) before going to production.
-- **New module IT Admin** (from HTD-IT, phase 1, off by default; on only for KcolTech in dev): HTD-IT's whole menu
-  structure; locations, IP networks (subnet calculator, Wi-Fi bands with encrypted passwords, DHCP, the IP list with
-  assign / take off / history), **Scan this network** (a script or one cmd line run on an office PC uploads with a one-use
-  token; reviewed before anything changes: apply, use new, ignore, create device), scan imports, and IT assets by category
-  (type fields, LAN / Wi-Fi / WAN / MGMT IPs checked against the location's networks, MACs with their maker, additional IPs).
-  The other screens show "being migrated: phase N".
 - Setup: `php artisan migrate`, `npm run build`.
 
 ## Session protocols
