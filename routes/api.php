@@ -926,6 +926,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('hr/contract-templates', 'templates');
         Route::post('hr/contracts/create', 'create');
         Route::post('hr/contracts/print', 'print');
+        Route::post('hr/contracts/preview', 'preview');
         Route::get('hr/salary-scales', 'scales');
         Route::post('hr/salary-scales', 'saveScale');
         Route::put('hr/salary-scales/{id}', 'saveScale')->whereNumber('id');

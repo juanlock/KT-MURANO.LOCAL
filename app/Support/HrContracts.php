@@ -211,7 +211,67 @@ class HrContracts
         arsort($byPosition);
         uasort($byPosition, fn ($a, $b) => $b['amount'] <=> $a['amount']);
 
+        // ---- the indicators (KPI, 2026-12-02: "un tablero de mando ... indicadores del personal", not a list of salaries)
+        $area = function ($e) {
+            $p = mb_strtoupper((string) $e->position_title);
+            if (str_starts_with($p, 'CONDUCTOR')) return 'drivers';
+            if (str_contains($p, 'COUNTER') || str_contains($p, 'SUPERVISORA DE S.CLIENTE')) return 'counters';
+            if (preg_match('/MECANIC|MANTTO|TALLER|TECNICO|PLANCHADOR|LIMPIEZA DE FLOTA|BODEGA/', $p)) return 'workshop';
+            return 'admin';
+        };
+        $areas = ['drivers' => ['n' => 0, 'amount' => 0], 'counters' => ['n' => 0, 'amount' => 0], 'workshop' => ['n' => 0, 'amount' => 0], 'admin' => ['n' => 0, 'amount' => 0]];
+        $hiresByMonth = array_fill(1, 12, 0);
+        $tenure = [];
+        $newThisYear = 0;
+        $under3 = 0;
+        foreach ($emps as $e) {
+            $a = $area($e);
+            $areas[$a]['n']++;
+            $areas[$a]['amount'] += (float) $e->basic_salary;
+            if ($e->joining_date) {
+                $j = Carbon::parse($e->joining_date);
+                $tenure[] = $j->diffInDays($today) / 365.25;
+                if ($j->year === $today->year) { $newThisYear++; $hiresByMonth[$j->month]++; }
+                if ($j->diffInMonths($today) < 3) $under3++;
+            }
+        }
+        $current = array_filter($latest, fn ($c) => $emps->has($c->employee_id));
+        $valid = count(array_filter($current, fn ($c) => ! $c->end_date || $c->end_date >= $today->toDateString()));
+        $indef = count(array_filter($current, fn ($c) => $c->modality === 'indefinite'));
+        $oneMonth = count(array_filter($current, fn ($c) => preg_match('/^1\s*MES/i', (string) $c->period_label)));
+        // the contracts that end in each of the next 8 weeks (Monday to Sunday)
+        $weeks = [];
+        $mon = $today->copy()->startOfWeek(Carbon::MONDAY);
+        for ($i = 0; $i < 8; $i++) {
+            $from = $mon->copy()->addWeeks($i);
+            $to = $from->copy()->addDays(6);
+            $weeks[] = ['from' => $from->toDateString(), 'to' => $to->toDateString(),
+                'n' => count(array_filter($current, fn ($c) => $c->end_date && $c->end_date >= max($from->toDateString(), $today->toDateString()) && $c->end_date <= $to->toDateString()))];
+        }
+        $buses = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->count();
+        $drivers = $emps->filter(fn ($e) => mb_strtoupper(trim((string) $e->position_title)) === 'CONDUCTOR')->count();
+        // payroll against last month's income (the boards' own figure; null when there is none)
+        $lastFrom = $today->copy()->subMonthNoOverflow()->startOfMonth();
+        $income = null;
+        try {
+            $income = \Illuminate\Support\Facades\Cache::remember("hr_income_{$cid}_".$lastFrom->format('Ym'), 3600,
+                fn () => (float) (\App\Services\TransportProfit::compute($cid, $lastFrom->toDateString(), $lastFrom->copy()->endOfMonth()->toDateString(), null)['totals']['income'] ?? 0));
+        } catch (\Throwable $e) {
+            $income = null;
+        }
+        $kpis = [
+            'payroll' => round($total, 2), 'people' => $emps->count(), 'avg_salary' => $emps->count() ? round($total / $emps->count(), 2) : 0,
+            'drivers' => $drivers, 'buses' => $buses, 'drivers_per_bus' => $buses ? round($drivers / $buses, 1) : null,
+            'payroll_vs_income' => $income ? round($total / $income * 100, 1) : null, 'income_month' => $income ? round($income, 2) : null, 'income_label' => $lastFrom->format('m-Y'),
+            'valid_pct' => count($current) ? round($valid / count($current) * 100) : 0, 'indefinite' => $indef, 'one_month' => $oneMonth,
+            'temporary_pct' => count($current) ? round((count($current) - $indef) / count($current) * 100) : 0,
+            'new_this_year' => $newThisYear, 'new_pct' => $emps->count() ? round($newThisYear / $emps->count() * 100) : 0, 'under_3_months' => $under3,
+            'tenure_avg' => $tenure ? round(array_sum($tenure) / count($tenure), 1) : null,
+        ];
+
         return [
+            'claims' => self::claimsOnTrips($cid),
+            'kpis' => $kpis, 'areas' => $areas, 'hires_by_month' => array_values($hiresByMonth), 'weeks' => $weeks,
             'cards' => ['people' => $emps->count(), 'payroll' => round($total, 2), 'family_allowance' => round((float) $emps->sum('family_allowance'), 2),
                 'drivers' => $emps->filter(fn ($e) => preg_match('/^CONDUCTOR/i', (string) $e->position_title))->count(),
                 'expiring' => count($expiring), 'expired' => count(array_filter($alerts, fn ($a) => $a['kind'] === 'expired')), 'alerts' => count($alerts)],
@@ -219,6 +279,75 @@ class HrContracts
             'positions' => collect($byPosition)->map(fn ($v, $k) => ['position' => $k] + $v)->values(),
             'soon_days' => self::SOON_DAYS,
         ];
+    }
+
+    /**
+     * Complaints that point at a driver or a trip (2026-12-02, the user: "si hay reclamos que apunten a un chofer o viaje,
+     * identificarlo y ponerlo en ese tablero"), last 120 days: the complaint's ticket ("Serie - Número") is found in Jelaf's
+     * boarding control (bus, plate, date, time, route); the text mentioning the driver is flagged. The driver himself is
+     * named only when the trip has its crew in Murano (AuraSoft / Jelaf do not send it). The complainant is never shown.
+     */
+    public static function claimsOnTrips(int $cid, int $days = 120): array
+    {
+        $form = DB::table('forms')->where('company_id', $cid)->whereNull('deleted_at')->where('name', 'like', '%eclam%')->orderBy('id')->first(['id']);
+        if (! $form) {
+            return [];
+        }
+        $rows = [];
+        $tickets = [];
+        foreach (DB::table('form_submissions')->where('form_id', $form->id)->whereNull('deleted_at')->where('created_at', '>=', now()->subDays($days))
+            ->orderByDesc('id')->get(['id', 'number', 'data', 'created_at', 'attended_at']) as $s) {
+            $d = json_decode((string) $s->data, true) ?: [];
+            $text = trim(($d['textarea_1'] ?? '').' '.($d['textarea_2'] ?? ''));
+            $driver = (bool) preg_match('/chofer|conductor|piloto|manej|terramoza|tripulaci/i', $text);
+            $ticket = strtoupper(trim((string) ($d['text_9'] ?? '')));
+            $t = preg_match('/^([A-Z]{1,2}\d{1,4})\s*-\s*0*(\d{1,10})$/', preg_replace('/\s+/', '', $ticket), $m) ? [$m[1], (int) $m[2]] : null;
+            if (! $driver && ! $t) {
+                continue;
+            }
+            if ($t) {
+                foreach (range(1, 10) as $pad) {
+                    $tickets[] = $t[0].'-'.str_pad((string) $t[1], $pad, '0', STR_PAD_LEFT);
+                }
+            }
+            // a short piece of the text around the driver (never the complainant's data)
+            $excerpt = '';
+            if ($driver && preg_match('/.{0,70}(chofer|conductor|piloto|manej|terramoza|tripulaci).{0,90}/iu', $text, $mm)) {
+                $excerpt = trim($mm[0]);
+            }
+            $rows[] = ['id' => $s->id, 'number' => $s->number, 'date' => $d['date_1'] ?? substr((string) $s->created_at, 0, 10), 'type' => $d['selectlist_1'] ?? null,
+                'reason' => $d['selectlist_4'] ?? null, 'origin' => $d['origen'] ?? null, 'destination' => $d['destino'] ?? null,
+                'ticket_key' => $t ? $t[0].'|'.$t[1] : null, 'ticket' => $ticket ?: null, 'mentions_driver' => $driver, 'excerpt' => $excerpt, 'attended' => (bool) $s->attended_at];
+        }
+        if (! $rows) {
+            return [];
+        }
+        // ticket -> trip (Jelaf's boarding control)
+        $trips = [];
+        if ($tickets) {
+            foreach (DB::table('transport_boardings as b')->leftJoin('vehicles as v', 'v.id', '=', 'b.vehicle_id')->where('b.company_id', $cid)
+                ->whereIn('b.ticket', array_values(array_unique($tickets)))->get(['b.ticket', 'b.trip_id', 'b.travel_date', 'b.departure_time', 'b.origin', 'b.destination', 'b.plate', 'v.name as bus']) as $b) {
+                [$ser, $num] = explode('-', $b->ticket, 2);
+                $trips[$ser.'|'.(int) $num] = $b;
+            }
+        }
+        $crew = [];
+        $tripIds = array_values(array_filter(array_map(fn ($b) => $b->trip_id, $trips)));
+        if ($tripIds) {
+            foreach (DB::table('transport_trip_crew as c')->join('employees as e', 'e.id', '=', 'c.employee_id')->whereIn('c.trip_id', $tripIds)
+                ->where(fn ($q) => $q->whereNull('c.role')->orWhere('c.role', 'like', '%pilot%'))->get(['c.trip_id', 'e.id', 'e.firstname', 'e.lastname']) as $c) {
+                $crew[$c->trip_id][] = ['id' => $c->id, 'name' => trim($c->lastname.' '.$c->firstname)];
+            }
+        }
+        foreach ($rows as &$r) {
+            $b = $r['ticket_key'] ? ($trips[$r['ticket_key']] ?? null) : null;
+            $r['trip'] = $b ? ['date' => $b->travel_date, 'time' => substr((string) $b->departure_time, 0, 5), 'route' => $b->origin.' → '.$b->destination,
+                'bus' => $b->bus ?: $b->plate, 'trip_id' => $b->trip_id] : null;
+            $r['drivers'] = $b && $b->trip_id ? ($crew[$b->trip_id] ?? []) : [];
+            unset($r['ticket_key']);
+        }
+
+        return array_values(array_filter($rows, fn ($r) => $r['trip'] || $r['mentions_driver']));
     }
 
     // ------------------------------------------------------------------ the payroll import

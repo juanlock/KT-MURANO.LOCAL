@@ -72,6 +72,23 @@ class HrContractsController extends Controller
         return ['ids' => $ids, 'html' => HrContracts::render($cid, $ids, $d['template_key'])];
     }
 
+    /** The contracts "Crear contrato" would make, rendered but NOT saved (2026-12-02: "ver el documento antes de imprimir"). */
+    public function preview(Request $request)
+    {
+        $cid = $this->company($request);
+        abort_unless($this->canContracts($request), 403, __('You do not have permission for this.'));
+        $d = $request->validate(['employee_ids' => 'required|array|min:1', 'employee_ids.*' => 'integer', 'template_key' => 'required|string|max:40', 'months' => 'required|integer|min:1|max:36']);
+        DB::beginTransaction();
+        try {
+            $ids = HrContracts::createNext($cid, $d['employee_ids'], $d['template_key'], (int) $d['months'], (int) $request->user('api')->id);
+            $html = HrContracts::render($cid, $ids, $d['template_key']);
+        } finally {
+            DB::rollBack();   // nothing is kept
+        }
+
+        return ['html' => $html];
+    }
+
     public function print(Request $request)
     {
         $cid = $this->company($request);
