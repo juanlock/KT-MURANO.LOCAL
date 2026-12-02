@@ -55,7 +55,7 @@
         <div class="run">
           <a-date-picker v-model:value="form[r.key].from" value-format="YYYY-MM-DD" :placeholder="L('From', 'Desde')" style="width: 122px" />
           <a-date-picker v-model:value="form[r.key].to" value-format="YYYY-MM-DD" :placeholder="L('To', 'Hasta')" style="width: 122px" />
-          <a-button type="primary" :loading="busy === r.key" :disabled="!info.login_ready || (!!busy && busy !== r.key)" @click="runNow(r)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
+          <a-button type="primary" :loading="busy === r.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== r.key)" @click="runNow(r)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
           <a-tooltip :title="L(`Up to ${r.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${r.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)"><InfoCircleOutlined class="i" /></a-tooltip>
         </div>
       </a-card>
@@ -111,7 +111,7 @@ const busy = ref('');
 const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
 const today = dayjs().format('YYYY-MM-DD');
 const form = reactive({ production: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: today }, boarding: { from: yesterday, to: today },
-  ahead: { from: today, to: dayjs().add(14, 'day').format('YYYY-MM-DD') },
+  ahead: { from: today, to: dayjs().add(13, 'day').format('YYYY-MM-DD') },   // two weeks, today included
   passengers: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: dayjs().add(14, 'day').format('YYYY-MM-DD') } });
 
 const statusLabel = s => ({ ok: L('OK', 'Correcto'), nodata: L('No data', 'Sin datos'), failed: L('Failed', 'Falló'), running: L('Running', 'Corriendo') }[s] || s);

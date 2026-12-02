@@ -40,7 +40,7 @@ class TransportJelafController extends Controller
             $last = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->orderByDesc('id')->first();
             $lastOk = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->where('status', 'ok')->orderByDesc('id')->first();
             $reports[] = ['key' => $key, 'name' => $name, 'what' => $what, 'last' => $last, 'last_ok' => $lastOk,
-                'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 14 : 31];
+                'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 30 : 31];
         }
 
         return ['reports' => $reports, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00', 'ips' => $this->ipsInfo($request)];
@@ -196,7 +196,8 @@ class TransportJelafController extends Controller
         } else {
             abort_if($d['to'] > now()->toDateString(), 422, __('The range cannot end in the future.'));
         }
-        $max = in_array($d['report'], ['boarding', 'ahead'], true) ? 14 : 31;
+        // 30 (2026-12-02, the user: "Actualizar todo" sent today..+14 = 15 days and the 14-day limit refused it)
+        $max = in_array($d['report'], ['boarding', 'ahead'], true) ? 30 : 31;
         abort_if((strtotime($d['to']) - strtotime($d['from'])) / 86400 + 1 > $max, 422, __('Up to :n days at a time.', ['n' => $max]));
         abort_unless(JelafClient::envFile(), 422, __('The Jelaf login is not set on this server.'));
         @set_time_limit(600);
