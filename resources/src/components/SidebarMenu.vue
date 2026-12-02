@@ -9,7 +9,7 @@
     mode="horizontal"
     trigger-sub-menu-action="click"
     :theme="theme"
-    :items="items"
+    :items="topItems"
     :style="{ '--sb-primary': ui.primaryColor }"
     @click="onClick"
   >
@@ -368,6 +368,23 @@ const items = computed(() => {
 const menuVersion = computed(() => items.value.map(i => i.key).join('|'));
 
 /**
+ * The top bar's items (2026-12-02): a group's sub-groups (Back Office > RRHH, Configuración) are shown INSIDE the group's
+ * popup as titled sections, never as a second nested popup -- Ant's nested popups of a horizontal menu opened on click
+ * lost their anchor and stayed on the page (dark, at the bottom, impossible to close). Deeper levels become sections too.
+ * The popup scrolls when it is taller than the screen (class topbar-popup).
+ */
+function asSections(nodes) {
+  const list = (nodes || []).filter(Boolean);
+  // a level's own items first, then its sections (else an item after a section looks like part of it)
+  const leaves = list.filter(n => !n.children);
+  const groups = list.filter(n => n.children).map(n => ({ type: 'group', key: `grp-${n.key}`, label: n.label, children: asSections(n.children) }));
+  return [...leaves, ...groups];
+}
+const topItems = computed(() => items.value.map(g => (g.children
+  ? { ...g, popupClassName: 'topbar-popup', children: asSections(g.children) }
+  : g)));
+
+/**
  * path → { key, opens[] } built straight from the menu tree (NOT the lazy
  * `items`, whose closed groups have no children to search). Lets a route
  * change highlight the active item and open its FULL ancestor chain, at any
@@ -499,6 +516,15 @@ watch(openKeys, (nv, ov) => {
 .sidebar-menu.ant-menu-dark {
   background: var(--sb-bg) !important;
 }
+/* The top bar's group popup (2026-12-02): its sub-groups are titled sections inside it; it scrolls when taller than the
+   screen. The section titles in the company's colour. */
+:global(.topbar-popup .ant-menu) { max-height: calc(100vh - 90px); overflow-y: auto; }
+:global(.topbar-popup .ant-menu-item-group-title) {
+  font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 8px 14px 3px !important;
+  color: rgb(var(--app-primary-rgb, 92, 46, 145)) !important; border-top: 1px solid rgba(128, 128, 128, .18);
+}
+:global(.topbar-popup .ant-menu-item-group-list .ant-menu-item) { padding-left: 22px !important; }
+:global(.topbar-popup .ant-menu-item) { height: 32px !important; line-height: 32px !important; margin-block: 1px !important; }
 :global(.ant-menu-submenu-popup.ant-menu-dark),
 :global(.ant-menu-submenu-popup .ant-menu.ant-menu-dark) {
   background: var(--sb-sub-bg) !important;

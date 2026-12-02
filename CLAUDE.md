@@ -1130,7 +1130,8 @@ the start of each session).
   (`looseTranslation`).
 - **Collapsing the side menu = the menu goes to the top bar (user's rule, 2026-11-10).** On a computer (not a phone, not a hospital, which has its own button bar) the
   collapse button hides the side menu completely and its groups become buttons next to that button; a click opens the group's items in a popup there (nested
-  groups as submenus), what doesn't fit goes under "Más". The company's logo then replaces the person's picture on the account chip (a white logo on a plate of the primary colour,
+  groups as titled SECTIONS inside that same popup, never a second nested popup -- those lost their anchor and stayed on the page, 2026-12-02; the popup
+  scrolls), what doesn't fit goes under "Más". The company's logo then replaces the person's picture on the account chip (a white logo on a plate of the primary colour,
   `lib/logoTone.js`) and leaves the left of the bar to the groups. Same tree, permissions and order as the side menu: `SidebarMenu` with `horizontal` (`AppTopbar` `topNav`,
   `AdminLayout` `topNav`). **The whole bar then takes the company's primary colour** (2026-11-10: it shows that the bar is now the
   menu): white text, the icon buttons on white chips. Rules that reach inside the bar go in an UNSCOPED `<style>` block (a scoped
