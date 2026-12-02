@@ -80,9 +80,13 @@ class TransportPayables
     }
 
     /** The supplier by its name in this company (created when new). */
-    public static function providerId(int $cid, string $name, ?string $ruc = null): int
+    public static function providerId(int $cid, string $name, ?string $ruc = null, ?string $address = null): int
     {
         $name = trim(preg_replace('/\s+/', ' ', $name));
+        // The same RUC = the same supplier, whatever name it was saved with (2026-12-02: the RUC lookup of a new invoice).
+        if ($ruc && ($byRuc = DB::table('providers')->where('company_id', $cid)->whereNull('deleted_at')->where('tax_number', $ruc)->value('id'))) {
+            return (int) $byRuc;
+        }
         $id = DB::table('providers')->where('company_id', $cid)->whereNull('deleted_at')->whereRaw('UPPER(TRIM(name)) = ?', [mb_strtoupper($name)])->value('id');
         if ($id) {
             if ($ruc) {
@@ -94,7 +98,7 @@ class TransportPayables
         $code = (int) DB::table('providers')->where('company_id', $cid)->max('code') + 1;
 
         return (int) DB::table('providers')->insertGetId(['company_id' => $cid, 'name' => mb_substr($name, 0, 190), 'code' => $code, 'tax_number' => $ruc,
-            'country' => 'Peru', 'created_at' => now(), 'updated_at' => now()]);
+            'adresse' => $address ? mb_substr($address, 0, 190) : null, 'country' => 'Peru', 'created_at' => now(), 'updated_at' => now()]);
     }
 
     /** The company's service product of a kind (code CXP-<KIND>): the invoice's only line; never sold, never stock. */
@@ -331,6 +335,153 @@ class TransportPayables
                 }
                 $out['new']++;
                 $out['by_currency'][$usd ? 'USD' : 'PEN'] += $amount;
+            }
+        }
+        $out['providers_new'] = DB::table('providers')->where('company_id', $cid)->count() - $provBefore;
+
+        return $out;
+    }
+
+    /** One weekly sheet's lines: [prov, concept, amount, usd, paid, due, ruc, bank, account, key] ("key" includes the occurrence). */
+    private static function sheetLines(int $cid, $sheet, string $name): array
+    {
+        $usd = (bool) preg_match('/DOL/i', $name);
+        $rows = [];
+        foreach ($sheet->getRowIterator() as $rowIt) {
+            $line = [];
+            foreach ($rowIt->getCellIterator('A', 'P') as $cell) {
+                $v = $cell->getValue();
+                if (is_string($v) && str_starts_with($v, '=')) {
+                    $v = $cell->getOldCalculatedValue();
+                    if ($v === null) {
+                        try { $v = $cell->getCalculatedValue(); } catch (\Throwable $e) { $v = null; }
+                    }
+                }
+                $line[] = $v;
+            }
+            $rows[] = $line;
+        }
+        $head = null;
+        $col = [];
+        $seen = [];
+        $out = [];
+        foreach ($rows as $r) {
+            $cells = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $r);
+            if ($head === null) {
+                $up = array_map(fn ($v) => mb_strtoupper((string) $v), $cells);
+                if (in_array('PROVEEDOR', $up, true)) {
+                    $head = $up;
+                    foreach ($up as $i => $h) {
+                        if ($h === 'PROVEEDOR') $col['prov'] = $i;
+                        elseif (str_starts_with($h, 'OBERVACION') || str_starts_with($h, 'OBSERVACION') || $h === 'CONCEPTO') $col['concept'] = $i;
+                        elseif ($h === 'PAGAR' || str_starts_with($h, 'DEUDA')) $col['amount'] = $i;
+                        elseif ($h === 'PAGADO' || $h === 'PAGADAS') $col['paid'] = $i;
+                        elseif ($h === 'POR PAGAR') $col['due_amount'] = $i;
+                        elseif ($h === 'FECHA' || $h === 'VENCIMIENTO') $col['date'] = $i;
+                        elseif ($h === 'BANCO') $col['bank'] = $i;
+                        elseif (str_contains($h, 'CUENTA') && ! isset($col['account'])) $col['account'] = $i;
+                    }
+                }
+                continue;
+            }
+            if (preg_grep('/DETRACCION/i', array_map('strval', $cells))) {
+                break;
+            }
+            $prov = trim((string) ($cells[$col['prov'] ?? -1] ?? ''));
+            $concept = trim((string) ($cells[$col['concept'] ?? -1] ?? ''));
+            $amount = self::num($cells[$col['amount'] ?? -1] ?? null) ?: self::num($cells[$col['due_amount'] ?? -1] ?? null);
+            if ($prov === '' || $amount <= 0) {
+                continue;
+            }
+            $paidCell = $cells[$col['paid'] ?? -1] ?? null;
+            $key = $cid.'|'.($usd ? 'USD' : 'PEN').'|'.mb_strtoupper($prov).'|'.mb_strtoupper($concept).'|'.number_format($amount, 2, '.', '');
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+            $out[] = ['prov' => $prov, 'concept' => $concept, 'amount' => $amount, 'usd' => $usd,
+                'paid' => (is_string($paidCell) && preg_match('/PAGAD/i', $paidCell)) || self::num($paidCell) > 0,
+                'due' => self::date($cells[$col['date'] ?? -1] ?? null),
+                'ruc' => preg_match('/RUC:?\s*(\d{11})/', (string) ($cells[$col['account'] ?? -1] ?? ''), $m) ? $m[1] : null,
+                'bank' => $cells[$col['bank'] ?? -1] ?? null, 'account' => $cells[$col['account'] ?? -1] ?? null,
+                'ref' => sha1($key.'|'.$seen[$key])];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The WHOLE year of her weekly sheets (user, 2026-12-02: "sí, importar las facturas"): each line becomes ONE invoice,
+     * dated the week it first appears; one that stops appearing is PAID on the date of the first sheet without it (it
+     * left her list); the ones still on the last sheet stay to pay (or paid when marked PAGADO). Sheets are read in
+     * batches (the file has ~100 of them). Repeatable: an invoice already imported (same line) is never repeated.
+     */
+    public static function importYear(int $cid, int $userId, string $path, int $year = 2026, float $rate = 3.75): array
+    {
+        @set_time_limit(1800);
+        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
+        $reader->setReadDataOnly(true);
+        $names = collect($reader->listWorksheetNames($path))->filter(fn ($n) => preg_match('/^\s*(\d{2})-(\d{2})\s*(SOL|DOL)\s*$/i', $n))
+            ->sortBy(fn ($n) => preg_replace('/^\s*(\d{2})-(\d{2}).*/', '$2$1', $n).(stripos($n, 'DOL') !== false ? 'b' : 'a'))->values();
+        $dateOf = fn ($n) => preg_match('/^\s*(\d{2})-(\d{2})/', $n, $m) ? sprintf('%04d-%02d-%02d', $year, $m[2], $m[1]) : null;
+        // every line: first and last sheet where it appears, per currency
+        $lines = [];
+        $sheetsByCur = ['PEN' => [], 'USD' => []];
+        foreach ($names->chunk(8) as $chunk) {
+            $reader->setLoadSheetsOnly($chunk->values()->all());
+            $book = $reader->load($path);
+            foreach ($chunk as $name) {
+                $cur = stripos($name, 'DOL') !== false ? 'USD' : 'PEN';
+                $d = $dateOf($name);
+                $sheetsByCur[$cur][] = $d;
+                foreach (self::sheetLines($cid, $book->getSheetByName($name), $name) as $l) {
+                    if (! isset($lines[$l['ref']])) {
+                        $lines[$l['ref']] = $l + ['first' => $d, 'last' => $d, 'sheet' => $name, 'paid_mark' => null];
+                    }
+                    $lines[$l['ref']]['last'] = $d;
+                    if ($l['paid'] && ! $lines[$l['ref']]['paid_mark']) {
+                        $lines[$l['ref']]['paid_mark'] = $d;
+                    }
+                }
+            }
+            $book->disconnectWorksheets();
+            unset($book);
+            gc_collect_cycles();
+        }
+        $lastSheet = ['PEN' => end($sheetsByCur['PEN']) ?: null, 'USD' => end($sheetsByCur['USD']) ?: null];
+        $nextSheet = function (string $cur, string $d) use ($sheetsByCur) {
+            foreach ($sheetsByCur[$cur] as $s) {
+                if ($s > $d) return $s;
+            }
+
+            return null;
+        };
+        $out = ['sheets' => $names->count(), 'lines' => count($lines), 'new' => 0, 'same' => 0, 'paid' => 0, 'open' => 0, 'providers_new' => 0];
+        $provBefore = DB::table('providers')->where('company_id', $cid)->count();
+        foreach ($lines as $ref => $l) {
+            $cur = $l['usd'] ? 'USD' : 'PEN';
+            $existing = DB::table('purchases')->where('company_id', $cid)->where('source_ref', $ref)->whereNull('deleted_at')->first(['id', 'payment_statut', 'GrandTotal', 'paid_amount']);
+            $id = $existing->id ?? null;
+            if (! $id) {
+                $vehicle = self::busOf($cid, $l['concept']);
+                $id = self::save($cid, $userId, [
+                    'provider_id' => self::providerId($cid, $l['prov'], $l['ruc']), 'supplier_invoice' => null, 'date' => $l['first'], 'due_date' => $l['due'],
+                    'currency' => $cur, 'exchange_rate' => $rate, 'amount' => $l['amount'], 'concept' => $l['concept'],
+                    'kind' => self::classify($l['concept'], $vehicle), 'vehicle_id' => $vehicle,
+                    'notes' => trim('Importado de las hojas semanales ('.$l['sheet'].' a '.$l['last'].'). '.($l['bank'] ? 'Banco: '.$l['bank'].'. ' : '').($l['account'] ? 'Cuenta: '.$l['account'] : '')),
+                    'source_ref' => $ref,
+                ]);
+                $out['new']++;
+                $existing = (object) ['payment_statut' => 'unpaid', 'GrandTotal' => $l['amount'], 'paid_amount' => 0];
+            } else {
+                $out['same']++;
+            }
+            // paid: marked PAGADO, or gone from the list before the last sheet (paid the week it left)
+            $gone = $l['last'] !== $lastSheet[$cur];
+            $paidOn = $l['paid_mark'] ?: ($gone ? ($nextSheet($cur, $l['last']) ?: $l['last']) : null);
+            if ($paidOn && $existing->payment_statut !== 'paid') {
+                self::pay((int) $id, $userId, ['amount' => (float) $existing->GrandTotal - (float) $existing->paid_amount, 'date' => $paidOn, 'method_id' => 6,
+                    'bank' => 'Hoja semanal', 'reference' => $l['paid_mark'] ? 'marcada PAGADO' : 'salió de la lista']);
+                $out['paid']++;
+            } elseif (! $paidOn) {
+                $out['open']++;
             }
         }
         $out['providers_new'] = DB::table('providers')->where('company_id', $cid)->count() - $provBefore;

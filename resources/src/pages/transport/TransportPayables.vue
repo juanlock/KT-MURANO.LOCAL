@@ -48,6 +48,17 @@
           <template v-if="panel === 'form'">
             <h3>{{ form.id ? L('Edit invoice', 'Editar factura') : L('New invoice', 'Nueva factura') }}</h3>
             <a-form layout="vertical" class="frm">
+              <a-form-item v-if="!form.id" label="RUC">
+                <a-input v-model:value="form.provider_ruc" :maxlength="11" placeholder="20xxxxxxxxx" @press-enter="lookupRuc" @change="onRucType">
+                  <template #suffix><a-spin v-if="rucLooking" size="small" /><SearchOutlined v-else class="ruc-go" @click="lookupRuc" /></template>
+                </a-input>
+                <div v-if="rucFound" class="ruc-st" :class="{ bad: rucFound.state && (rucFound.state !== 'ACTIVO' || rucFound.condition !== 'HABIDO') }">
+                  <template v-if="rucFound.provider_id">{{ L('Already a supplier', 'Ya es proveedor') }}: <b>{{ rucFound.provider_name }}</b></template>
+                  <template v-else>{{ L('New supplier from SUNAT', 'Proveedor nuevo desde SUNAT') }}: <b>{{ rucFound.name }}</b></template>
+                  <span v-if="rucFound.state"> · {{ rucFound.state }} · {{ rucFound.condition }}</span>
+                  <div v-if="rucFound.address && !rucFound.provider_id" class="mut">{{ rucFound.address }}</div>
+                </div>
+              </a-form-item>
               <a-form-item :label="L('Supplier', 'Proveedor')" required>
                 <a-select v-model:value="form.provider_id" show-search option-filter-prop="label" :options="providerOptions" :placeholder="L('Pick, or type a new one below', 'Elija, o escriba uno nuevo abajo')" allow-clear />
                 <a-input v-if="!form.provider_id" v-model:value="form.provider_name" class="mt4" :placeholder="L('New supplier name', 'Nombre del proveedor nuevo')" />
@@ -125,6 +136,27 @@
               <a-input v-model:value="payForm.reference" size="small" style="width: 120px" :placeholder="L('Operation No.', 'Nº operación')" />
               <a-button type="primary" size="small" :loading="paying" @click="pay">{{ L('Pay', 'Pagar') }}</a-button>
             </div>
+
+            <!-- Attachments: the invoice's PDF / XML / photo, a payment voucher... (private files) -->
+            <h4 class="att-h">
+              <span><PaperClipOutlined /> {{ L('Attachments', 'Adjuntos') }} <span class="mut">({{ sel.files?.length || 0 }})</span></span>
+              <a-upload :show-upload-list="false" :before-upload="addFile" multiple accept=".pdf,.xml,.zip,.jpg,.jpeg,.png,.webp,.xlsx,.xls,.doc,.docx">
+                <a-button size="small" :loading="uploading"><UploadOutlined /> {{ L('Attach file', 'Adjuntar archivo') }}</a-button>
+              </a-upload>
+            </h4>
+            <div v-if="sel.files?.length" class="files">
+              <div v-for="f in sel.files" :key="f.id" class="fl">
+                <FilePdfOutlined v-if="/pdf/.test(f.mime || '')" class="fi pdf" /><FileImageOutlined v-else-if="/image/.test(f.mime || '')" class="fi img" /><FileOutlined v-else class="fi" />
+                <a class="fn" :title="f.name" @click="openFile(f)">{{ f.name }}</a>
+                <span class="mut nw">{{ kb(f.size) }} · {{ date(f.created_at) }}<template v-if="f.user"> · {{ f.user }}</template></span>
+                <a-popconfirm :title="L('Remove this file?', '¿Quitar este archivo?')" :ok-text="L('Remove', 'Quitar')" :cancel-text="L('No', 'No')" @confirm="removeFile(f)">
+                  <a-button size="small" type="text" danger><DeleteOutlined /></a-button>
+                </a-popconfirm>
+              </div>
+            </div>
+            <a-upload-dragger v-else :show-upload-list="false" :before-upload="addFile" multiple class="drop">
+              <span class="mut">{{ L('Drop the invoice PDF, XML or a photo here', 'Suelte aquí el PDF, XML o una foto de la factura') }}</span>
+            </a-upload-dragger>
           </template>
         </a-card>
       </DetailPanel>
@@ -166,7 +198,8 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, UploadOutlined, CalendarOutlined, InfoCircleOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, UploadOutlined, CalendarOutlined, InfoCircleOutlined, EditOutlined, DeleteOutlined, SearchOutlined, PaperClipOutlined,
+  FilePdfOutlined, FileImageOutlined, FileOutlined } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
 import DetailPanel from '../../components/DetailPanel.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';
@@ -236,10 +269,31 @@ const panelTitle = computed(() => (panel.value === 'form' ? L('Invoice', 'Factur
 async function pick(r) {
   try { sel.value = await http.get(`transport/payables/${r.id}`); panel.value = 'view'; resetPay(); } catch (e) { message.error(L('Could not open it.', 'No se pudo abrir.')); }
 }
-const blank = () => ({ id: null, provider_id: undefined, provider_name: '', supplier_invoice: '', date: dayjs().format('YYYY-MM-DD'), due_date: null,
+const blank = () => ({ id: null, provider_id: undefined, provider_name: '', provider_ruc: '', provider_address: '', supplier_invoice: '', date: dayjs().format('YYYY-MM-DD'), due_date: null,
   currency: 'PEN', exchange_rate: meta.value.usd_rate, amount: null, concept: '', kind: 'mantenimiento', vehicle_id: undefined, notes: '' });
 const form = reactive(blank());
-function startNew() { Object.assign(form, blank()); panel.value = 'form'; }
+function startNew() { Object.assign(form, blank()); rucFound.value = null; panel.value = 'form'; }
+
+// The supplier by its RUC (2026-12-02, as in Hordex): a known supplier is picked; a new one comes with SUNAT's name and address.
+const rucLooking = ref(false);
+const rucFound = ref(null);
+function onRucType() {
+  form.provider_ruc = String(form.provider_ruc || '').replace(/\D/g, '');
+  if (rucFound.value && rucFound.value.ruc !== form.provider_ruc) rucFound.value = null;
+  if (form.provider_ruc.length === 11 && !rucFound.value) lookupRuc();
+}
+async function lookupRuc() {
+  const ruc = String(form.provider_ruc || '');
+  if (!/^\d{11}$/.test(ruc)) { message.warning(L('A RUC has 11 digits.', 'El RUC tiene 11 dígitos.')); return; }
+  rucLooking.value = true;
+  try {
+    const r = await http.get(`transport/payables/ruc/${ruc}`);
+    rucFound.value = r;
+    if (r.provider_id) { form.provider_id = r.provider_id; form.provider_name = ''; }
+    else { form.provider_id = undefined; form.provider_name = r.name || ''; form.provider_address = r.address || ''; }
+  } catch (e) { rucFound.value = null; message.warning(e?.data?.message || L('The RUC could not be looked up.', 'No se pudo consultar el RUC.')); }
+  finally { rucLooking.value = false; }
+}
 function editSel() {
   const s = sel.value;
   Object.assign(form, { id: s.id, provider_id: s.provider_id, provider_name: '', supplier_invoice: s.supplier_invoice || '', date: s.date, due_date: s.due_date,
@@ -290,6 +344,31 @@ async function pay() {
 async function unpay(y) {
   try { sel.value = await http.delete(`transport/payables/payments/${y.id}`); resetPay(); await crud.fetchRows(); }
   catch (e) { message.error(e?.data?.message || L('Could not remove it.', 'No se pudo quitar.')); }
+}
+
+// ---- attachments
+const uploading = ref(false);
+const kb = n => (Number(n) >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(Number(n || 0) / 1024))} KB`);
+async function addFile(file) {
+  uploading.value = true;
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    sel.value = await http.postForm(`transport/payables/${sel.value.id}/files`, fd);
+    message.success(L('File attached', 'Archivo adjuntado'));
+  } catch (e) { message.error(e?.data?.message || L('The file could not be attached.', 'No se pudo adjuntar el archivo.')); } finally { uploading.value = false; }
+  return false;
+}
+async function openFile(f) {
+  const viewable = /pdf|image/.test(f.mime || '');
+  try {
+    if (!viewable) { await http.download(`transport/payables/files/${f.id}`, f.name); return; }
+    const b = await http.blob(`transport/payables/files/${f.id}?inline=1`, true);
+    window.open(URL.createObjectURL(b), '_blank');
+  } catch (e) { message.error(L('The file could not be opened.', 'No se pudo abrir el archivo.')); }
+}
+async function removeFile(f) {
+  try { sel.value = await http.delete(`transport/payables/files/${f.id}`); } catch (e) { message.error(e?.data?.message || L('Could not remove it.', 'No se pudo quitar.')); }
 }
 
 // ---- schedule
@@ -360,6 +439,19 @@ onMounted(async () => {
 /* one field per row: the standard form layout (label beside the field, assets/theme.css) */
 .two, .three { display: block; }
 .mt4 { margin-top: 4px; }
+.ruc-go { cursor: pointer; opacity: 0.7; }
+.ruc-go:hover { opacity: 1; color: rgb(var(--app-primary-rgb, 0, 120, 212)); }
+.ruc-st { margin-top: 3px; font-size: 11.5px; color: #15803d; }
+.ruc-st.bad { color: #cf1322; }
+.att-h { display: flex; justify-content: space-between; align-items: center; }
+.files { display: flex; flex-direction: column; gap: 2px; }
+.fl { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 28px; gap: 6px; align-items: center; font-size: 12px; padding: 2px 4px; border-radius: 4px; }
+.fl:hover { background: rgba(37, 99, 235, 0.06); }
+.fn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fi { font-size: 15px; opacity: 0.7; }
+.fi.pdf { color: #c62828; opacity: 1; }
+.fi.img { color: #2563eb; opacity: 1; }
+.drop :deep(.ant-upload) { padding: 6px !important; }
 .sch-top { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .sch-h { margin: 10px 0 4px; }
 .sch tr.late td { color: #c62828; }

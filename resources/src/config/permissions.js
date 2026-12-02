@@ -1483,6 +1483,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Supplier invoices: record, pay and the week's payment schedule"
             },
             {
+                "v": "transport_payables_board",
+                "l": "Perm_Transport_Payables_Board",
+                "f": "Dashboard: Billing (supplier invoices)"
+            },
+            {
                 "v": "transport_mobile_board",
                 "l": "Perm_Transport_Mobile",
                 "f": "Phone board: summary, coverage, sales, expenses, production and complaints"

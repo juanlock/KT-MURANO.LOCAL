@@ -948,6 +948,11 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::post('/import', 'import');
         Route::post('/', 'store');
         Route::delete('/payments/{pid}', 'unpay')->whereNumber('pid');
+        Route::get('/board', 'board');
+        Route::get('/ruc/{ruc}', 'ruc')->where('ruc', '\d{11}');
+        Route::get('/files/{fid}', 'file')->whereNumber('fid');
+        Route::delete('/files/{fid}', 'removeFile')->whereNumber('fid');
+        Route::post('/{id}/files', 'addFile')->whereNumber('id');
         Route::get('/{id}', 'show')->whereNumber('id');
         Route::put('/{id}', 'update')->whereNumber('id');
         Route::delete('/{id}', 'destroy')->whereNumber('id');

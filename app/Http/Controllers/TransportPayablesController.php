@@ -70,6 +70,7 @@ class TransportPayablesController extends Controller
         elseif ($status === 'overdue') $q->where('p.payment_statut', '!=', 'paid')->where('p.due_date', '<', now()->toDateString());
         if (in_array($request->input('currency'), ['PEN', 'USD'], true)) $q->where('p.currency_id', $request->input('currency') === 'USD' ? TransportPayables::USD : TransportPayables::PEN);
         if ($k = $request->input('kind')) $q->where('p.expense_kind', $k);
+        if ($pv = $request->input('provider')) $q->where('p.provider_id', (int) $pv);
         if ($vid = $request->input('vehicle')) $vid === 'none' ? $q->whereNull('p.vehicle_id') : $q->where('p.vehicle_id', (int) $vid);
         if ($request->input('from')) $q->where('p.date', '>=', $request->input('from'));
         if ($request->input('to')) $q->where('p.date', '<=', $request->input('to'));
@@ -117,8 +118,157 @@ class TransportPayablesController extends Controller
         $r->payments = DB::table('payment_purchases as y')->leftJoin('payment_methods as m', 'm.id', '=', 'y.payment_method_id')->leftJoin('users as u', 'u.id', '=', 'y.user_id')
             ->where('y.purchase_id', $id)->whereNull('y.deleted_at')->orderBy('y.date')->orderBy('y.id')
             ->get(['y.id', 'y.date', 'y.montant', 'y.notes', 'm.name as method', 'u.username as user', 'y.created_at']);
+        $r->files = DB::table('payable_files as f')->leftJoin('users as u', 'u.id', '=', 'f.uploaded_by')->where('f.purchase_id', $id)->whereNull('f.deleted_at')
+            ->orderByDesc('f.id')->get(['f.id', 'f.name', 'f.mime', 'f.size', 'f.note', 'f.created_at', 'u.username as user']);
 
         return response()->json($r);
+    }
+
+    /**
+     * GET transport/payables/board?from&to -- the "Facturación" board (2026-12-02): key figures, monthly spend split into
+     * fuel / maintenance / services, what falls due in the next 8 weeks (with the invoices), spend by supplier and the
+     * maintenance by bus. Dollars counted in soles at each invoice's exchange rate.
+     */
+    /**
+     * A new invoice's supplier by its RUC (user, 2026-12-02: "como en Hordex, solo pones el RUC y sale su información"): the
+     * company's supplier with that RUC when it already exists, else SUNAT's data (RucLookup) to create it on save.
+     */
+    public function ruc(Request $request, string $ruc)
+    {
+        $cid = $this->company($request);
+        $known = DB::table('providers')->where('company_id', $cid)->whereNull('deleted_at')->where('tax_number', $ruc)->first(['id', 'name']);
+        try {
+            $out = \App\Support\RucLookup::find($ruc);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            if (! $known) {
+                throw $e;
+            }
+            $out = ['ruc' => $ruc, 'name' => $known->name, 'state' => null, 'condition' => null, 'address' => null];
+        }
+
+        return response()->json($out + ['provider_id' => $known->id ?? null, 'provider_name' => $known->name ?? null]);
+    }
+
+    public function board(Request $request)
+    {
+        abort_unless(HelpdeskAccess::can($request->user('api'), 'transport_payables_board') || HelpdeskAccess::can($request->user('api'), 'transport_payables'), 403, __('You do not have permission for this.'));
+        $cid = (int) $this->resolveActingCompanyId($request);
+        abort_if($cid === 999, 422, __('Pick a company in the header first.'));
+        ModuleFlags::abortUnlessEnabled($cid, 'transport');
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('from')) ? $request->input('from') : now()->startOfYear()->toDateString();
+        $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->toDateString();
+        $today = now()->toDateString();
+        $soles = 'CASE WHEN p.currency_id = '.TransportPayables::USD.' THEN COALESCE(NULLIF(p.exchange_rate, 0), 3.75) ELSE 1 END';
+        $group = "CASE WHEN p.expense_kind = 'combustible' THEN 'fuel' WHEN p.expense_kind IN ('mantenimiento','reparacion','repuestos','llantas') THEN 'maintenance' ELSE 'services' END";
+        $base = fn () => DB::table('purchases as p')->where('p.company_id', $cid)->whereNull('p.deleted_at')->whereNotNull('p.expense_kind');
+        $inPeriod = fn () => $base()->whereBetween('p.date', [$from, $to]);
+
+        $k = $inPeriod()->selectRaw("COUNT(*) n, COALESCE(SUM(p.GrandTotal * $soles),0) billed, COUNT(DISTINCT p.provider_id) providers")->first();
+        $paid = (float) DB::table('payment_purchases as y')->join('purchases as p', 'p.id', '=', 'y.purchase_id')->where('p.company_id', $cid)->whereNull('p.deleted_at')
+            ->whereNotNull('p.expense_kind')->whereNull('y.deleted_at')->whereBetween('y.date', [$from, $to])->sum(DB::raw("y.montant * $soles"));
+        $open = $base()->where('p.payment_statut', '!=', 'paid')->selectRaw('p.currency_id, SUM(p.GrandTotal - p.paid_amount) amount, COUNT(*) n,
+            SUM(IF(p.due_date < ?, p.GrandTotal - p.paid_amount, 0)) overdue, SUM(p.due_date < ?) n_overdue', [$today, $today])->groupBy('p.currency_id')->get()
+            ->keyBy(fn ($r) => (int) $r->currency_id === TransportPayables::USD ? 'USD' : 'PEN');
+        $weekEnd = now()->endOfWeek()->toDateString();
+        $thisWeek = (float) $base()->where('p.payment_statut', '!=', 'paid')->whereBetween('p.due_date', [$today, $weekEnd])->sum(DB::raw("(p.GrandTotal - p.paid_amount) * $soles"));
+
+        // monthly spend by group (invoice date)
+        $monthly = [];
+        foreach ($inPeriod()->selectRaw("DATE_FORMAT(p.date, '%Y-%m') m, $group g, SUM(p.GrandTotal * $soles) amount")->groupBy('m', 'g')->orderBy('m')->get() as $r) {
+            $monthly[$r->m] = ($monthly[$r->m] ?? ['month' => $r->m, 'fuel' => 0, 'maintenance' => 0, 'services' => 0]);
+            $monthly[$r->m][$r->g] = round((float) $r->amount, 2);
+        }
+        $byGroup = ['fuel' => 0, 'maintenance' => 0, 'services' => 0];
+        foreach ($monthly as $m) {
+            foreach ($byGroup as $g => $v) $byGroup[$g] += $m[$g];
+        }
+
+        // due in the next 8 weeks (Monday to Sunday) + overdue + without a due date, each with its invoices
+        $rows = fn ($q) => $q->leftJoin('providers as v', 'v.id', '=', 'p.provider_id')->leftJoin('vehicles as b', 'b.id', '=', 'p.vehicle_id')
+            ->orderBy('p.due_date')->get(['p.id', 'p.Ref', 'p.date', 'p.due_date', 'p.concept', 'p.expense_kind', 'p.currency_id', 'p.exchange_rate', 'p.GrandTotal', 'p.paid_amount',
+                DB::raw("(p.GrandTotal - p.paid_amount) * $soles as left_soles"), 'v.name as provider', 'b.name as bus'])
+            ->map(function ($r) {
+                $r->currency = (int) $r->currency_id === TransportPayables::USD ? 'USD' : 'PEN';
+                $r->left = round((float) $r->GrandTotal - (float) $r->paid_amount, 2);
+
+                return $r;
+            });
+        $weeks = [];
+        $mon = now()->startOfWeek();
+        $weeks[] = ['key' => 'overdue', 'from' => null, 'to' => $today, 'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->where('p.due_date', '<', $today))];
+        for ($i = 0; $i < 8; $i++) {
+            $a = $mon->copy()->addWeeks($i);
+            $b = $a->copy()->addDays(6);
+            $weeks[] = ['key' => 'w'.$i, 'from' => max($a->toDateString(), $today), 'to' => $b->toDateString(),
+                'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->whereBetween('p.due_date', [max($a->toDateString(), $today), $b->toDateString()]))];
+        }
+        $weeks[] = ['key' => 'nodate', 'from' => null, 'to' => null, 'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->whereNull('p.due_date'))];
+        foreach ($weeks as &$w) {
+            $w['amount'] = round((float) collect($w['items'])->sum('left_soles'), 2);
+            $w['n'] = count($w['items']);
+        }
+        unset($w);
+
+        // by supplier (period)
+        $providers = $inPeriod()->leftJoin('providers as v', 'v.id', '=', 'p.provider_id')
+            ->selectRaw("p.provider_id, v.name, COUNT(*) n, SUM(p.GrandTotal * $soles) amount, SUM((p.GrandTotal - p.paid_amount) * $soles) open_amount")
+            ->groupBy('p.provider_id', 'v.name')->orderByDesc('amount')->limit(15)->get();
+        // maintenance by bus (period)
+        $buses = $inPeriod()->join('vehicles as b', 'b.id', '=', 'p.vehicle_id')->whereIn('p.expense_kind', ['mantenimiento', 'reparacion', 'repuestos', 'llantas'])
+            ->selectRaw("b.id, b.name, COUNT(*) n, SUM(p.GrandTotal * $soles) amount")->groupBy('b.id', 'b.name')->orderByDesc('amount')->limit(19)->get();
+
+        return [
+            'from' => $from, 'to' => $to,
+            'cards' => ['received' => (int) $k->n, 'billed' => round((float) $k->billed, 2), 'paid' => round($paid, 2), 'providers' => (int) $k->providers,
+                'avg' => $k->n ? round((float) $k->billed / $k->n, 2) : 0, 'open' => $open, 'due_week' => round($thisWeek, 2)],
+            'monthly' => array_values($monthly), 'by_group' => $byGroup, 'weeks' => $weeks, 'providers' => $providers, 'buses' => $buses,
+        ];
+    }
+
+    /** POST transport/payables/{id}/files {file, note?} -- an attachment (the invoice's PDF / XML / photo, a voucher...). */
+    public function addFile(Request $request, int $id)
+    {
+        $cid = $this->company($request);
+        abort_unless(DB::table('purchases')->where('id', $id)->where('company_id', $cid)->whereNull('deleted_at')->exists(), 404);
+        $request->validate(['file' => 'required|file|max:20480|mimes:pdf,xml,jpg,jpeg,png,webp,heic,doc,docx,xls,xlsx,zip', 'note' => 'nullable|string|max:255']);
+        $f = $request->file('file');
+        $name = mb_substr($f->getClientOriginalName(), 0, 250);
+        $mime = $f->getClientMimeType();
+        $size = (int) $f->getSize();   // read before putUpload moves the temporary file away
+        $path = \App\Support\CompanyFiles::putUpload($cid, 'payables', $f, true);
+        DB::table('payable_files')->insert(['company_id' => $cid, 'purchase_id' => $id, 'name' => $name, 'path' => $path,
+            'mime' => $mime, 'size' => $size, 'note' => $request->input('note'), 'uploaded_by' => $request->user('api')->id,
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $this->show($request, $id);
+    }
+
+    private function fileRow(Request $request, int $fid): object
+    {
+        $cid = $this->company($request);
+        $f = DB::table('payable_files')->where('id', $fid)->where('company_id', $cid)->whereNull('deleted_at')->first();
+        abort_unless($f && \App\Support\CompanyFiles::owns($f->path, $cid, 'payables'), 404);
+
+        return $f;
+    }
+
+    /** GET transport/payables/files/{fid}?inline=1 -- download (or view) an attachment. */
+    public function file(Request $request, int $fid)
+    {
+        $f = $this->fileRow($request, $fid);
+        if ($request->boolean('inline')) {
+            return response()->file(public_path($f->path), ['Content-Type' => $f->mime ?: 'application/octet-stream', 'Content-Disposition' => 'inline; filename="'.addslashes($f->name).'"']);
+        }
+
+        return \App\Support\CompanyFiles::download($f->path, $f->name);
+    }
+
+    public function removeFile(Request $request, int $fid)
+    {
+        $f = $this->fileRow($request, $fid);
+        DB::table('payable_files')->where('id', $f->id)->update(['deleted_at' => now(), 'updated_at' => now()]);
+
+        return $this->show($request, (int) $f->purchase_id);
     }
 
     private function valid(Request $request, int $cid): array
@@ -128,11 +278,13 @@ class TransportPayablesController extends Controller
             'date' => 'required|date', 'due_date' => 'nullable|date', 'currency' => 'required|in:PEN,USD', 'exchange_rate' => 'nullable|numeric|min:0.1|max:20',
             'amount' => 'required|numeric|min:0.01', 'concept' => 'required|string|max:255', 'kind' => 'required|in:'.implode(',', array_keys(TransportPayables::KINDS)),
             'vehicle_id' => 'nullable|integer', 'notes' => 'nullable|string|max:2000',
+            'provider_ruc' => 'nullable|digits:11', 'provider_address' => 'nullable|string|max:255',
         ]);
         if (empty($d['provider_id'])) {
             abort_unless(trim((string) ($d['provider_name'] ?? '')) !== '', 422, __('Pick or type the supplier.'));
-            $d['provider_id'] = TransportPayables::providerId($cid, $d['provider_name']);
+            $d['provider_id'] = TransportPayables::providerId($cid, $d['provider_name'], $d['provider_ruc'] ?? null, $d['provider_address'] ?? null);
         }
+        unset($d['provider_ruc'], $d['provider_address']);
         abort_unless(DB::table('providers')->where('id', $d['provider_id'])->where('company_id', $cid)->exists(), 422, __('Supplier not found.'));
         if (! empty($d['vehicle_id'])) {
             abort_unless(DB::table('vehicles')->where('id', $d['vehicle_id'])->where('company_id', $cid)->exists(), 422, __('Vehicle not found.'));
