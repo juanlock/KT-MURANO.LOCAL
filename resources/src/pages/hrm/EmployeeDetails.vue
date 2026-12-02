@@ -28,7 +28,9 @@
            Company tabs): one photo for the person (also their login's picture), the ID card ("fotocheck"), then
            "Información personal" and "Información laboral", one Save. Each part keeps its own View / Edit permission. ============ -->
       <a-tab-pane v-if="showFicha" key="general" :tab="tx('General information', 'Información general')">
-        <a-card size="small">
+        <!-- Compact, like a paper employee form (user, 2026-12-02): label beside the field, small controls, low rows. -->
+        <a-config-provider component-size="small">
+        <a-card size="small" class="ficha">
           <div class="ph">
             <a-image v-if="photoUrl(employee.avatar)" :src="photoUrl(employee.avatar)" :width="96" :height="96" class="ph-img" />
             <a-avatar v-else :size="96" class="ph-empty">{{ initials(employee.firstname, employee.lastname) }}</a-avatar>
@@ -51,12 +53,12 @@
           <a-form v-if="canView('basic')" ref="basicRef" :model="employee" :rules="basicRules" layout="vertical" :disabled="!canEdit('basic')">
             <a-row :gutter="16">
               <a-col :xs="24" :md="8">
-                <a-form-item :label="$t('FirstName') + ' *'" name="firstname">
+                <a-form-item :label="$t('FirstName')" name="firstname">
                   <a-input v-model:value="employee.firstname" :placeholder="$t('Enter_FirstName')" />
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="8">
-                <a-form-item :label="$t('LastName') + ' *'" name="lastname">
+                <a-form-item :label="$t('LastName')" name="lastname">
                   <a-input v-model:value="employee.lastname" :placeholder="$t('Enter_LastName')" />
                 </a-form-item>
               </a-col>
@@ -66,7 +68,7 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="8">
-                <a-form-item :label="$t('Gender') + ' *'" name="gender">
+                <a-form-item :label="$t('Gender')" name="gender">
                   <a-select
                     v-model:value="employee.gender" :placeholder="$t('Choose_Gender')"
                     :options="GENDERS"
@@ -152,7 +154,7 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="12">
-                <a-form-item :label="$t('Annual_Leave') + ' *'" name="total_leave">
+                <a-form-item :label="$t('Annual_Leave')" name="total_leave">
                   <a-input-number v-model:value="employee.total_leave" :min="0" style="width: 100%" />
                 </a-form-item>
               </a-col>
@@ -163,7 +165,7 @@
               </a-col>
 
               <a-col :xs="24" :md="6">
-                <a-form-item :label="$t('Company') + ' *'" name="company_id">
+                <a-form-item :label="$t('Company')" name="company_id">
                   <a-select
                     v-model:value="employee.company_id" :placeholder="$t('Choose_Company')"
                     :options="sortByLabel(companies.map(c => ({ value: c.id, label: c.name })))"
@@ -172,7 +174,7 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="6">
-                <a-form-item :label="$t('Department') + ' *'" name="department_id">
+                <a-form-item :label="$t('Department')" name="department_id">
                   <a-select
                     v-model:value="employee.department_id" :placeholder="$t('Department')"
                     :options="sortByLabel(departments.map(d => ({ value: d.id, label: d.department })))"
@@ -181,7 +183,7 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="6">
-                <a-form-item :label="$t('Designation') + ' *'" name="designation_id">
+                <a-form-item :label="$t('Designation')" name="designation_id">
                   <a-select
                     v-model:value="employee.designation_id" :placeholder="$t('Choose_Designation')"
                     :options="sortByLabel(designations.map(d => ({ value: d.id, label: d.designation })))"
@@ -189,7 +191,7 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="6">
-                <a-form-item :label="$t('Office_Shift') + ' *'" name="office_shift_id">
+                <a-form-item :label="$t('Office_Shift')" name="office_shift_id">
                   <a-select
                     v-model:value="employee.office_shift_id" :placeholder="$t('Choose_Office_Shift')"
                     :options="sortByLabel(officeShifts.map(o => ({ value: o.id, label: o.name })))"
@@ -243,6 +245,7 @@
           <EmployeeHrGeneral v-if="canView('general')" ref="hrGeneralRef" :employee-id="id" embedded />
           <a-button v-if="canEdit('basic') || canEdit('company') || canEdit('general')" type="primary" :loading="savingBasic" @click="saveFicha">{{ tx('Save', 'Guardar') }}</a-button>
         </a-card>
+        </a-config-provider>
       </a-tab-pane>
 
       <a-tab-pane v-if="canView('contracts')" key="contracts" :tab="tx('Contracts', 'Contratos')">
@@ -508,12 +511,12 @@
       <a-form ref="expRef" :model="expForm" :rules="expRules" layout="vertical">
         <a-row :gutter="16">
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('title') + ' *'" name="title">
+            <a-form-item :label="$t('title')" name="title">
               <a-input v-model:value="expForm.title" :placeholder="$t('Enter_title')" />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Company_Name') + ' *'" name="company_name">
+            <a-form-item :label="$t('Company_Name')" name="company_name">
               <a-input v-model:value="expForm.company_name" :placeholder="$t('Enter_Company_Name')" />
             </a-form-item>
           </a-col>
@@ -523,7 +526,7 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Employment_type') + ' *'" name="employment_type">
+            <a-form-item :label="$t('Employment_type')" name="employment_type">
               <a-select
                 v-model:value="expForm.employment_type"
                 :placeholder="$t('Select_Employment_type')" :options="EMPLOYMENT_TYPES"
@@ -531,12 +534,12 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('start_date') + ' *'" name="start_date">
+            <a-form-item :label="$t('start_date')" name="start_date">
               <a-date-picker v-model:value="expForm.start_date" value-format="YYYY-MM-DD" style="width: 100%" />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Finish_Date') + ' *'" name="end_date">
+            <a-form-item :label="$t('Finish_Date')" name="end_date">
               <a-date-picker v-model:value="expForm.end_date" value-format="YYYY-MM-DD" style="width: 100%" />
             </a-form-item>
           </a-col>
@@ -557,17 +560,17 @@
       <a-form ref="accRef" :model="accForm" :rules="accRules" layout="vertical">
         <a-row :gutter="16">
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Bank_Name') + ' *'" name="bank_name">
+            <a-form-item :label="$t('Bank_Name')" name="bank_name">
               <a-input v-model:value="accForm.bank_name" :placeholder="$t('Enter_Bank_Name')" />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Bank_Branch') + ' *'" name="bank_branch">
+            <a-form-item :label="$t('Bank_Branch')" name="bank_branch">
               <a-input v-model:value="accForm.bank_branch" :placeholder="$t('Enter_Bank_Branch')" />
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="12">
-            <a-form-item :label="$t('Bank_Number') + ' *'" name="account_no">
+            <a-form-item :label="$t('Bank_Number')" name="account_no">
               <a-input v-model:value="accForm.account_no" :placeholder="$t('Enter_Bank_Number')" />
             </a-form-item>
           </a-col>
@@ -1254,7 +1257,21 @@ onMounted(async () => {
   font-size: 30px;
   background: #d9d9d9;
 }
-.sec-h { margin: 14px 0 6px; font-size: 14px; font-weight: 700; border-bottom: 1px solid rgba(128,128,128,.2); padding-bottom: 4px; }
+.sec-h { margin: 10px 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-bottom: 2px solid currentColor; padding-bottom: 3px; }
+/* The single "Información general" tab, compact like a paper form (2026-12-02): label on the left of its field, low rows. */
+.ficha :deep(.ant-card-body) { padding: 10px 14px; }
+.ficha :deep(.ph) { gap: 12px; margin-bottom: 4px; }
+.ficha :deep(.ph-img), .ficha :deep(.ph-img img), .ficha :deep(.ph-empty) { width: 64px !important; height: 64px !important; line-height: 64px !important; }
+.ficha :deep(.ant-row) { row-gap: 0 !important; }
+.ficha :deep(.ant-form-item) { margin-bottom: 5px; }
+.ficha :deep(.ant-form-item .ant-form-item-row) { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+.ficha :deep(.ant-form-item-label) { flex: 0 0 118px; max-width: 118px; padding: 0 6px 0 0 !important; text-align: left; white-space: normal; line-height: 1.15; }
+.ficha :deep(.ant-form-item-label > label) { font-size: 12px; height: auto; color: rgba(0, 0, 0, .65); }
+.ficha :deep(.ant-form-item-control) { flex: 1 1 auto; min-width: 0; }
+.ficha :deep(.ant-form-item-extra) { display: none; }
+.ficha :deep(h4) { margin: 6px 0 4px; font-size: 12px; text-transform: uppercase; }
+.ficha :deep(.real) { margin: 2px 0 8px; }
+@media (prefers-color-scheme: dark) { .ficha :deep(.ant-form-item-label > label) { color: rgba(255, 255, 255, .7); } }
 .ph-actions {
   display: flex;
   flex-direction: column;
