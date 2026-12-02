@@ -148,6 +148,9 @@ class UserController extends BaseController
             'id' => $user->id,
             'avatar' => $user->avatar,
             'username' => $user->username,
+            // The person's name for greetings ("Hola, Julio" on the phone board, 2026-12-01).
+            'firstname' => $user->firstname,
+            'lastname' => $user->lastname,
             // Read by the frontend to gate SuperAdmin-only UI (e.g. the
             // company picker + full CRUD on Manage Menu) -- previously never
             // exposed to the SPA at all.
