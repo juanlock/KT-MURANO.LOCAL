@@ -8,8 +8,11 @@
     <!-- Backdrop behind the off-canvas sidebar on mobile. -->
     <div v-if="isMobile && mobileOpen" class="sidebar-backdrop" @click="mobileOpen = false"></div>
 
+    <!-- Not mounted at all while the menu is in the top bar (2026-12-02): hidden but alive, its collapsed menu opened the
+         current page's groups as dark popups at the bottom of the page. -->
     <a-layout-sider
-      v-show="!menuHidden && !topNav && !bare"
+      v-if="!topNav"
+      v-show="!menuHidden && !bare"
       :collapsed="effectiveCollapsed"
       collapsible
       :trigger="null"

@@ -466,6 +466,9 @@ watch(
   ([path]) => {
     const meta = routeIndex.value[path];
     selectedKeys.value = meta ? [meta.key] : [];
+    // The icon rail / top bar never opens groups by itself: there they are popups, and an open popup nobody asked for
+    // stayed on the page (2026-12-02).
+    if (props.collapsed || props.horizontal) return;
     if (!meta || !meta.opens.length) return;
     const missing = meta.opens.filter(k => !openKeys.value.includes(k));
     if (missing.length) openKeys.value = [...openKeys.value, ...missing];
