@@ -312,6 +312,12 @@ class UserController extends BaseController
             // The company's side menu starts collapsed at sign-in (2026-11-20, Hordex: "con el menú izquierdo contraído");
             // the person can still open it (remembered for that browser session).
             'sidebar_collapsed_default' => (bool) ($settings->sidebar_collapsed_default ?? false),
+            // The company's menu look by default (2026-12-01, Turismo: dark menu, on top): applied once per browser and person.
+            'menu_defaults' => [
+                'layout' => $settings->sidebar_layout_default ?? null,
+                'top' => (bool) ($settings->menu_top_default ?? false),
+                'company_id' => (int) $this->resolveActingCompanyId($request),
+            ],
             // The company has its own manual PDF (files/company_{id}/manual/, 2026-11-09).
             'company_manual' => \App\Http\Controllers\CompanyManualsController::ownPath(
                 $user->type === 'SuperAdmin' ? (int) $this->resolveActingCompanyId($request) : (int) $user->company_id) !== null,

@@ -169,6 +169,19 @@ watch(() => auth.user?.sidebar_collapsed_default, (on) => {
   ui.setSidebarRail(true);
 }, { immediate: true });
 
+// The company's menu look by default (2026-12-01, Turismo: dark menu in its colour, on top): applied the first time this
+// person opens this company in this browser; afterwards what they pick in Customize or with the hamburger stays.
+watch(() => auth.user?.menu_defaults, (d) => {
+  if (!d || (!d.layout && !d.top) || !auth.user?.id) return;
+  const key = `menu_defaults_applied_${auth.user.id}_${d.company_id}`;
+  try {
+    if (localStorage.getItem(key) === '1') return;
+    localStorage.setItem(key, '1');
+  } catch (e) { return; }   // storage blocked: never force it on every page
+  if (d.layout) ui.setSidebarLayout(d.layout);
+  if (d.top) { ui.setSidebarRail(false); ui.setSidebarCollapsed(true); }
+}, { immediate: true });
+
 // Hospital company (user's analysis, 2026-10-25): the side menu starts HIDDEN --
 // people work with the button bar (HospitalQuickNav). The hamburger shows /
 // hides it; the choice is kept for this browser tab.
