@@ -51,7 +51,15 @@
 
     <DataTable :crud="crud" :columns="columns" :selectable="auth.can('delete_employee')">
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'username'">
+        <template v-if="column.key === 'fullname'">
+          <router-link v-if="auth.can('view_employee')" :to="`/hrm/employees/${record.id}/details`"><b>{{ record.lastname }}</b> {{ record.firstname }}</router-link>
+          <template v-else><b>{{ record.lastname }}</b> {{ record.firstname }}</template>
+        </template>
+        <template v-else-if="['joining_date', 'contract_start'].includes(column.key)">{{ dmy(record[column.key]) }}</template>
+        <template v-else-if="column.key === 'contract_end'">
+          <span :class="{ 'emp-late': record.contract_end && record.contract_end < today }">{{ record.contract_end ? dmy(record.contract_end) : (record.contract_modality === 'indefinite' ? '—' : '') }}</span>
+        </template>
+        <template v-else-if="column.key === 'username'">
           <span v-if="record.username" :style="{ opacity: record.login_enabled ? 1 : 0.5 }">
             <!-- Opens the login in Users -> Edit (when allowed to see users). -->
             <router-link v-if="record.user_id && auth.can('users_view')" :to="`/users/${record.user_id}/edit`">{{ record.username }}</router-link>
@@ -144,7 +152,24 @@ const showCompanyFilter = computed(() => auth.user?.type === 'SuperAdmin' && (!c
 
 // The *_name columns are joined display values, not DB columns — sorting them
 // would feed a bad field into orderBy() (500). Sort only real columns.
-const columns = computed(() => [
+// A company with its payroll loaded (Turismo, 2026-12-02) sees the payroll's own columns, in its order:
+// NOMBRE, DNI, TIPO DE CONTRATO, CARGO, SEDES, INGRESO DE TRABAJO, RENOVACIÓN, TÉRMINO, PERIODO, CONDICIÓN LABORAL.
+const today = new Date().toISOString().slice(0, 10);
+const payrollCols = computed(() => (crud.rows.value || []).some(r => r.position_title));
+const dmy = v => (v ? String(v).slice(0, 10).split('-').reverse().join('-') : '');
+const columns = computed(() => (payrollCols.value ? [
+  { title: tx('Name', 'Nombre'), key: 'fullname', dataIndex: 'lastname', sorter: true, exportValue: r => `${r.lastname || ''} ${r.firstname || ''}`.trim() },
+  { title: 'DNI', dataIndex: 'dni', key: 'dni' },
+  { title: tx('Contract type', 'Tipo de contrato'), dataIndex: 'contract_type', key: 'contract_type' },
+  { title: tx('Position', 'Cargo'), dataIndex: 'position_title', key: 'position_title' },
+  { title: tx('Location', 'Sede'), dataIndex: 'sede', key: 'sede' },
+  { title: tx('Joined', 'Ingreso de trabajo'), dataIndex: 'joining_date', key: 'joining_date', exportValue: r => dmy(r.joining_date) },
+  { title: tx('Contract renewal', 'Renovación de contrato'), dataIndex: 'contract_start', key: 'contract_start', exportValue: r => dmy(r.contract_start) },
+  { title: tx('Contract end', 'Término de contrato'), dataIndex: 'contract_end', key: 'contract_end', exportValue: r => dmy(r.contract_end) },
+  { title: tx('Contract period', 'Periodo contrato'), dataIndex: 'contract_period', key: 'contract_period' },
+  { title: tx('Labour condition', 'Condición laboral'), dataIndex: 'labor_condition', key: 'labor_condition' },
+  { title: t('Action'), key: 'actions', width: 110, align: 'center' },
+] : [
   { title: t('FirstName'), dataIndex: 'firstname', key: 'firstname', sorter: true },
   { title: t('LastName'), dataIndex: 'lastname', key: 'lastname', sorter: true },
   { title: t('Phone'), dataIndex: 'phone', key: 'phone', sorter: true },
@@ -156,7 +181,7 @@ const columns = computed(() => [
   { title: t('Designation'), dataIndex: 'designation_name', key: 'designation_name' },
   { title: t('Office_Shift'), dataIndex: 'office_shift_name', key: 'office_shift_name' },
   { title: t('Action'), key: 'actions', width: 130, align: 'center' },
-]);
+]));
 
 function resetFilters() {
   filterUsername.value = '';
@@ -172,4 +197,6 @@ function resetFilters() {
   color: rgba(0, 0, 0, 0.55);
   font-size: 13px;
 }
+/* a contract already ended (payroll columns) */
+.emp-late { color: #c62828; font-weight: 700; }
 </style>

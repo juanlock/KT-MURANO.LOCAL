@@ -357,8 +357,8 @@ onMounted(async () => {
 .pt th { text-align: left; font-size: 11.5px; opacity: 0.75; }
 .payf { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
 .frm :deep(.ant-form-item) { margin-bottom: 8px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-.three { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0 10px; }
+/* one field per row: the standard form layout (label beside the field, assets/theme.css) */
+.two, .three { display: block; }
 .mt4 { margin-top: 4px; }
 .sch-top { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .sch-h { margin: 10px 0 4px; }

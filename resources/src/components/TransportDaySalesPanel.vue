@@ -7,12 +7,10 @@
         <!-- The period comes from the filter above (2026-11-29, a range again): the board shows one day of it -- the last --,
              ‹ › move within the period; the Excel brings one sheet per day of the period. -->
         <div class="ds-day">
-          <template v-if="multiDay">
-            <a-button size="small" :disabled="!prevInRange" @click="go(data.prev)"><LeftOutlined /></a-button>
-            <b>{{ longDate(data.date) }}</b>
-            <a-button size="small" :disabled="!nextInRange" @click="go(data.next)"><RightOutlined /></a-button>
-            <span class="ds-per">{{ tr('day of the period', 'día del período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</span>
-          </template>
+          <!-- ONE date filter (user, 2026-12-02: "¿por qué 2 filtros?"): the board shows the day of the filter above (the last
+               day of its range); the day is moved with the filter's own "Día" control and its ‹ ›. -->
+          <b v-if="data.date" class="ds-date">{{ longDate(data.date) }}</b>
+          <span v-if="multiDay" class="ds-per">{{ tr('(last day of the period; pick "Day" in the filter to see another one)', '(último día del período; elija «Día» en el filtro para ver otro)') }}</span>
           <!-- The board's buttons go to the Dashboard's tools line, beside direction / PDF / size (user's rule, 2026-12-01);
                the PDF is the tools line's (no second one here). Outside the Dashboard they stay here. -->
           <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">

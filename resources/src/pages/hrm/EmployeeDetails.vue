@@ -91,7 +91,7 @@
               </a-col>
 
               <a-col :xs="24" :md="8">
-                <a-form-item :label="$t('Email_Address')">
+                <a-form-item :label="tx('Email', 'Correo')">
                   <a-input v-model:value="employee.email" :placeholder="$t('Enter_email_address')" />
                 </a-form-item>
               </a-col>
@@ -154,12 +154,12 @@
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="12">
-                <a-form-item :label="$t('Annual_Leave')" name="total_leave">
+                <a-form-item :label="tx('Annual leave', 'Vacaciones anuales')" name="total_leave">
                   <a-input-number v-model:value="employee.total_leave" :min="0" style="width: 100%" />
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="12">
-                <a-form-item :label="$t('Remaining_leave')">
+                <a-form-item :label="tx('Leave left', 'Vacaciones restantes')">
                   <a-input-number :value="employee.remaining_leave" disabled style="width: 100%" />
                 </a-form-item>
               </a-col>
@@ -1262,21 +1262,18 @@ onMounted(async () => {
   font-size: 30px;
   background: #d9d9d9;
 }
-.sec-h { margin: 10px 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border-bottom: 2px solid currentColor; padding-bottom: 3px; }
-/* The single "Información general" tab, compact like a paper form (2026-12-02): label on the left of its field, low rows. */
+/* The single "Información general" tab (2026-12-02): the standard form layout (assets/theme.css: label beside the field,
+   one line, section bands) on a lightly tinted card, compact. */
+.ficha { background: rgba(var(--app-primary-rgb, 92, 46, 145), 0.025); }
 .ficha :deep(.ant-card-body) { padding: 10px 14px; }
-.ficha :deep(.ph) { gap: 12px; margin-bottom: 4px; }
+.ficha :deep(.ph) { gap: 12px; margin-bottom: 4px; padding: 8px; border-radius: 8px; background: rgba(var(--app-primary-rgb, 92, 46, 145), 0.06); }
 .ficha :deep(.ph-img), .ficha :deep(.ph-img img), .ficha :deep(.ph-empty) { width: 64px !important; height: 64px !important; line-height: 64px !important; }
 .ficha :deep(.ant-row) { row-gap: 0 !important; }
-.ficha :deep(.ant-form-item) { margin-bottom: 5px; }
-.ficha :deep(.ant-form-item .ant-form-item-row) { flex-direction: row; flex-wrap: nowrap; align-items: center; }
-.ficha :deep(.ant-form-item-label) { flex: 0 0 118px; max-width: 118px; padding: 0 6px 0 0 !important; text-align: left; white-space: normal; line-height: 1.15; }
-.ficha :deep(.ant-form-item-label > label) { font-size: 12px; height: auto; color: rgba(0, 0, 0, .65); }
-.ficha :deep(.ant-form-item-control) { flex: 1 1 auto; min-width: 0; }
 .ficha :deep(.ant-form-item-extra) { display: none; }
-.ficha :deep(h4) { margin: 6px 0 4px; font-size: 12px; text-transform: uppercase; }
+.ficha :deep(h4) { margin: 10px 0 6px; padding: 4px 10px; font-size: 12px; font-weight: 800; text-transform: uppercase; border-radius: 4px;
+  color: rgb(var(--app-primary-rgb, 92, 46, 145)); background: rgba(var(--app-primary-rgb, 92, 46, 145), 0.06); }
 .ficha :deep(.real) { margin: 2px 0 8px; }
-@media (prefers-color-scheme: dark) { .ficha :deep(.ant-form-item-label > label) { color: rgba(255, 255, 255, .7); } }
+.ficha :deep(.ant-input), .ficha :deep(.ant-select-selector), .ficha :deep(.ant-picker), .ficha :deep(.ant-input-number) { background-color: #fff; }
 .ph-actions {
   display: flex;
   flex-direction: column;

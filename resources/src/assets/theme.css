@@ -234,3 +234,31 @@ html.gdt-density-large .ant-table-wrapper:not(.dt-managed) .ant-table-tbody > tr
 
 /* A task's number before its name, everywhere in Projects (user, 2026-11-30: "enumera las tareas para una mejor identificación"). */
 .task-id { opacity: 0.55; font-variant-numeric: tabular-nums; margin-right: 4px; font-size: 0.92em; font-weight: 500; }
+
+/* ============ The standard input form (user's rule, 2026-12-02: "todos los formularios que pidan un input tengan el mismo
+   formato o distribución"), from the employee's General information tab: the label on the LEFT of its field, in ONE line
+   (a long one ends in "…", the whole text on hover), low rows. EACH FIELD switches to it when it is at least 300 px wide
+   (container query on the form item): phones, drawers and narrow side panels keep the label above the field. A form can opt out with
+   class "form-stacked". Sections inside a form use <h3 class="sec-h">. ============ */
+.page .ant-form-vertical:not(.form-stacked) .ant-form-item { container-type: inline-size; }
+/* low rows for every input form of a page */
+.page .ant-form-vertical:not(.form-stacked) .ant-form-item { margin-bottom: 6px; }
+@container (min-width: 300px) {
+  .ant-form-item .ant-form-item-row { flex-direction: row; flex-wrap: nowrap; align-items: center; }
+  .ant-form-item .ant-form-item-label {
+    flex: 0 0 136px; max-width: 136px; padding: 0 8px 0 0 !important; text-align: left;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+  }
+  .ant-form-item .ant-form-item-label > label { font-size: 12.5px; height: auto; display: inline; color: var(--kt-label, rgba(0, 0, 0, 0.62)); }
+  .ant-form-item .ant-form-item-control { flex: 1 1 auto; min-width: 0; }
+  /* a textarea / list field keeps its label on top-left */
+  .ant-form-item:has(textarea) .ant-form-item-row { align-items: flex-start; }
+  .ant-form-item:has(textarea) .ant-form-item-label { padding-top: 5px !important; }
+}
+@media (prefers-color-scheme: dark) { :root { --kt-label: rgba(255, 255, 255, 0.7); } }
+/* Section titles of a form: a tinted band in the company's colour. */
+.sec-h {
+  margin: 12px 0 8px; padding: 5px 10px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  color: rgb(var(--app-primary-rgb, 92, 46, 145)); background: rgba(var(--app-primary-rgb, 92, 46, 145), 0.08);
+  border-left: 4px solid rgb(var(--app-primary-rgb, 92, 46, 145)); border-radius: 4px;
+}

@@ -392,7 +392,8 @@ class HrContracts
                     foreach ($up as $i => $h) {
                         $map = ['NOMBRE' => 'name', 'DNI' => 'dni', 'TIPO DE CONTRATO' => 'type', 'CARGO' => 'cargo', 'SEDES' => 'sede', 'INGRESO DE TRABAJO' => 'ingreso',
                             'RENOVACION DE CONTRATO' => 'renov', 'TERMINO DE CONTRATO' => 'fin', 'PERIODO CONTRATO' => 'periodo', 'SUELDO. EN CONTRATO' => 'contract',
-                            'MOVILIDAD' => 'mob', 'CONDICION DE TRABAJO' => 'cond', 'BONO INTERNO' => 'bono', 'SUELDO REAL' => 'real', 'A.F.' => 'af', 'CTA CTS' => 'cts'];
+                            'MOVILIDAD' => 'mob', 'CONDICION DE TRABAJO' => 'cond', 'BONO INTERNO' => 'bono', 'SUELDO REAL' => 'real', 'A.F.' => 'af', 'CTA CTS' => 'cts',
+                            'CONDICION LABORAL' => 'labor'];
                         if (isset($map[$h])) $col[$map[$h]] = $i;
                     }
                 }
@@ -410,7 +411,8 @@ class HrContracts
             $people[] = ['name' => $name, 'dni' => preg_replace('/\D/', '', (string) ($r[$col['dni']] ?? '')), 'type' => trim((string) ($r[$col['type']] ?? '')),
                 'cargo' => trim((string) ($r[$col['cargo']] ?? '')), 'sede' => trim((string) ($r[$col['sede']] ?? '')), 'ingreso' => $date('ingreso'), 'renov' => $date('renov'),
                 'fin' => $date('fin'), 'periodo' => trim((string) ($r[$col['periodo']] ?? '')), 'contract' => $num('contract'), 'mob' => $num('mob'), 'cond' => $num('cond'),
-                'bono' => $num('bono'), 'real' => $num('real'), 'af' => $num('af'), 'cts' => trim((string) ($r[$col['cts']] ?? ''))];
+                'bono' => $num('bono'), 'real' => $num('real'), 'af' => $num('af'), 'cts' => trim((string) ($r[$col['cts']] ?? '')),
+                'labor' => isset($col['labor']) ? trim((string) ($r[$col['labor']] ?? '')) : ''];
         }
         $out['rows'] = count($people);
         if ($dry) {
@@ -459,7 +461,7 @@ class HrContracts
                     'salary_contract' => $p['contract'], 'salary_mobility' => $p['mob'], 'salary_condition' => $p['cond'], 'salary_bonus' => $p['bono'],
                     'basic_salary' => $p['real'], 'family_allowance' => $p['af'] ?: null, 'cts_bank' => in_array($p['cts'], ['', '-'], true) ? null : $p['cts'],
                     'salary_scale_id' => $norm($p['cargo']) === 'CONDUCTOR' ? ($scaleIds[implode('|', [$p['contract'], $p['mob'], $p['cond'], $p['bono']])] ?? null) : null,
-                    'pay_type' => 'monthly', 'updated_at' => now()];
+                    'labor_condition' => $p['labor'] ?: null, 'pay_type' => 'monthly', 'updated_at' => now()];
                 if ($emp) {
                     DB::table('employees')->where('id', $emp->id)->update($data);
                     $empId = $emp->id;
@@ -515,6 +517,40 @@ class HrContracts
             }
         });
 
+        $out['departments'] = self::assignDepartments($cid);
+
         return $out;
+    }
+
+    /**
+     * Departments and positions from the payroll's CARGO (user, 2026-12-02): three departments -- Dirección (the general
+     * manager only), Operaciones (drivers and ticket offices: CONDUCTOR*, COUNTER*, BOLETERÍA) and Administración (everyone
+     * else: accounting, workshop, security, cleaning, interns...). Each CARGO becomes a designation of its department
+     * (title-cased), and the employee gets that department and designation (one position). Repeatable.
+     */
+    public static function assignDepartments(int $cid): array
+    {
+        $dept = function (string $name) use ($cid) {
+            $id = DB::table('departments')->where('company_id', $cid)->whereNull('deleted_at')->where('department', $name)->value('id');
+
+            return $id ?: DB::table('departments')->insertGetId(['company_id' => $cid, 'department' => $name, 'created_at' => now(), 'updated_at' => now()]);
+        };
+        $ids = ['Dirección' => $dept('Dirección'), 'Administración' => $dept('Administración'), 'Operaciones' => $dept('Operaciones')];
+        $count = ['Dirección' => 0, 'Administración' => 0, 'Operaciones' => 0];
+        foreach (DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('position_title')->where('position_title', '!=', '')->get(['id', 'position_title']) as $e) {
+            $p = mb_strtoupper(trim($e->position_title));
+            $d = str_starts_with($p, 'GERENTE GENERAL') || $p === 'DIRECTOR' ? 'Dirección'
+                : (str_starts_with($p, 'CONDUCTOR') || str_starts_with($p, 'COUNTER') || str_contains($p, 'BOLETER') ? 'Operaciones' : 'Administración');
+            $title = $d === 'Dirección' ? 'Director' : mb_convert_case(mb_strtolower($e->position_title), MB_CASE_TITLE);
+            $desig = DB::table('designations')->where('department_id', $ids[$d])->whereNull('deleted_at')->where('designation', $title)->value('id')
+                ?: DB::table('designations')->insertGetId(['company_id' => $cid, 'department_id' => $ids[$d], 'designation' => $title, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('employees')->where('id', $e->id)->update(['department_id' => $ids[$d], 'designation_id' => $desig, 'updated_at' => now()]);
+            if (\Illuminate\Support\Facades\Schema::hasTable('employee_positions')) {
+                DB::table('employee_positions')->where('employee_id', $e->id)->delete();   // one position: the payroll's
+            }
+            $count[$d]++;
+        }
+
+        return $count;
     }
 }

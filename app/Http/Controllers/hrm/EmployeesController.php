@@ -110,6 +110,13 @@ class EmployeesController extends Controller
         $roleLabels = \App\Models\Role::whereIn('id', $logins->pluck('role_id')->filter())->pluck('label', 'id'); // Spanish names
         // All positions of the page's employees (one employee, several departments / designations).
         $positions = $this->positionRows($employees->pluck('id')->all())->groupBy('employee_id');
+        // The payroll's columns (2026-12-02, Turismo): each one's latest contract.
+        $contracts = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('employee_contracts')) {
+            foreach (\DB::table('employee_contracts')->whereIn('employee_id', $employees->pluck('id'))->whereNull('deleted_at')->orderBy('start_date')->orderBy('id')->get() as $c) {
+                $contracts[$c->employee_id] = $c;
+            }
+        }
 
         foreach ($employees as $employee) {
             $login = $employee->user_id ? $logins->get($employee->user_id) : null;
@@ -128,6 +135,18 @@ class EmployeesController extends Controller
             $item['department_name'] = $pos ? $pos->pluck('department')->filter()->unique()->implode(', ') : optional($employee['department'])->department;
             $item['designation_name'] = $pos ? $pos->pluck('designation')->filter()->unique()->implode(', ') : optional($employee['designation'])->designation;
             $item['office_shift_name'] = optional($employee['office_shift'])->name;
+            // payroll columns (null for a company without them)
+            $c = $contracts[$employee->id] ?? null;
+            $item['dni'] = $employee->dni;
+            $item['position_title'] = $employee->position_title;
+            $item['sede'] = $employee->sede;
+            $item['joining_date'] = $employee->joining_date ? substr((string) $employee->joining_date, 0, 10) : null;
+            $item['labor_condition'] = $employee->labor_condition;
+            $item['contract_type'] = $c->accounting_type ?? null;
+            $item['contract_start'] = $c->start_date ?? null;
+            $item['contract_end'] = $c->end_date ?? null;
+            $item['contract_period'] = $c->period_label ?? null;
+            $item['contract_modality'] = $c->modality ?? null;
 
             $data[] = $item;
         }

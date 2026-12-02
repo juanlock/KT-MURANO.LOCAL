@@ -1111,6 +1111,12 @@ the start of each session).
   the direction (Ambos / LIM → CIX / CIX → LIM, `lib/boardDirection.js`, boards with two directions), ONE PDF (the screen
   capture, with "una hoja / varias hojas / una dirección por hoja") and A− / A+. A board sends its buttons there with
   `<Teleport to="#bt-tools-slot" defer :disabled="!inBoard">` (`inject('boardTab')`); it never shows a second PDF button.
+- **Every input form has the same layout (user's rule, 2026-12-02), from the employee's "Información general" tab:** the
+  label on the LEFT of its field in ONE line (shorten a long label; it ends in "…" with the full text on hover), low rows,
+  sections as `<h3 class="sec-h">` (a tinted band in the company colour). Global in `assets/theme.css`: every
+  `.page .ant-form-vertical` form item at least 300 px wide switches to it (container query); narrower ones (phones,
+  narrow grid cells) keep the label on top; `class="form-stacked"` opts a form out. A new form: one field per row in
+  narrow panels (no 2-3 column grids under ~600 px), never a manual " *" in a label (antd marks required fields).
 - **A dashboard fits one screen (user's rule, 2026-11-05).** Almost never a vertical or horizontal
   scroll: compact it, or move the rest to another tab. The critical information holds the center. No
   explanatory text on the board: it goes in an (i) popup (`a-tooltip`) or is cut down. Only a super critical
