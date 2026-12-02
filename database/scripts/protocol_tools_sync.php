@@ -237,6 +237,24 @@ $partial = [];
 // its files are missing in the cloud -- what the cloud holds is pulled, NOTHING is deleted on this PC (its old copies stay),
 // and the sync record is NOT moved, so the next normal pull finishes the job once the pushing PC uploads again.
 $acceptMissing = ! empty($toolsAcceptMissing);
+// Present with the push's size. Windows folders ignore case (2026-12-01: the cloud has files/turismo/flyer, Thundera's
+// receipt says Flyer -> 165 files looked missing forever): the lookup ignores case too.
+$lowerCache = [];
+$arrived = function (array $cf, string $rel, $v) use (&$lowerCache) {
+    if (isset($cf[$rel])) {
+        return $cf[$rel][0] === $v[0];
+    }
+    $key = count($cf).'|'.md5(implode('|', array_keys($cf)));
+    if (! isset($lowerCache[$key])) {
+        $lowerCache = [$key => []];   // one scan at a time
+        foreach ($cf as $p => $info) {
+            $lowerCache[$key][mb_strtolower((string) $p)] = $info;
+        }
+    }
+    $l = $lowerCache[$key][mb_strtolower($rel)] ?? null;
+
+    return $l !== null && $l[0] === $v[0];
+};
 foreach ($candidates as $c) {
     $missing = [];
     if ($acceptMissing) {
@@ -244,7 +262,7 @@ foreach ($candidates as $c) {
             continue; // only the newest push; the cloud that misses fewest of its files wins
         }
         [$cf] = $scan($c['dir']);
-        $gone = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! (isset($cf[$rel]) && $cf[$rel][0] === $v[0]), ARRAY_FILTER_USE_BOTH));
+        $gone = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! $arrived($cf, $rel, $v), ARRAY_FILTER_USE_BOTH));
         echo "  {$c['name']}: ".count($gone)." file(s) of the push missing there (e.g. ".($gone[0] ?? '-').")\n";
         if (! $src || count($gone) < count($partial)) {
             [$src, $partial] = [$c, $gone];
@@ -255,7 +273,7 @@ foreach ($candidates as $c) {
         [$cf] = $scan($c['dir']);
         // Arrived = present with the push's size. A cloud client may re-date a file it rewrote (2026-12-01: OneDrive 5 files
         // 6 min apart, Google Drive 267 with the copy time, same bytes) -- waiting for the date never ends.
-        $missing = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! (isset($cf[$rel]) && $cf[$rel][0] === $v[0]), ARRAY_FILTER_USE_BOTH));
+        $missing = array_keys(array_filter($c['r']['files'], fn ($v, $rel) => ! $arrived($cf, $rel, $v), ARRAY_FILTER_USE_BOTH));
         if (! $missing) {
             break;
         }
