@@ -91,9 +91,33 @@ class EmployeesController extends Controller
                 return $query->when($request->filled('search'), function ($query) use ($request) {
                     return $query->where('firstname', 'LIKE', "%{$request->search}%")
                         ->orWhere('lastname', 'LIKE', "%{$request->search}%")
-                        ->orWhere('username', 'LIKE', "%{$request->search}%");
+                        ->orWhere('username', 'LIKE', "%{$request->search}%")
+                        ->orWhere('dni', 'LIKE', "%{$request->search}%");
                 });
             });
+        // The payroll columns' filters (2026-12-02): position, sede, labour condition, joining dates, and the latest
+        // contract's type, period and status (expired / ending in 31 days / in force / indefinite).
+        $hasPayroll = \Illuminate\Support\Facades\Schema::hasColumn('employees', 'position_title') && \Illuminate\Support\Facades\Schema::hasTable('employee_contracts');
+        if ($hasPayroll) {
+            $latest = '(select %s from employee_contracts c where c.employee_id = employees.id and c.deleted_at is null order by c.start_date desc, c.id desc limit 1)';
+            foreach (['position' => 'position_title', 'sede' => 'sede', 'labor' => 'labor_condition'] as $in => $col) {
+                if ($request->filled($in)) $employees->where($col, $request->input($in));
+            }
+            if ($request->filled('joined_from')) $employees->where('joining_date', '>=', $request->input('joined_from'));
+            if ($request->filled('joined_to')) $employees->where('joining_date', '<=', $request->input('joined_to'));
+            if ($request->filled('contract_type')) $employees->whereRaw(sprintf($latest, 'c.accounting_type').' = ?', [$request->input('contract_type')]);
+            if ($request->filled('period')) $employees->whereRaw(sprintf($latest, 'c.period_label').' = ?', [$request->input('period')]);
+            $today = now()->toDateString();
+            $soon = now()->addDays(31)->toDateString();
+            $end = sprintf($latest, 'c.end_date');
+            match ($request->input('contract_status')) {
+                'expired' => $employees->whereRaw("$end < ?", [$today]),
+                'soon' => $employees->whereRaw("$end between ? and ?", [$today, $soon]),
+                'valid' => $employees->whereRaw("($end is null or $end >= ?)", [$today]),
+                'indefinite' => $employees->whereRaw(sprintf($latest, 'c.modality')." = 'indefinite'"),
+                default => null,
+            };
+        }
         $totalRows = $employees->count();
         if ($perPage == '-1') {
             $perPage = $totalRows;
@@ -153,10 +177,24 @@ class EmployeesController extends Controller
 
         $companies = \App\Support\CompanyNames::visibleTo($request->user('api'));
 
+        // The filters' options (the list's company, every employee -- not only this page)
+        $filterOptions = null;
+        if ($hasPayroll) {
+            $base = Employee::query()->whereNull('deleted_at')->whereNull('leaving_date')
+                ->when($listCompanyId !== null, fn ($q) => $q->where('company_id', $listCompanyId));
+            $ids = (clone $base)->pluck('id');
+            $distinct = fn ($col) => (clone $base)->whereNotNull($col)->where($col, '!=', '')->distinct()->orderBy($col)->pluck($col)->values();
+            $cdistinct = fn ($col) => \DB::table('employee_contracts')->whereIn('employee_id', $ids)->whereNull('deleted_at')->whereNotNull($col)
+                ->where($col, '!=', '')->distinct()->orderBy($col)->pluck($col)->values();
+            $filterOptions = ['positions' => $distinct('position_title'), 'sedes' => $distinct('sede'), 'labor' => $distinct('labor_condition'),
+                'contract_types' => $cdistinct('accounting_type'), 'periods' => $cdistinct('period_label')];
+        }
+
         return response()->json([
             'employees' => $data,
             'companies' => $companies,
             'totalRows' => $totalRows,
+            'filter_options' => $filterOptions,
         ]);
 
     }

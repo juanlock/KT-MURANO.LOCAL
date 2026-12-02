@@ -251,6 +251,28 @@ class HrContractsController extends Controller
         return ['code' => $code];
     }
 
+    /**
+     * POST employees/{id}/whatsapp-link (2026-12-02, the employees list's Action): a new one-device sign-in link for the
+     * employee's login (App\Support\LoginLinks, like Company logins -> Link móvil; the previous one stops working), with
+     * the phone and name for the WhatsApp message. Who may: the HR contracts permission or Company logins.
+     */
+    public function whatsappLink(Request $request, int $id)
+    {
+        $e = EmployeeTabs::employee($request, $id);
+        $u = $request->user('api');
+        abort_unless(HelpdeskAccess::can($u, 'hr_contracts') || HelpdeskAccess::can($u, 'company_logins_view') || strcasecmp((string) $u->type, 'SuperAdmin') === 0,
+            403, __('You do not have permission for this.'));
+        abort_unless($e->user_id, 422, __('This employee has no login.'));
+        $target = DB::table('users')->where('id', $e->user_id)->whereNull('deleted_at')->first();
+        abort_unless($target, 422, __('This employee has no login.'));
+        abort_unless(\App\Support\LoginLinks::allowedFor($target), 422, __('Only staff logins (employees, sales agents, suppliers) can have a link.'));
+        abort_unless((int) $target->statut === 1, 422, __('That login is disabled.'));
+        $url = \App\Support\LoginLinks::create($target, $u);
+        \App\Support\LoginSecurity::event($target, $target->email, 'web', 'link_created', $request, 'by '.trim($u->firstname.' '.$u->lastname).' (Employees)');
+
+        return ['url' => $url, 'phone' => $e->phone ?: $target->phone, 'name' => trim($e->firstname.' '.$e->lastname), 'username' => $target->username];
+    }
+
     public function upload(Request $request, int $id)
     {
         $c = $this->contract($request, $id);

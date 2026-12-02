@@ -937,6 +937,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::put('employees/{id}/hr', 'update')->whereNumber('id');
         Route::post('employees/{id}/contracts', 'store')->whereNumber('id');
         Route::post('employees/{id}/badge', 'badge')->whereNumber('id');
+        Route::post('employees/{id}/whatsapp-link', 'whatsappLink')->whereNumber('id')->middleware('throttle:30,1');
     });
     // Facturas de proveedores (2026-12-02, task #225): invoices, payments and the week's payment schedule (soles / dollars).
     Route::prefix('transport/payables')->controller(\App\Http\Controllers\TransportPayablesController::class)->group(function () {
