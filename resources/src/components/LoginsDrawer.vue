@@ -6,7 +6,8 @@
     when it is still the standard one of its type; a changed password can't
     be read back (stored hashed) and shows as "custom".
   -->
-  <a-drawer :open="open" width="min(1320px, 96vw)" :title="tx('Company logins', 'Logins de la empresa')" @close="$emit('close')">
+  <!-- inline (2026-12-01): the same content inside the Settings page instead of a drawer. -->
+  <component :is="inline ? 'div' : Drawer" v-bind="inline ? { class: 'inline-logins' } : { open, width: 'min(1320px, 96vw)', title: tx('Company logins', 'Logins de la empresa') }" @close="$emit('close')">
     <!-- By group (user, 2026-11-21): opens on the logins that run the application; staff and customers load on demand. -->
     <a-tabs v-model:activeKey="group" size="small" class="groups" @change="onGroup">
       <a-tab-pane key="access" :tab="tx('Access and roles', 'Accesos y roles') + ' (' + (counts.access ?? '…') + ')'" />
@@ -159,12 +160,12 @@
         <a-checkbox v-model:checked="pw.mustChange">{{ tx('Ask them to choose their own at the next sign-in', 'Pedirle que elija la suya al entrar') }}</a-checkbox>
       </div>
     </a-modal>
-  </a-drawer>
+  </component>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { message, Modal } from 'ant-design-vue';
+import { message, Modal, Drawer } from 'ant-design-vue';
 import { ReloadOutlined, CopyOutlined, InfoCircleOutlined, LoginOutlined, KeyOutlined, LinkOutlined, WhatsAppOutlined, MoreOutlined, EditOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useAuthStore } from '../stores/auth';
@@ -173,7 +174,7 @@ import { t } from '../i18n';
 import { useUiStore } from '../stores/ui';
 import { PERMISSION_GROUPS } from '../config/permissions';
 
-const props = defineProps({ open: Boolean });
+const props = defineProps({ open: Boolean, inline: Boolean });
 defineEmits(['close']);
 const ui = useUiStore();
 const tx = (en, es) => (ui.locale === 'es' ? es : en);
@@ -252,7 +253,8 @@ const columns = computed(() => [
 // "Enter" (switch + back): any active login of the company but my own.
 const auth = useAuthStore();
 const opening = ref(null);
-const canOpen = r => r.active && r.id !== auth.user?.id && r.type !== 'Online_store';
+// "Enter" is the company admin's own switch; the SuperAdmin (here from Settings, 2026-12-01) uses the header's company picker.
+const canOpen = r => r.active && r.id !== auth.user?.id && r.type !== 'Online_store' && auth.user?.type !== 'SuperAdmin';
 // Same tab (user's rule, 2026-10-25): every tab shares the session, so the
 // admin simply becomes that login here and returns with "Back to admin".
 async function openAs(r, enablePortal = false) {
@@ -463,7 +465,7 @@ function removeLink(r) {
 async function copy(v) {
   try { await navigator.clipboard.writeText(v); message.success(tx('Copied', 'Copiado')); } catch (e) { /* clipboard blocked */ }
 }
-watch(() => props.open, o => { if (o) load(); });
+watch(() => props.open, o => { if (o) load(); }, { immediate: props.inline });
 function onGroup() { type.value = 'all'; role.value = 'all'; search.value = ''; load(); }
 // Customers are searched on the server (only the first ones are loaded).
 let searchTimer = null;

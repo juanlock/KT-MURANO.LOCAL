@@ -510,7 +510,9 @@ const summaryOpen = ref(false);
 const manualOpen = ref(false);
 const loginsOpen = ref(false);
 // Company logins list (2026-10-25): only the company's admin login with the role's permission.
-const canSeeLogins = computed(() => auth.user?.type === 'admin' && auth.can('company_logins_view'));
+// The SuperAdmin too, with a company picked in the header (2026-12-01); never with AdminSystem (999).
+const canSeeLogins = computed(() => (auth.user?.type === 'admin' && auth.can('company_logins_view'))
+  || (auth.user?.type === 'SuperAdmin' && Number(company.actingCompanyId) !== 999));
 
 // ---------------- notifications ----------------
 

@@ -41,6 +41,7 @@ export const MIGRATED_ROUTES = {
     '/app/settings/payment_gateway': '/settings/payment-gateway',
     '/app/settings/mail_settings': '/settings/mail',
     '/app/settings/login_devices': '/settings/login-devices',
+    '/app/settings/company_logins': '/settings/company-logins',
     '/app/settings/network_security': '/settings/network-security',
     '/app/settings/login_security': '/settings/login-security',
     '/app/settings/paypal': '/settings/paypal',
@@ -1300,12 +1301,14 @@ export const MENU = [
         key: 'settings',
         icon: 'database-zap',
         label: 'Settings',
-        permissions: ['setting_system', 'business_modules', 'update_settings', 'sms_settings', 'zatca_settings', 'notification_template', 'sms_templates', 'pos_settings', 'appearance_settings', 'translations_settings', 'payment_gateway', 'mail_settings', 'warehouse', 'warehouse_locations', 'backup', 'payment_methods', 'currency', 'login_device_management', 'system_health_view', 'network_security', 'login_security', 'paypal_manage', 'kt_logs_view', 'users_view', 'permissions_view'],
+        permissions: ['setting_system', 'business_modules', 'update_settings', 'sms_settings', 'zatca_settings', 'notification_template', 'sms_templates', 'pos_settings', 'appearance_settings', 'translations_settings', 'payment_gateway', 'mail_settings', 'warehouse', 'warehouse_locations', 'backup', 'payment_methods', 'currency', 'login_device_management', 'system_health_view', 'network_security', 'login_security', 'paypal_manage', 'kt_logs_view', 'users_view', 'permissions_view', 'company_logins_view'],
         children: [
             { label: 'SystemSettings', to: '/app/settings/System_settings', permissions: ['setting_system'] },
             // Users / roles lived in their own "Access Management" group until 2026-11-02
             // (user's rule: the empty group removed for every company); keys kept.
             { label: 'Users', to: '/app/User_Management/Users', permissions: ['users_view'] },
+            // Company logins (2026-12-01): every login, its role, web link and mobile link -- IT Admin and SuperAdmin only.
+            { label: 'Company_Logins', to: '/app/settings/company_logins', permissions: ['company_logins_view'] },
             { label: 'GroupPermissions', to: '/app/User_Management/permissions', permissions: ['permissions_view'] },
             { label: 'Warehouses', to: '/app/settings/Warehouses', permissions: ['warehouse'] },
             { label: 'Languages', to: '/app/settings/translations_settings', permissions: ['translations_settings'] },

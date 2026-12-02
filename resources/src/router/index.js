@@ -1024,6 +1024,8 @@ const routes = [
             { path: 'settings/mail', name: 'mail-settings', component: MailSettings, meta: { title: 'Mail Settings', permission: 'mail_settings' } },
             { path: 'settings/login-devices', name: 'login-devices', component: LoginDevices, meta: { title: 'Login Devices', permission: 'login_device_management', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/paypal', name: 'paypal-settings', component: () => import('../pages/settings/PayPalSettings.vue'), meta: { title: 'PayPal', permission: 'paypal_manage' } },
+            // Company logins as a page of Settings (2026-12-01): the company's IT Admin and the SuperAdmin with a company picked.
+            { path: 'settings/company-logins', name: 'company-logins', component: () => import('../pages/settings/CompanyLogins.vue'), meta: { title: 'Company_Logins', permission: 'company_logins_view' } },
             { path: 'settings/network-security', name: 'network-security', component: () => import('../pages/settings/NetworkSecurity.vue'), meta: { title: 'Network security', permission: 'network_security' } },
             { path: 'settings/login-security', name: 'login-security', component: () => import('../pages/settings/LoginSecurity.vue'), meta: { title: 'Login security', permission: 'login_security' } },
             { path: 'settings/system-health', name: 'system-health', component: SystemHealth, meta: { title: 'System Health', permission: 'system_health_view', systemOnly: true } },

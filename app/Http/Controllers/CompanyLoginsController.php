@@ -373,6 +373,11 @@ class CompanyLoginsController extends Controller
 
     private function allowed($user): bool
     {
+        // The SuperAdmin too, on the company picked in the header (2026-12-01: Settings -> Logins de la compañía); never
+        // AdminSystem (999), which has no logins of its own.
+        if ($user && $user->type === 'SuperAdmin') {
+            return (int) \App\Support\CompanyFiles::actingCompanyId(request()) !== 999;
+        }
         // The company's admin only (user's rule, 2026-10-25): an admin login whose role has the permission.
         if (! $user || $user->type !== 'admin') {
             return false;
