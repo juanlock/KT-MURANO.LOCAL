@@ -171,6 +171,11 @@
       </a-spin>
     </div>
 
+    <!-- Small refresh at the foot (2026-12-01): the latest version of Murano and fresh figures, staying on the same view. -->
+    <div class="mv-foot">
+      <button class="mv-refresh" :disabled="refreshing" @click="refresh"><ReloadOutlined :spin="refreshing" /> {{ tr('Refresh', 'Actualizar') }}</button>
+    </div>
+
     <!-- A departure of Ventas: where its result comes from (2026-12-01) -->
     <a-modal :open="!!tripOpen" :footer="null" width="100%" :style="{ maxWidth: '520px', top: '12px' }" @cancel="tripOpen = null"
       :title="tripOpen ? `${hour(tripOpen.points?.[0]?.at)} · Bus ${busNo(tripOpen.bus)} · ${tripOpen.side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima'}` : ''">
@@ -219,12 +224,12 @@
  * expenses, claims, programming/outlook, day-sales), so it shows the same figures as the full dashboard. On a phone, the
  * dashboard route sends a role with transport_mobile_board here (router); "Ver el tablero completo" opens the full one.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { LeftOutlined, RightOutlined, ShareAltOutlined, DashboardOutlined, CalendarOutlined, ShoppingCartOutlined,
-  WalletOutlined, CarOutlined, AlertOutlined } from '@ant-design/icons-vue';
+  WalletOutlined, CarOutlined, AlertOutlined, ReloadOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useAuthStore } from '../../stores/auth';
@@ -341,6 +346,23 @@ async function loadSales(date, inner = false) {
   } finally { if (!inner) loading.value = false; }
 }
 function open(k) { view.value = k; openDay.value = ''; load(); }
+// Refresh = reload the page (new version + data) and come back to the same view / period / day.
+const refreshing = ref(false);
+const REFRESH_KEY = 'mv_refresh_state';
+function refresh() {
+  refreshing.value = true;
+  try { sessionStorage.setItem(REFRESH_KEY, JSON.stringify({ view: view.value, period: period.value, cover: cover.value, date: salesDate.value })); } catch (e) { /* storage blocked */ }
+  window.location.reload();
+}
+onMounted(() => {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(REFRESH_KEY) || 'null'); sessionStorage.removeItem(REFRESH_KEY); } catch (e) { s = null; }
+  if (!s) return;
+  if (s.period) period.value = s.period;
+  if (s.cover) cover.value = s.cover;
+  if (s.date) salesDate.value = s.date;
+  if (s.view && VIEWS.some(v => v.key === s.view)) open(s.view);
+});
 function setPeriod(k) { period.value = k; load(); }
 function goFull() { router.push({ path: '/dashboard', query: { full: 1 } }); }
 
@@ -413,6 +435,9 @@ async function shareImage() {
 .mut { color: #6b7280; font-size: 12px; font-weight: 400; }
 .mv-empty { color: #9ca3af; padding: 10px 0; font-size: 14px; }
 .mv-note { font-size: 13px; color: #6b7280; margin: 4px 2px 0; }
+.mv-foot { display: flex; justify-content: center; margin-top: 14px; }
+.mv-refresh { border: 1px solid #d1d5db; background: #fff; color: #4b5563; border-radius: 16px; padding: 5px 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.mv-refresh:disabled { opacity: 0.6; }
 .mv-cols { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; font-size: 12px; color: #6b7280; padding: 2px 0; border-bottom: 1px solid #eef1f5; }
 .mv-cols span:last-child { min-width: 96px; text-align: right; }
 .mv-res { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 15px !important; min-width: 96px; }
