@@ -46,7 +46,7 @@
                 </template>
                 <a-button size="small" type="primary" ghost @click="printIdCard"><template #icon><IdcardOutlined /></template> {{ tx('Print ID card', 'Imprimir fotocheck') }}</a-button>
               </a-space>
-              <div class="prod-muted">{{ tx('Employee code', 'Código de empleado') }}: <b>{{ empCode }}</b> · {{ tx('One photo for the person: it is also their login\'s picture. JPG, PNG or WebP, up to 5 MB.', 'Una sola foto para la persona: también es la de su usuario. JPG, PNG o WebP, hasta 5 MB.') }}</div>
+              <div class="prod-muted">{{ tx('One photo for the person: it is also their login\'s picture. JPG, PNG or WebP, up to 5 MB. The ID card carries a unique barcode (its key is never shown).', 'Una sola foto para la persona: también es la de su usuario. JPG, PNG o WebP, hasta 5 MB. El fotocheck lleva un código de barras único (su clave no se muestra).') }}</div>
             </div>
           </div>
           <h3 v-if="canView('basic')" class="sec-h">{{ tx('Personal information', 'Información personal') }}</h3>
@@ -760,20 +760,26 @@ async function saveBasic() {
   }
 }
 
-// ---------------- ID card ("fotocheck", 2026-12-02): photo, name, position, joining date and a barcode of the employee
-// code -- to be scanned later (attendance, boarding). CR80 card size (85.6 x 54 mm), printed from the browser.
-const empCode = computed(() => String(employee.value.id || '').padStart(6, '0'));
+// ---------------- ID card ("fotocheck", 2026-12-02): VERTICAL CR80 card (54 x 85.6 mm), purple, the company's logo,
+// photo, name, position, joining date and ONLY a barcode -- its 14-character key (POST employees/{id}/badge, unique,
+// letters and digits without look-alikes) will authenticate the person later, so it is never printed as text.
 async function printIdCard() {
   const w = window.open('', '_blank');
   if (!w) { message.warning(tx('Allow pop-ups to print.', 'Permita las ventanas emergentes para imprimir.')); return; }
   let hr = null;
   let pr = null;
+  let code = null;
+  try { code = (await http.post(`employees/${id}/badge`, {})).code; } catch (err) {
+    w.close();
+    message.error(err?.data?.message || tx('Could not issue the card.', 'No se pudo emitir el fotocheck.'));
+    return;
+  }
   try { if (canView('general')) hr = await http.get(`employees/${id}/hr`); } catch (e) { hr = null; }
   try { pr = await http.get(`employees/${id}/print`); } catch (e) { pr = null; }   // the company's name and logo
   const e = { ...employee.value, ...(hr?.employee || {}) };
   const { default: JsBarcode } = await import('jsbarcode');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  JsBarcode(svg, empCode.value, { format: 'CODE128', width: 2, height: 40, displayValue: true, fontSize: 14, textMargin: 1, margin: 0 });
+  JsBarcode(svg, code, { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
   const photo = photoUrl(e.avatar) ? window.location.origin + photoUrl(e.avatar) : null;
   const logoRaw = pr?.company?.logo || null;
   const logo = logoRaw ? (String(logoRaw).startsWith('http') || String(logoRaw).startsWith('data:') ? logoRaw : window.location.origin + '/' + String(logoRaw).replace(/^\/+/, '')) : null;
@@ -781,28 +787,27 @@ async function printIdCard() {
   const name = [e.firstname, e.lastname].filter(Boolean).join(' ');
   const joined = e.joining_date ? String(e.joining_date).slice(0, 10).split('-').reverse().join('-') : '—';
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(tx('ID card', 'Fotocheck'))} — ${esc(name)}</title><style>
-    @page{size:85.6mm 54mm;margin:0}
-    *{box-sizing:border-box} body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}
-    .card{width:85.6mm;height:54mm;border:0.3mm solid #999;border-radius:3mm;overflow:hidden;display:flex;flex-direction:column}
-    .top{background:#5c2e91;color:#fff;padding:1.6mm 3mm;display:flex;align-items:center;gap:2mm;font-weight:700;font-size:8.5pt}
-    .top img{max-height:6.5mm;max-width:26mm}
-    .mid{flex:1;display:flex;gap:3mm;padding:2mm 3mm 0}
-    .ph{width:20mm;height:25mm;border-radius:1.5mm;object-fit:cover;border:0.3mm solid #ccc;background:#eee;display:flex;align-items:center;justify-content:center;font-size:14pt;color:#888}
-    .info{flex:1;min-width:0} .nm{font-size:10pt;font-weight:700;line-height:1.15;margin-bottom:1mm}
-    .k{font-size:6.5pt;color:#666;text-transform:uppercase;margin-top:0.8mm} .v{font-size:8.5pt;font-weight:600}
-    .bc{text-align:center;padding:0 3mm 1.5mm} .bc svg{height:12.5mm;width:auto;max-width:100%}
-    @media screen{body{padding:10mm;background:#f3f3f3}}
+    @page{size:54mm 85.6mm;margin:0}
+    *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#fff}
+    .card{width:54mm;height:85.6mm;border-radius:3mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;
+      background:linear-gradient(180deg,#6d34a8 0%,#5c2e91 55%,#3f1f66 100%);padding:3.5mm 3mm 2.5mm;text-align:center}
+    .logo{height:9mm;display:flex;align-items:center;justify-content:center} .logo img{max-height:9mm;max-width:40mm}
+    .co{font-size:7.5pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+    .ph{margin-top:3mm;width:24mm;height:29mm;border-radius:2mm;object-fit:cover;border:0.8mm solid #fff;background:#efe8f7;
+      display:flex;align-items:center;justify-content:center;font-size:18pt;font-weight:700;color:#5c2e91}
+    .nm{margin-top:2.5mm;font-size:10pt;font-weight:800;line-height:1.15;padding:0 1mm}
+    .pos{margin-top:1mm;font-size:8pt;font-weight:700;text-transform:uppercase;color:#f3d36b}
+    .k{margin-top:1.4mm;font-size:6pt;text-transform:uppercase;letter-spacing:.06em;opacity:.8} .v{font-size:8pt;font-weight:700}
+    .bc{margin-top:auto;width:100%;background:#fff;border-radius:1.5mm;padding:1.6mm 1.8mm} .bc svg{display:block;width:100%;height:11mm}
+    @media screen{body{padding:10mm;background:#f3f3f3;color:#fff}}
   </style></head><body><div class="card">
-    <div class="top">${logo ? `<img src="${esc(logo)}" alt="">` : ''}<span>${esc(companyName)}</span></div>
-    <div class="mid">
-      ${photo ? `<img class="ph" src="${esc(photo)}" alt="">` : `<div class="ph">${esc(initials(e.firstname, e.lastname))}</div>`}
-      <div class="info">
-        <div class="nm">${esc(name)}</div>
-        <div class="k">${esc(tx('Position', 'Cargo'))}</div><div class="v">${esc(e.position_title || '—')}</div>
-        <div class="k">${esc(tx('Joining date', 'Fecha de ingreso'))}</div><div class="v">${esc(joined)}</div>
-        ${e.dni ? `<div class="k">DNI</div><div class="v">${esc(e.dni)}</div>` : ''}
-      </div>
-    </div>
+    <div class="logo">${logo ? `<img src="${esc(logo)}" alt="">` : `<span class="co">${esc(companyName)}</span>`}</div>
+    ${logo ? '' : ''}
+    ${photo ? `<img class="ph" src="${esc(photo)}" alt="">` : `<div class="ph">${esc(initials(e.firstname, e.lastname))}</div>`}
+    <div class="nm">${esc(name)}</div>
+    <div class="pos">${esc(e.position_title || '')}</div>
+    <div class="k">${esc(tx('Joining date', 'Fecha de ingreso'))}</div><div class="v">${esc(joined)}</div>
     <div class="bc">${svg.outerHTML}</div>
   </div></body></html>`);
   w.document.close();

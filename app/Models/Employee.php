@@ -19,6 +19,10 @@ class Employee extends Model
         'staff_type', 'trip_rate', 'dni',
     ];
 
+    // The ID card's code is an authentication credential (2026-12-02): never in the employee's JSON, only from
+    // POST employees/{id}/badge when the card is printed.
+    protected $hidden = ['badge_code'];
+
     protected $casts = [
         'id' => 'integer',
         'company_id' => 'integer',

@@ -227,6 +227,30 @@ class HrContractsController extends Controller
         return ['ok' => true];
     }
 
+    /**
+     * POST employees/{id}/badge {regenerate?} -- the ID card's code (2026-12-02): 14 characters A-Z / 2-9 without
+     * look-alikes, unique, made the first time; "regenerate" gives a new one (the old card stops working).
+     */
+    public function badge(Request $request, int $id)
+    {
+        $e = EmployeeTabs::employee($request, $id);
+        $u = $request->user('api');
+        abort_unless(EmployeeTabs::can($u, 'general', 'edit') || EmployeeTabs::can($u, 'basic', 'edit'), 403, __('You do not have permission for this.'));
+        $code = DB::table('employees')->where('id', $e->id)->value('badge_code');
+        if (! $code || $request->boolean('regenerate')) {
+            $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+            do {
+                $code = '';
+                for ($i = 0; $i < 14; $i++) {
+                    $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+                }
+            } while (DB::table('employees')->where('badge_code', $code)->exists());
+            DB::table('employees')->where('id', $e->id)->update(['badge_code' => $code, 'badge_issued_at' => now(), 'updated_at' => now()]);
+        }
+
+        return ['code' => $code];
+    }
+
     public function upload(Request $request, int $id)
     {
         $c = $this->contract($request, $id);
