@@ -818,7 +818,7 @@
                 <span class="input-icon">
                   <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
                 </span>
-                <input id="email" class="form-input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="email" value="{{ old('email') }}" placeholder="{{ app()->getLocale() === 'es' ? 'Su usuario (o su correo, si está habilitado)' : 'Your username (or your email, if enabled)' }}" required autofocus />
+                <input id="email" class="form-input" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" name="email" value="{{ old('email', request('u')) }}" placeholder="{{ app()->getLocale() === 'es' ? 'Su usuario (o su correo, si está habilitado)' : 'Your username (or your email, if enabled)' }}" required autofocus />
               </div>
             </div>
 

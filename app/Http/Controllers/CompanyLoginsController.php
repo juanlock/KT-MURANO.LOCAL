@@ -99,6 +99,8 @@ class CompanyLoginsController extends Controller
                     'standard_password' => reset($candidates) ?: null,
                     'link' => $links[$u->id] ?? null,
                     'link_allowed' => \App\Support\LoginLinks::allowedFor($u),
+                    // The web link (2026-12-01): the normal sign-in page with the username filled in (password asked).
+                    'web_url' => rtrim(\App\Support\PublicUrl::base((int) $u->company_id), '/').'/login?u='.rawurlencode((string) $u->username),
                     'phone' => $phones[$u->id] ?? null,
                     'email_login' => (int) ($u->email_login ?? 0) === 1,
                     'email_unique' => ($emailCounts[mb_strtolower((string) $u->email).'|'.(int) ($u->type === 'customer')] ?? 0) === 1

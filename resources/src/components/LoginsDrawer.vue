@@ -86,7 +86,19 @@
           <span v-else class="muted">{{ tx('Custom (not visible)', 'Personalizada (no visible)') }}</span>
           <a-button v-if="canSetPw(record)" type="link" size="small" @click="pwOpen(record)"><template #icon><KeyOutlined /></template>{{ tx('Change', 'Cambiar') }}</a-button>
         </template>
-        <!-- Sign-in link by WhatsApp (2026-11-12): no password, first device only (App\Support\LoginLinks). -->
+        <!-- Web link (2026-12-01): the app in any browser, as always -- the sign-in page with the username filled in, password asked. -->
+        <template v-else-if="column.key === 'web'">
+          <div v-if="record.web_url" class="lnk">
+            <a-tooltip :title="tx('Send by WhatsApp', 'Enviar por WhatsApp')">
+              <a-button size="small" class="wa" :href="waWebHref(record)" target="_blank" rel="noopener"><template #icon><WhatsAppOutlined /></template></a-button>
+            </a-tooltip>
+            <a-tooltip :title="tx('Copy link', 'Copiar link') + ': ' + record.web_url">
+              <a-button size="small" @click="copy(record.web_url)"><template #icon><CopyOutlined /></template></a-button>
+            </a-tooltip>
+          </div>
+        </template>
+        <!-- Mobile link by WhatsApp (2026-11-12): no password, the phone's key is saved, first device only (App\Support\LoginLinks);
+             it opens the role's phone module (Director: phone board, pilots: My trip). -->
         <template v-else-if="column.key === 'link'">
           <span v-if="!record.link_allowed" class="muted">—</span>
           <a-button v-else-if="!record.link" size="small" :disabled="!record.active" :loading="linkBusy === record.id" @click="makeLink(record)">
@@ -232,7 +244,8 @@ const columns = computed(() => [
   ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 110 }] : []),
   { title: tx('Status', 'Estado'), key: 'active', width: 110 },
   { title: tx('Password', 'Contraseña'), key: 'password', width: 210 },
-  ...(logins.value.some(l => l.link_allowed) ? [{ title: 'Link', key: 'link', width: 175 }] : []),
+  { title: tx('Web link', 'Link web'), key: 'web', width: 95 },
+  ...(logins.value.some(l => l.link_allowed) ? [{ title: tx('Mobile link', 'Link móvil'), key: 'link', width: 175 }] : []),
   { title: '', key: 'open', width: 100 },
 ]);
 
@@ -396,6 +409,17 @@ function linkInfo(l) {
   if (l.state === 'expired') return tx('Nobody opened it in time. Make a new link.', 'Nadie lo abrió a tiempo. Cree un link nuevo.');
   return tx(`Not opened yet. The first phone that opens it keeps it. Valid until ${dt(l.expires_at)}.`,
     `Todavía sin abrir. El primer celular que lo abra se queda con él. Vale hasta el ${dt(l.expires_at)}.`);
+}
+const waPhone = (r) => {
+  let phone = String(r.phone || '').replace(/\D/g, '');
+  if (phone.length === 9 && phone.startsWith('9')) phone = '51' + phone;   // a Peruvian mobile without its country code
+  return phone.length >= 11 ? phone : '';
+};
+function waWebHref(r) {
+  const first = (r.name || '').split(' ')[0];
+  const text = tx(`Hello ${first}, this is your access to Murano from any browser. Your username: ${r.username}. It asks for your password.\n${r.web_url}`,
+    `Hola ${first}, este es tu acceso a Murano desde cualquier navegador. Tu usuario: ${r.username}. Te pedirá tu contraseña.\n${r.web_url}`);
+  return `https://wa.me/${waPhone(r)}?text=${encodeURIComponent(text)}`;
 }
 function waHref(r) {
   const first = (r.name || '').split(' ')[0];
