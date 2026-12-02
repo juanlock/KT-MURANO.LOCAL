@@ -110,11 +110,80 @@ class TransportJelafController extends Controller
             ->map(function ($r) {
                 $r->summary = json_decode((string) $r->summary, true);
                 $r->report_name = JelafSync::REPORTS[$r->report][0] ?? $r->report;
+                $r->file_count = count($this->runFiles($r));
 
                 return $r;
             });
 
         return response()->json(['rows' => $rows, 'totalRows' => $total]);
+    }
+
+    /**
+     * The Excel files a run brought from Jelaf (2026-12-01: "dame la opción de bajar el Excel que se usó"), those still on disk:
+     * production = the file imported (its AuraSoft import); Control de Embarque = Resumen + Detalle of each day; sold ahead =
+     * the Detalle of each day (the latest download of that day); Pasajeros Frecuentes = the range's file(s).
+     */
+    private function runFiles(object $r): array
+    {
+        if ($r->status !== 'ok') {
+            return [];   // a failed / empty run brought nothing (the day's files on disk belong to another run)
+        }
+        $sum = is_array($r->summary) ? $r->summary : (json_decode((string) $r->summary, true) ?: []);
+        $out = [];
+        $add = function (?string $path) use (&$out) {
+            if ($path && is_file($path)) {
+                $out[basename($path)] = $path;
+            }
+        };
+        $days = [];
+        for ($d = strtotime((string) $r->date_from); $r->date_from && $d <= strtotime((string) $r->date_to); $d += 86400) {
+            $days[] = date('Y-m-d', $d);
+        }
+        if ($r->report === 'production') {
+            $imp = ! empty($sum['import_id']) ? DB::table('transport_aurasoft_imports')->where('id', (int) $sum['import_id'])->where('company_id', $r->company_id)->first(['file', 'original_name']) : null;
+            if ($imp && $imp->file && is_file(public_path($imp->file))) {
+                $out[$imp->original_name ?: basename($imp->file)] = public_path($imp->file);
+            }
+        } elseif ($r->report === 'boarding') {
+            foreach ($days as $day) {
+                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueResumen')."/ControlEmbarqueResumen_PuntoEmbarque-$day.xlsx");
+                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
+            }
+        } elseif ($r->report === 'ahead') {
+            foreach ($days as $day) {
+                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
+            }
+        } elseif ($r->report === 'passengers') {
+            foreach (glob(JelafSync::archiveDir('05 Pasajeros Frecuentes/Nocturno')."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [] as $f) {
+                $add($f);
+            }
+        }
+
+        return $out;
+    }
+
+    /** GET transport/jelaf/runs/{id}/download -- the run's Excel (several = one .zip). */
+    public function download(Request $request, int $id)
+    {
+        $cid = $this->company($request);
+        $run = DB::table('transport_jelaf_runs')->where('id', $id)->where('company_id', $cid)->first();
+        abort_unless($run, 404);
+        $files = $this->runFiles($run);
+        abort_unless($files, 404, __('The files of this import are no longer on the server.'));
+        if (count($files) === 1) {
+            return response()->download(reset($files), array_key_first($files));
+        }
+        $zipPath = storage_path('app/jelaf/zip-'.$id.'-'.uniqid().'.zip');
+        @mkdir(dirname($zipPath), 0775, true);
+        $zip = new \ZipArchive();
+        abort_unless($zip->open($zipPath, \ZipArchive::CREATE) === true, 500);
+        foreach ($files as $name => $path) {
+            $zip->addFile($path, $name);
+        }
+        $zip->close();
+        $name = 'Jelaf '.($run->report).' '.$run->date_from.'_'.$run->date_to.'.zip';
+
+        return response()->download($zipPath, $name)->deleteFileAfterSend(true);
     }
 
     public function run(Request $request)

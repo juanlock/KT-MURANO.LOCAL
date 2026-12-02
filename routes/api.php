@@ -903,6 +903,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::prefix('transport/jelaf')->controller(\App\Http\Controllers\TransportJelafController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('/runs', 'runs');
+        Route::get('/runs/{id}/download', 'download')->whereNumber('id');
         Route::post('/run', 'run');
         Route::post('/ips/check', 'checkIps');
         Route::put('/ips', 'saveIps');

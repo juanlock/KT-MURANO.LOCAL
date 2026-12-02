@@ -71,6 +71,12 @@
           <template v-else-if="column.key === 'status'"><span :class="['st', 'st-' + record.status]">{{ statusLabel(record.status) }}</span></template>
           <template v-else-if="column.key === 'rows'"><span class="n">{{ num(record.rows) }}</span></template>
           <template v-else-if="column.key === 'detail'"><span class="det">{{ detail(record) }}</span></template>
+          <!-- The Excel Jelaf gave (2026-12-01): one file as it is, several in a .zip. -->
+          <template v-else-if="column.key === 'file'">
+            <a-tooltip v-if="record.file_count" :title="record.file_count > 1 ? L(`Download the ${record.file_count} Excel files (zip)`, `Descargar los ${record.file_count} Excel (zip)`) : L('Download the Excel', 'Descargar el Excel')">
+              <a-button size="small" type="text" :loading="dl === record.id" @click.stop="download(record)"><DownloadOutlined /><span v-if="record.file_count > 1" class="fc">{{ record.file_count }}</span></a-button>
+            </a-tooltip>
+          </template>
         </template>
       </DataTable>
     </a-card>
@@ -86,7 +92,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 import dayjs from 'dayjs';
-import { ClockCircleOutlined, CloudDownloadOutlined, EditOutlined, InfoCircleOutlined, SyncOutlined } from '@ant-design/icons-vue';
+import { ClockCircleOutlined, CloudDownloadOutlined, DownloadOutlined, EditOutlined, InfoCircleOutlined, SyncOutlined } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
@@ -129,7 +135,16 @@ const columns = computed(() => [
   { title: L('Status', 'Estado'), key: 'status', dataIndex: 'status', sorter: true, width: 100 },
   { title: L('Rows', 'Filas'), key: 'rows', dataIndex: 'rows', sorter: true, width: 80, align: 'right' },
   { title: L('What it brought', 'Qué trajo'), key: 'detail', dataIndex: 'summary' },
+  { title: 'Excel', key: 'file', width: 70, align: 'center' },
 ]);
+const dl = ref(null);
+async function download(r) {
+  dl.value = r.id;
+  try {
+    const name = r.file_count > 1 ? `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.zip` : `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.xlsx`;
+    await http.download(`transport/jelaf/runs/${r.id}/download`, name);
+  } catch (e) { message.error(L('The file could not be downloaded.', 'No se pudo descargar el archivo.')); } finally { dl.value = null; }
+}
 
 async function load() { info.value = await http.get('transport/jelaf'); }
 async function runNow(r) {
