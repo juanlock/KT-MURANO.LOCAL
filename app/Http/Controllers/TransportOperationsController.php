@@ -1151,6 +1151,12 @@ class TransportOperationsController extends Controller
             return response()->json(['enabled' => false]);
         }
 
-        return response()->json(TransportClaims::compute($cid, $request->input('from') ?: null, $request->input('to') ?: null));
+        $out = TransportClaims::compute($cid, $request->input('from') ?: null, $request->input('to') ?: null);
+        // ?list=1 (the Director's phone board, 2026-12-01): each complaint in a few words.
+        if ($request->boolean('list')) {
+            $out['list'] = TransportClaims::list($cid, $request->input('from') ?: null, $request->input('to') ?: null);
+        }
+
+        return response()->json($out);
     }
 }

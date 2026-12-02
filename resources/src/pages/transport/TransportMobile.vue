@@ -25,6 +25,10 @@
       <div v-if="usesPeriod" class="mv-chips">
         <button v-for="p in PERIODS" :key="p.key" :class="{ on: period === p.key }" @click="setPeriod(p.key)">{{ p.label }}</button>
       </div>
+      <!-- Cobertura: the next 7 days, this week or next week (2026-12-01: "opción para siguiente semana") -->
+      <div v-if="view === 'cobertura'" class="mv-chips">
+        <button v-for="c in COVER" :key="c.key" :class="{ on: cover === c.key }" @click="setCover(c.key)">{{ c.label }}</button>
+      </div>
       <div v-if="view === 'ventas'" class="mv-day">
         <button :disabled="!sales?.prev" @click="loadSales(sales.prev)"><LeftOutlined /></button>
         <b>{{ dayLabel(salesDate) }}</b>
@@ -56,7 +60,7 @@
         <!-- COBERTURA: the coming days, sold seats vs what covers the costs -->
         <template v-if="view === 'cobertura' && out">
           <div class="mv-big" :class="(out.summary?.result || 0) >= 0 ? 'pos' : 'neg'">
-            <span>{{ tr('Next 7 days, as sold today', 'Próximos 7 días, con lo vendido hoy') }}</span>
+            <span>{{ COVER.find(c => c.key === cover).long }}, {{ tr('as sold today', 'con lo vendido hoy') }}</span>
             <b>{{ num(out.summary?.sold) }} / {{ num(out.summary?.seats) }} {{ tr('seats', 'asientos') }}</b>
           </div>
           <div class="mv-list">
@@ -87,10 +91,13 @@
           <div v-for="side in ['lima', 'chiclayo']" :key="side" class="mv-list">
             <div class="mv-head">{{ side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima' }}
               <small>{{ num(sideSum(side).pax) }} {{ tr('pax', 'pas.') }} · S/ {{ money(sideSum(side).amount) }}</small></div>
-            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row">
+            <!-- What each column is (2026-12-01: "no sé si ese monto es ganancia o pérdida") -->
+            <div v-if="(sales[side] || []).length" class="mv-cols"><span>{{ tr('Time · Bus', 'Hora · Bus') }}</span><span>{{ tr('Sold', 'Vendidos') }}</span><span>{{ tr('Profit / loss', 'Ganancia / pérdida') }}</span></div>
+            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row tap" @click="tripOpen = { ...b, side }">
               <span>{{ hour(b.points?.[0]?.at) }} · {{ busNo(b.bus) }}</span>
               <b>{{ b.pax }}/{{ b.seats }}</b>
-              <small>S/ {{ money(Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0)) }}</small>
+              <small class="mv-res" :class="tripResult(b) >= 0 ? 'pos' : 'neg'">{{ tripResult(b) >= 0 ? '+' : '−' }}S/ {{ money(Math.abs(tripResult(b))) }}
+                <i>{{ tr('income', 'ingreso') }} {{ money(tripIncome(b)) }}</i></small>
             </div>
             <div v-if="!(sales[side] || []).length" class="mv-empty">{{ tr('No departures', 'Sin salidas') }}</div>
           </div>
@@ -139,16 +146,70 @@
             <div class="mv-card"><span>{{ tr('Attended', 'Atendidos') }}</span><b>{{ num(claims.attended) }}</b></div>
             <div class="mv-card"><span>{{ tr('Unread', 'Sin leer') }}</span><b :class="{ neg: claims.unread }">{{ num(claims.unread) }}</b></div>
           </div>
-          <div class="mv-list">
+          <div v-if="!claims.total" class="mv-empty big">{{ tr('None in this period', 'Ninguno en este período') }}<template v-if="claims.last_at">.
+            {{ tr('The last one came on', 'El último llegó el') }} {{ dayLabel(claims.last_at) }}.</template></div>
+          <!-- Each complaint in a few words (2026-12-01: "un resumen de cada reclamo"); a tap opens it. -->
+          <div v-if="(claims.list || []).length" class="mv-list">
+            <div class="mv-head">{{ tr('Each complaint', 'Cada reclamo') }}</div>
+            <div v-for="c in claims.list" :key="c.id" class="mv-claim" @click="claimOpen = c">
+              <div class="mv-claim-t">
+                <span class="mv-tag" :class="c.type">{{ typeLabel(c.type) }}</span>
+                <b>{{ c.reason || tr('No reason given', 'Sin motivo') }}</b>
+              </div>
+              <div class="mv-claim-m">{{ dayLabel(c.at) }} {{ hour(c.at) }}<template v-if="c.agency"> · {{ c.agency }}</template>
+                <span :class="c.attended ? 'pos' : 'neg'"> · {{ c.attended ? tr('attended', 'atendido') : tr('not attended', 'sin atender') }}</span></div>
+              <div v-if="c.text" class="mv-claim-x">{{ c.text }}</div>
+            </div>
+          </div>
+          <div v-if="(claims.reasons || []).length" class="mv-list">
             <div class="mv-head">{{ tr('Main reasons', 'Motivos principales') }}</div>
-            <div v-for="r in (claims.reasons || []).slice(0, 6)" :key="r.label || r.name" class="mv-row">
+            <div v-for="r in (claims.reasons || []).filter(r => r.name).slice(0, 6)" :key="r.label || r.name" class="mv-row">
               <span>{{ r.label || r.name }}</span><b>{{ r.count ?? r.n ?? r.value }}</b>
             </div>
-            <div v-if="!(claims.reasons || []).length" class="mv-empty">{{ tr('None in this period', 'Ninguno en este período') }}</div>
           </div>
         </template>
       </a-spin>
     </div>
+
+    <!-- A departure of Ventas: where its result comes from (2026-12-01) -->
+    <a-modal :open="!!tripOpen" :footer="null" width="100%" :style="{ maxWidth: '520px', top: '12px' }" @cancel="tripOpen = null"
+      :title="tripOpen ? `${hour(tripOpen.points?.[0]?.at)} · Bus ${busNo(tripOpen.bus)} · ${tripOpen.side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima'}` : ''">
+      <template v-if="tripOpen">
+        <div class="mv-big" :class="tripResult(tripOpen) >= 0 ? 'pos' : 'neg'">
+          <span>{{ tripResult(tripOpen) >= 0 ? tr('Profit of the departure', 'Ganancia de la salida') : tr('Loss of the departure', 'Pérdida de la salida') }}</span>
+          <b>{{ tripResult(tripOpen) >= 0 ? '' : '−' }}S/ {{ money(Math.abs(tripResult(tripOpen))) }}</b>
+        </div>
+        <div class="mv-list">
+          <div class="mv-head inc">{{ tr('Income', 'Ingresos') }} <small>S/ {{ money(tripIncome(tripOpen)) }}</small></div>
+          <div class="mv-row"><span>{{ tr('Tickets', 'Pasajes') }} ({{ tripOpen.pax }}/{{ tripOpen.seats }})</span><b>S/ {{ money(tripOpen.amount) }}</b><small /></div>
+          <div class="mv-row"><span>{{ tr('Parcels', 'Encomiendas') }}</span><b>S/ {{ money(tripOpen.parcels) }}</b><small /></div>
+          <div class="mv-row"><span>{{ tr('Excess baggage', 'Excesos') }}</span><b>S/ {{ money(tripOpen.excess) }}</b><small /></div>
+        </div>
+        <div class="mv-list">
+          <div class="mv-head cost">{{ tr('Expenses', 'Egresos') }} <small>S/ {{ money(tripCost(tripOpen)) }}</small></div>
+          <div class="mv-row"><span>{{ tr('Fuel', 'Combustible') }}</span><b>{{ tripOpen.fuel != null ? 'S/ ' + money(tripOpen.fuel) : tr('no data', 'sin dato') }}</b>
+            <small>{{ tripOpen.fuel_est ? tr('estimated', 'estimado') : '' }}</small></div>
+          <div class="mv-row"><span>{{ tr('Tolls', 'Peajes') }}</span><b>{{ tripOpen.toll != null ? 'S/ ' + money(tripOpen.toll) : tr('no data', 'sin dato') }}</b>
+            <small>{{ tripOpen.toll_est ? tr('estimated', 'estimado') : '' }}</small></div>
+        </div>
+        <p class="mv-warn">{{ tr('Staff and maintenance are not counted yet: the real profit is lower.', 'Todavía no se cuentan personal ni mantenimiento: la ganancia real es menor.') }}</p>
+      </template>
+    </a-modal>
+
+    <!-- A complaint in full (what was written; never the person's data) -->
+    <a-modal :open="!!claimOpen" :footer="null" width="100%" :style="{ maxWidth: '520px', top: '12px' }" @cancel="claimOpen = null"
+      :title="claimOpen ? typeLabel(claimOpen.type) + ' · ' + dayLabel(claimOpen.at) + ' ' + hour(claimOpen.at) : ''">
+      <template v-if="claimOpen">
+        <div class="mv-list">
+          <div class="mv-row"><span>{{ tr('Reason', 'Motivo') }}</span><b class="wrap">{{ claimOpen.reason || '—' }}</b></div>
+          <div class="mv-row"><span>{{ tr('Agency', 'Agencia') }}</span><b>{{ claimOpen.agency || '—' }}</b></div>
+          <div v-if="claimOpen.product" class="mv-row"><span>{{ tr('Service', 'Servicio') }}</span><b>{{ claimOpen.product }}</b></div>
+          <div v-if="claimOpen.amount" class="mv-row"><span>{{ tr('Amount', 'Monto') }}</span><b>S/ {{ money(claimOpen.amount) }}</b></div>
+          <div class="mv-row"><span>{{ tr('Status', 'Estado') }}</span><b :class="claimOpen.attended ? 'pos' : 'neg'">{{ claimOpen.attended ? tr('Attended', 'Atendido') : tr('Not attended', 'Sin atender') }}</b></div>
+        </div>
+        <div v-if="claimOpen.text" class="mv-claim-full">{{ claimOpen.text }}</div>
+      </template>
+    </a-modal>
   </div>
 </template>
 
@@ -198,6 +259,28 @@ const out = ref(null);
 const sales = ref(null);
 const salesDate = ref(dayjs().format('YYYY-MM-DD'));
 const openDay = ref('');
+const tripOpen = ref(null);
+const claimOpen = ref(null);
+// Cobertura's range (2026-12-01): the next 7 days, the rest of this week, or next week (Monday to Sunday).
+const COVER = [
+  { key: 'next7', label: tr('Next 7 days', 'Próximos 7 días'), long: tr('Next 7 days', 'Próximos 7 días') },
+  { key: 'week', label: tr('This week', 'Esta semana'), long: tr('Rest of this week', 'Lo que queda de esta semana') },
+  { key: 'nextweek', label: tr('Next week', 'Siguiente semana'), long: tr('Next week', 'La siguiente semana') },
+];
+const cover = ref('next7');
+function coverRange() {
+  const t = dayjs();
+  const toSunday = (7 - t.day()) % 7;   // 0 on a Sunday
+  if (cover.value === 'week') return { from: t.format('YYYY-MM-DD'), days: toSunday + 1 };
+  if (cover.value === 'nextweek') return { from: t.add(toSunday + 1, 'day').format('YYYY-MM-DD'), days: 7 };
+  return { from: t.format('YYYY-MM-DD'), days: 7 };
+}
+function setCover(k) { cover.value = k; openDay.value = ''; load(); }
+// A departure of Ventas: income, fuel + tolls, and what is left (2026-12-01: the amount said nothing on its own).
+const tripIncome = b => Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0);
+const tripCost = b => Number(b.fuel || 0) + Number(b.toll || 0);
+const tripResult = b => tripIncome(b) - tripCost(b);
+const typeLabel = t => (t === 'claim' ? tr('Claim', 'Reclamo') : t === 'complaint' ? tr('Complaint', 'Queja') : tr('Other', 'Otro'));
 
 const money = v => Math.round(Number(v || 0)).toLocaleString('es-PE');
 const num = v => Number(v || 0).toLocaleString('es-PE');
@@ -222,13 +305,17 @@ function range() {
 const q = () => { const [a, b] = range(); return { from: a.format('YYYY-MM-DD'), to: b.format('YYYY-MM-DD') }; };
 const usesPeriod = computed(() => ['resumen', 'gastos', 'produccion', 'reclamos'].includes(view.value));
 const subtitle = computed(() => {
-  if (view.value === 'cobertura') return tr('Next 7 days', 'Próximos 7 días');
+  if (view.value === 'cobertura') return COVER.find(c => c.key === cover.value).label;
   if (view.value === 'ventas') return dayLabel(salesDate.value);
   return PERIODS.find(p => p.key === period.value).label;
 });
 const result = computed(() => Number(prod.value?.totals?.income || 0) - Number(exp.value?.total || 0));
 const busesSorted = computed(() => [...(prod.value?.buses || [])].filter(b => b.trips).sort((a, b) => b.net - a.net));
-const coverDays = computed(() => (out.value?.daily || []).filter(d => !d.gone || d.date === dayjs().format('YYYY-MM-DD')).slice(0, 7));
+const coverDays = computed(() => {
+  const r = coverRange();
+  const last = dayjs(r.from).add(r.days - 1, 'day').format('YYYY-MM-DD');
+  return (out.value?.daily || []).filter(d => d.date >= r.from && d.date <= last && (!d.gone || d.date === dayjs().format('YYYY-MM-DD')));
+});
 const sideSum = side => (sales.value?.[side] || []).reduce((s, b) => ({ pax: s.pax + Number(b.pax || 0), amount: s.amount + Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0) }), { pax: 0, amount: 0 });
 const salesTotal = computed(() => { const a = sideSum('lima'); const b = sideSum('chiclayo'); return { pax: a.pax + b.pax, amount: a.amount + b.amount }; });
 
@@ -241,8 +328,8 @@ async function load() {
       [prod.value, exp.value, claims.value] = await Promise.all([safe(() => http.get('transport/production', p)), safe(() => http.get('transport/expenses', p)), safe(() => http.get('transport/claims', p))]);
     } else if (view.value === 'produccion') prod.value = await safe(() => http.get('transport/production', p));
     else if (view.value === 'gastos') exp.value = await safe(() => http.get('transport/expenses', p));
-    else if (view.value === 'reclamos') claims.value = await safe(() => http.get('transport/claims', p));
-    else if (view.value === 'cobertura') out.value = await safe(() => http.get('transport/programming/outlook', { days: 7, from: dayjs().format('YYYY-MM-DD') }));
+    else if (view.value === 'reclamos') claims.value = await safe(() => http.get('transport/claims', { ...p, list: 1 }));
+    else if (view.value === 'cobertura') out.value = await safe(() => http.get('transport/programming/outlook', coverRange()));
     else if (view.value === 'ventas') await loadSales(salesDate.value, true);
   } finally { loading.value = false; }
 }
@@ -326,5 +413,23 @@ async function shareImage() {
 .mut { color: #6b7280; font-size: 12px; font-weight: 400; }
 .mv-empty { color: #9ca3af; padding: 10px 0; font-size: 14px; }
 .mv-note { font-size: 13px; color: #6b7280; margin: 4px 2px 0; }
+.mv-cols { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; font-size: 12px; color: #6b7280; padding: 2px 0; border-bottom: 1px solid #eef1f5; }
+.mv-cols span:last-child { min-width: 96px; text-align: right; }
+.mv-res { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 15px !important; min-width: 96px; }
+.mv-res i { font-style: normal; font-weight: 400; font-size: 11px; color: #6b7280; }
+.mv-head.inc { color: #12873a; }
+.mv-head.cost { color: #c2410c; }
+.mv-empty.big { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 10px; color: #374151; font-size: 15px; }
+.mv-claim { padding: 10px 0; border-bottom: 1px solid #eef1f5; cursor: pointer; }
+.mv-claim:last-child { border-bottom: none; }
+.mv-claim-t { display: flex; gap: 8px; align-items: baseline; }
+.mv-claim-t b { font-size: 15px; line-height: 1.25; }
+.mv-claim-m { font-size: 13px; color: #6b7280; margin-top: 2px; }
+.mv-claim-x { font-size: 14px; color: #374151; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mv-claim-full { background: #fff; border-radius: 12px; padding: 12px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+.mv-tag { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #e5e7eb; color: #374151; }
+.mv-tag.claim { background: #fee2e2; color: #b91c1c; }
+.mv-tag.complaint { background: #ffedd5; color: #c2410c; }
+b.wrap { white-space: normal; text-align: right; }
 .mv-warn { font-size: 13px; color: #fff; background: #c62828; border-radius: 8px; padding: 6px 10px; margin: 4px 0 0; }
 </style>

@@ -9,7 +9,7 @@
     <div v-if="isMobile && mobileOpen" class="sidebar-backdrop" @click="mobileOpen = false"></div>
 
     <a-layout-sider
-      v-show="!menuHidden && !topNav"
+      v-show="!menuHidden && !topNav && !bare"
       :collapsed="effectiveCollapsed"
       collapsible
       :trigger="null"
@@ -65,7 +65,7 @@
     <a-layout>
       <!-- ================= Header ================= -->
       <!-- Menu in the bar: the bar takes the company's colour, so it reads as the menu now (user's rule, 2026-11-10). -->
-      <a-layout-header class="topbar" :class="{ 'topbar--dark': ui.dark && !topNav, 'topbar--nav': topNav }" :style="topNav ? { background: ui.primaryColor } : null">
+      <a-layout-header v-if="!bare" class="topbar" :class="{ 'topbar--dark': ui.dark && !topNav, 'topbar--nav': topNav }" :style="topNav ? { background: ui.primaryColor } : null">
         <AppTopbar
           :collapsed="collapsed"
           :show-brand="menuHidden || effectiveCollapsed || (isMobile && !mobileOpen)"
@@ -76,7 +76,7 @@
       </a-layout-header>
 
       <!-- ================= Content ================= -->
-      <a-layout-content class="content">
+      <a-layout-content class="content" :class="{ 'content--bare': bare }">
         <!-- Loader over the content only (sidebar + header stay put) while a
              route's chunk/guard resolves. Opaque so the previous page is hidden
              — only the spinner shows — until the new one is ready. -->
@@ -93,7 +93,7 @@
 
       <!-- Single-line footer: the admin's custom text (settings → General),
            falling back to the default copyright line. Version pinned top-right. -->
-      <a-layout-footer class="footer">
+      <a-layout-footer v-if="!bare" class="footer">
         <!-- Only KcolTech's version (kt_logs); the original vendor's 5.8 is no longer shown (2026-11-10). -->
         <span v-if="auth.ktLogVersion" class="footer-version">Murano {{ auth.ktLogVersion }}</span>
         <template v-if="auth.footerText">{{ auth.footerText }}</template>
@@ -102,7 +102,7 @@
     </a-layout>
 
     <!-- Theme customizer (left drawer + floating handle), like legacy. -->
-    <Customizer />
+    <Customizer v-if="!bare" />
   </a-layout>
 </template>
 
@@ -128,6 +128,8 @@ import { markStartPageOpened } from '../lib/startPage';
 const ui = useUiStore();
 const auth = useAuthStore();
 const route = useRoute();
+// A screen alone, without the menu, top bar or footer (2026-12-01: Julio's phone board -- only the boards there).
+const bare = computed(() => !!route.meta?.bare);
 const router = useRouter();
 
 // Sidebar layout lives in the ui store so the customizer and the topbar
@@ -479,6 +481,7 @@ async function logout() {
   position: relative;
   margin: 24px 16px;
 }
+.content.content--bare { margin: 8px 10px; }
 /* Covers only the content area (not the sidebar/header) during navigation.
    Extends past the content margins so no stale page peeks around the edges. */
 .content-loader {

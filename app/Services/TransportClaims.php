@@ -164,7 +164,40 @@ class TransportClaims
             'attended' => $attended, 'unread' => $unread, 'avg_hours' => $hours ? round(array_sum($hours) / count($hours), 1) : null,
             'trend' => ['unit' => $unit, 'points' => array_values($trend)],
             'reasons' => self::ranked($reasons), 'groups' => self::groups($groups), 'agencies' => self::ranked($agencies), 'products' => self::ranked($products),
+            // The latest complaint of all, so an empty period (the 1st of the month) says when the last one came (2026-12-01).
+            'last_at' => (clone $query)->max('created_at'),
         ];
+    }
+
+    /**
+     * Each complaint in a few words (2026-12-01, the Director's phone board: "un resumen de cada reclamo"): date, type,
+     * agency, reason, product, amount, attended / read and the first words of what was written. Never the person's name,
+     * document or contact. Newest first, at most $limit.
+     */
+    public static function list(int $companyId, ?string $from, ?string $to, int $limit = 60): array
+    {
+        $forms = DB::table('forms')->where('company_id', $companyId)->whereNull('deleted_at')
+            ->where(fn ($q) => $q->where('name', 'like', '%reclam%')->orWhere('name', 'like', '%complaint%'))->get(['id', 'fields']);
+        if ($forms->isEmpty()) {
+            return [];
+        }
+        $keys = $forms->mapWithKeys(fn ($f) => [$f->id => self::fieldKeys((array) json_decode($f->fields, true))]);
+        $q = DB::table('form_submissions')->whereIn('form_id', $forms->pluck('id'))->whereNull('deleted_at');
+        if ($from) {
+            $q->whereDate('created_at', '>=', $from);
+        }
+        if ($to) {
+            $q->whereDate('created_at', '<=', $to);
+        }
+
+        return $q->orderByDesc('created_at')->limit($limit)->get(['id', 'form_id', 'data', 'created_at', 'is_read', 'attended_at'])
+            ->map(function ($r) use ($keys) {
+                $x = self::read($r, $keys[$r->form_id]);
+
+                return ['id' => (int) $r->id, 'at' => $r->created_at, 'type' => $x['type'], 'agency' => $x['agency'], 'reason' => $x['reason'],
+                    'product' => in_array($x['product'], self::UNSPECIFIED, true) ? '' : $x['product'], 'amount' => $x['amount'] ?: null, 'read' => (bool) $r->is_read, 'attended' => (bool) $r->attended_at,
+                    'text' => \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', $x['text']), 220)];
+            })->values()->all();
     }
 
     /**
