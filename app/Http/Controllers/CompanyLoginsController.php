@@ -80,8 +80,11 @@ class CompanyLoginsController extends Controller
             ->selectRaw("email, type = 'customer' as cust, COUNT(*) n")->groupBy('email', 'cust')->get()
             ->mapWithKeys(fn ($r) => [mb_strtolower($r->email).'|'.(int) $r->cust => (int) $r->n]);
 
+        // The web link's address (2026-12-01): the company's public address, computed once.
+        $webBase = rtrim(\App\Support\PublicUrl::base((int) $cid), '/').'/login?u=';
+
         return response()->json([
-            'logins' => $users->map(function ($u) use ($roleIds, $roles, $types, $assigned, $jobs, $links, $phones, $emailCounts) {
+            'logins' => $users->map(function ($u) use ($roleIds, $roles, $types, $assigned, $jobs, $links, $phones, $emailCounts, $webBase) {
                 $role = $roles[$roleIds[$u->id] ?? $u->role_id] ?? null;
                 // Its type's standard password, else the access one (a helpdesk agent is an employee).
                 $candidates = array_filter([$u->type === 'admin' ? null : (CompanyLogins::PASSWORDS[$types[$u->type] ?? ''] ?? null), CompanyLogins::ACCESS_PASSWORD]);
@@ -100,7 +103,7 @@ class CompanyLoginsController extends Controller
                     'link' => $links[$u->id] ?? null,
                     'link_allowed' => \App\Support\LoginLinks::allowedFor($u),
                     // The web link (2026-12-01): the normal sign-in page with the username filled in (password asked).
-                    'web_url' => rtrim(\App\Support\PublicUrl::base((int) $u->company_id), '/').'/login?u='.rawurlencode((string) $u->username),
+                    'web_url' => $webBase.rawurlencode((string) $u->username),
                     'phone' => $phones[$u->id] ?? null,
                     'email_login' => (int) ($u->email_login ?? 0) === 1,
                     'email_unique' => ($emailCounts[mb_strtolower((string) $u->email).'|'.(int) ($u->type === 'customer')] ?? 0) === 1
