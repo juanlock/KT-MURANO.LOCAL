@@ -1471,6 +1471,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Integration: upload the Repsol fleet card report (fuel)"
             },
             {
+                "v": "transport_payables",
+                "l": "Perm_Transport_Payables",
+                "f": "Supplier invoices: record, pay and the week's payment schedule"
+            },
+            {
                 "v": "transport_mobile_board",
                 "l": "Perm_Transport_Mobile",
                 "f": "Phone board: summary, coverage, sales, expenses, production and complaints"

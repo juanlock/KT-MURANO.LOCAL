@@ -801,6 +801,7 @@ const routes = [
             { path: 'transport/passengers', name: 'transport-passengers', component: () => import('../pages/transport/TransportPassengers.vue'), meta: { title: 'Transport_Passengers', permission: 'transport_profit' } },
             { path: 'transport/aurasoft', name: 'transport-aurasoft', component: () => import('../pages/transport/TransportAuraSoft.vue'), meta: { title: 'Transport_AuraSoft', permission: 'transport_aurasoft_import' } },
             { path: 'transport/movil', name: 'transport-mobile', component: () => import('../pages/transport/TransportMobile.vue'), meta: { title: 'Transport_MobileBoard', permission: 'transport_mobile_board', bare: true } },
+            { path: 'transport/payables', name: 'transport-payables', component: () => import('../pages/transport/TransportPayables.vue'), meta: { title: 'Transport_Payables', permission: 'transport_payables' } },
             { path: 'transport/fuel', name: 'transport-fuel', component: () => import('../pages/transport/TransportFuel.vue'), meta: { title: 'Transport_FuelRepsol', permission: 'transport_fuel_import' } },
             { path: 'transport/jelaf', name: 'transport-jelaf', component: () => import('../pages/transport/TransportJelaf.vue'), meta: { title: 'Transport_JelafSync', permission: 'transport_aurasoft_import' } },
             { path: 'transport/schedule', name: 'transport-schedule', component: () => import('../pages/transport/TransportSchedule.vue'), meta: { title: 'Transport_Schedule', permission: 'transport_schedule' } },

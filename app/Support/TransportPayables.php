@@ -1,0 +1,377 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Facturas de proveedores (2026-12-02, Turismo Cautivo; task #225): the basic Purchases forms for a company that only pays
+ * services and parts -- an invoice = a `purchases` row with ONE service line (never stock), its payments in
+ * `payment_purchases`. What Mayte's weekly sheet "PAGO DE PROVEEDORES" has: supplier, concept (usually with the bus), amount
+ * in soles or dollars, due date, bank; plus the invoice number. An invoice of a bus whose kind is maintenance / repair / parts
+ * / tyres / insurance also writes that bus's `vehicle_maintenances` row, which feeds the cost per km of every board.
+ */
+class TransportPayables
+{
+    /** kind => [English, Spanish, vehicle_maintenances.type or null] */
+    public const KINDS = [
+        'mantenimiento' => ['Maintenance', 'Mantenimiento', 'service'],
+        'reparacion' => ['Repair', 'Reparación', 'repair'],
+        'repuestos' => ['Parts', 'Repuestos', 'repair'],
+        'llantas' => ['Tyres', 'Llantas', 'tyres'],
+        'seguros' => ['Insurance', 'Seguros', 'insurance'],
+        'combustible' => ['Fuel', 'Combustible', null],
+        'local' => ['Premises and terminals', 'Locales y terminales', null],
+        'servicios' => ['Services (power, internet, GPS, security, systems)', 'Servicios (luz, internet, GPS, vigilancia, sistemas)', null],
+        'comisiones' => ['Commissions', 'Comisiones', null],
+        'publicidad' => ['Advertising', 'Publicidad', null],
+        'legal' => ['Legal and advice', 'Legal y asesoría', null],
+        'otros' => ['Other', 'Otros', null],
+    ];
+
+    public const USD = 1;
+
+    public const PEN = 2;
+
+    /** The kind from the concept's words (her sheet has no kind column). */
+    public static function classify(string $concept, ?int $vehicleId = null): string
+    {
+        $c = mb_strtoupper($concept);
+        $rules = [
+            'combustible' => '/COMBUSTIBLE|PAGO DE UREA/',
+            'llantas' => '/LLANTA|REENCAUCHE|NEUMATIC/',
+            'seguros' => '/POLIZA|SEGURO|SOAT/',
+            'comisiones' => '/COMISION/',
+            'legal' => '/ABOGADO|LEGAL|ASESORIA|INDECOPI|NOTAR/',
+            'publicidad' => '/BANNER|PUBLICIDAD|LETRAS|IMPRESION|VOLANTE/',
+            'local' => '/ALQUILER|LOCAL|TERMINAL|EMBARQUE|COUNTER|GASTO COMUN|PARQUEO/',
+            'servicios' => '/GPS|INTERNET|ENERGIA|LUZ|VIGILANCIA|SISTEMA|POWER BI|MONITOREO|RECARGA DE AGUA|TELEF|PLATAFORMA|TOTEN|TOTEM/',
+            'mantenimiento' => '/MANTTO|MANTENIMIENTO|PREVENTIVO|BALANCEO|GEOMETRIA|LAVADO|EXTINTOR|CALIBRACION|ALINEA/',
+            'reparacion' => '/REPARA|REP\.|SERV\.|SERVICIO|SOLDA|TAPIZ|CORTINA|POLARIZ/',
+            'repuestos' => '/FILTRO|KIT|REPUESTO|PERNO|SENSOR|FARO|ROTULA|TAMBOR|ZAPATA|VALVULA|TENSOR|BARRA|EMPAQUE|RADIADOR|COMPRESOR|MOTOR|ACEITE|CORREA|BATER|ASIENTO|RESPALD|EMBRAGUE|INTERRUPTOR|SOPORTE|TANQUE|RETEN|MANGUERA|BOCINA|PIN|AIRE|FORRO|TIRANTE|HIDRAUL|ENGINE|FACTOR K/',
+        ];
+        foreach ($rules as $kind => $re) {
+            if (preg_match($re, $c)) {
+                return $kind;
+            }
+        }
+
+        return $vehicleId ? 'repuestos' : 'otros';
+    }
+
+    /** The bus of a concept: "BUS 330", "BUSES 220-250" -> only when ONE bus is named (a shared cost stays without bus). */
+    public static function busOf(int $cid, string $concept): ?int
+    {
+        if (! preg_match_all('/BUS(?:ES)?\s*((?:\d{3}[\s,\-y\/]*)+)/i', $concept, $m)) {
+            return null;
+        }
+        $nums = [];
+        foreach ($m[1] as $grp) {
+            preg_match_all('/\d{3}/', $grp, $n);
+            $nums = array_merge($nums, $n[0]);
+        }
+        $nums = array_values(array_unique($nums));
+        if (count($nums) !== 1) {
+            return null;
+        }
+
+        return DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')
+            ->where(fn ($q) => $q->where('name', 'Bus '.$nums[0])->orWhere('name', $nums[0]))->value('id');
+    }
+
+    /** The supplier by its name in this company (created when new). */
+    public static function providerId(int $cid, string $name, ?string $ruc = null): int
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        $id = DB::table('providers')->where('company_id', $cid)->whereNull('deleted_at')->whereRaw('UPPER(TRIM(name)) = ?', [mb_strtoupper($name)])->value('id');
+        if ($id) {
+            if ($ruc) {
+                DB::table('providers')->where('id', $id)->whereNull('tax_number')->update(['tax_number' => $ruc]);
+            }
+
+            return (int) $id;
+        }
+        $code = (int) DB::table('providers')->where('company_id', $cid)->max('code') + 1;
+
+        return (int) DB::table('providers')->insertGetId(['company_id' => $cid, 'name' => mb_substr($name, 0, 190), 'code' => $code, 'tax_number' => $ruc,
+            'country' => 'Peru', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** The company's service product of a kind (code CXP-<KIND>): the invoice's only line; never sold, never stock. */
+    public static function serviceProduct(int $cid, string $kind): array
+    {
+        $code = 'CXP-'.strtoupper($kind);
+        $p = DB::table('products')->where('company_id', $cid)->where('code', $code)->whereNull('deleted_at')->first(['id', 'unit_id']);
+        if ($p) {
+            return [(int) $p->id, (int) $p->unit_id];
+        }
+        $unit = DB::table('units')->where('company_id', $cid)->where('name', 'Servicio')->value('id')
+            ?: DB::table('units')->insertGetId(['company_id' => $cid, 'name' => 'Servicio', 'ShortName' => 'serv', 'operator' => '*', 'operator_value' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $cat = DB::table('categories')->where('company_id', $cid)->where('code', 'CXP')->whereNull('deleted_at')->value('id')
+            ?: DB::table('categories')->insertGetId(['company_id' => $cid, 'code' => 'CXP', 'name' => 'Facturas de proveedores', 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('products')->insertGetId([
+            'company_id' => $cid, 'type' => 'is_service', 'code' => $code, 'Type_barcode' => 'CODE128', 'name' => 'Gasto: '.self::KINDS[$kind][1],
+            'cost' => 0, 'price' => 0, 'category_id' => $cat, 'unit_id' => $unit, 'unit_sale_id' => $unit, 'unit_purchase_id' => $unit,
+            'TaxNet' => 0, 'tax_method' => '1', 'discount_method' => '1', 'image' => 'no-image.png', 'stock_alert' => 0,
+            'not_selling' => 1, 'is_active' => 1, 'hide_from_online_store' => 1, 'show_on_booking_form' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return [(int) $id, (int) $unit];
+    }
+
+    public static function warehouseId(int $cid): int
+    {
+        return (int) DB::table('warehouses')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('id')->value('id');
+    }
+
+    private static function nextRef(int $cid): string
+    {
+        $prefix = DB::table('settings')->where('company_id', $cid)->value('purchase_prefix') ?: 'PR';
+        $max = 0;
+        foreach (DB::table('purchases')->where('company_id', $cid)->where('Ref', 'like', $prefix.'\_%')->pluck('Ref') as $ref) {
+            $max = max($max, (int) substr($ref, strlen($prefix) + 1));
+        }
+
+        return $prefix.'_'.str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Create or update an invoice (one transaction): header, its service line and the bus's maintenance row.
+     * $d: provider_id, supplier_invoice, date, due_date, currency (PEN|USD), exchange_rate, amount, concept, kind, vehicle_id, notes, source_ref
+     */
+    public static function save(int $cid, int $userId, array $d, ?int $id = null): int
+    {
+        return DB::transaction(function () use ($cid, $userId, $d, $id) {
+            $kind = isset(self::KINDS[$d['kind'] ?? '']) ? $d['kind'] : 'otros';
+            [$productId, $unit] = self::serviceProduct($cid, $kind);
+            $amount = round((float) $d['amount'], 2);
+            $row = [
+                'provider_id' => (int) $d['provider_id'], 'supplier_invoice' => $d['supplier_invoice'] ?? null, 'date' => $d['date'],
+                'due_date' => $d['due_date'] ?? null, 'currency_id' => ($d['currency'] ?? 'PEN') === 'USD' ? self::USD : self::PEN,
+                'exchange_rate' => ($d['currency'] ?? 'PEN') === 'USD' ? (float) ($d['exchange_rate'] ?? 3.75) : 1,
+                'GrandTotal' => $amount, 'concept' => mb_substr((string) ($d['concept'] ?? ''), 0, 255), 'expense_kind' => $kind,
+                'vehicle_id' => $d['vehicle_id'] ?? null, 'notes' => $d['notes'] ?? null, 'updated_at' => now(),
+            ];
+            if ($id) {
+                $cur = DB::table('purchases')->where('id', $id)->where('company_id', $cid)->whereNull('deleted_at')->first();
+                abort_unless($cur, 404);
+                abort_if($amount < (float) $cur->paid_amount - 0.005, 422, __('The amount cannot be lower than what was already paid.'));
+                DB::table('purchases')->where('id', $id)->update($row);
+                DB::table('purchase_details')->where('purchase_id', $id)->delete();
+            } else {
+                $id = (int) DB::table('purchases')->insertGetId($row + [
+                    'company_id' => $cid, 'user_id' => $userId, 'Ref' => self::nextRef($cid), 'time' => now()->format('H:i:s'),
+                    'warehouse_id' => self::warehouseId($cid), 'tax_rate' => 0, 'TaxNet' => 0, 'discount' => 0, 'shipping' => 0,
+                    'paid_amount' => 0, 'statut' => 'received', 'payment_statut' => 'unpaid', 'source_ref' => $d['source_ref'] ?? null, 'created_at' => now(),
+                ]);
+            }
+            DB::table('purchase_details')->insert(['purchase_id' => $id, 'product_id' => $productId, 'purchase_unit_id' => $unit, 'cost' => $amount,
+                'TaxNet' => 0, 'tax_method' => '1', 'discount' => 0, 'discount_method' => '1', 'total' => $amount, 'quantity' => 1,
+                'created_at' => now(), 'updated_at' => now()]);
+            self::refreshStatus($id);
+            self::syncMaintenance($id, $userId);
+
+            return $id;
+        });
+    }
+
+    /** paid_amount / payment_statut from its payments. */
+    public static function refreshStatus(int $id): void
+    {
+        $p = DB::table('purchases')->where('id', $id)->first(['GrandTotal']);
+        $paid = round((float) DB::table('payment_purchases')->where('purchase_id', $id)->whereNull('deleted_at')->sum('montant'), 2);
+        $total = round((float) $p->GrandTotal, 2);
+        DB::table('purchases')->where('id', $id)->update(['paid_amount' => $paid,
+            'payment_statut' => $paid <= 0 ? 'unpaid' : ($paid + 0.005 >= $total ? 'paid' : 'partial'), 'updated_at' => now()]);
+    }
+
+    /** The bus's maintenance row of an invoice (kinds with a maintenance type and a bus); removed when it no longer applies. */
+    public static function syncMaintenance(int $id, ?int $userId = null): void
+    {
+        $p = DB::table('purchases as p')->leftJoin('providers as v', 'v.id', '=', 'p.provider_id')->where('p.id', $id)
+            ->first(['p.*', 'v.name as provider_name']);
+        $type = self::KINDS[$p->expense_kind ?? '']['2'] ?? null;
+        $applies = $p && ! $p->deleted_at && $p->vehicle_id && $type;
+        if (! $applies) {
+            if ($p && $p->maintenance_id) {
+                DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->update(['deleted_at' => now(), 'updated_at' => now()]);
+                DB::table('purchases')->where('id', $id)->update(['maintenance_id' => null]);
+            }
+
+            return;
+        }
+        $soles = round((float) $p->GrandTotal * ((int) $p->currency_id === self::USD ? (float) ($p->exchange_rate ?: 3.75) : 1), 2);
+        $row = ['vehicle_id' => $p->vehicle_id, 'type' => $type, 'title' => mb_substr($p->concept ?: self::KINDS[$p->expense_kind][1], 0, 190),
+            'service_date' => $p->date, 'cost' => $soles, 'vendor' => $p->provider_name, 'performed_by' => 'workshop', 'provider_id' => $p->provider_id,
+            'status' => 'completed', 'notes' => 'Factura de proveedor '.$p->Ref.($p->supplier_invoice ? ' ('.$p->supplier_invoice.')' : ''),
+            'deleted_at' => null, 'updated_at' => now()];
+        if ($p->maintenance_id && DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->exists()) {
+            DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->update($row);
+        } else {
+            $mid = DB::table('vehicle_maintenances')->insertGetId($row + ['created_by' => $userId, 'created_at' => now()]);
+            DB::table('purchases')->where('id', $id)->update(['maintenance_id' => $mid]);
+        }
+    }
+
+    public static function pay(int $id, int $userId, array $d): int
+    {
+        return DB::transaction(function () use ($id, $userId, $d) {
+            $p = DB::table('purchases')->where('id', $id)->lockForUpdate()->first();
+            $left = round((float) $p->GrandTotal - (float) $p->paid_amount, 2);
+            $amount = round((float) $d['amount'], 2);
+            abort_if($amount <= 0 || $amount > $left + 0.005, 422, __('The payment must be between 0 and what is left to pay.'));
+            $n = (int) DB::table('payment_purchases')->max('id') + 1;
+            $pid = DB::table('payment_purchases')->insertGetId(['user_id' => $userId, 'date' => $d['date'], 'Ref' => 'INV/PR_'.$n, 'purchase_id' => $id,
+                'account_id' => null, 'montant' => $amount, 'change' => 0, 'payment_method_id' => $d['method_id'] ?? null,
+                'notes' => trim(($d['bank'] ?? '').' '.($d['reference'] ?? '')) ?: null, 'created_at' => now(), 'updated_at' => now()]);
+            self::refreshStatus($id);
+
+            return (int) $pid;
+        });
+    }
+
+    /**
+     * Import her weekly sheet pair (the latest "dd-mmSOL" and "dd-mmDOL", or the ones named): each line with a supplier and
+     * an amount becomes an unpaid invoice (or paid when "PAGADO"); a line already imported (same supplier, concept, amount,
+     * currency) is never repeated.
+     */
+    public static function import(int $cid, int $userId, string $path, ?array $sheets = null, float $rate = 3.75): array
+    {
+        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
+        $reader->setReadDataOnly(true);
+        $names = $reader->listWorksheetNames($path);
+        if (! $sheets) {
+            $latest = fn (string $cur) => collect($names)->filter(fn ($n) => preg_match('/^\s*(\d{2})-(\d{2})\s*'.$cur.'\s*$/i', $n))
+                ->sortBy(fn ($n) => preg_replace('/^\s*(\d{2})-(\d{2}).*/', '$2$1', $n))->last();
+            $sheets = array_values(array_filter([$latest('SOL'), $latest('DOL')]));
+        }
+        abort_unless($sheets, 422, __('No weekly sheet (dd-mmSOL / dd-mmDOL) was found in the file.'));
+        $reader->setLoadSheetsOnly($sheets);
+        $book = $reader->load($path);
+        $out = ['sheets' => $sheets, 'new' => 0, 'paid' => 0, 'same' => 0, 'skipped' => 0, 'providers_new' => 0, 'by_currency' => ['PEN' => 0, 'USD' => 0]];
+        $provBefore = DB::table('providers')->where('company_id', $cid)->count();
+        foreach ($sheets as $name) {
+            $usd = (bool) preg_match('/DOL/i', $name);
+            // Formulas -> their value (her amounts are often =A+B): the value Excel saved, else calculated here.
+            $rows = [];
+            foreach ($book->getSheetByName($name)->getRowIterator() as $rowIt) {
+                $line = [];
+                foreach ($rowIt->getCellIterator('A', 'P') as $cell) {
+                    $v = $cell->getValue();
+                    if (is_string($v) && str_starts_with($v, '=')) {
+                        $v = $cell->getOldCalculatedValue();
+                        if ($v === null) {
+                            try { $v = $cell->getCalculatedValue(); } catch (\Throwable $e) { $v = null; }
+                        }
+                    }
+                    $line[] = $v;
+                }
+                $rows[] = $line;
+            }
+            $head = null;
+            $col = [];
+            $seen = [];
+            foreach ($rows as $r) {
+                $cells = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $r);
+                if ($head === null) {
+                    $up = array_map(fn ($v) => mb_strtoupper((string) $v), $cells);
+                    if (in_array('PROVEEDOR', $up, true)) {
+                        $head = $up;
+                        foreach ($up as $i => $h) {
+                            if ($h === 'PROVEEDOR') $col['prov'] = $i;
+                            elseif (str_starts_with($h, 'OBERVACION') || str_starts_with($h, 'OBSERVACION') || $h === 'CONCEPTO') $col['concept'] = $i;
+                            elseif ($h === 'PAGAR' || str_starts_with($h, 'DEUDA')) $col['amount'] = $i;
+                            elseif ($h === 'PAGADO' || $h === 'PAGADAS') $col['paid'] = $i;
+                            elseif ($h === 'POR PAGAR') $col['due_amount'] = $i;
+                            elseif ($h === 'FECHA' || $h === 'VENCIMIENTO') $col['date'] = $i;
+                            elseif ($h === 'BANCO') $col['bank'] = $i;
+                            elseif (str_contains($h, 'CUENTA') && ! isset($col['account'])) $col['account'] = $i;
+                        }
+                    }
+                    continue;
+                }
+                if (preg_grep('/DETRACCION/i', array_map('strval', $cells))) {
+                    break;   // the detracciones / income block at the foot
+                }
+                $prov = trim((string) ($cells[$col['prov']] ?? ''));
+                $concept = trim((string) ($cells[$col['concept'] ?? -1] ?? ''));
+                $amount = self::num($cells[$col['amount'] ?? -1] ?? null) ?: self::num($cells[$col['due_amount'] ?? -1] ?? null);
+                if ($prov === '' || $amount <= 0) {
+                    $out['skipped'] += $prov !== '' ? 1 : 0;
+                    continue;
+                }
+                $paidCell = $cells[$col['paid'] ?? -1] ?? null;
+                $isPaid = (is_string($paidCell) && preg_match('/PAGAD/i', $paidCell)) || self::num($paidCell) > 0;
+                // The same line twice in one sheet = two invoices (UREA S/ 2,100 twice on 02-12): the occurrence is part of the key.
+                $key = $cid.'|'.($usd ? 'USD' : 'PEN').'|'.mb_strtoupper($prov).'|'.mb_strtoupper($concept).'|'.number_format($amount, 2, '.', '');
+                $seen[$key] = ($seen[$key] ?? 0) + 1;
+                $ref = sha1($key.'|'.$seen[$key]);
+                $existing = DB::table('purchases')->where('company_id', $cid)->where('source_ref', $ref)->whereNull('deleted_at')->first(['id', 'payment_statut', 'GrandTotal', 'paid_amount']);
+                $due = self::date($cells[$col['date'] ?? -1] ?? null);
+                $ruc = preg_match('/RUC:?\s*(\d{11})/', (string) ($cells[$col['account'] ?? -1] ?? ''), $m) ? $m[1] : null;
+                if ($existing) {
+                    if ($isPaid && $existing->payment_statut !== 'paid') {
+                        self::pay((int) $existing->id, $userId, ['amount' => (float) $existing->GrandTotal - (float) $existing->paid_amount, 'date' => $due ?: now()->toDateString(), 'method_id' => 6, 'bank' => 'Hoja semanal']);
+                        $out['paid']++;
+                    } else {
+                        $out['same']++;
+                    }
+                    continue;
+                }
+                $vehicle = self::busOf($cid, $concept);
+                $id = self::save($cid, $userId, [
+                    'provider_id' => self::providerId($cid, $prov, $ruc), 'supplier_invoice' => null, 'date' => $due ?: now()->toDateString(), 'due_date' => $due,
+                    'currency' => $usd ? 'USD' : 'PEN', 'exchange_rate' => $rate, 'amount' => $amount, 'concept' => $concept,
+                    'kind' => self::classify($concept, $vehicle), 'vehicle_id' => $vehicle,
+                    'notes' => trim('Importado de la hoja '.$name.'. '.(($b = $cells[$col['bank'] ?? -1] ?? null) ? 'Banco: '.$b.'. ' : '').(($a = $cells[$col['account'] ?? -1] ?? null) ? 'Cuenta: '.$a : '')),
+                    'source_ref' => $ref,
+                ]);
+                if ($isPaid) {
+                    self::pay($id, $userId, ['amount' => $amount, 'date' => $due ?: now()->toDateString(), 'method_id' => 6, 'bank' => 'Hoja semanal']);
+                }
+                $out['new']++;
+                $out['by_currency'][$usd ? 'USD' : 'PEN'] += $amount;
+            }
+        }
+        $out['providers_new'] = DB::table('providers')->where('company_id', $cid)->count() - $provBefore;
+
+        return $out;
+    }
+
+    private static function num($v): float
+    {
+        if (is_numeric($v)) {
+            return (float) $v;
+        }
+        $s = preg_replace('/[^\d.,\-]/', '', (string) $v);
+        if ($s === '' || $s === '-') {
+            return 0.0;
+        }
+
+        return (float) str_replace(',', '', $s);
+    }
+
+    /** Her dates: an Excel serial, or "7-Dec" (no year: the nearest one to today). */
+    private static function date($v): ?string
+    {
+        if (is_numeric($v) && $v > 20000) {
+            return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($v)->format('Y-m-d');
+        }
+        $s = trim((string) $v);
+        if ($s === '' || ! preg_match('/^(\d{1,2})[-\/ ]([A-Za-z]{3})/', $s, $m)) {
+            return null;
+        }
+        $mon = ['JAN' => 1, 'ENE' => 1, 'FEB' => 2, 'MAR' => 3, 'APR' => 4, 'ABR' => 4, 'MAY' => 5, 'JUN' => 6, 'JUL' => 7, 'AUG' => 8, 'AGO' => 8, 'SEP' => 9, 'SET' => 9, 'OCT' => 10, 'NOV' => 11, 'DEC' => 12, 'DIC' => 12][strtoupper($m[2])] ?? null;
+        if (! $mon) {
+            return null;
+        }
+        $best = null;
+        foreach ([now()->year - 1, now()->year, now()->year + 1] as $y) {
+            if (! checkdate($mon, (int) $m[1], $y)) continue;
+            $d = \Carbon\Carbon::create($y, $mon, (int) $m[1]);
+            if (! $best || abs($d->diffInDays(now(), false)) < abs($best->diffInDays(now(), false))) $best = $d;
+        }
+
+        return $best?->toDateString();
+    }
+}

@@ -920,6 +920,19 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/{id}/file', 'file')->whereNumber('id');
         Route::delete('/{id}', 'destroy')->whereNumber('id');
     });
+    // Facturas de proveedores (2026-12-02, task #225): invoices, payments and the week's payment schedule (soles / dollars).
+    Route::prefix('transport/payables')->controller(\App\Http\Controllers\TransportPayablesController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/meta', 'meta');
+        Route::get('/schedule', 'schedule');
+        Route::post('/import', 'import');
+        Route::post('/', 'store');
+        Route::delete('/payments/{pid}', 'unpay')->whereNumber('pid');
+        Route::get('/{id}', 'show')->whereNumber('id');
+        Route::put('/{id}', 'update')->whereNumber('id');
+        Route::delete('/{id}', 'destroy')->whereNumber('id');
+        Route::post('/{id}/payments', 'pay')->whereNumber('id');
+    });
     // Integración -> Producción AuraSoft (2026-11-23): the AuraSoft (ex Jelaf) "Reporte producción por bus" files and their rows.
     Route::prefix('transport/aurasoft')->controller(\App\Http\Controllers\TransportAuraSoftController::class)->group(function () {
         Route::get('/', 'index');

@@ -329,6 +329,7 @@ export const MIGRATED_ROUTES = {
     '/app/transport/jelaf': '/transport/jelaf',
     '/app/transport/aurasoft': '/transport/aurasoft',
     '/app/transport/fuel': '/transport/fuel', // was missing: the menu sent Combustible Repsol to the dashboard (2026-12-01)
+    '/app/transport/payables': '/transport/payables', // Facturas de proveedores (2026-12-02)
     '/app/transport/passengers': '/transport/passengers',
     // IT Admin (2026-11-28): every menu link needs its row here, else it opens as an old hash route (the dashboard).
     '/app/itadmin/locations': '/itadmin/locations',
@@ -1061,8 +1062,10 @@ export const MENU = [
         key: 'transport',
         icon: 'bus',
         label: 'Transport',
-        permissions: ['transport_view', 'transport_manage', 'transport_supervise', 'transport_parcels', 'transport_tolls', 'transport_boarding', 'transport_monitor', 'transport_report', 'transport_departures_view', 'transport_agency_view', 'transport_fleet_board', 'transport_stop', 'transport_schedule'],
+        permissions: ['transport_view', 'transport_manage', 'transport_supervise', 'transport_parcels', 'transport_tolls', 'transport_boarding', 'transport_monitor', 'transport_report', 'transport_departures_view', 'transport_agency_view', 'transport_fleet_board', 'transport_stop', 'transport_schedule', 'transport_payables'],
         children: [
+            // Facturas de proveedores (2026-12-02, task #225): the basic Purchases forms (invoices, payments, the week's schedule).
+            { label: 'Transport_Payables', to: '/app/transport/payables', permissions: ['transport_payables'] },
             { label: 'Transport_Today', to: '/app/transport/today', permissions: ['transport_supervise'] },
             { label: 'Transport_Daily', to: '/app/transport/daily', permissions: ['transport_departures_view', 'transport_departures_manage'] },
             // Programación de buses (2026-11-25): base timetable + season plans (July, December) in place of Operaciones' Excel.
