@@ -16,7 +16,10 @@ use Illuminate\Support\Facades\DB;
 class AuraSoftTrips
 {
     /** AuraSoft's / the client's short names of the places. */
-    private const ALIASES = ['CIX' => 'CHICLAYO', 'TRUX' => 'TRUJILLO', 'TRU' => 'TRUJILLO', 'CHE' => 'CHEPEN', 'CHEPÉN' => 'CHEPEN', 'LIM' => 'LIMA'];
+    /** The note of an AuraSoft line without passengers that is not a departure (2026-12-01). */
+    public const NOT_LEFT = 'AuraSoft: sin pasajeros, solo exceso / encomienda -- no salió (pendiente: en qué bus o vehículo fue)';
+
+    private const ALIASES =['CIX' => 'CHICLAYO', 'TRUX' => 'TRUJILLO', 'TRU' => 'TRUJILLO', 'CHE' => 'CHEPEN', 'CHEPÉN' => 'CHEPEN', 'LIM' => 'LIMA'];
 
     /** Sync every departure of the company (or only these departure keys). Returns counts. */
     public static function sync(int $companyId, ?array $keys = null): array
@@ -73,7 +76,20 @@ class AuraSoftTrips
                 'reported_parcels' => (int) $r->parcels, 'reported_parcel_income' => round((float) $r->parcel_income, 2),
                 'reported_excess_income' => round((float) $r->excess_income, 2), 'source' => 'aurasoft', 'updated_at' => now(),
             ];
+            // A line without passengers nor ticket income (only excess / parcels, 2026-12-01: Bus 170 30-11 22:00, S/ 70 of excess)
+            // is not a departure: the bus did not leave then. It stays "cancelled" (no fuel, toll or loss) with a note, until
+            // the client says which bus carried that parcel / excess.
+            $empty = (int) $r->seats === 0 && (float) $r->ticket_income == 0.0;
+            if ($empty) {
+                $set['status'] = 'cancelled';
+                $set['notes'] = self::NOT_LEFT;
+            }
             if ($tripId) {
+                // A departure that gets its passengers later stops being "not left".
+                if (! $empty) {
+                    DB::table('transport_trips')->where('id', $tripId)->where('status', 'cancelled')->where('notes', self::NOT_LEFT)
+                        ->update(['status' => $dep->isPast() ? 'completed' : 'scheduled', 'notes' => 'AuraSoft']);
+                }
                 DB::table('transport_trips')->where('id', $tripId)->update($set);
                 // A departure that was still to leave when it was first imported is closed once its time has passed (2026-11-27).
                 DB::table('transport_trips')->where('id', $tripId)->where('status', 'scheduled')->where('departure_at', '<=', now())->update(['status' => 'completed']);
@@ -86,8 +102,8 @@ class AuraSoftTrips
                 $tripId = DB::table('transport_trips')->insertGetId($set + [
                     'company_id' => $companyId, 'route_id' => $route->id, 'vehicle_id' => $r->vehicle_id, 'departure_at' => $dep,
                     'arrival_at' => $route->duration_min ? $dep->copy()->addMinutes((int) $route->duration_min) : null,
-                    'status' => $dep->isPast() ? 'completed' : 'scheduled', 'notes' => 'AuraSoft', 'created_at' => now(),
-                ]);
+                    'created_at' => now(),
+                ] + ['status' => $dep->isPast() ? 'completed' : 'scheduled', 'notes' => 'AuraSoft']);
                 $out['created']++;
             }
             DB::table('transport_aurasoft_rows')->where('id', $r->id)->update(['trip_id' => $tripId]);
@@ -98,6 +114,12 @@ class AuraSoftTrips
         foreach (array_keys($touched ?? []) as $id) {
             $s = DB::table('transport_aurasoft_rows')->where('trip_id', $id)->where('is_current', 1)
                 ->selectRaw('COUNT(*) n, SUM(seats) seats, SUM(ticket_income) ti, SUM(parcels) p, SUM(parcel_income) pi, SUM(excess_income) ei')->first();
+            // An empty line on the same departure as a real one (the planned-time row) never marks it "not left".
+            if ((int) $s->seats > 0 || (float) $s->ti > 0) {
+                DB::table('transport_trips')->where('id', $id)->where('status', 'cancelled')->where('notes', self::NOT_LEFT)
+                    ->update(['status' => 'completed', 'notes' => 'AuraSoft']);
+                DB::table('transport_trips')->where('id', $id)->where('status', 'completed')->where('departure_at', '>', now())->update(['status' => 'scheduled']);
+            }
             if ((int) $s->n > 1) {
                 DB::table('transport_trips')->where('id', $id)->update(['reported_passengers' => (int) $s->seats, 'reported_income' => round((float) $s->ti, 2),
                     'reported_parcels' => (int) $s->p, 'reported_parcel_income' => round((float) $s->pi, 2), 'reported_excess_income' => round((float) $s->ei, 2)]);
