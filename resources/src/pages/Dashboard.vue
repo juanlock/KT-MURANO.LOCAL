@@ -124,7 +124,8 @@
           </a-button>
           <!-- What is selected, apart from the button (user, 2026-12-01): the period's name and its dates. -->
           <span v-if="boardUsesDates" class="bt-period"><CalendarOutlined /> <b>{{ periodFull.replace(/ \(.*$/, '') }}</b><span v-if="periodFull.includes('(')" class="bt-rng">{{ periodFull.slice(periodFull.indexOf('(')) }}</span></span>
-          <span v-if="boardUsesDates && slowNote" class="bt-slow">{{ slowNote }}</span>
+          <!-- Ventas shows it beside its own period text (2026-12-02), so not twice. -->
+          <span v-if="boardUsesDates && slowNote && transportTab !== 'transport_daysales'" class="bt-slow">{{ slowNote }}</span>
           <span class="grow" />
           <span id="bt-tools-slot" class="bt-slot" />
           <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
@@ -790,9 +791,19 @@ watch(httpGetsInFlight, n => {
   slowSecs.value = secs;
   try { localStorage.setItem(slowKey(), String(secs)); } catch (e) { /* storage off */ }
 });
-const slowNote = computed(() => (slowSecs.value >= SLOW_SECS
-  ? (es.value ? `<== Este rango de fechas hace que el reporte demore ${slowSecs.value} s; si desea verlo más rápido, cámbielo a un rango menor.`
-    : `<== This date range makes the report take ${slowSecs.value} s; for a faster view pick a shorter range.`) : ''));
+// While a long range (more than 3 months: 6 months, a year...) is still loading, the line says so at once (2026-12-02: "al
+// costado del texto", before the user wonders why it takes long); once loaded it says how long it took.
+const slowNote = computed(() => {
+  if (rangeDays.value > 92 && httpGetsInFlight.value > 0 && !slowSecs.value) {
+    return es.value ? `<== Rango largo (${rangeDays.value} días): el reporte puede demorar unos segundos; para verlo más rápido, elija un rango menor.`
+      : `<== Long range (${rangeDays.value} days): the report may take a few seconds; pick a shorter range for a faster view.`;
+  }
+  return slowSecs.value >= SLOW_SECS
+    ? (es.value ? `<== Este rango de fechas hace que el reporte demore ${slowSecs.value} s; si desea verlo más rápido, cámbielo a un rango menor.`
+      : `<== This date range makes the report take ${slowSecs.value} s; for a faster view pick a shorter range.`) : '';
+});
+// The boards show it beside their own period text too (Ventas: "Período ... días con salidas").
+provide('boardSlowNote', slowNote);
 // Boards whose Egresos include staff / maintenance, and whether that data is missing (2026-12-01).
 const COST_TABS = ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook', 'transport_expenses', 'transport_programming'];
 const costGaps = ref({ payroll: false, maintenance: false });

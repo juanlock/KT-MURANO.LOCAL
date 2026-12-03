@@ -13,6 +13,7 @@
           <template v-if="periodMode">
             <b class="ds-date">{{ tr('Period', 'Período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</b>
             <span class="ds-per">{{ period.days?.length || 0 }} {{ tr('days with departures · click a day to see its departures', 'días con salidas · haga clic en un día para ver sus salidas') }}</span>
+            <span v-if="slowNote" class="ds-slow">{{ slowNote }}</span>
           </template>
           <template v-else>
             <a-button v-if="multiDay" size="small" @click="backToPeriod"><LeftOutlined /> {{ tr('Back to the period', 'Volver al período') }}</a-button>
@@ -205,6 +206,8 @@ const loading = ref(false);
 const rootEl = ref(null);
 // On the Dashboard (2026-12-01): its open board decides whether this board's buttons are on the tools line.
 const boardTab = inject('boardTab', null);
+// The slow-range line of the boards (Dashboard), shown here beside the period text (2026-12-02).
+const slowNote = inject('boardSlowNote', computed(() => ''));
 const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_daysales');
 const day = ref(null);
 const data = ref({ enabled: false, lima: [], chiclayo: [], channels: {} });
@@ -367,6 +370,7 @@ const tiles = computed(() => {
 
 <style scoped>
 .ds-per { font-size: 12px; opacity: 0.65; text-transform: none; }
+.ds-slow { margin-left: 10px; padding: 2px 10px; border-radius: 4px; background: #c62828; color: #fff; font-size: 12px; font-weight: 600; text-transform: none; }
 .ds-day { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; text-transform: capitalize; }
 .ds-i { opacity: 0.6; cursor: help; }
 .ds-tools { margin-left: auto; display: inline-flex; gap: 6px; text-transform: none; }
