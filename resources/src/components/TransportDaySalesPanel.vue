@@ -46,7 +46,7 @@
                 <tr><th rowspan="2">{{ tr('Day', 'Día') }}</th>
                   <th v-for="s in periodSides" :key="s" :colspan="6" class="c" :class="'ds-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</th></tr>
                 <tr><template v-for="s in periodSides" :key="s + 'h'">
-                  <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">Pax</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
+                  <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
                   <th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Parcels+exc.', 'Encom.+exc.') }}</th><th class="r">{{ tr('Fuel', 'Comb.') }}</th>
                 </template></tr>
               </thead>
@@ -86,7 +86,7 @@
               <colgroup><col v-for="(w, k) in colWidths(h)" :key="k" :style="{ width: w + '%' }" /></colgroup>
               <thead>
                 <tr>
-                  <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r">Pax</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
+                  <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r wrap" :title="tr('Passengers / seats of the bus', 'Pasajeros / asientos del bus')">{{ tr('Passengers/Seats', 'Pasajeros/Asientos') }}</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
                   <th class="r">{{ tr('Amount', 'Monto') }}</th><th class="r">{{ tr('Parcels', 'Encom.') }}</th><th class="r">{{ tr('Excess', 'Exc.') }}</th>
                   <th v-if="h.costs" class="r">{{ tr('Toll', 'Peaje') }}</th><th v-if="h.costs" class="r"><a-tooltip :title="fuelLegend()"><span class="fuel-h">{{ tr('Fuel', 'Comb.') }}</span></a-tooltip></th>
                 </tr>
@@ -135,7 +135,7 @@
           <div class="ds-check-h"><WarningOutlined /> {{ tr('To verify', 'Por verificar') }} <span>{{ checkRows.length }} · {{ tr('not counted in the day\'s figures above', 'no se cuentan en las cifras del día de arriba') }}</span></div>
           <table class="ds-table">
             <thead><tr>
-              <th>{{ tr('Direction', 'Sentido') }}</th><th>Bus</th><th>{{ tr('Time', 'Hora') }}</th><th class="r">Pax</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Why', 'Motivo') }}</th>
+              <th>{{ tr('Direction', 'Sentido') }}</th><th>Bus</th><th>{{ tr('Time', 'Hora') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Why', 'Motivo') }}</th>
             </tr></thead>
             <tbody>
               <tr v-for="(c, i) in checkRows" :key="i" :class="{ tint: i % 2 === 0 }">
@@ -169,8 +169,8 @@
           <table class="ds-table cm-table">
             <thead>
               <tr>
-                <th>Bus</th><th>{{ tr('Departure from Lima', 'Salida de Lima') }}</th><th class="r">Pax</th>
-                <th>{{ tr('Return from Chiclayo', 'Retorno de Chiclayo') }}</th><th class="r">Pax</th>
+                <th>Bus</th><th>{{ tr('Departure from Lima', 'Salida de Lima') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th>
+                <th>{{ tr('Return from Chiclayo', 'Retorno de Chiclayo') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th>
                 <th class="r">{{ tr('Round trip income', 'Ingreso vuelta') }}</th><th class="r">{{ tr('Toll', 'Peaje') }}</th><th class="r">{{ tr('Fuel', 'Combustible') }}</th>
               </tr>
             </thead>
@@ -350,7 +350,7 @@ const checkWhy = c => (c.reason === 'jelaf'
     `Estaba en un archivo anterior de AuraSoft${c.file_at ? ' (' + dayjs(c.file_at).format('DD-MM HH:mm') + ')' : ''}; el último archivo ya no la trae (reprogramada)`));
 
 // The same column widths for the rows and the totals table below them.
-const colWidths = h => (h.costs ? [10, 28, 8, 5, 11, 10, 9, 9, 10] : [11, 34, 10, 6, 14, 12, 13]);
+const colWidths = h => (h.costs ? [9, 25, 12, 5, 11, 10, 9, 9, 10] : [11, 30, 14, 6, 14, 12, 13]);
 const chans = k => Object.entries(data.value.channels?.[k] || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 const halves = computed(() => [
   { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: data.value.lima || [], channels: chans('lima') },
@@ -462,6 +462,7 @@ const tiles = computed(() => {
 .ds-prow:hover td { background: rgba(37, 99, 235, 0.08); }
 .ds-period tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); }
 .nw { white-space: nowrap; }
+.ds-table th.wrap { white-space: normal; line-height: 1.15; }
 .ds-check { margin-top: 10px; border: 1px dashed #d97706; border-radius: 8px; overflow: hidden; }
 .ds-check-h { padding: 5px 10px; font-weight: 600; font-size: 13px; background: rgba(217, 119, 6, 0.1); color: #b45309; }
 .ds-check-h span { font-weight: 400; opacity: 0.8; font-size: 12px; margin-left: 6px; }
