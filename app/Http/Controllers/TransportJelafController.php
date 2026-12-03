@@ -100,6 +100,10 @@ class TransportJelafController extends Controller
         $field = in_array($request->input('SortField'), $sortable, true) ? $request->input('SortField') : 'started_at';
         $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $q = DB::table('transport_jelaf_runs as r')->leftJoin('users as u', 'u.id', '=', 'r.user_id')->where('r.company_id', $cid);
+        // One report's history (2026-12-02: each report in its own tab).
+        if (array_key_exists((string) $request->input('report'), JelafSync::REPORTS)) {
+            $q->where('r.report', $request->input('report'));
+        }
         if ($s = trim((string) $request->input('search'))) {
             $q->where(fn ($w) => $w->where('r.report', 'like', "%$s%")->orWhere('r.status', 'like', "%$s%")->orWhere('r.message', 'like', "%$s%"));
         }

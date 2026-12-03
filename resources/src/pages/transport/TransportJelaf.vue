@@ -36,32 +36,42 @@
         </div>
       </div>
     </a-card>
-    <div class="cards">
-      <a-card v-for="r in info?.reports || []" :key="r.key" size="small" class="rep">
-        <div class="rep-h">
-          <b>{{ r.name }}</b>
-          <span class="night"><ClockCircleOutlined /> {{ L('every night', 'cada noche') }} {{ info.night_at }}</span>
+    <!-- One tab per report (user, 2026-12-02: "conviértelo en tab cada uno, así no se logra ver bien"): its import and its
+         own history; "Actualizar todo" above still runs them all. -->
+    <a-tabs v-model:activeKey="tab" class="rep-tabs" @change="onTab">
+      <a-tab-pane v-for="r in info?.reports || []" :key="r.key">
+        <template #tab>
+          <span :class="['tdot', 'dot-' + (r.last?.status || 'none')]" />{{ r.name }}
+          <a-spin v-if="busy === r.key" size="small" class="tspin" />
+        </template>
+        <div class="rep-one">
+          <div class="rep-h">
+            <span class="what">{{ r.what }}</span>
+            <span class="night"><ClockCircleOutlined /> {{ L('every night', 'cada noche') }} {{ info.night_at }}</span>
+          </div>
+          <div class="rep-row">
+            <div class="last">
+              <template v-if="r.last">
+                <span class="lbl">{{ L('Last run', 'Última corrida') }}:</span>
+                <span :class="['st', 'st-' + r.last.status]">{{ statusLabel(r.last.status) }}</span>
+                {{ dateTime(r.last.started_at) }} · {{ r.last.trigger === 'manual' ? L('by hand', 'a mano') : L('night', 'noche') }}
+                · {{ date(r.last.date_from) }} – {{ date(r.last.date_to) }} · <b>{{ num(r.last.rows) }}</b> {{ L('rows', 'filas') }}
+                <div v-if="r.last.status === 'failed'" class="err">{{ r.last.message }}</div>
+              </template>
+              <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
+            </div>
+            <div class="run">
+              <a-date-picker v-model:value="form[r.key].from" value-format="YYYY-MM-DD" :placeholder="L('From', 'Desde')" style="width: 122px" />
+              <a-date-picker v-model:value="form[r.key].to" value-format="YYYY-MM-DD" :placeholder="L('To', 'Hasta')" style="width: 122px" />
+              <a-button type="primary" :loading="busy === r.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== r.key)" @click="runNow(r)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
+              <a-tooltip :title="L(`Up to ${r.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${r.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)"><InfoCircleOutlined class="i" /></a-tooltip>
+            </div>
+          </div>
         </div>
-        <div class="what">{{ r.what }}</div>
-        <div class="last">
-          <template v-if="r.last">
-            <span :class="['st', 'st-' + r.last.status]">{{ statusLabel(r.last.status) }}</span>
-            {{ dateTime(r.last.started_at) }} · {{ r.last.trigger === 'manual' ? L('by hand', 'a mano') : L('night', 'noche') }}
-            · {{ date(r.last.date_from) }} – {{ date(r.last.date_to) }} · <b>{{ num(r.last.rows) }}</b> {{ L('rows', 'filas') }}
-            <div v-if="r.last.status === 'failed'" class="err">{{ r.last.message }}</div>
-          </template>
-          <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
-        </div>
-        <div class="run">
-          <a-date-picker v-model:value="form[r.key].from" value-format="YYYY-MM-DD" :placeholder="L('From', 'Desde')" style="width: 122px" />
-          <a-date-picker v-model:value="form[r.key].to" value-format="YYYY-MM-DD" :placeholder="L('To', 'Hasta')" style="width: 122px" />
-          <a-button type="primary" :loading="busy === r.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== r.key)" @click="runNow(r)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
-          <a-tooltip :title="L(`Up to ${r.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${r.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)"><InfoCircleOutlined class="i" /></a-tooltip>
-        </div>
-      </a-card>
-    </div>
+      </a-tab-pane>
+    </a-tabs>
 
-    <a-card size="small" class="mt" :title="L('History', 'Historial')">
+    <a-card size="small" class="mt" :title="L('History', 'Historial') + (curName ? ' — ' + curName : '')">
       <DataTable :crud="crud" :columns="columns" compact-toolbar table-key="jelaf-runs">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'started_at'">{{ dateTime(record.started_at) }}</template>
@@ -126,7 +136,15 @@ const detail = r => {
   return r.message || '';
 };
 
-const crud = useCrudTable('transport/jelaf/runs', { rowsKey: 'rows', sortField: 'started_at', sortType: 'desc', limit: 20 });
+// The tab = the report whose import and history are shown (remembered in this browser).
+const TAB_KEY = 'jelaf_tab';
+const tab = ref((() => { try { return localStorage.getItem(TAB_KEY) || 'production'; } catch (e) { return 'production'; } })());
+const curName = computed(() => (info.value?.reports || []).find(r => r.key === tab.value)?.name || '');
+function onTab(k) {
+  try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* storage off */ }
+  crud.reload();
+}
+const crud = useCrudTable('transport/jelaf/runs', { rowsKey: 'rows', sortField: 'started_at', sortType: 'desc', limit: 20, params: () => ({ report: tab.value }) });
 const columns = computed(() => [
   { title: L('When', 'Cuándo'), key: 'started_at', dataIndex: 'started_at', sorter: true, width: 140 },
   { title: L('Report', 'Reporte'), key: 'report', dataIndex: 'report', sorter: true, width: 170 },
@@ -172,6 +190,7 @@ async function runAll() {
     if (!f?.from || !f?.to) continue;
     allRun.value = { n: i + 1, total: reps.length, name: r.name };
     busy.value = r.key;
+    tab.value = r.key;   // follow the report that is running
     try {
       const run = (await http.post('transport/jelaf/run', { report: r.key, from: f.from, to: f.to })).run || {};
       results.push([r.name, run.status, run.rows]);
@@ -246,5 +265,16 @@ onMounted(() => { load(); crud.fetchRows(); });
 .dot-unknown { background: #d9d9d9; }
 code.bad { color: #cf1322; font-weight: 700; }
 .small { font-size: 11.5px; }
-.rep :deep(.ant-card-body) { display: flex; flex-direction: column; flex: 1; }
+.rep-tabs :deep(.ant-tabs-nav) { margin-bottom: 8px; }
+.rep-one { padding: 10px 12px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; background: var(--ant-color-bg-container, #fff); }
+.rep-one .rep-h { gap: 12px; }
+.rep-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.rep-row .last { margin-bottom: 0; }
+.lbl { color: var(--ant-color-text-secondary, #888); margin-right: 4px; }
+.tdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: #d9d9d9; }
+.tdot.dot-ok { background: #52c41a; }
+.tdot.dot-nodata { background: #faad14; }
+.tdot.dot-failed { background: #cf1322; }
+.tdot.dot-running { background: #1677ff; }
+.tspin { margin-left: 6px; }
 </style>
