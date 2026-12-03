@@ -508,7 +508,7 @@
 
 <script setup>
 import { t as tEs } from '../i18n/index.js';
-import { ref, computed, watch, onMounted, nextTick, provide } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, provide } from 'vue';
 import { useRoute } from 'vue-router';
 import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
@@ -773,35 +773,57 @@ const transportTab = computed({
 const SLOW_SECS = 4;
 const slowSecs = ref(0);
 const rangeDays = computed(() => { const r = rangeFields.value; return r ? dayjs(r[1]).diff(dayjs(r[0]), 'day') + 1 : 0; });
-const slowKey = () => `boardSlow.${transportTab.value}.${rangeDays.value > 300 ? 'y' : rangeDays.value > 92 ? 'q' : 'm'}`;
-let slowStart = 0;
-let slowSeen = false;
+// "Todos" (no dates) counts as the longest range.
+const slowKey = () => `boardSlow.${transportTab.value}.${!rangeDays.value || rangeDays.value > 300 ? 'y' : rangeDays.value > 92 ? 'q' : 'm'}`;
+// 2026-12-02 ("el tablero se demora pero no me muestra la advertencia"): EVERY load is timed -- whatever the range, also
+// "Todos" and a day opened inside Ventas -- from the moment a request starts until the last one answers. While it takes
+// 3 s or more the line shows the seconds running; when it ends after 4 s or more it says how long it took (kept per board
+// and range size in this browser, so it shows at once next time).
+const busySecs = ref(0);
+let busyStart = 0;
+let busyTimer = null;
 watch(() => [transportTab.value, rangeFields.value?.[0], rangeFields.value?.[1]], () => {
   slowSecs.value = 0;
-  if (rangeDays.value > 31) { try { slowSecs.value = Number(localStorage.getItem(slowKey()) || 0); } catch (e) { /* storage off */ } }
-  slowStart = performance.now();
-  slowSeen = false;
+  try { slowSecs.value = Number(localStorage.getItem(slowKey()) || 0); } catch (e) { /* storage off */ }
 }, { immediate: true });
 watch(httpGetsInFlight, n => {
-  if (n > 0) { slowSeen = true; return; }
-  if (!slowSeen || !slowStart) return;
-  const secs = Math.round((performance.now() - slowStart) / 1000);
-  slowStart = 0;
-  if (rangeDays.value <= 31) return;
-  slowSecs.value = secs;
-  try { localStorage.setItem(slowKey(), String(secs)); } catch (e) { /* storage off */ }
-});
-// While a long range (more than 3 months: 6 months, a year...) is still loading, the line says so at once (2026-12-02: "al
-// costado del texto", before the user wonders why it takes long); once loaded it says how long it took.
-const slowNote = computed(() => {
-  // 6 months or more: always (user, 2026-12-02: "cuando cambia el rango a 1 año o más de 6 meses"); 3-6 months: while loading.
-  if (!(slowSecs.value >= SLOW_SECS) && (rangeDays.value > 182 || (rangeDays.value > 92 && httpGetsInFlight.value > 0))) {
-    return es.value ? `<== Rango largo (${rangeDays.value} días): el reporte puede demorar unos segundos; para verlo más rápido, elija un rango menor.`
-      : `<== Long range (${rangeDays.value} days): the report may take a few seconds; pick a shorter range for a faster view.`;
+  if (n > 0) {
+    if (!busyStart) {
+      busyStart = performance.now();
+      busySecs.value = 0;
+      clearInterval(busyTimer);
+      busyTimer = setInterval(() => { busySecs.value = Math.floor((performance.now() - busyStart) / 1000); }, 1000);
+    }
+    return;
   }
-  return slowSecs.value >= SLOW_SECS
-    ? (es.value ? `<== Este rango de fechas hace que el reporte demore ${slowSecs.value} s; si desea verlo más rápido, cámbielo a un rango menor.`
-      : `<== This date range makes the report take ${slowSecs.value} s; for a faster view pick a shorter range.`) : '';
+  if (!busyStart) return;
+  const secs = Math.round((performance.now() - busyStart) / 1000);
+  busyStart = 0;
+  busySecs.value = 0;
+  clearInterval(busyTimer);
+  if (secs >= SLOW_SECS || slowSecs.value) {
+    slowSecs.value = secs;
+    try { localStorage.setItem(slowKey(), String(secs)); } catch (e) { /* storage off */ }
+  }
+});
+onBeforeUnmount(() => clearInterval(busyTimer));
+const rangeText = computed(() => (rangeDays.value ? `${rangeDays.value} ${es.value ? 'días' : 'days'}` : (es.value ? 'todo el período' : 'the whole period')));
+const slowNote = computed(() => {
+  // Loading right now and already 3 s or more: the seconds running.
+  if (busySecs.value >= 3) {
+    return es.value ? `<== Cargando ${rangeText.value}: ${busySecs.value} s… este rango hace que el reporte demore; para verlo más rápido, elija un rango menor.`
+      : `<== Loading ${rangeText.value}: ${busySecs.value} s… this range makes the report slow; pick a shorter range for a faster view.`;
+  }
+  if (slowSecs.value >= SLOW_SECS) {
+    return es.value ? `<== Este rango de fechas (${rangeText.value}) hace que el reporte demore ${slowSecs.value} s; si desea verlo más rápido, cámbielo a un rango menor.`
+      : `<== This date range (${rangeText.value}) makes the report take ${slowSecs.value} s; for a faster view pick a shorter range.`;
+  }
+  // 6 months or more, or every date: always (user, 2026-12-02: "cuando cambia el rango a 1 año o más de 6 meses").
+  if (!rangeDays.value || rangeDays.value > 182) {
+    return es.value ? `<== Rango largo (${rangeText.value}): el reporte puede demorar unos segundos; para verlo más rápido, elija un rango menor.`
+      : `<== Long range (${rangeText.value}): the report may take a few seconds; pick a shorter range for a faster view.`;
+  }
+  return '';
 });
 // The boards show it beside their own period text too (Ventas: "Período ... días con salidas").
 provide('boardSlowNote', slowNote);
