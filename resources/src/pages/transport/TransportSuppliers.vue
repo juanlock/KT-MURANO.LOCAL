@@ -147,7 +147,7 @@ const withOptions = computed(() => [{ value: 'invoices', label: L('With invoices
 const crud = useCrudTable('transport/suppliers', { rowsKey: 'rows', sortField: 'billed', sortType: 'desc', limit: 30, params: () => ({ with: withFilter.value }) });
 const dupes = computed(() => crud.payload.value?.duplicates || 0);
 const columns = computed(() => [
-  { title: L('Supplier', 'Proveedor'), key: 'name', dataIndex: 'name', sorter: true, width: 240 },
+  { title: L('Supplier', 'Proveedor'), key: 'name', dataIndex: 'name', sorter: true, full: true },   // never cut (2026-12-02)
   { title: 'RUC', key: 'tax_number', dataIndex: 'tax_number', sorter: true, width: 104 },
   { title: L('Invoices', 'Facturas'), key: 'n', dataIndex: 'n', sorter: true, width: 76, align: 'right' },
   { title: L('Billed S/', 'Facturado S/'), key: 'billed', dataIndex: 'billed', sorter: true, width: 116, align: 'right' },
@@ -221,7 +221,7 @@ onMounted(async () => {
 .sup { display: flex; flex-direction: column; gap: 10px; }
 .tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dupes { color: #b45309; font-size: 12.5px; font-weight: 600; }
-.nm { max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nm { white-space: nowrap; }   /* the whole name, never cut (2026-12-02) */
 .twin { margin-left: 6px; font-size: 11px; font-weight: 700; color: #b45309; background: rgba(217, 119, 6, 0.12); border-radius: 8px; padding: 0 6px; }
 .n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .nw { white-space: nowrap; }

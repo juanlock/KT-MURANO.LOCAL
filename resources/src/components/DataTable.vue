@@ -87,14 +87,14 @@
 
     <a-table
       class="dt-managed"
-      :class="{ 'dt-fit': fitWidth }"
-      :columns="fitWidth ? fitColumns : (isPhone ? unpinnedColumns : visibleColumns)"
+      :class="{ 'dt-fit': fitWidth && !hasFull }"
+      :columns="fitWidth || hasFull ? fitColumns : (isPhone ? unpinnedColumns : visibleColumns)"
       :data-source="crud.rows.value"
       :loading="crud.loading.value"
       :pagination="crud.pagination.value"
       :row-selection="checkboxes ? crud.rowSelection.value : undefined"
       :row-key="rowKey"
-      :scroll="fitWidth ? undefined : { x: 'max-content' }"
+      :scroll="fitWidth && !hasFull ? undefined : { x: 'max-content' }"
       :size="dt.density"
       :bordered="dt.bordered"
       :show-sorter-tooltip="false"
@@ -480,8 +480,12 @@ const visibleColumns = computed(() => sortedColumns.value.filter(c => !hiddenKey
 const fitColumns = computed(() => visibleColumns.value.map(c => ({
   ...c,
   fixed: undefined,
-  ellipsis: colKey(c) === 'actions' || c.wrap ? false : (c.ellipsis || { showTitle: true }),
+  ellipsis: colKey(c) === 'actions' || c.wrap || c.full ? false : (c.ellipsis || { showTitle: true }),
+  ...(c.full ? { width: undefined } : {}),
 })));
+// A column marked `full: true` (a supplier's name, 2026-12-02: "no cortes el texto") is never cut: it takes the width of its
+// longest value and the table scrolls sideways when it doesn't fit, still one line per row.
+const hasFull = computed(() => visibleColumns.value.some(c => c.full));
 
 // The auto-summary "Total" label goes on the first data column, in case a page
 // leads with its actions column.
