@@ -794,7 +794,8 @@ watch(httpGetsInFlight, n => {
 // While a long range (more than 3 months: 6 months, a year...) is still loading, the line says so at once (2026-12-02: "al
 // costado del texto", before the user wonders why it takes long); once loaded it says how long it took.
 const slowNote = computed(() => {
-  if (rangeDays.value > 92 && httpGetsInFlight.value > 0 && !slowSecs.value) {
+  // 6 months or more: always (user, 2026-12-02: "cuando cambia el rango a 1 año o más de 6 meses"); 3-6 months: while loading.
+  if (!(slowSecs.value >= SLOW_SECS) && (rangeDays.value > 182 || (rangeDays.value > 92 && httpGetsInFlight.value > 0))) {
     return es.value ? `<== Rango largo (${rangeDays.value} días): el reporte puede demorar unos segundos; para verlo más rápido, elija un rango menor.`
       : `<== Long range (${rangeDays.value} days): the report may take a few seconds; pick a shorter range for a faster view.`;
   }
