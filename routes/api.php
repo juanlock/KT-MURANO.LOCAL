@@ -854,6 +854,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/production/export', 'productionExport');
         Route::get('/day-sales', 'daySales')->middleware('dashtab:transport_daysales');
         Route::get('/day-sales/period', 'daySalesPeriod')->middleware('dashtab:transport_daysales');
+        Route::get('/day-sales/passengers', 'daySalesPassengers')->middleware('dashtab:transport_daysales');
         Route::get('/point-sales', 'pointSales')->middleware('dashtab:transport_pointsales');
         Route::get('/cashbook', 'cashbook')->middleware('dashtab:transport_cashbook');
         Route::get('/aura-parcels', 'auraParcels')->middleware('dashtab:transport_aura_parcels');

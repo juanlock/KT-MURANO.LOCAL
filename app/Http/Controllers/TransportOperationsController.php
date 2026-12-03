@@ -994,6 +994,39 @@ class TransportOperationsController extends Controller
         return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds(), $request->boolean('costs')));
     }
 
+    /**
+     * GET transport/day-sales/passengers?trip_id (2026-12-03, the user: a click on "28/56" opens the people, tickets and
+     * boarding): Jelaf's boarding control of the departure -- its own rows (trip_id), else the same bus that day within an hour.
+     */
+    public function daySalesPassengers(Request $request)
+    {
+        $this->allow($request, 'transport_profit');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        $trip = DB::table('transport_trips as t')->leftJoin('vehicles as v', 'v.id', '=', 't.vehicle_id')
+            ->where('t.company_id', $cid)->whereNull('t.deleted_at')->where('t.id', (int) $request->input('trip_id'))
+            ->first(['t.id', 't.vehicle_id', 't.departure_at', 't.reported_passengers', 'v.name as bus', 'v.seats']);
+        abort_unless($trip, 404, __('Departure not found.'));
+        $cols = ['programacion', 'departure_time', 'seat', 'passenger', 'ticket', 'amount', 'seller', 'sold_at', 'pax_origin', 'pax_destination',
+            'boarding_point', 'alighting_point', 'boarded', 'manifest'];
+        $rows = DB::table('transport_boardings')->where('company_id', $cid)->where('trip_id', $trip->id)->get($cols);
+        if ($rows->isEmpty() && $trip->vehicle_id) {
+            $day = substr($trip->departure_at, 0, 10);
+            $at = strtotime($trip->departure_at);
+            $prog = DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', $day)->where('vehicle_id', $trip->vehicle_id)
+                ->get(['programacion', 'departure_time'])->unique('programacion')
+                ->filter(fn ($b) => abs(strtotime($day.' '.$b->departure_time) - $at) <= 3600)
+                ->sortBy(fn ($b) => abs(strtotime($day.' '.$b->departure_time) - $at))->first();
+            if ($prog) {
+                $rows = DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', $day)->where('programacion', $prog->programacion)->get($cols);
+            }
+        }
+        $rows = $rows->sortBy(fn ($r) => [(int) $r->seat, $r->seat])->values();
+
+        return response()->json(['bus' => $trip->bus, 'seats' => $trip->seats, 'at' => $trip->departure_at, 'aurasoft' => (int) $trip->reported_passengers,
+            'programacion' => $rows->pluck('programacion')->unique()->implode(', '), 'rows' => $rows,
+            'boarded' => $rows->where('boarded', 1)->count(), 'amount' => round((float) $rows->sum('amount'), 2)]);
+    }
+
     /** GET transport/day-sales/period?from&to (2026-12-02): Ventas over a period, one row per day and direction. */
     public function daySalesPeriod(Request $request)
     {

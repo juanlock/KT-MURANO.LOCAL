@@ -97,7 +97,7 @@
                   <!-- One line per bus (the user, 2026-11-27: the figures are the bus's total, so its boarding points go side by side). -->
                   <td class="nw pts" :class="{ est: r.points_timetable }" :title="r.points_timetable ? tr('From the timetable (the last same departure)', 'Del horario (la última salida igual)') : ''">
                     <span v-for="(p, k) in r.points" :key="k"><span v-if="k" class="mut"> › </span><a-tooltip :title="pointName(p.name)"><span class="ini">{{ pointShort(p.name) }}</span></a-tooltip> <span class="mut">{{ hm(p.at) }}</span></span></td>
-                  <td class="r">{{ r.pax }}<span v-if="r.seats" class="mut">/{{ r.seats }}</span></td>
+                  <td class="r"><a class="pax-link" :title="tr('See passengers, tickets and boarding', 'Ver pasajeros, boletos y embarque')" @click="openPax(r)">{{ r.pax }}<span v-if="r.seats" class="mut">/{{ r.seats }}</span></a></td>
                   <td class="r">{{ r.free ?? '—' }}</td>
                   <td class="r"><b :class="{ low: r.amount < lowAmount }">{{ plain(r.amount) }}</b></td>
                   <td class="r">{{ r.parcels ? plain(r.parcels) : '—' }}</td>
@@ -153,6 +153,47 @@
       </a-spin>
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
+
+    <!-- A departure's passengers (2026-12-03): Jelaf's boarding control -- person, ticket, seller, boarding. -->
+    <a-modal v-model:open="pax.open" width="96vw" :style="{ top: '16px', maxWidth: '1280px' }" :footer="null"
+      :title="pax.data ? `${tr('Passengers', 'Pasajeros')} · ${busName(pax.data.bus)} · ${dtm(pax.data.at)}` : tr('Passengers', 'Pasajeros')">
+      <a-spin :spinning="pax.loading">
+        <template v-if="pax.data">
+          <div class="px-sum">
+            <span>{{ tr('Tickets', 'Boletos') }} <b>{{ pax.data.rows.length }}</b></span>
+            <span>{{ tr('Boarded', 'Embarcados') }} <b>{{ pax.data.boarded }}</b></span>
+            <span v-if="pax.data.seats">{{ tr('Seats', 'Asientos') }} <b>{{ pax.data.seats }}</b></span>
+            <span>{{ tr('Amount', 'Monto') }} <b>S/ {{ plain(pax.data.amount) }}</b></span>
+            <span>AuraSoft <b>{{ pax.data.aurasoft }}</b></span>
+            <span v-if="pax.data.programacion" class="mut">{{ tr('Programming no.', 'Nº programación') }} {{ pax.data.programacion }}</span>
+          </div>
+          <a-empty v-if="!pax.data.rows.length" :description="tr('Jelaf\'s boarding control has no passengers for this departure yet.', 'El control de embarque de Jelaf aún no tiene pasajeros de esta salida.')" />
+          <div v-else class="cm-scroll">
+            <table class="ds-table px-table">
+              <thead><tr>
+                <th class="r">{{ tr('Seat', 'Asiento') }}</th><th>{{ tr('Passenger', 'Pasajero') }}</th><th>{{ tr('Ticket', 'Boleto') }}</th><th class="r">{{ tr('Amount', 'Monto') }}</th>
+                <th>{{ tr('Sold by', 'Vendedor') }}</th><th>{{ tr('Sold on', 'Vendido') }}</th><th>{{ tr('From → to', 'Origen → destino') }}</th>
+                <th>{{ tr('Boards at', 'Embarca en') }}</th><th>{{ tr('Gets off at', 'Baja en') }}</th><th>{{ tr('Boarded', 'Embarcó') }}</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="(p, i) in pax.data.rows" :key="i" :class="{ tint: i % 2 === 0 }">
+                  <td class="r">{{ p.seat }}</td>
+                  <td class="nw">{{ personName(p.passenger) }}</td>
+                  <td class="nw">{{ p.ticket }}</td>
+                  <td class="r">{{ plain(p.amount) }}</td>
+                  <td class="nw">{{ p.seller }}</td>
+                  <td class="nw">{{ dtm(p.sold_at) }}</td>
+                  <td class="nw">{{ p.pax_origin }} → {{ p.pax_destination }}</td>
+                  <td class="nw">{{ p.boarding_point }}</td>
+                  <td class="nw">{{ p.alighting_point }}</td>
+                  <td :class="p.boarded ? 'px-yes' : 'px-no'">{{ p.boarded ? tr('Yes', 'Sí') : 'No' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </a-spin>
+    </a-modal>
 
     <!-- "Completar el reporte": the period's round trips and their fuel. -->
     <a-modal v-model:open="cmp.open" width="96vw" :style="{ top: '16px', maxWidth: '1180px' }" :title="tr('Complete the report', 'Completar el reporte')"
@@ -343,6 +384,14 @@ const sum = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
 const longDate = d => `${dayjs(d).locale(String(ui.locale || 'en').startsWith('es') ? 'es' : 'en').format('dddd')} ${fmtDate(d)}`;
 const sourceLabel = s => ({ aurasoft: tr('Figures from AuraSoft', 'Cifras de AuraSoft'), report: tr("From the client's daily report", 'Del reporte del día del cliente') }[s] || s);
 
+// A departure's passengers from Jelaf (2026-12-03).
+const pax = reactive({ open: false, loading: false, data: null });
+async function openPax(r) {
+  pax.open = true; pax.loading = true; pax.data = null;
+  try { pax.data = await http.get('transport/day-sales/passengers', { trip_id: r.id }); } catch (e) { message.error(e?.data?.message || tr('It could not be loaded.', 'No se pudo cargar.')); pax.open = false; } finally { pax.loading = false; }
+}
+// Jelaf writes "NAMES,SURNAME1,SURNAME2".
+const personName = s => { const p = String(s || '').split(','); return p.length > 1 ? `${p.slice(1).join(' ')} ${p[0]}`.trim() : s; };
 const checkRows = computed(() => (data.value.check || []).filter(c => showSide(c.side)));
 const checkWhy = c => (c.reason === 'jelaf'
   ? tr("AuraSoft brings passengers, Jelaf's boarding control has none for this bus at this time", 'AuraSoft trae pasajeros, pero el control de embarque de Jelaf no tiene ninguno en este bus a esta hora')
@@ -462,6 +511,12 @@ const tiles = computed(() => {
 .ds-prow:hover td { background: rgba(37, 99, 235, 0.08); }
 .ds-period tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); }
 .nw { white-space: nowrap; }
+.pax-link { color: inherit; cursor: pointer; border-bottom: 1px dotted #1677ff; }
+.pax-link:hover { color: #1677ff; }
+.px-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
+.px-table th { position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); z-index: 1; }
+.px-yes { color: #15803d; }
+.px-no { color: #c62828; font-weight: 600; }
 .ds-table th.wrap { white-space: normal; line-height: 1.15; }
 .ds-check { margin-top: 10px; border: 1px dashed #d97706; border-radius: 8px; overflow: hidden; }
 .ds-check-h { padding: 5px 10px; font-weight: 600; font-size: 13px; background: rgba(217, 119, 6, 0.1); color: #b45309; }
