@@ -135,6 +135,12 @@ class MuranoFromProd extends Command
             $this->info('Production files -> public/files...');
             $apply = true;
             require base_path('database/scripts/protocol_prod_files.php');
+            // The AuraSoft reports the server's 22:00 sync downloaded -> KT-TOOLS (Drive carries them to every PC; 2026-12-02).
+            try {
+                require base_path('database/scripts/protocol_prod_jelaf.php');
+            } catch (\Throwable $e) {
+                $this->warn('  Jelaf files skipped: '.$e->getMessage());
+            }
         }
 
         // 5-6. This PC's migrations production doesn't have yet, caches.

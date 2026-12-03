@@ -37,7 +37,8 @@ Turismo Cautivo and Arce were created in production with a one-off script).
 
 - **Wake-up** (`/wake-up`, "Jarvis, wake up" / "protocolo wake-up") -- the
   start of the day on any PC: git pull (+ composer / npm ci only when
-  needed), `php artisan murano:from-prod`, `npm run build`, an offer to deploy
+  needed), `php artisan murano:from-prod` (it also brings the AuraSoft reports the server's 22:00 sync keeps in
+  `storage/app/jelaf/archive` into `KT-TOOLS/files/turismo/JELAF_INTEGRACION`, `protocol_prod_jelaf.php`, read only; 2026-12-02), `npm run build`, an offer to deploy
   this PC's newer code (the user's yes), this file and the `kt_logs` history
   reloaded (memory digest), and a summary **in the chat** with the **last 5
   changes** (date and origin). "Preparate" / "buenos días, prepárate" mean
