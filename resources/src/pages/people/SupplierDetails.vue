@@ -87,7 +87,7 @@
       </a-form>
     </a-modal>
 
-    <a-row :gutter="[16, 16]" style="margin-bottom: 16px">
+    <a-row v-if="!embedded" :gutter="[16, 16]" style="margin-bottom: 16px">
       <a-col v-for="card in cards" :key="card.label" :xs="12" :sm="12" :md="8" :xl="8">
         <a-card :bordered="false" class="kpi-card" :loading="loading">
           <div class="kpi-inner">
@@ -104,16 +104,36 @@
     </a-row>
 
     <a-tabs v-model:activeKey="tab">
+      <!-- In the modal (2026-12-02): the company's data as a label beside the tabs. -->
+      <template v-if="embedded && info" #rightExtra>
+        <div class="sd-label">
+          <b>{{ info.name }}</b>
+          <span v-if="info.tax_number">RUC {{ info.tax_number }}</span>
+          <span v-if="addressLine">{{ addressLine }}</span>
+          <span v-if="info.phone">{{ info.phone }}</span>
+          <span v-if="info.email">{{ info.email }}</span>
+        </div>
+      </template>
       <a-tab-pane key="purchases" :tab="$t('Purchases')">
+        <!-- Three cards, centred, big text: total, paid, pending (2026-12-02: no credit limit / opening balance in the modal). -->
+        <div v-if="embedded" class="sd-cards">
+          <div v-for="c in bigCards" :key="c.label" class="sd-card" :style="{ '--c': c.color }">
+            <span>{{ c.label }}</span><b>{{ c.value }}</b>
+          </div>
+        </div>
         <ReportTab
           endpoint="provider_details/purchases" rows-key="purchases" row-key="id"
-          :columns="purchaseColumns" :extra-params="{ id }" :title="titleFor('Purchases')"
+          :columns="purchaseColumns" :extra-params="{ id }" :title="titleFor('Purchases')" :limit="embedded ? 8 : null"
           :sums="MONEY_SUMS"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'Ref'">
-              <router-link :to="`/purchases/${record.id}`">{{ record.Ref }}</router-link>
+              <!-- In the modal the reference opens the invoice (Factura) -->
+              <a v-if="embedded" @click="$emit('open-invoice', record.id)">{{ record.supplier_invoice || record.Ref }}</a>
+              <router-link v-else :to="`/purchases/${record.id}`">{{ record.Ref }}</router-link>
             </template>
+            <template v-else-if="column.key === 'date' || column.key === 'pay_date'">{{ record[column.key] ? fmtDate(record[column.key]) : '—' }}</template>
+            <template v-else-if="column.key === 'paid_with'">{{ paidWith(record) }}</template>
             <template v-else-if="MONEY_KEYS.includes(column.key)">{{ money(record[column.key]) }}</template>
             <template v-else-if="TAG_KEYS.includes(column.key)">
               <StatusTag :tag="documentTag('purchase', column.key, record)" />
@@ -187,7 +207,7 @@
             <a-descriptions-item :label="$t('Phone')">{{ info.phone || '—' }}</a-descriptions-item>
             <a-descriptions-item :label="$t('Adress')" :span="2">{{ addressLine || '—' }}</a-descriptions-item>
             <a-descriptions-item :label="$t('Tax_Number')">{{ info.tax_number || '—' }}</a-descriptions-item>
-            <a-descriptions-item :label="$t('Credit_Limit')">{{ Number(info.credit_limit) > 0 ? money(info.credit_limit) : $t('No_limit') }}</a-descriptions-item>
+            <a-descriptions-item v-if="!embedded" :label="$t('Credit_Limit')">{{ Number(info.credit_limit) > 0 ? money(info.credit_limit) : $t('No_limit') }}</a-descriptions-item>
             <a-descriptions-item :label="$t('tx_Contact_person_25754')" :span="2">
               <template v-if="info.contact_name || info.contact_email || info.contact_phone">
                 <b>{{ info.contact_name || '—' }}</b>
@@ -293,11 +313,11 @@ const auth = useAuthStore();
 const route = useRoute();
 // Also embedded in a modal (transport Proveedores, 2026-12-02): the supplier comes as a prop, no page header / back.
 const props = defineProps({ supplierId: { type: [Number, String], default: null }, embedded: { type: Boolean, default: false } });
-const emit = defineEmits(['saved']);
+const emit = defineEmits(['saved', 'open-invoice']);
 const id = props.supplierId || route.params.id;
 const tr = (en, es) => (String(t('Save')).toLowerCase() === 'guardar' ? es : en);
 
-const tab = ref(String(route.query.tab || (props.embedded ? 'info' : 'purchases')));
+const tab = ref(String(route.query.tab || 'purchases'));
 
 /* ---- Edit in place (embedded): general data, contact, RUC (SUNAT) and logo ---- */
 const editing = ref(false);
@@ -423,14 +443,41 @@ const moneyCols = () => [
   { title: t('Due'), dataIndex: 'due', key: 'due', align: 'right', exportValue: r => money(r.due) },
 ];
 
-const purchaseColumns = computed(() => [
+// The modal's three cards (2026-12-02): Monto total, Total pagado, Pendiente de pago -- no credit limit, no opening balance.
+const bigCards = computed(() => {
+  const p = provider.value;
+  const n = k => Number(p[k]) || 0;
+  return [
+    { label: tr('Total amount', 'Monto total'), value: money(n('total_amount')), color: '#0b3d80' },
+    { label: tr('Total paid', 'Total pagado'), value: money(n('total_paid')), color: '#12873a' },
+    { label: tr('Pending payment', 'Pendiente de pago'), value: money(n('due')), color: n('due') > 0 ? '#c62828' : '#12873a' },
+  ];
+});
+const METHOD_ES = { 'bank transfer': 'Transferencia', cash: 'Efectivo', cheque: 'Cheque', 'credit card': 'Tarjeta', other: 'Otro' };
+const paidWith = r => {
+  const m = (r.pay_methods || []).map(x => (tr('x', 'y') === 'y' ? (METHOD_ES[String(x).toLowerCase()] || x) : x));
+  if (!m.length && !r.pay_date) return '—';   // not paid yet: no bank shown
+  const s = [m.join(', '), r.pay_bank].filter(Boolean).join(' · ');
+  return s || '—';
+};
+const { date: fmtDate } = useFormat();
+
+const purchaseColumns = computed(() => (props.embedded ? [
+  { title: tr('Date', 'Fecha'), dataIndex: 'date', key: 'date', width: 100 },
+  { title: tr('Reference', 'Referencia'), dataIndex: 'Ref', key: 'Ref', width: 150 },
+  { title: tr('Concept', 'Concepto'), dataIndex: 'concept', key: 'concept' },
+  ...moneyCols().map(c => (c.key === 'due' ? { ...c, title: tr('Pending', 'Pendiente') } : c)),
+  { title: tr('Paid with', 'Pagado con'), key: 'paid_with', width: 170 },
+  { title: tr('Payment date', 'Fecha de pago'), dataIndex: 'pay_date', key: 'pay_date', width: 110 },
+  { title: t('PaymentStatus'), dataIndex: 'payment_status', key: 'payment_status', width: 110 },
+] : [
   { title: t('Reference'), dataIndex: 'Ref', key: 'Ref' },
   { title: t('Supplier'), dataIndex: 'provider_name', key: 'provider_name' },
   { title: t('warehouse'), dataIndex: 'warehouse_name', key: 'warehouse_name' },
   ...moneyCols(),
   { title: t('Status'), dataIndex: 'statut', key: 'statut' },
   { title: t('PaymentStatus'), dataIndex: 'payment_status', key: 'payment_status' },
-]);
+]));
 
 const returnColumns = computed(() => [
   { title: t('Reference'), dataIndex: 'Ref', key: 'Ref' },
@@ -527,6 +574,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.sd-label { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 13px; color: #555; max-width: 900px; justify-content: flex-end; }
+.sd-label b { font-size: 14px; color: #1f2937; }
+.sd-label span { white-space: nowrap; }
+.sd-cards { display: flex; justify-content: center; gap: 10px; margin: 0 0 8px; flex-wrap: wrap; }
+.sd-card { min-width: 170px; padding: 5px 16px; border-radius: 12px; text-align: center; background: color-mix(in srgb, var(--c) 9%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); display: flex; flex-direction: column; gap: 2px; }
+.sd-card span { font-size: 13px; font-weight: 600; color: var(--c); }
+.sd-card b { font-size: 20px; line-height: 1.2; color: var(--c); font-variant-numeric: tabular-nums; }
 .sd-edit { max-width: 640px; }
 .sd-edit :deep(.ant-form-item) { margin-bottom: 8px; }
 .sd-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }

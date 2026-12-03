@@ -70,6 +70,8 @@ const props = defineProps({
   sums: { type: Array, default: () => [] },
   // Heading used by print and PDF.
   title: { type: String, required: true },
+  // Rows per page (2026-12-02: the supplier's card in a modal shows a short page, never a vertical scroll).
+  limit: { type: Number, default: null },
 });
 
 const { t } = useI18n();
@@ -79,6 +81,7 @@ const { money } = useFormat();
 // report endpoints have no sort handling, so sorting stays off.
 const crud = useCrudTable(props.endpoint, {
   rowsKey: props.rowsKey,
+  ...(props.limit ? { limit: props.limit } : {}),
   params: () => ({ ...props.extraParams }),
 });
 

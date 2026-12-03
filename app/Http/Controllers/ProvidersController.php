@@ -307,7 +307,7 @@ class ProvidersController extends BaseController
     }
 
     // =========================================================================
-    // Supplier Details (People scope) — gated by Suppliers_view (the `view`
+    // Supplier Details (People scope) â€” gated by Suppliers_view (the `view`
     // ability), kept separate from the Reports_suppliers report endpoints.
     // =========================================================================
 
@@ -377,7 +377,7 @@ class ProvidersController extends BaseController
 
         $ShowRecord = Auth::user()->hasRecordView();
 
-        // ✅ record_view decides whose documents; the assigned warehouses
+        // âœ… record_view decides whose documents; the assigned warehouses
         // decide which warehouses they may come from. Both apply.
         // superadmin/AdminSystem (2026-10-21): no warehouse restriction either.
         $scopeIds = $this->listCompanyId($request) === null ? null : $this->warehouseScopeIds();
@@ -421,12 +421,25 @@ class ProvidersController extends BaseController
         }
         $purchases = $purchases->offset($offSet)
             ->limit($perPage)
-            ->orderBy('id', 'desc')
+            ->orderBy('date', 'desc')->orderBy('id', 'desc')
             ->get();
 
+        // How and when each one was paid (2026-12-02, the supplier's card in a modal): payment methods, bank and last date.
+        $pays = DB::table('payment_purchases as y')->leftJoin('payment_methods as m', 'm.id', '=', 'y.payment_method_id')
+            ->whereIn('y.purchase_id', $purchases->pluck('id')->all() ?: [0])->whereNull('y.deleted_at')
+            ->get(['y.purchase_id', 'y.date', 'm.name as method'])->groupBy('purchase_id');
         foreach ($purchases as $purchase) {
+            $item = [];
             $item['id'] = $purchase->id;
             $item['Ref'] = $purchase->Ref;
+            $item['date'] = $purchase->date;
+            $item['supplier_invoice'] = $purchase->supplier_invoice ?? null;
+            $item['concept'] = $purchase->concept ?? null;
+            $item['due_date'] = $purchase->due_date ?? null;
+            $p = $pays[$purchase->id] ?? collect();
+            $item['pay_methods'] = $p->pluck('method')->filter()->unique()->values()->all();
+            $item['pay_bank'] = preg_match('/Banco:\s*([A-Za-z0-9 ]+?)(?:\.|$)/', (string) ($purchase->import_note ?? ''), $bm) ? trim($bm[1]) : null;
+            $item['pay_date'] = $p->max('date');
             $item['warehouse_name'] = $purchase['warehouse']->name;
             $item['provider_name'] = $purchase['provider']->name;
             $item['statut'] = $purchase->statut;
@@ -455,7 +468,7 @@ class ProvidersController extends BaseController
 
         $ShowRecord = Auth::user()->hasRecordView();
 
-        // ✅ record_view decides whose documents; the assigned warehouses
+        // âœ… record_view decides whose documents; the assigned warehouses
         // decide which warehouses they may come from. Both apply.
         // superadmin/AdminSystem (2026-10-21): no warehouse restriction either.
         $scopeIds = $this->listCompanyId($request) === null ? null : $this->warehouseScopeIds();
@@ -516,7 +529,7 @@ class ProvidersController extends BaseController
 
         $ShowRecord = Auth::user()->hasRecordView();
 
-        // ✅ record_view decides whose documents; the assigned warehouses
+        // âœ… record_view decides whose documents; the assigned warehouses
         // decide which warehouses they may come from. Both apply.
         // superadmin/AdminSystem (2026-10-21): no warehouse restriction either.
         $scopeIds = $this->listCompanyId($request) === null ? null : $this->warehouseScopeIds();

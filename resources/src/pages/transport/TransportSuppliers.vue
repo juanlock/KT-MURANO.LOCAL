@@ -84,7 +84,7 @@
     <!-- The supplier's card (People -> Suppliers -> details) as a modal: purchases and their dates, payments, what is owed,
          and its general data (phone, contact, address, RUC, logo) edited right there. -->
     <a-modal v-model:open="card.open" :title="card.name" :footer="null" width="min(1300px, 96vw)" :style="{ top: '16px' }" destroy-on-close>
-      <SupplierDetails v-if="card.open" :supplier-id="card.id" embedded @saved="onCardSaved" />
+      <SupplierDetails v-if="card.open" :supplier-id="card.id" embedded @saved="onCardSaved" @open-invoice="id => { card.open = false; openInvoice({ id }); }" />
     </a-modal>
 
     <!-- Merge: pick which one stays -->
