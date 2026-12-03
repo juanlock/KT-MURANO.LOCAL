@@ -15,6 +15,32 @@
       </a-spin>
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
+
+    <!-- A "live" card (2026-12-03): the complaints it counts, every row one line; "Abrir" opens the whole complaint. -->
+    <a-modal v-model:open="lst.open" :title="`${lst.title} · ${lst.rows.length}`" :footer="null" width="min(1300px, 96vw)">
+      <div class="cl-scroll">
+        <table class="cl-t">
+          <thead><tr>
+            <th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Type', 'Tipo') }}</th><th>{{ tr('Agency', 'Agencia') }}</th><th>{{ tr('Reason', 'Motivo') }}</th>
+            <th>{{ tr('Service', 'Servicio') }}</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Status', 'Estado') }}</th><th>{{ tr('What they wrote', 'Lo que escribió') }}</th><th />
+          </tr></thead>
+          <tbody>
+            <tr v-for="r in lst.rows" :key="r.id" :class="{ unread: !r.read }" @click="openSub(r)">
+              <td class="nw">{{ dayjs(r.at).format('DD-MM-YY HH:mm') }}</td>
+              <td class="nw">{{ TYPE[r.type] ? tr(...TYPE[r.type]) : '—' }}</td>
+              <td class="nw">{{ r.agency || '—' }}</td>
+              <td class="nw el" :title="r.reason">{{ r.reason || '—' }}</td>
+              <td class="nw">{{ r.product || '—' }}</td>
+              <td class="nw r">{{ r.amount ? money(r.amount) : '—' }}</td>
+              <td class="nw"><a-tag :color="r.attended ? 'green' : 'orange'">{{ r.attended ? tr('Attended', 'Atendido') : tr('Not attended', 'Sin atender') }}</a-tag></td>
+              <td class="cc" :title="r.text">{{ r.text }}</td>
+              <td class="nw"><a-button size="small" type="primary" ghost @click.stop="openSub(r)"><EditOutlined /> {{ tr('Open', 'Abrir') }}</a-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </a-modal>
+    <FormSubmissionModal ref="subModal" @changed="onChanged" />
   </div>
 </template>
 
@@ -26,6 +52,31 @@ import { BLUE, GRAY, ORANGE, useFitHeight, useTransportCharts } from '../lib/tra
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import { CLAIM_GROUPS, claimDetailName } from '../lib/transportClaimTopics';
+import { reactive } from 'vue';
+import { EditOutlined } from '@ant-design/icons-vue';
+import FormSubmissionModal from './FormSubmissionModal.vue';
+
+// "Live" cards (2026-12-03): a click lists the complaints behind the figure; "Abrir" shows / edits the whole complaint.
+const TYPE = { claim: ['Claim', 'Reclamo'], complaint: ['Complaint', 'Queja'], other: ['No type', 'Sin tipo'] };
+const lst = reactive({ open: false, title: '', rows: [] });
+const subModal = ref(null);
+function showList(title, keep, pendingFirst = false) {
+  const rows = (data.value.list || []).filter(keep);
+  lst.rows = pendingFirst ? [...rows].sort((a, b) => a.attended - b.attended) : rows;
+  lst.title = title;
+  lst.open = true;
+}
+const openSub = r => subModal.value.show(r.id, lst.rows.map(x => x.id));
+// Keep the list and the cards in step with what was done in the window (read / attended).
+function onChanged(s) {
+  const r = (data.value.list || []).find(x => x.id === s.id);
+  if (!r) return;
+  const was = { read: r.read, attended: r.attended };
+  r.read = !!s.is_read;
+  r.attended = !!s.attended_at;
+  if (was.read !== r.read) data.value.unread += r.read ? -1 : 1;
+  if (was.attended !== r.attended) data.value.attended += r.attended ? 1 : -1;
+}
 
 // The dashboard's own date filter: [from, to], null = its "All" (all the history here).
 // endpoint: "Mi agencia" (2026-11-11) reads transport/agency/claims, the complaints of the supervisor's agency.
@@ -49,7 +100,8 @@ const data = ref({ enabled: false });
 onMounted(async () => {
   loading.value = true;
   try {
-    data.value = await http.get(props.endpoint, { from: props.range?.[0], to: props.range?.[1] });
+    // list (2026-12-03): each complaint, so a card opens the ones it counts.
+    data.value = await http.get(props.endpoint, { from: props.range?.[0], to: props.range?.[1], list: 1, limit: 2000 });
   } catch (e) {
     data.value = { enabled: false };
   } finally {
@@ -63,17 +115,19 @@ const tiles = computed(() => {
   const d = data.value;
   const diff = d.total - d.previous;
   const period = `${d.forms.join(', ')}: ${fmtDate(d.from)} – ${fmtDate(d.to)}.`;
+  // Each card opens the complaints it counts (2026-12-03), when the list came with the data.
+  const on = (title, keep) => (d.list ? () => showList(title, keep) : undefined);
   return [
-    { label: tr('Total', 'Total'), value: d.total, note: d.previous === null ? null : `${diff > 0 ? '+' : ''}${diff}`,
+    { label: tr('Total', 'Total'), value: d.total, onClick: on(tr('All the complaints', 'Todos los reclamos'), () => true), note: d.previous === null ? null : `${diff > 0 ? '+' : ''}${diff}`,
       help: d.previous === null ? `${period} ${tr('The whole history.', 'Toda la historia.')}` : `${period} ${d.previous} ${tr('in the same number of days before.', 'en la misma cantidad de días anteriores.')}` },
-    { label: tr('Claims', 'Reclamos'), value: d.types.claim },
-    { label: tr('Complaints', 'Quejas'), value: d.types.complaint, help: d.types.other ? `${d.types.other} ${tr('with no type', 'sin tipo')}` : null },
-    { label: tr('Typical amount', 'Monto típico'), value: d.amount.median != null ? money(d.amount.median) : '—', help: `${tr('Median of the', 'Mediana de los')} ${d.amount.count} ${tr('with an amount: the field holds typing errors, which would swamp a sum.', 'con monto: el campo tiene errores de digitación que distorsionarían una suma.')}` },
-    { label: tr('Attended', 'Atendidos'), value: `${d.attended} / ${d.total}`, warn: !d.attended,
+    { label: tr('Claims', 'Reclamos'), value: d.types.claim, onClick: on(tr('Claims', 'Reclamos'), r => r.type === 'claim') },
+    { label: tr('Complaints', 'Quejas'), value: d.types.complaint, onClick: on(tr('Complaints', 'Quejas'), r => r.type === 'complaint'), help: d.types.other ? `${d.types.other} ${tr('with no type', 'sin tipo')}` : null },
+    { label: tr('Typical amount', 'Monto típico'), value: d.amount.median != null ? money(d.amount.median) : '—', onClick: on(tr('With an amount', 'Con monto'), r => r.amount > 0), help: `${tr('Median of the', 'Mediana de los')} ${d.amount.count} ${tr('with an amount: the field holds typing errors, which would swamp a sum.', 'con monto: el campo tiene errores de digitación que distorsionarían una suma.')}` },
+    { label: tr('Attended', 'Atendidos'), value: `${d.attended} / ${d.total}`, warn: !d.attended, onClick: on(tr('Not attended first', 'Sin atender primero'), () => true, true),
       help: d.attended
         ? (d.avg_hours != null ? `${d.avg_hours} h ${tr('on average', 'en promedio')}` : null)
         : tr('None is marked as attended, so response times cannot be measured. Each one is marked from Forms -> Submissions -> Attended.', 'Ninguno está marcado como atendido, así que no se puede medir el tiempo de respuesta. Se marca cada uno desde Formularios -> Envíos -> Atendido.') },
-    { label: tr('Unread', 'Sin leer'), value: d.unread },
+    { label: tr('Unread', 'Sin leer'), value: d.unread, onClick: on(tr('Unread', 'Sin leer'), r => !r.read) },
   ];
 });
 
@@ -160,6 +214,18 @@ const charts = computed(() => {
 <style scoped>
 .tc { margin-bottom: 0; }
 .tc-grid { display: grid; gap: 8px; grid-template-columns: 1fr; }
+.cl-scroll { max-height: 66vh; overflow-y: auto; overflow-x: hidden; }
+.cl-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cl-t th { text-align: left; font-size: 12px; opacity: 0.8; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); white-space: nowrap; z-index: 1; }
+.cl-t td { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); }
+.cl-t tbody tr { cursor: pointer; }
+.cl-t tbody tr:hover td { background: rgba(37, 99, 235, 0.07); }
+.cl-t tr.unread td { font-weight: 600; }
+.cl-t .r { text-align: right; font-variant-numeric: tabular-nums; }
+.nw { white-space: nowrap; }
+.el { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* One line per row: what they wrote takes the room left, cut with "…" (whole text on hover). */
+.cc { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 900px) {
   .tc-grid { grid-template-columns: 1.15fr 1.25fr 0.8fr; grid-template-rows: auto auto; grid-template-areas: "trend reasons agencies" "products reasons agencies"; }
   .tc-trend { grid-area: trend; }

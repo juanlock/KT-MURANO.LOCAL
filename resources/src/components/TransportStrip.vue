@@ -2,7 +2,9 @@
   <!-- The tab's key figures in one row. Explanations live in the (i) popup, never on the board. A card can carry, Power BI
        style (2026-11-23), its change vs the period before (▲▼, green when it goes the good way) and a small trend line. -->
   <div class="ts" :class="{ 'ts-colored': colored }">
-    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :style="colored ? tint(n) : null">
+    <!-- i.onClick (2026-12-03, Reclamos): the card opens its detail. -->
+    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :class="{ 'ts-click': i.onClick }" :style="colored ? tint(n) : null"
+         :title="i.onClick ? (es ? 'Clic para ver el detalle' : 'Click to see the detail') : null" @click="i.onClick && i.onClick()">
       <component :is="LEVEL[i.level].icon" v-if="i.level" class="ts-level" :style="{ color: LEVEL[i.level].color }" />
       <div class="ts-text">
         <div class="ts-label">
@@ -68,6 +70,8 @@ const sparkArea = v => `${sparkLine(v)} L80,28 L0,28 Z`;
 <style scoped>
 .ts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: stretch; }
 /* Power BI cards (2026-11-24, every transport tab): a thin accent on the left and a soft shadow instead of a frame. */
+.ts-click { cursor: pointer; transition: box-shadow 0.15s; }
+.ts-click:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }
 .ts-item { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(128, 128, 128, 0.14);
   border-radius: 4px; padding: 5px 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07); }
 .ts-level { font-size: 16px; }

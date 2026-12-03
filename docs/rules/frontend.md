@@ -23,6 +23,11 @@
   the total on top, its parts as sub-boxes joined by "+" (or "−" / "=" for a difference), each with its % and a one-line helper (i).
   A figure that is a PART of another says so ("20 % de las ventas"), never sits beside it as if it were added. No extra
   proportion bar when the sub-boxes are already coloured (user, 2026-12-03: "no tiene sentido si las tarjetas ya tienen color").
+- **"Viva" / "vivo" = clickable to its detail (user, 2026-12-03):** when the user says a card or chart must be "viva", a click
+  on it opens a modal with the detail behind its value -- the list of records it counts (one line per row, each with an "Abrir"
+  button to see / edit the record in another modal) or an explanation of why it has that value. Cards: `TransportStrip` item
+  `onClick` (hover shadow + "Clic para ver el detalle"). Example: Reclamos board (`TransportClaimsPanel.vue` +
+  `FormSubmissionModal.vue`). New board cards should be live by default.
 - **Card content always centred (user, 2026-12-03):** title, figures and helpers of every card / KPI box are centred; a
   label-amount list inside a card (a subtraction) is a centred block. Tables / lists inside board sections keep their alignment.
 

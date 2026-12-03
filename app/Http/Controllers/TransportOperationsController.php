@@ -1210,7 +1210,8 @@ class TransportOperationsController extends Controller
         $out = TransportClaims::compute($cid, $request->input('from') ?: null, $request->input('to') ?: null);
         // ?list=1 (the Director's phone board, 2026-12-01): each complaint in a few words.
         if ($request->boolean('list')) {
-            $out['list'] = TransportClaims::list($cid, $request->input('from') ?: null, $request->input('to') ?: null);
+            // limit (2026-12-03, the board's cards open their complaints in a modal): up to 2,000; the phone board keeps 60.
+            $out['list'] = TransportClaims::list($cid, $request->input('from') ?: null, $request->input('to') ?: null, max(1, min(2000, $request->integer('limit') ?: 60)));
         }
 
         return response()->json($out);
