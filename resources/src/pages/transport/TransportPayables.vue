@@ -32,6 +32,8 @@
         <a-button :loading="importing"><UploadOutlined /> {{ L('Import weekly sheet', 'Importar hoja semanal') }}</a-button>
       </a-upload>
       <a-tooltip :title="L('Upload «PAGO DE PROVEEDORES» as it is: its latest soles and dollars sheets become the invoices to pay. A line already imported is never repeated; one marked PAGADO is recorded as paid.', 'Suba «PAGO DE PROVEEDORES» tal cual: sus últimas hojas de soles y dólares pasan a ser las facturas por pagar. Una línea ya importada nunca se repite; una marcada PAGADO queda pagada.')"><InfoCircleOutlined class="i" /></a-tooltip>
+      <!-- The date filter up here, beside the import (2026-12-02: in the table's bar it overlapped the other filters). -->
+      <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
     </div>
 
     <a-row :gutter="12">
@@ -48,7 +50,6 @@
               <a-select v-model:value="currency" allow-clear size="small" style="width: 92px" :placeholder="L('Currency', 'Moneda')" :options="currencyOptions" @change="reload" />
               <a-select v-model:value="kind" allow-clear size="small" style="width: 150px" :placeholder="L('Kind', 'Rubro')" :options="kindOptions" @change="reload" />
               <a-select v-model:value="vehicle" allow-clear show-search option-filter-prop="label" size="small" style="width: 110px" :placeholder="L('Bus', 'Bus')" :options="busFilterOptions" @change="reload" />
-              <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
             </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'date'"><span class="nw">{{ date(record.date) }}</span></template>
