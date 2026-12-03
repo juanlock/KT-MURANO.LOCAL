@@ -203,6 +203,26 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-02 (Optimum)
+
+- **Every table row on one line:** the standard table no longer wraps text into 2-3 lines; columns share the width and a
+  long value ends in "…" (whole on hover). A column can be marked to never be cut (the supplier's name).
+- **Boards:** a red line beside the period when a range makes a board slow (seconds running while it loads, how long it
+  took after); always shown for 6 months or more. In Ventas it sits beside "Período … días con salidas".
+- **Jelaf automático:** one tab per report with its own import and history (Excel to download); "Actualizar todo" stays on
+  top. The automatic Pasajeros Frecuentes folder is now `Nocturno--AUTOMATICO`; uploaded AuraSoft / Repsol Excels are
+  copied into KT-TOOLS so every PC has them.
+- **Proveedores (Turismo):** small indicator cards, coloured filter buttons (debt, overdue, by type), a Type column; a click
+  on the name opens the supplier's card (purchases with date, paid with and when, pending; general data, RUC with SUNAT,
+  contact and logo edited right there).
+- **Factura:** Supplier and Concept in two columns (the name never cut, it opens the supplier's card); the detail opens
+  only on a click; status as coloured buttons with Agregar Nuevo / Programación / Importar on the right.
+- **Programación de pagos:** a month calendar with the Wednesdays (payment day) marked and what falls due each one (a click
+  filters to that day), Soles / Dollars tabs, columns to pick, Type, select invoices to record their payment with the bank,
+  PDF and Excel.
+- **Answers page:** one per day and PC with the full request and the answer (`KT-TOOLS/Respuestas`).
+
+Setup: `php artisan migrate`, `npm run build`.
 ### 2026-12-02 (Thundera)
 
 - **Turismo -> Back Office -> ASUNTOS FINANCIEROS (new group):** **Factura** (supplier invoices: weekly sheet / whole-year
@@ -277,27 +297,6 @@ Setup: `php artisan migrate`, `npm run build`.
 - **Turismo's admin works on the project as the SuperAdmin** and can save answers even without the Projects module.
 
 Setup: `npm run build`.
-### 2026-11-30 (Thundera)
-
-- **Turismo -> Integración -> Combustible Repsol (new):** Repsol has no connector, so the fleet card's "Reporte Consumo
-  Tarjeta" Excel is uploaded here as it comes. Each load counts once (its dispatch note); a repeated file only refreshes the
-  invoice. Each load is shared among its bus's departures until the next load (the round trip). Administration, Director
-  and IT Admin can upload.
-- **Fuel in blue or red on every board:** blue = validated with Repsol's loads, red = typed by hand or calculated
-  (Rentabilidad, Gastos, Resumen, Producción por bus and its Excel, Ventas, Salidas, Mando, Programación, Agencias, daily
-  departures, the departure's form). November now shows the real fuel (100 % validated).
-- **New board "Combustible"** (Administration group; Administration and Director): key figures, the gallon's price against
-  the profit month by month, every bus's loading rhythm with its anomalies, fuel per route and per passenger, km per gallon
-  of each bus; other vehicles (vans, buses not in Murano) apart by Repsol's cost center.
-- **Flota board:** columns Fuel 30 d (amount and number of loads) and Drivers; a click on a bus opens its loads with help
-  cards (km run, km per gallon, odometer, QR / card, driver).
-- **Profit and the other boards:** routes always in the order of the line (Lima -> Chiclayo first).
-- **Boards' "updated up to" note:** below the board, only when the source is 2 days or more behind, with the menu to use.
-- **"Enter as" another login (Turismo):** looks exactly like that login (its questions window and PREGUNTAS button); "Back
-  to admin" moved to the bottom left. The company's IT Admin also gets the Projects button.
-
-Setup: `php artisan migrate`, `npm run build`.
-
 ## Session protocols
 
 These are run from Claude Code. The definitions are in `.claude/commands/`.
