@@ -203,6 +203,26 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-02 (Thundera)
+
+- **Turismo -> Back Office -> ASUNTOS FINANCIEROS (new group):** **Factura** (supplier invoices: weekly sheet / whole-year
+  import, RUC looked up in SUNAT, attachments, several buses per invoice with the amount shared, Pagado + payment date,
+  pay several at once, import note at the foot as system information) and **Proveedores** (each supplier with its invoices
+  and what is owed; merge repeated suppliers, with a history and "Revertir" for the IT Admin only).
+- **Factura's buses read from the whole concept:** "200-220", "300 AL 330", "LBUS 170", "BBS 180"... every fleet number
+  counts (never an amount).
+- **New board "Facturación"** (Administration group: Director, Manager, IT Admin): invoices received, paid, owed, overdue,
+  monthly spending by kind, due by week, by supplier and maintenance by bus; every card and bar opens its list.
+- **Gastos** now adds the supplier invoices not counted before (premises, services, insurance...; fuel and bus repairs
+  already come from the trips).
+- **Tablero móvil (Julio):** Resumen details Ingresos (tickets, parcels, excess) and Egresos; Ventas shows parcels; each
+  departure's expenses include staff, maintenance and depreciation; the red band shows only when a cost is really missing.
+- **Boards with a date filter:** a red note beside the period when that range makes the board slow.
+- **Tables never get a horizontal bar:** the modal / list grows instead.
+- **Wake-up** brings the AuraSoft reports the server downloads at 22:00 into KT-TOOLS (Turismo's JELAF_INTEGRACION).
+
+Setup: `php artisan migrate`, `npm run build`.
+
 ### 2026-12-01 (Optimum)
 
 - **Tablero móvil:** Ventas shows each departure's profit or loss in green / red and opens its income and expenses;
@@ -277,41 +297,6 @@ Setup: `npm run build`.
   to admin" moved to the bottom left. The company's IT Admin also gets the Projects button.
 
 Setup: `php artisan migrate`, `npm run build`.
-### 2026-11-29 (Optimum)
-
-- **IT Admin, complete** (module taken from HTD-IT; off by default, turned on per company in Modules). HTD-IT's whole menu:
-  IT Dashboard, Knowledge Base, Applications, Employees, IT Admin -> Networks (1 Internet, 2 Telephony, 3 Network & Systems,
-  4 Services / Providers), Assets, Providers, Licenses, Passwords.
-  - **Networks:** ISP lines (equipment, WAN addressing, public IPs in use, contract), VPN tunnels and VPN users, IT services
-    by area with contacts, rooms, a private photo gallery per location, home networks, and the **network map** of a location
-    (Internet -> firewalls -> networks -> network devices).
-  - **Scans:** "Scan the whole location" (one cmd line sweeps every office network and uploads by itself) and the
-    **nightly scan** (a Windows task at 02:00 that downloads the current script every night).
-  - **Providers** with contract, account rep, accounts per location and contacts; **Licenses** (key encrypted, seats used /
-    total, who has them); **Purchases** linked to devices (fills their purchase date and provider).
-  - **Passwords vault:** its own permission (the company's IT Admin); never a password in a list, every reveal and change
-    logged, the old password kept in the history, attached files private.
-  - **IT Dashboard** (indicators, devices per location, internet per location, renewals of the next 12 months, health per
-    location), **Knowledge Base** (numbered articles with steps, files and encrypted secrets) and **Applications**.
-  - **Demo data:** Settings -> Demo Data -> "IT Admin": two locations' network with everything above and a scan to review.
-- **IT Admin menu:** the whole HTD-IT menu sits inside the single IT Admin group, in HTD-IT's order.
-- **Manage Menu:** a normal company's IT Admin no longer sees the SuperAdmin group (or SuperAdmin-only screens) there.
-- **Projects -> Resumen -> "Avance por etapas":** a Gantt of the four stages, numbered 1-4 in the pillars' order (from the
-  first start to the last end date of their tasks, filled by the % of tasks completed, red line = today). A click on the
-  green part lists the stage's completed tasks, on the grey part the missing ones; a task opens its panel.
-- **Turismo -> Producción -> "Por Origen":** the same figures split into departures from Lima and from Chiclayo side by
-  side (each with its total) and the two together underneath, in the Ventas board's layout and colours.
-- **Turismo -> Ventas:** the date filter on top takes a period again (the board shows its last day with ‹ ›); the Excel
-  brings one sheet per day of the period in Mayte's own layout (boxed titles, one bordered block per bus, free seats and
-  amount coloured, the round trip's toll and fuel on the Lima row). No "Subir AuraSoft" / "Archivos" on any board: AuraSoft's
-  files are uploaded in Integración.
-- **Turismo imports:** the client's daily report recognises an AuraSoft departure that names another bus (no second
-  departure), a round trip's toll goes half on each leg, and an AuraSoft line without passengers neither cuts a round trip
-  nor is taken as its return. Production's data corrected (3 departures made twice, repeated and doubled tolls).
-- **Jelaf / AuraSoft nightly sync (22:00):** production only, never a developer PC nor the standby server.
-- **Project 34:** meeting tasks with Mayte (30-11) listing, sheet and cell, the differences between Murano's
-  PRODUCCION POR BUS / REPORTE DEL DIA VENTAS and hers, both files attached.
-- Setup: `php artisan migrate`, `npm run build`.
 
 ## Session protocols
 
