@@ -80,7 +80,7 @@
           <template v-else-if="column.key === 'date_from'"><span class="nowrap">{{ date(record.date_from) }} – {{ date(record.date_to) }}</span></template>
           <template v-else-if="column.key === 'status'"><span :class="['st', 'st-' + record.status]">{{ statusLabel(record.status) }}</span></template>
           <template v-else-if="column.key === 'rows'"><span class="n">{{ num(record.rows) }}</span></template>
-          <template v-else-if="column.key === 'detail'"><span class="det">{{ detail(record) }}</span></template>
+          <template v-else-if="column.key === 'detail'"><a-tooltip :title="detail(record)"><span class="det">{{ detail(record) }}</span></a-tooltip></template>
           <!-- The Excel Jelaf gave (2026-12-01): one file as it is, several in a .zip. -->
           <template v-else-if="column.key === 'file'">
             <a-tooltip v-if="record.file_count" :title="record.file_count > 1 ? L(`Download the ${record.file_count} Excel files (zip)`, `Descargar los ${record.file_count} Excel (zip)`) : L('Download the Excel', 'Descargar el Excel')">
@@ -148,11 +148,11 @@ const crud = useCrudTable('transport/jelaf/runs', { rowsKey: 'rows', sortField: 
 const columns = computed(() => [
   { title: L('When', 'Cuándo'), key: 'started_at', dataIndex: 'started_at', sorter: true, width: 140 },
   { title: L('Report', 'Reporte'), key: 'report', dataIndex: 'report', sorter: true, width: 170 },
-  { title: L('How', 'Cómo'), key: 'trigger', dataIndex: 'trigger', width: 150 },
+  { title: L('How', 'Cómo'), key: 'trigger', dataIndex: 'trigger', width: 190, ellipsis: { showTitle: true } },
   { title: L('Dates', 'Fechas'), key: 'date_from', dataIndex: 'date_from', sorter: true, width: 180 },
   { title: L('Status', 'Estado'), key: 'status', dataIndex: 'status', sorter: true, width: 100 },
   { title: L('Rows', 'Filas'), key: 'rows', dataIndex: 'rows', sorter: true, width: 80, align: 'right' },
-  { title: L('What it brought', 'Qué trajo'), key: 'detail', dataIndex: 'summary' },
+  { title: L('What it brought', 'Qué trajo'), key: 'detail', dataIndex: 'summary', ellipsis: { showTitle: false } },
   { title: 'Excel', key: 'file', width: 70, align: 'center' },
 ]);
 const dl = ref(null);
@@ -266,6 +266,8 @@ onMounted(() => { load(); crud.fetchRows(); });
 code.bad { color: #cf1322; font-weight: 700; }
 .small { font-size: 11.5px; }
 .rep-tabs :deep(.ant-tabs-nav) { margin-bottom: 8px; }
+/* Every row on ONE line (the user's convention, 2026-12-02): a long text ends in "…", whole on hover. */
+:deep(.ant-table-tbody > tr > td), :deep(.ant-table-thead > tr > th) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rep-one { padding: 10px 12px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; background: var(--ant-color-bg-container, #fff); }
 .rep-one .rep-h { gap: 12px; }
 .rep-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
