@@ -1233,7 +1233,7 @@ the start of each session).
   Examples: KT-Log, Change history (2026-11-15).
   **Every table row is ONE line (user's convention, 2026-12-02):** no cell wraps to a second line (DNI, phone, names...):
   `white-space: nowrap` + ellipsis on the cells, the column's `ellipsis` title shows the whole text on hover, and the columns
-  get the width their content needs. Done first for Pasajeros (`TransportPassengers.vue`).
+  get the width their content needs. **The standard table does it for every list** (`DataTable.vue`: in Fit to width -- the default -- the columns share the width, every cell is `nowrap` + ellipsis with the whole text on hover; it used to wrap into 2-3 lines); a column that must wrap on purpose (a long note) sets `wrap: true`.
 - **Date range filters: our own filter is the standard (user's rule,
   2026-10-05).** Every list / report / dashboard that filters by a date range
   uses Murano's date filter -- the shared preset buttons (All, Today, This

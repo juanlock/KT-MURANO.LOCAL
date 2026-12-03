@@ -473,7 +473,15 @@ const withWidth = c => {
 };
 const visibleColumns = computed(() => sortedColumns.value.filter(c => !hiddenKeys.value.includes(colKey(c))).map(withWidth));
 // Fit to width: same columns, wrapping instead of ellipsis, not pinned.
-const fitColumns = computed(() => visibleColumns.value.map(c => ({ ...c, ellipsis: false, fixed: undefined })));
+// Every row is ONE line (the user's convention, 2026-12-02: "todas las tablas en 1 sola fila, no 2; si el dato es grande
+// se reduce o se distribuye el ancho, pero no se ve alto"): fitting the width no longer wraps text -- the columns share the
+// width and a long value ends in "…" with the whole text on hover. The actions column and a column marked `wrap: true`
+// (a long note on purpose) keep their content as is.
+const fitColumns = computed(() => visibleColumns.value.map(c => ({
+  ...c,
+  fixed: undefined,
+  ellipsis: colKey(c) === 'actions' || c.wrap ? false : (c.ellipsis || { showTitle: true }),
+})));
 
 // The auto-summary "Total" label goes on the first data column, in case a page
 // leads with its actions column.
@@ -625,20 +633,15 @@ function sumFor(col) {
      transient scrollbar flashes on .ant-popover-content while it animates.
      Scrolling happens ONLY inside .col-toggle-list. -->
 <style>
-/* Fit to width: text wraps between words instead of widening the table past
-   the screen. Headers never split a word; a cell splits one only when it
-   can't fit on its own (long emails, references). */
+/* Fit to width, every row ONE line (the user's convention, 2026-12-02; it used to wrap text into two or more lines): the
+   columns share the screen's width, a long value ends in "…" and shows whole on hover. */
 .dt-fit .ant-table-thead > tr > th,
 .dt-fit .ant-table-tbody > tr > td {
-  white-space: normal !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.dt-fit .ant-table-thead > tr > th {
-  overflow-wrap: normal;
-  word-break: normal;
-}
-.dt-fit .ant-table-tbody > tr > td {
-  overflow-wrap: break-word;
-}
+.dt-fit .ant-table-tbody > tr > td.dt-wrap { white-space: normal !important; }
 .dt-fit .ant-table-content > table {
   width: 100% !important;
   min-width: 0 !important;

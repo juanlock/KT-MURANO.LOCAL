@@ -147,7 +147,7 @@ function onTab(k) {
 const crud = useCrudTable('transport/jelaf/runs', { rowsKey: 'rows', sortField: 'started_at', sortType: 'desc', limit: 20, params: () => ({ report: tab.value }) });
 const columns = computed(() => [
   { title: L('When', 'Cuándo'), key: 'started_at', dataIndex: 'started_at', sorter: true, width: 140 },
-  { title: L('Report', 'Reporte'), key: 'report', dataIndex: 'report', sorter: true, width: 170 },
+  { title: L('Report', 'Reporte'), key: 'report', dataIndex: 'report', sorter: true, width: 220 },
   { title: L('How', 'Cómo'), key: 'trigger', dataIndex: 'trigger', width: 190, ellipsis: { showTitle: true } },
   { title: L('Dates', 'Fechas'), key: 'date_from', dataIndex: 'date_from', sorter: true, width: 180 },
   { title: L('Status', 'Estado'), key: 'status', dataIndex: 'status', sorter: true, width: 100 },
