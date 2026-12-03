@@ -14,8 +14,9 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
   rewrites `KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html`). Location from `hostname`: `KT-THUNDERA` -> Thundera,
   `KTOPTIMUM_NB` -> Optimum, other -> Home.
 - **Save credits** (2026-12-03): no polling / sleeping loops, read only the part of a file you need, keep command output
-  short (`Select-Object -Last N`), don't re-read what is already in context. Suggest `/clear` (the user types it) when
-  a new unrelated job starts and after Pa Llevar.
+  short (`Select-Object -Last N`), don't re-read what is already in context. **Remind the user to type `/clear`**
+  (Claude can't run it) in ONE closing line: at the end of Wake-up (before switching jobs), Pa Llevar and A Dormir (now,
+  and a new conversation tomorrow), and when a request starts a job unrelated to the long session above it.
 - Ask before deciding anything the user should decide (leaving something out of git / sync, merging customers, data in production).
 - Deliverables for the user go in `KT-TOOLS\files\<company>\`, never Desktop / Downloads. Paths given to the user are clickable links.
 

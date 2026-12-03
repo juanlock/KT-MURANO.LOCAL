@@ -36,6 +36,7 @@ Run Protocol A Dormir (user's rule, 2026-10-20). In this order. Stop and report 
 
 6b. **KT-TOOLS to the clouds -- the LAST step** (user's rule, 2026-11-18): `php artisan tinker --execute="$toolsMode = 'push'; require '<repo>\database\scripts\protocol_tools_sync.php';"` (absolute path): Google Drive (`G:\My Drive\Bck_WEBSITE-LOCAL\KT-MURANO\Versions\KT-TOOLS`) and OneDrive (`D:\NetLock\OneDrive\A_WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS`) become exactly `D:\WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS` (new / changed up, deleted here = deleted there) and get a `_sync.json` receipt the next Wake-up reads. The only moment the clouds change. Report the counts per cloud.
 
-7. **Report -- in the chat**: PC, local backup (files + sizes), production backup (file + size), KT-TOOLS push per cloud, kt_logs rows added, README block, commit hash + subject, push result, what was left out and why, and a reminder that **production was not updated** (Pa Llevar does that when the work is ready).
+7. **Report -- in the chat**: PC, local backup (files + sizes), production backup (file + size), KT-TOOLS push per cloud, kt_logs rows added, README block, commit hash + subject, push result, what was left out and why, and a reminder that **production was not updated** (Pa Llevar does that when the work is ready). End with: «Para ahorrar créditos: `/clear` ahora; mañana, conversación
+   nueva y "Jarvis, wake up".» (2026-12-03; Claude can't run `/clear`, it reminds.)
 
 Why this exists: Pa Llevar ends the day by updating production; A Dormir ends the day on any developer PC without spending time or risk on production for changes that are not ready, while the code still travels to the other PCs through GitHub and both databases are backed up.

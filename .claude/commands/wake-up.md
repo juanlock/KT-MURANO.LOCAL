@@ -23,4 +23,6 @@ only read here. Detail of every step: `docs/rules/protocols.md`.
    Do NOT re-read CLAUDE.md (it is already loaded) nor the whole kt_logs history; the memory digest is refreshed only when
    the user asks.
 Credits (2026-12-03): the user opens a new conversation (or types `/clear`) BEFORE "Jarvis, wake up"; Claude can't run
-`/clear` itself.
+`/clear` itself, so it REMINDS: if this conversation already had earlier work (a summary of a previous session, other
+requests above), the report starts with «Esta conversación ya venía cargada: la próxima vez, `/clear` antes del Wake-up.»;
+and the report always ends with «Cuando pases a un trabajo distinto, `/clear` primero.»
