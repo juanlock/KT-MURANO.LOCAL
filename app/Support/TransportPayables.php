@@ -76,12 +76,23 @@ class TransportPayables
             }
         }
         $c = mb_strtoupper($concept);
+        // (user, 2026-12-02: "verifica el concepto... 200-220 se refiere a 2 buses") Mayte writes the buses in many ways --
+        // "BUS 230-200-220", "300-310-320-330", "GEOMETRIABUS 270-200", "LBUS 170", "RESMABUS 210THINER", "BBS 180",
+        // "TALLER, 300-320", "DEL 160 AL 280" -- so every 3-digit number of the concept that is a bus of the fleet counts
+        // (not an amount: "S/ 200", "200.50", "200 SOLES / GLN / LT / KG / ML / %"), and "X AL Y" is every bus in between.
         $nums = [];
-        if (preg_match_all('/\b(?:BUS(?:ES)?|B)\s*(?:N[°ºO]?\.?\s*)?[-:#]?\s*((?:\d{3}(?!\d)(?:\s*(?:[,\-\/+&]|\bY\b|\bE\b)\s*)?)+)/u', $c, $m)) {
-            foreach ($m[1] as $grp) {
-                preg_match_all('/(?<!\d)\d{3}(?!\d)/', $grp, $n);
-                $nums = array_merge($nums, $n[0]);
+        if (preg_match_all('/(?<!\d)(\d{3})\s*AL\s*(\d{3})(?!\d)/u', $c, $r, PREG_SET_ORDER)) {
+            foreach ($r as $x) {
+                foreach (array_keys($fleet[$cid]) as $num) {
+                    if ((int) $num >= (int) $x[1] && (int) $num <= (int) $x[2]) {
+                        $nums[] = (string) $num;
+                    }
+                }
             }
+        }
+        // "380-370,330" is a list (a 3-digit group before the comma), "1,200" or "200.50" an amount.
+        if (preg_match_all('/(?:(?<![\d.,])|(?<=\d{3},))(?<!S\/\s)(?<!S\/)(?<!\$\s)(?<!\$)(\d{3})(?![\d%]|[.,]\d{1,2}(?!\d)|\s*(?:SOLES|SOL\b|GLN|GAL|LT|LTS|LITROS|KG|ML|MM|CM|HP|KM|V\b|W\b|%))/u', $c, $m)) {
+            $nums = array_merge($nums, $m[1]);
         }
         $ids = [];
         foreach (array_unique($nums) as $num) {
