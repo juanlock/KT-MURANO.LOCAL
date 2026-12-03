@@ -65,12 +65,13 @@
               <template v-if="column.key === 'date'"><span class="nw">{{ date(record.date) }}</span></template>
               <!-- The supplier's whole name, small, one line; a click on it opens the supplier's card (its own modal). -->
               <template v-else-if="column.key === 'provider'"><a class="pc" @click.stop="openSupplier(record)">{{ record.provider }}</a></template>
-              <template v-else-if="column.key === 'concept'"><span class="mut">{{ record.concept }}</span></template>
+              <template v-else-if="column.key === 'concept'"><span class="mut one" :title="record.concept">{{ record.concept }}</span></template>
               <template v-else-if="column.key === 'bus'"><span class="buses" :title="record.buses">{{ record.buses || '—' }}</span></template>
               <template v-else-if="column.key === 'paid_amount'">
-                <span v-if="Number(record.paid_amount) > 0" class="paidc"><span class="n ok">{{ money(record.paid_amount) }}</span><small>{{ record.paid_on ? date(record.paid_on) : '' }}</small></span>
+                <span v-if="Number(record.paid_amount) > 0" class="n ok">{{ money(record.paid_amount) }}</span>
                 <span v-else class="mut">—</span>
               </template>
+              <template v-else-if="column.key === 'paid_on'"><span class="nw" :class="{ mut: !record.paid_on }">{{ record.paid_on ? date(record.paid_on) : '—' }}</span></template>
               <template v-else-if="column.key === 'kind'"><span class="nw">{{ kindName(record.expense_kind).replace(/\s*\(.*\)$/, '') }}</span></template>
               <template v-else-if="column.key === 'GrandTotal'"><span class="n">{{ cur(record.currency) }} {{ money(record.GrandTotal) }}</span></template>
               <template v-else-if="column.key === 'left'"><span class="n" :class="{ bad: record.overdue }">{{ record.left > 0 ? money(record.left) : '—' }}</span></template>
@@ -348,18 +349,20 @@ const sum = computed(() => crud.payload.value?.summary || {});
 const columns = computed(() => [
   // Every column fits the list's width (user's rule, 2026-12-02: never a horizontal scroll bar in a table); the status is the
   // coloured dot before the due date (its name on hover).
-  { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 84 },
-  // the supplier's name is never cut (user, 2026-12-02: "su importancia es el nombre del proveedor"); the concept, in its
-  // own column, may end in "…" (whole on hover)
+  // Every row in ONE line (convention; user 2026-12-03: "no se puede mostrar la info en 2 filas"): the dates whole, the
+  // concept wide (whole on hover), the paid date in its own column instead of under the amount, the buses on one line.
+  { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 100 },
+  // the supplier's name is never cut (user, 2026-12-02: "su importancia es el nombre del proveedor")
   { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider', sorter: true, full: true },
-  { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept', width: 170 },
-  { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 62, align: 'center' },
-  { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 92 },
-  { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 106, align: 'right' },
+  { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept', width: 300, ellipsis: true },
+  { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 78, align: 'center', ellipsis: true },
+  { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 104 },
+  { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 118, align: 'right' },
   // what was paid and when (user, 2026-12-02: "así no lo tenga el Excel, una columna importe pagado y su fecha")
-  { title: L('Paid', 'Pagado'), key: 'paid_amount', dataIndex: 'paid_amount', sorter: true, width: 92, align: 'right' },
-  { title: L('Left', 'Saldo'), key: 'left', dataIndex: 'left', sorter: true, width: 84, align: 'right' },
-  { title: L('Due', 'Vence'), key: 'due_date', dataIndex: 'due_date', sorter: true, width: 92 },
+  { title: L('Paid', 'Pagado'), key: 'paid_amount', dataIndex: 'paid_amount', sorter: true, width: 100, align: 'right' },
+  { title: L('Paid on', 'Fecha pago'), key: 'paid_on', dataIndex: 'paid_on', width: 100 },
+  { title: L('Left', 'Saldo'), key: 'left', dataIndex: 'left', sorter: true, width: 96, align: 'right' },
+  { title: L('Due', 'Vence'), key: 'due_date', dataIndex: 'due_date', sorter: true, width: 112 },
 ]);
 const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' : r.payment_statut === 'partial' ? 'part' : 'open');
 const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
@@ -616,7 +619,8 @@ onMounted(async () => {
 .mut { opacity: 0.65; font-size: 11.5px; }
 .nw { white-space: nowrap; }
 /* One line per invoice (compact rows): supplier in bold, then the concept, cut with "…" (the whole text in the tooltip). */
-.buses { display: inline-block; max-width: 62px; white-space: normal; line-height: 1.2; font-size: 11.5px; }
+.buses { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 11.5px; }
+.one { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .paidc { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .paidc small { font-size: 10.5px; opacity: 0.65; }
 .ok { color: #12873a; }
