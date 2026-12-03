@@ -1,6 +1,6 @@
 <template>
   <!-- The supplier invoices behind a card or a bar (2026-12-02), shared by the "Facturación" board and the Factura screen.
-       Wide modal, never a horizontal bar (user's rule): the long concept wraps. Each row says whether it was paid and when. -->
+       Wide modal, never a horizontal bar, every row one line (user's rules): the long concept is cut with "…". Each row says whether it was paid and when. -->
   <a-modal v-model:open="open" :title="title" :footer="null" width="min(1400px, 96vw)" class="plm">
     <a-spin :spinning="loading">
       <div class="ltop">
@@ -21,7 +21,7 @@
           </tr></thead>
           <tbody>
             <tr v-for="r in rows" :key="r.id" class="row" :class="split ? (r.left > 0 ? 'tint-open' : 'tint-paid') : ''" @click="pick(r)">
-              <td class="nw">{{ date(r.date) }}</td><td class="b pv">{{ r.provider }}</td><td class="cc">{{ r.concept }}</td><td class="bs">{{ r.buses || '' }}</td>
+              <td class="nw">{{ date(r.date) }}</td><td class="b nw" :title="r.provider">{{ r.provider }}</td><td class="cc" :title="r.concept">{{ r.concept }}</td><td class="bs nw">{{ r.buses || '' }}</td>
               <td class="nw mut">{{ KINDS[r.expense_kind] || r.expense_kind }}</td>
               <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}</td>
               <td class="r nw" :class="{ ok: Number(r.paid_amount) > 0 }">{{ Number(r.paid_amount) > 0 ? m2(r.paid_amount) : '—' }}</td>
@@ -119,8 +119,9 @@ defineExpose({ show });
 .r { text-align: right; font-variant-numeric: tabular-nums; }
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
-.pv { min-width: 140px; }
-.cc { white-space: normal; word-break: break-word; }
+/* Every row ONE line (user's rule; 2026-12-03 "proveedor y concepto en 2 líneas"): the concept takes the room left and is cut
+   with "…" (the whole text on hover); the supplier keeps its full name. */
+.cc { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bs { min-width: 40px; font-size: 11.5px; }
 .mut { opacity: 0.65; }
 .ok { color: #12873a; }

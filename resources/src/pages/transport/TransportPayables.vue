@@ -14,7 +14,7 @@
     <a-modal v-model:open="many.open" :title="L('Pay the selected invoices', 'Pagar las facturas seleccionadas')" width="min(900px, 96vw)"
       :ok-text="L('Pay', 'Pagar')" :cancel-text="L('Cancel', 'Cancelar')" :confirm-loading="many.saving" @ok="payMany">
       <table class="pt">
-        <tr v-for="r in many.rows" :key="r.id"><td class="nw">{{ date(r.date) }}</td><td><b>{{ r.provider }}</b> <span class="mut">{{ r.concept }}</span></td><td class="n">{{ cur(r.currency) }} {{ money(r.left) }}</td></tr>
+        <tr v-for="r in many.rows" :key="r.id"><td class="nw">{{ date(r.date) }}</td><td class="one-cell" :title="`${r.provider} · ${r.concept || ''}`"><b>{{ r.provider }}</b> <span class="mut">{{ r.concept }}</span></td><td class="n">{{ cur(r.currency) }} {{ money(r.left) }}</td></tr>
       </table>
       <div class="many-tot">{{ many.rows.length }} {{ L('invoices', 'facturas') }}<span v-for="(v, c) in manyTotals" :key="c"> · {{ cur(c) }} {{ money(v) }}</span></div>
       <div class="payf">
@@ -638,6 +638,8 @@ onMounted(async () => {
 .paidc small { font-size: 10.5px; opacity: 0.65; }
 .ok { color: #12873a; }
 .many-tot { margin: 8px 0; font-weight: 600; }
+/* every row one line (user's rule): supplier + concept cut with "…", the whole text on hover */
+.pt td.one-cell { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .click { cursor: pointer; }
 .card.click:hover { filter: brightness(0.96); }
 .sysnote { margin-top: 14px; padding-top: 6px; border-top: 1px dashed rgba(128, 128, 128, 0.35); font-size: 11px; opacity: 0.6; }

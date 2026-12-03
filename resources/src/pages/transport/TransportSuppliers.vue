@@ -78,9 +78,9 @@
               <tbody>
                 <tr v-for="r in invoices" :key="r.id" class="row" @click="openInvoice(r)">
                   <td class="nw">{{ date(r.date) }}</td>
-                  <td class="cc"><span class="dot" :class="'s-' + stateOf(r)" />{{ r.concept }}</td>
-                  <td class="n">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ money(r.GrandTotal) }}</td>
-                  <td class="n"><span v-if="Number(r.paid_amount) > 0" class="ok">{{ money(r.paid_amount) }}<small v-if="r.paid_on"><br>{{ date(r.paid_on) }}</small></span><span v-else class="mut">—</span></td>
+                  <td class="cc" :title="r.concept"><span class="dot" :class="'s-' + stateOf(r)" />{{ r.concept }}</td>
+                  <td class="n nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ money(r.GrandTotal) }}</td>
+                  <td class="n nw" :title="r.paid_on ? date(r.paid_on) : ''"><span v-if="Number(r.paid_amount) > 0" class="ok">{{ money(r.paid_amount) }}<small v-if="r.paid_on" class="mut"> · {{ date(r.paid_on) }}</small></span><span v-else class="mut">—</span></td>
                   <td class="nw" :class="{ bad: r.overdue }">{{ r.due_date ? date(r.due_date) : '—' }}</td>
                 </tr>
                 <tr v-if="!invoices.length"><td colspan="5" class="mut">{{ L('No invoices.', 'Sin facturas.') }}</td></tr>
@@ -296,7 +296,8 @@ onMounted(async () => {
 .pt td, .pt th { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.15); vertical-align: top; }
 .pt th { text-align: left; font-size: 11.5px; opacity: 0.75; position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); }
 .pt th.n { text-align: right; }
-.cc { white-space: normal; word-break: break-word; }
+/* every row one line (user's rule, 2026-12-03): the concept is cut with "…", the whole text on hover */
+.cc { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row { cursor: pointer; }
 .row:hover td { background: rgba(37, 99, 235, 0.06); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
