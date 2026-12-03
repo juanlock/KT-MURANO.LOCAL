@@ -955,6 +955,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/', 'index');
         Route::get('/meta', 'meta');
         Route::get('/schedule', 'schedule');
+        Route::get('/suppliers-board', 'suppliersBoard');
         Route::post('/import', 'import');
         Route::post('/pay-many', 'payMany');
         Route::post('/', 'store');

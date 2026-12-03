@@ -183,6 +183,64 @@ class TransportPayablesController extends Controller
         return response()->json($out + ['provider_id' => $known->id ?? null, 'provider_name' => $known->name ?? null]);
     }
 
+    /**
+     * GET transport/payables/suppliers-board?from&to -- the "Proveedores" board (user, 2026-12-03; Director, Manager, IT Admin):
+     * cards, the most used suppliers, who is owed the most, the spend per day / week / month (by the filter) and suppliers vs
+     * types of service. Amounts in soles (dollars at each invoice's rate); what is owed is as of today.
+     */
+    public function suppliersBoard(Request $request)
+    {
+        abort_unless(HelpdeskAccess::can($request->user('api'), 'transport_suppliers_board'), 403, __('You do not have permission for this.'));
+        $cid = (int) $this->resolveActingCompanyId($request);
+        abort_if($cid === 999, 422, __('Pick a company in the header first.'));
+        ModuleFlags::abortUnlessEnabled($cid, 'transport');
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('from')) ? $request->input('from') : now()->startOfYear()->toDateString();
+        $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->toDateString();
+        $today = now()->toDateString();
+        $soles = 'CASE WHEN p.currency_id = '.TransportPayables::USD.' THEN COALESCE(NULLIF(p.exchange_rate, 0), 3.75) ELSE 1 END';
+        $base = fn () => DB::table('purchases as p')->where('p.company_id', $cid)->whereNull('p.deleted_at')->whereNotNull('p.expense_kind');
+        $inPeriod = fn () => $base()->whereBetween('p.date', [$from, $to]);
+        $withName = fn ($q) => $q->leftJoin('providers as v', 'v.id', '=', 'p.provider_id');
+
+        $k = $inPeriod()->selectRaw("COUNT(DISTINCT p.provider_id) n, COALESCE(SUM(p.GrandTotal * $soles),0) amount, COUNT(*) inv")->first();
+        $owed = $base()->where('p.payment_statut', '!=', 'paid')->selectRaw("COUNT(DISTINCT p.provider_id) n, COALESCE(SUM((p.GrandTotal - p.paid_amount) * $soles),0) amount,
+            COUNT(DISTINCT IF(p.due_date < ?, p.provider_id, NULL)) n_late, COALESCE(SUM(IF(p.due_date < ?, (p.GrandTotal - p.paid_amount) * $soles, 0)),0) late", [$today, $today])->first();
+        $firsts = $base()->selectRaw('p.provider_id, MIN(p.date) d')->groupBy('p.provider_id');
+        $new = DB::query()->fromSub($firsts, 'f')->whereBetween('f.d', [$from, $to])->count();
+
+        // the most used: what was billed in the period
+        $top = $withName($inPeriod())->selectRaw("p.provider_id, v.name, COUNT(*) n, SUM(p.GrandTotal * $soles) amount")
+            ->groupBy('p.provider_id', 'v.name')->orderByDesc('amount')->limit(10)->get();
+        // who is owed the most: today, whatever the period
+        $debt = $withName($base()->where('p.payment_statut', '!=', 'paid'))->selectRaw("p.provider_id, v.name, COUNT(*) n,
+            SUM((p.GrandTotal - p.paid_amount) * $soles) amount, SUM(IF(p.due_date < ?, (p.GrandTotal - p.paid_amount) * $soles, 0)) late", [$today])
+            ->groupBy('p.provider_id', 'v.name')->orderByDesc('amount')->limit(10)->get();
+        // spend per bar: a week -> days, a month -> weeks (Monday), longer -> months; and how many suppliers in each
+        $days = \Carbon\Carbon::parse($from)->diffInDays(\Carbon\Carbon::parse($to)) + 1;
+        $unit = $days <= 10 ? 'day' : ($days <= 45 ? 'week' : 'month');
+        $bucket = ['day' => 'DATE(p.date)', 'week' => 'DATE(DATE_SUB(p.date, INTERVAL WEEKDAY(p.date) DAY))', 'month' => "DATE_FORMAT(p.date, '%Y-%m')"][$unit];
+        $series = $inPeriod()->selectRaw("$bucket m, SUM(p.GrandTotal * $soles) amount, COUNT(DISTINCT p.provider_id) providers, COUNT(*) n")
+            ->groupBy('m')->orderBy('m')->get();
+        // suppliers vs types of service: per type, how many suppliers, how much, and the main one with its share
+        $pairs = $withName($inPeriod())->selectRaw("p.expense_kind kind, p.provider_id, v.name, SUM(p.GrandTotal * $soles) amount")
+            ->groupBy('p.expense_kind', 'p.provider_id', 'v.name')->get();
+        $kinds = $pairs->groupBy('kind')->map(function ($g, $kind) {
+            $tot = (float) $g->sum('amount');
+            $main = $g->sortByDesc('amount')->first();
+
+            return ['kind' => $kind, 'providers' => $g->count(), 'amount' => round($tot, 2), 'main' => $main->name, 'main_id' => $main->provider_id,
+                'main_share' => $tot > 0 ? round($main->amount / $tot * 100) : 0];
+        })->sortByDesc('amount')->values();
+
+        return [
+            'from' => $from, 'to' => $to, 'unit' => $unit,
+            'cards' => ['providers' => (int) $k->n, 'amount' => round((float) $k->amount, 2), 'invoices' => (int) $k->inv,
+                'avg' => $k->n ? round((float) $k->amount / $k->n, 2) : 0, 'new' => $new,
+                'owed_n' => (int) $owed->n, 'owed' => round((float) $owed->amount, 2), 'late_n' => (int) $owed->n_late, 'late' => round((float) $owed->late, 2)],
+            'top' => $top, 'debt' => $debt, 'series' => $series, 'kinds' => $kinds,
+        ];
+    }
+
     public function board(Request $request)
     {
         abort_unless(HelpdeskAccess::can($request->user('api'), 'transport_payables_board') || HelpdeskAccess::can($request->user('api'), 'transport_payables'), 403, __('You do not have permission for this.'));

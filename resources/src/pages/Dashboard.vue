@@ -227,6 +227,11 @@
               <PayablesBoardPanel :range="effRange('transport_payables')" />
               <ReportSourceBar board="transport_payables" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
+            <!-- Proveedores (2026-12-03): most used, owed the most, spend per day / week / month, suppliers vs services. -->
+            <a-tab-pane v-if="transportTabs.includes('transport_suppliers')" key="transport_suppliers" :tab="tabLabel('transport_suppliers')">
+              <SuppliersBoardPanel :range="effRange('transport_suppliers')" />
+              <ReportSourceBar board="transport_suppliers" :range="rangeFields" class="bt-source" />
+            </a-tab-pane>
             <!-- Combustible (2026-11-30): Repsol's loads against the departures; administración and dirección. -->
             <a-tab-pane v-if="transportTabs.includes('transport_fuel')" key="transport_fuel" :tab="tabLabel('transport_fuel')">
               <TransportFuelPanel :range="effRange('transport_fuel')" />
@@ -555,6 +560,7 @@ import TransportLiveBoard from '../components/TransportLiveBoard.vue';
 import TransportExpensesPanel from '../components/TransportExpensesPanel.vue';
 import HrPersonalPanel from '../components/HrPersonalPanel.vue';
 import PayablesBoardPanel from '../components/PayablesBoardPanel.vue';
+import SuppliersBoardPanel from '../components/SuppliersBoardPanel.vue';
 // Factura's payment schedule, opened from the Facturación board (2026-12-03): loaded only when the button is used
 const TransportPayables = defineAsyncComponent(() => import('./transport/TransportPayables.vue'));
 const schOpen = ref(false);
@@ -619,14 +625,14 @@ const roleTabs = computed(() => (Array.isArray(auth.user?.dashboard_tabs) && aut
 // Three groups, by who reads them (user, 2026-11-26): Gerencia, Administración, Operaciones; short names so they fit one row.
 const TAB_GROUPS = [
   { key: 'mgmt', en: 'Management', es: 'Gerencia', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
-  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_fuel', 'transport_hr'] },
+  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
   { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_production', 'transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_monitor'] },
 ];
 const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
   transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Coverage', 'Cobertura'],
   transport_daysales: ['Sales', 'Ventas'], transport_pointsales: ['Points of sale', 'Pto. venta'], transport_cashbook: ['Cash', 'Caja'],
-  transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'],
+  transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'], transport_suppliers: ['Suppliers', 'Proveedores'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
   transport: ['Agencies', 'Agencias'], transport_aura_parcels: ['Parcels', 'Encomiendas'], transport_parcels: ['Parcels (Murano)', 'Encom. Murano'],
   transport_claims: ['Complaints', 'Reclamos'],
@@ -765,6 +771,7 @@ const panelOn = {
   // Personal (2026-12-02): the role's hr_board permission and the company's HRM module.
   transport_hr: () => show('transport_hr') && auth.moduleEnabled('hrm') && auth.can('hr_board'),
   transport_payables: () => show('transport_payables') && auth.can('transport_payables_board'),
+  transport_suppliers: () => show('transport_suppliers') && auth.can('transport_suppliers_board'),
 };
 const transportPanels = computed(() => TAB_GROUPS.flatMap(g => g.tabs).filter(k => panelOn[k]())
   .filter(k => !roleTabs.value || roleTabs.value.includes(k)));
