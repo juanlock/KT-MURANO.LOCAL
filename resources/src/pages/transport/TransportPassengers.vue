@@ -130,9 +130,9 @@ const dcolumns = computed(() => [
 ]);
 const columns = computed(() => [
   { title: L('Passenger', 'Pasajero'), key: 'name', dataIndex: 'name', sorter: true, ellipsis: { showTitle: true } },
-  { title: 'DNI / RUC', key: 'doc', dataIndex: 'doc', sorter: true, width: 116 },
+  { title: 'DNI / RUC', key: 'doc', dataIndex: 'doc', sorter: true, width: 118 },
   { title: L('Type', 'Tipo'), key: 'kind', dataIndex: 'kind', width: 104 },
-  { title: L('Phone', 'Celular'), key: 'phone', dataIndex: 'phone', sorter: true, width: 170 },
+  { title: L('Phone', 'Celular'), key: 'phone', dataIndex: 'phone', sorter: true, width: 200 },
   { title: L('First purchase', 'Primera compra'), key: 'first_purchase', dataIndex: 'first_purchase', sorter: true, width: 118 },
   { title: L('Last purchase', 'Última compra'), key: 'last_purchase', dataIndex: 'last_purchase', sorter: true, width: 118 },
   { title: L('Tickets', 'Pasajes'), key: 'tickets', dataIndex: 'tickets', sorter: true, width: 80, align: 'right' },
@@ -162,4 +162,7 @@ onMounted(() => crud.fetchRows());
 .sub { margin: 2px 0 6px; }
 .muted { opacity: 0.55; }
 .n { font-variant-numeric: tabular-nums; }
+/* Every row on ONE line (the user's convention, 2026-12-02): DNI, phone, names... never wrap; a long text ends in "…" and
+   shows whole on hover (the column's ellipsis title). */
+:deep(.ant-table-tbody > tr > td), :deep(.ant-table-thead > tr > th) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

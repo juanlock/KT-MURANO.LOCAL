@@ -1231,6 +1231,9 @@ the start of each session).
   `{ <rows>, totalRows }`). The page's filters go in DataTable's `#filters` slot, **beside the search**, never in a card of
   their own; the date filter there is the full `PresetRangeFilter` (preset buttons + Start / End fields), **never `compact`**.
   Examples: KT-Log, Change history (2026-11-15).
+  **Every table row is ONE line (user's convention, 2026-12-02):** no cell wraps to a second line (DNI, phone, names...):
+  `white-space: nowrap` + ellipsis on the cells, the column's `ellipsis` title shows the whole text on hover, and the columns
+  get the width their content needs. Done first for Pasajeros (`TransportPassengers.vue`).
 - **Date range filters: our own filter is the standard (user's rule,
   2026-10-05).** Every list / report / dashboard that filters by a date range
   uses Murano's date filter -- the shared preset buttons (All, Today, This
