@@ -26,11 +26,7 @@
     </a-modal>
 
     <div class="tools">
-      <a-upload :show-upload-list="false" accept=".xlsx,.xls" :before-upload="importFile">
-        <a-button :loading="importing"><UploadOutlined /> {{ L('Import weekly sheet', 'Importar hoja semanal') }}</a-button>
-      </a-upload>
-      <a-tooltip :title="L('Upload «PAGO DE PROVEEDORES» as it is: its latest soles and dollars sheets become the invoices to pay. A line already imported is never repeated; one marked PAGADO is recorded as paid.', 'Suba «PAGO DE PROVEEDORES» tal cual: sus últimas hojas de soles y dólares pasan a ser las facturas por pagar. Una línea ya importada nunca se repite; una marcada PAGADO queda pagada.')"><InfoCircleOutlined class="i" /></a-tooltip>
-      <!-- The date filter up here, beside the import (2026-12-02: in the table's bar it overlapped the other filters). -->
+      <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
     </div>
 
@@ -44,6 +40,10 @@
             <span class="sep" />
             <a-button type="primary" size="small" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
             <a-button size="small" @click="openSchedule"><CalendarOutlined /> {{ L('Payment schedule', 'Programación de pagos') }}</a-button>
+            <a-upload :show-upload-list="false" accept=".xlsx,.xls" :before-upload="importFile">
+              <a-button size="small" :loading="importing"><UploadOutlined /> {{ L('Import weekly sheet', 'Importar hoja semanal') }}</a-button>
+            </a-upload>
+            <a-tooltip :title="L('Upload «PAGO DE PROVEEDORES» as it is: its latest soles and dollars sheets become the invoices to pay. A line already imported is never repeated; one marked PAGADO is recorded as paid.', 'Suba «PAGO DE PROVEEDORES» tal cual: sus últimas hojas de soles y dólares pasan a ser las facturas por pagar. Una línea ya importada nunca se repite; una marcada PAGADO queda pagada.')"><InfoCircleOutlined class="i" /></a-tooltip>
           </div>
           <DataTable :crud="crud" :columns="columns" compact-toolbar bulk-select table-key="transport-payables" :row-click="pick" :selected-key="selId">
             <!-- several invoices paid at once (user, 2026-12-02): each for what is left -->
