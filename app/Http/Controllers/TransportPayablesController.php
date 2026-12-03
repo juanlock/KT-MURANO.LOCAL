@@ -277,6 +277,25 @@ class TransportPayablesController extends Controller
         // paid / still to pay of what was billed in each bar (user, 2026-12-03: "pagado y por pagar")
         $paidSplit = $inPeriod()->selectRaw("$bucket m, SUM(p.paid_amount * $soles) paid, SUM((p.GrandTotal - p.paid_amount) * $soles) open, COUNT(*) n, SUM(p.payment_statut != 'paid') n_open")
             ->groupBy('m')->orderBy('m')->get()->map(fn ($r) => ['key' => $r->m, 'paid' => round((float) $r->paid, 2), 'open' => round((float) $r->open, 2), 'n' => (int) $r->n, 'n_open' => (int) $r->n_open]);
+        // Every bar of the period, also the empty ones, up to today (user, 2026-12-03: "estamos jueves y solo veo una barra").
+        $keys = [];
+        $c = \Carbon\Carbon::parse($from ?: $today);
+        $end = \Carbon\Carbon::parse(min($to, $today));
+        $c = $unit === 'week' ? $c->startOfWeek() : ($unit === 'month' ? $c->startOfMonth() : $c);
+        while ($from && $to && $c->lte($end) && count($keys) < 400) {
+            $keys[] = $unit === 'month' ? $c->format('Y-m') : $c->toDateString();
+            $unit === 'week' ? $c->addWeek() : ($unit === 'month' ? $c->addMonth() : $c->addDay());
+        }
+        if ($keys) {
+            $split = $paidSplit->keyBy('key');
+            $full = [];
+            foreach (array_unique(array_merge($keys, array_keys($monthly))) as $m) {
+                $full[$m] = $monthly[$m] ?? ['month' => $m, 'fuel' => 0, 'maintenance' => 0, 'services' => 0];
+            }
+            ksort($full);
+            $monthly = $full;
+            $paidSplit = collect(array_keys($full))->map(fn ($m) => $split[$m] ?? ['key' => $m, 'paid' => 0, 'open' => 0, 'n' => 0, 'n_open' => 0])->values();
+        }
         $byGroup = ['fuel' => 0, 'maintenance' => 0, 'services' => 0];
         foreach ($monthly as $m) {
             foreach ($byGroup as $g => $v) $byGroup[$g] += $m[$g];

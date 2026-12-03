@@ -799,7 +799,7 @@ const SLOW_SECS = 4;
 const slowSecs = ref(0);
 const rangeDays = computed(() => { const r = rangeFields.value; return r ? dayjs(r[1]).diff(dayjs(r[0]), 'day') + 1 : 0; });
 // "Todos" (no dates) counts as the longest range.
-const slowKey = () => `boardSlow.${transportTab.value}.${!rangeDays.value || rangeDays.value > 300 ? 'y' : rangeDays.value > 92 ? 'q' : 'm'}`;
+const slowKey = () => `boardSlow.${transportTab.value}.${!rangeDays.value || rangeDays.value > 300 ? 'y' : rangeDays.value > 92 ? 'q' : rangeDays.value > 31 ? 'm' : 'w'}`;
 // 2026-12-02 ("el tablero se demora pero no me muestra la advertencia"): EVERY load is timed -- whatever the range, also
 // "Todos" and a day opened inside Ventas -- from the moment a request starts until the last one answers. While it takes
 // 3 s or more the line shows the seconds running; when it ends after 4 s or more it says how long it took (kept per board
@@ -834,6 +834,9 @@ watch(httpGetsInFlight, n => {
 onBeforeUnmount(() => clearInterval(busyTimer));
 const rangeText = computed(() => (rangeDays.value ? `${rangeDays.value} ${es.value ? 'días' : 'days'}` : (es.value ? 'todo el período' : 'the whole period')));
 const slowNote = computed(() => {
+  // A range of a month or less is never blamed (user, 2026-12-03: "¿por qué la advertencia si el reporte es de menos de 30 días?"):
+  // there is no shorter range to suggest, so the line shows only for longer ranges or "Todos".
+  if (rangeDays.value && rangeDays.value <= 31) return '';
   // Loading right now and already 3 s or more: the seconds running.
   if (busySecs.value >= 3) {
     return es.value ? `<== Cargando ${rangeText.value}: ${busySecs.value} s… este rango hace que el reporte demore; para verlo más rápido, elija un rango menor.`
