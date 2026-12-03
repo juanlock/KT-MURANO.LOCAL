@@ -346,15 +346,28 @@ const crud = useCrudTable('transport/payables', {
   params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1] }),
 });
 const sum = computed(() => crud.payload.value?.summary || {});
+// the longest supplier name of the rows on screen, measured in its own font (.pc: 600 12px) + the cell's padding
+let measureCtx = null;
+const providerWidth = computed(() => {
+  const names = (crud.rows.value || []).map(r => r.provider || '');
+  if (!names.length) return 160;
+  if (!measureCtx) {
+    measureCtx = document.createElement('canvas').getContext('2d');
+    measureCtx.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+  }
+  const max = Math.max(...names.map(n => measureCtx.measureText(n).width));
+  return Math.min(340, Math.max(110, Math.ceil(max) + 22));
+});
 const columns = computed(() => [
   // Every column fits the list's width (user's rule, 2026-12-02: never a horizontal scroll bar in a table); the status is the
   // coloured dot before the due date (its name on hover).
   // Every row in ONE line (convention; user 2026-12-03: "no se puede mostrar la info en 2 filas"): the dates whole, the
   // concept wide (whole on hover), the paid date in its own column instead of under the amount, the buses on one line.
   { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 100 },
-  // the supplier's name is never cut (user, 2026-12-02: "su importancia es el nombre del proveedor")
-  { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider', sorter: true, full: true },
-  { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept', width: 300, ellipsis: true },
+  // Autosize (user, 2026-12-03): the supplier is as wide as its longest name on the page (never cut, no empty space); the
+  // concept takes all the rest of the width ("…" only when it really does not fit, whole on hover).
+  { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider', sorter: true, width: providerWidth.value },
+  { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept', ellipsis: true },
   { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 78, align: 'center', ellipsis: true },
   { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 104 },
   { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 118, align: 'right' },
