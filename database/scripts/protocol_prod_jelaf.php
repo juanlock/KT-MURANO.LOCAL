@@ -44,7 +44,9 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
         continue;
     }
     [$p, $s] = explode("\t", $line, 2);
-    $local = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $p);
+    // The server's old folder of the automatic Pasajeros Frecuentes lands in the renamed one here (2026-12-02).
+    $lp = preg_replace('#^05 Pasajeros Frecuentes/Nocturno/#', '05 Pasajeros Frecuentes/Nocturno--AUTOMATICO/', $p);
+    $local = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $lp);
     if (is_file($local) && filesize($local) === (int) $s) {
         $same++;
         continue;

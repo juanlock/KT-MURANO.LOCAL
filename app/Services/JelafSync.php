@@ -125,7 +125,8 @@ class JelafSync
 
             // The travellers' documents (2026-11-26): Pasajeros Frecuentes of the range (DNI, phone, email per ticket), one file.
             if ($report === 'passengers') {
-                $dir = self::archiveDir('05 Pasajeros Frecuentes/Nocturno');
+                // The folder of what Murano downloads by itself ends in --AUTOMATICO (user, 2026-12-02), apart from the files people download by hand.
+                $dir = self::archiveDir('05 Pasajeros Frecuentes/Nocturno--AUTOMATICO');
                 $file = "$dir/PasajerosFrecuentes $from"."_$to (bajado ".now()->format('Y-m-d H-i').').xlsx';
                 if (! $client->frequentPassengers($from, $to, $file)) {
                     return $done('nodata', 0, 0, [], 'Jelaf: no hay datos en el período.');

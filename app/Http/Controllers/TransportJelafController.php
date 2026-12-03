@@ -158,7 +158,8 @@ class TransportJelafController extends Controller
                 $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
             }
         } elseif ($r->report === 'passengers') {
-            foreach (glob(JelafSync::archiveDir('05 Pasajeros Frecuentes/Nocturno')."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [] as $f) {
+            // Nocturno--AUTOMATICO since 2026-12-02; the runs before it saved in Nocturno.
+            foreach (array_merge(...array_map(fn ($d) => glob(JelafSync::archiveDir($d)."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [], ['05 Pasajeros Frecuentes/Nocturno--AUTOMATICO', '05 Pasajeros Frecuentes/Nocturno'])) as $f) {
                 $add($f);
             }
         }
