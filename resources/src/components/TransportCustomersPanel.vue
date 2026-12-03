@@ -9,7 +9,7 @@
         <div v-else class="cu-grid">
           <!-- New vs returning by week -->
           <div class="cu-box">
-            <div class="cu-h">{{ tr('Customers by week: new and returning', 'Clientes por semana: nuevos y que vuelven') }}</div>
+            <div class="cu-h">{{ tr('Passengers by week: new and returning', 'Pasajeros por semana: nuevos y que vuelven') }}</div>
             <apexchart v-if="data.weeks?.length" type="bar" height="200" :options="weekOptions" :series="weekSeries" />
           </div>
           <!-- How often they buy -->
@@ -23,11 +23,11 @@
           </div>
           <!-- Best customers -->
           <div class="cu-box">
-            <div class="cu-h">{{ tr('Best customers in the period', 'Mejores clientes del período') }}</div>
+            <div class="cu-h">{{ tr('Best passengers in the period', 'Mejores pasajeros del período') }}</div>
             <table class="cu-t">
               <!-- Tickets and parcels apart (user, 2026-11-24: "no las juntes"). -->
               <thead>
-                <tr><th rowspan="2">{{ tr('Customer', 'Cliente') }}</th><th colspan="2" class="cu-grp">{{ tr('Tickets', 'Pasajes') }}</th><th colspan="2" class="cu-grp">{{ tr('Parcels', 'Encomiendas') }}</th><th rowspan="2">{{ tr('Last', 'Última') }}</th></tr>
+                <tr><th rowspan="2">{{ tr('Passenger', 'Pasajero') }}</th><th colspan="2" class="cu-grp">{{ tr('Tickets', 'Pasajes') }}</th><th colspan="2" class="cu-grp">{{ tr('Parcels', 'Encomiendas') }}</th><th rowspan="2">{{ tr('Last', 'Última') }}</th></tr>
                 <tr><th>{{ tr('Qty', 'Cant.') }}</th><th>S/</th><th>{{ tr('Qty', 'Cant.') }}</th><th>S/</th></tr>
               </thead>
               <tbody>
@@ -43,13 +43,13 @@
           </div>
           <!-- To win back -->
           <div class="cu-box">
-            <div class="cu-h">{{ tr('Good customers who stopped buying', 'Buenos clientes que dejaron de comprar') }}
+            <div class="cu-h">{{ tr('Good passengers who stopped buying', 'Buenos pasajeros que dejaron de comprar') }}
               <a-tooltip :title="tr('3 or more purchases, and none in the last 30 days up to the period\'s end. Worth a call or an offer.', '3 o más compras y ninguna en los últimos 30 días hasta el fin del período. Vale una llamada o una oferta.')"><InfoCircleOutlined class="cu-i" /></a-tooltip>
               <span class="cu-mut">· {{ num(data.totals.lost) }}</span>
             </div>
             <div v-if="!data.lost?.length" class="cu-mut">{{ tr('None.', 'Ninguno.') }}</div>
             <table v-else class="cu-t">
-              <thead><tr><th>{{ tr('Customer', 'Cliente') }}</th><th>{{ tr('Tickets', 'Pasajes') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th>{{ tr('Last', 'Última') }}</th><th>S/</th></tr></thead>
+              <thead><tr><th>{{ tr('Passenger', 'Pasajero') }}</th><th>{{ tr('Tickets', 'Pasajes') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th>{{ tr('Last', 'Última') }}</th><th>S/</th></tr></thead>
               <tbody>
                 <tr v-for="c in data.lost" :key="c.doc">
                   <td class="cu-name"><span class="cu-tag" :class="c.company ? 'ruc' : 'dni'">{{ c.company ? 'RUC' : 'DNI' }}</span> {{ c.name || c.doc }}
@@ -94,21 +94,21 @@ watch(() => props.range, load, { deep: true });
 const num = v => Number(v || 0).toLocaleString('en-US');
 const plain = v => money(Number(v || 0)).replace(/^[^\d-]+/, '');
 const emptyText = computed(() => (data.value.available?.from
-  ? tr('No customers in this period.', 'Sin clientes en este período.')
-  : tr('Upload AuraSoft\'s "Liquidación Detallada" to see the customers.', 'Suba la «Liquidación Detallada» de AuraSoft para ver los clientes.')));
+  ? tr('No passengers in this period.', 'Sin pasajeros en este período.')
+  : tr('Upload AuraSoft\'s "Liquidación Detallada" to see the passengers.', 'Suba la «Liquidación Detallada» de AuraSoft para ver los pasajeros.')));
 const tiles = computed(() => {
   const t = data.value.totals || {};
   return [
-    { label: tr('Customers who bought', 'Clientes que compraron'), value: num(t.active),
-      help: `${num(data.value.passengers)} ${tr('in the passenger base', 'en la base de pasajeros')}, ${num(data.value.with_phone)} ${tr('with phone', 'con celular')}` },
+    { label: tr('Passengers who bought', 'Pasajeros que compraron'), value: num(t.active),
+      help: `${tr('Different people or companies (each DNI / RUC counted once, however many times it bought) with at least one ticket or parcel in the period', 'Personas o empresas distintas (cada DNI / RUC cuenta una sola vez, aunque haya comprado varias veces) con al menos un pasaje o encomienda en el período')}. ${num(data.value.passengers)} ${tr('in the passenger base', 'en la base de pasajeros')}, ${num(data.value.with_phone)} ${tr('with phone', 'con celular')}` },
     { label: tr('New', 'Nuevos'), value: num(t.new), help: tr('First purchase ever in this period.', 'Primera compra en este período.') },
     { label: tr('Returning', 'Volvieron'), value: num(t.returning) },
     { label: tr('People / companies', 'Personas / empresas'), value: `${num(t.people)} / ${num(t.companies)}` },
     { label: tr('Travel and send', 'Viajan y envían'), value: num(data.value.kinds?.both),
       help: `${tr('In the passenger base', 'En la base de pasajeros')}: ${num(data.value.kinds?.passenger)} ${tr('only travel', 'solo viajan')}, ${num(data.value.kinds?.parcel)} ${tr('only send parcels', 'solo envían encomiendas')}, ${num(data.value.kinds?.both)} ${tr('both', 'ambos')}.` },
-    { label: tr('Spend per customer', 'Gasto por cliente'), value: money(t.avg || 0) },
+    { label: tr('Spend per passenger', 'Gasto por pasajero'), value: money(t.avg || 0) },
     { label: tr('Companies (RUC)', 'Empresas (RUC)'), value: money(t.company_amount || 0) },
-    { label: tr('To win back', 'Por recuperar'), value: num(t.lost), help: tr('Good customers who stopped buying.', 'Buenos clientes que dejaron de comprar.') },
+    { label: tr('To win back', 'Por recuperar'), value: num(t.lost), help: tr('Good passengers who stopped buying.', 'Buenos pasajeros que dejaron de comprar.') },
   ];
 });
 const FREQ = { 1: ['Once', '1 vez'], 2: ['Twice', '2 veces'], '3-5': ['3 to 5', '3 a 5'], '6-10': ['6 to 10', '6 a 10'], '11+': ['11 or more', '11 o más'] };

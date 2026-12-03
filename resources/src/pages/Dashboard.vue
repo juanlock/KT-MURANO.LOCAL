@@ -635,7 +635,7 @@ const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
   transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Coverage', 'Cobertura'],
   transport_daysales: ['Sales', 'Ventas'], transport_pointsales: ['Points of sale', 'Pto. venta'], transport_cashbook: ['Cash', 'Caja'],
-  transport_customers: ['Customers', 'Clientes'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'], transport_suppliers: ['Suppliers', 'Proveedores'],
+  transport_customers: ['Passengers', 'Pasajeros'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'], transport_suppliers: ['Suppliers', 'Proveedores'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
   transport: ['Agencies', 'Agencias'], transport_aura_parcels: ['Parcels', 'Encomiendas'], transport_parcels: ['Parcels (Murano)', 'Encom. Murano'],
   transport_claims: ['Complaints', 'Reclamos'],
@@ -695,8 +695,9 @@ function lagNote(k) {
     ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_JelafSync')} (botón «Importar ahora»)`
       : `the menu ${t('Transport_Integration')}, option ${t('Transport_JelafSync')} ("Import now" button)`)
     : (kind === 'liquidation' || kind === 'detail')
-      ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_AuraSoft')} (subir el archivo)`
-        : `the menu ${t('Transport_Integration')}, option ${t('Transport_AuraSoft')} (upload the file)`)
+      // Name the file (user, 2026-12-03: "¿por qué dice actualizado hasta el 24-11?" -- it did not say WHICH report was behind)
+      ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_AuraSoft')} (subir ${kind === 'detail' ? 'la «Liquidación Detallada» de AuraSoft' : 'la «Liquidación» de AuraSoft'})`
+        : `the menu ${t('Transport_Integration')}, option ${t('Transport_AuraSoft')} (upload AuraSoft's ${kind === 'detail' ? '"Detailed settlement"' : '"Settlement"'})`)
       : '';
   return es.value
     ? `Actualizado hasta el ${until}.` + (where ? ` Si desea obtener la información más reciente use ${where}.` : '')

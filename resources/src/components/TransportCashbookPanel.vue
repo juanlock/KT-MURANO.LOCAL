@@ -200,6 +200,13 @@ const hovItem = computed(() => methods.value.find(m => m.key === hov.value));
 .cx-sales { border-color: rgba(58, 79, 196, 0.35); background: rgba(58, 79, 196, 0.04); }
 .cx-h { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cx-h b { font-size: 18px; margin-left: 6px; }
+/* The Sales total is the board's headline figure (user, 2026-12-03: "ponlo más grande"). */
+.cx-box.cx-sales .cx-h { font-size: 18px; padding-top: 8px; padding-bottom: 8px; }
+.cx-sales .cx-h b { font-size: 30px; margin-left: 10px; vertical-align: -3px; }
+/* The three parts stretch to fill the Sales box: no blank space under them (user, 2026-12-03). */
+.cx-box.cx-sales { display: flex; flex-direction: column; padding-bottom: 10px; }
+.cx-sales .cx-subs { flex: 1; }
+.cx-sales .cx-sub { display: flex; flex-direction: column; justify-content: center; }
 .cx-d { font-weight: 400; font-size: 11px; opacity: 0.6; margin-left: 8px; }
 /* Every card's content centred (user, 2026-12-03); the subtraction keeps its label / amount columns in a centred block. */
 .cx-box { text-align: center; }
