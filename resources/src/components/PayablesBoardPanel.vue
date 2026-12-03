@@ -40,11 +40,13 @@
             <span class="lg"><i class="sw-open" />{{ L('To pay', 'Por pagar') }} <b>S/ {{ m0(splitTot.open) }}</b> <small>{{ splitPct(splitTot.open) }}</small></span>
           </template>
           <div class="cols">
-            <div v-for="s in d.paid_split || []" :key="s.key" class="col" :title="`${L('Paid', 'Pagado')}: S/ ${m0(s.paid)} · ${L('To pay', 'Por pagar')}: S/ ${m0(s.open)} (${s.n_open} ${L('inv.', 'fact.')})`">
+            <!-- a click anywhere on the bar: all its invoices, paid in green and to pay in red (user, 2026-12-03) -->
+            <div v-for="s in d.paid_split || []" :key="s.key" class="col click" :title="`${L('Paid', 'Pagado')}: S/ ${m0(s.paid)} · ${L('To pay', 'Por pagar')}: S/ ${m0(s.open)} (${s.n_open} ${L('inv.', 'fact.')})`"
+              @click="openList(`${L('Paid and to pay', 'Pagado y por pagar')} · ${bucketName(s.key)}`, { ...bucketRange(s.key), _split: true })">
               <span class="cv" :class="{ bad: s.open > 0 }">{{ s.open > 0 ? k0(s.open) : '✓' }}</span>
               <div class="stack" :style="{ height: barH(s.paid + s.open, maxSplit) }">
-                <i class="s-paid" :style="{ height: (s.paid / Math.max(1, s.paid + s.open) * 100) + '%' }" @click="openList(`${L('Paid', 'Pagadas')} · ${bucketName(s.key)}`, { ...bucketRange(s.key), status: 'paid' })" />
-                <i class="s-open" :style="{ height: (s.open / Math.max(1, s.paid + s.open) * 100) + '%' }" @click="openList(`${L('To pay', 'Por pagar')} · ${bucketName(s.key)}`, { ...bucketRange(s.key), status: 'open' })" />
+                <i class="s-paid" :style="{ height: (s.paid / Math.max(1, s.paid + s.open) * 100) + '%' }" />
+                <i class="s-open" :style="{ height: (s.open / Math.max(1, s.paid + s.open) * 100) + '%' }" />
               </div>
               <span class="cl">{{ bucketShort(s.key) }}</span>
             </div>

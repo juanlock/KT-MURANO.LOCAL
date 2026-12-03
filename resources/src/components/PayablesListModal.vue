@@ -20,7 +20,7 @@
             <th class="r">{{ L('Amount', 'Monto') }}</th><th class="r">{{ L('Paid', 'Pagado') }}</th><th>{{ L('Paid on', 'Fecha pago') }}</th><th class="r">{{ L('Left', 'Saldo') }}</th><th>{{ L('Due', 'Vence') }}</th><th>{{ L('Status', 'Estado') }}</th>
           </tr></thead>
           <tbody>
-            <tr v-for="r in rows" :key="r.id" class="row" @click="pick(r)">
+            <tr v-for="r in rows" :key="r.id" class="row" :class="split ? (r.left > 0 ? 'tint-open' : 'tint-paid') : ''" @click="pick(r)">
               <td class="nw">{{ date(r.date) }}</td><td class="b pv">{{ r.provider }}</td><td class="cc">{{ r.concept }}</td><td class="bs">{{ r.buses || '' }}</td>
               <td class="nw mut">{{ KINDS[r.expense_kind] || r.expense_kind }}</td>
               <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}</td>
@@ -66,6 +66,7 @@ const title = ref('');
 const rows = ref([]);
 const total = ref(0);
 const loading = ref(false);
+const split = ref(false);
 let lastParams = {};
 const sumSoles = f => rows.value.reduce((n, r) => n + soles(f(r), r), 0);
 
@@ -73,7 +74,10 @@ const sumSoles = f => rows.value.reduce((n, r) => n + soles(f(r), r), 0);
 async function show(t, params, given = null) {
   title.value = t;
   open.value = true;
-  lastParams = params || {};
+  // _split (the board's "Pagado y por pagar", 2026-12-03): every invoice of the bar, the paid rows in green, the rest in red
+  const { _split, ...rest } = params || {};
+  split.value = !!_split;
+  lastParams = rest;
   if (given) { rows.value = given; total.value = given.length; return; }
   rows.value = [];
   loading.value = true;
@@ -108,6 +112,10 @@ defineExpose({ show });
 .t tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.04); }
 .row { cursor: pointer; }
 .row:hover td { background: rgba(37, 99, 235, 0.07); }
+.t tbody tr.tint-paid td { background: rgba(18, 135, 58, 0.09); }
+.t tbody tr.tint-open td { background: rgba(198, 40, 40, 0.09); }
+.t tbody tr.tint-paid td:first-child { box-shadow: inset 4px 0 #12873a; }
+.t tbody tr.tint-open td:first-child { box-shadow: inset 4px 0 #c62828; }
 .r { text-align: right; font-variant-numeric: tabular-nums; }
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
