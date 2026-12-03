@@ -129,6 +129,26 @@
 
           </div>
         </div>
+        <!-- "Por verificar" (2026-12-03, Mayte: 7 buses, not 10): departures NOT counted above, shown apart so nobody takes
+             them for real ones (TransportProduction::toVerify). -->
+        <div v-if="checkRows.length" class="ds-check">
+          <div class="ds-check-h"><WarningOutlined /> {{ tr('To verify', 'Por verificar') }} <span>{{ checkRows.length }} · {{ tr('not counted in the day\'s figures above', 'no se cuentan en las cifras del día de arriba') }}</span></div>
+          <table class="ds-table">
+            <thead><tr>
+              <th>{{ tr('Direction', 'Sentido') }}</th><th>Bus</th><th>{{ tr('Time', 'Hora') }}</th><th class="r">Pax</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Why', 'Motivo') }}</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="(c, i) in checkRows" :key="i" :class="{ tint: i % 2 === 0 }">
+                <td class="nw">{{ c.side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima' }}</td>
+                <td class="nw"><b>{{ busName(c.bus) }}</b></td>
+                <td class="nw">{{ hm(c.at) }}</td>
+                <td class="r">{{ c.pax }}</td>
+                <td class="r">{{ plain(c.amount) }}</td>
+                <td class="nw why" :title="checkWhy(c)">{{ checkWhy(c) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         </template>
       </a-spin>
     </a-card>
@@ -177,7 +197,7 @@
 
 <script setup>
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue';
-import { EditOutlined } from '@ant-design/icons-vue';
+import { EditOutlined, WarningOutlined } from '@ant-design/icons-vue';
 import { useAuthStore } from '../stores/auth';
 import PresetRangeFilter from './PresetRangeFilter.vue';
 import dayjs from 'dayjs';
@@ -323,6 +343,12 @@ const sum = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
 const longDate = d => `${dayjs(d).locale(String(ui.locale || 'en').startsWith('es') ? 'es' : 'en').format('dddd')} ${fmtDate(d)}`;
 const sourceLabel = s => ({ aurasoft: tr('Figures from AuraSoft', 'Cifras de AuraSoft'), report: tr("From the client's daily report", 'Del reporte del día del cliente') }[s] || s);
 
+const checkRows = computed(() => (data.value.check || []).filter(c => showSide(c.side)));
+const checkWhy = c => (c.reason === 'jelaf'
+  ? tr("AuraSoft brings passengers, Jelaf's boarding control has none for this bus at this time", 'AuraSoft trae pasajeros, pero el control de embarque de Jelaf no tiene ninguno en este bus a esta hora')
+  : tr(`In an earlier AuraSoft file${c.file_at ? ' (' + dayjs(c.file_at).format('DD-MM HH:mm') + ')' : ''}; the latest file no longer brings it (re-programmed)`,
+    `Estaba en un archivo anterior de AuraSoft${c.file_at ? ' (' + dayjs(c.file_at).format('DD-MM HH:mm') + ')' : ''}; el último archivo ya no la trae (reprogramada)`));
+
 // The same column widths for the rows and the totals table below them.
 const colWidths = h => (h.costs ? [10, 28, 8, 5, 11, 10, 9, 9, 10] : [11, 34, 10, 6, 14, 12, 13]);
 const chans = k => Object.entries(data.value.channels?.[k] || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
@@ -436,6 +462,10 @@ const tiles = computed(() => {
 .ds-prow:hover td { background: rgba(37, 99, 235, 0.08); }
 .ds-period tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); }
 .nw { white-space: nowrap; }
+.ds-check { margin-top: 10px; border: 1px dashed #d97706; border-radius: 8px; overflow: hidden; }
+.ds-check-h { padding: 5px 10px; font-weight: 600; font-size: 13px; background: rgba(217, 119, 6, 0.1); color: #b45309; }
+.ds-check-h span { font-weight: 400; opacity: 0.8; font-size: 12px; margin-left: 6px; }
+.ds-check .why { font-size: 11.5px; opacity: 0.8; max-width: 520px; }
 .ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
 .ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
 .ds-tside :deep(.ts-item) { flex: 1 1 calc(25% - 6px); padding: 4px 6px; }

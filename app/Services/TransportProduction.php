@@ -206,8 +206,9 @@ class TransportProduction
                 ->where('status', '!=', 'cancelled')->max('departure_at'), 0, 10) ?: $date;
         }
         $trips = self::trips($cid, $date, $date, $warehouses);
+        [$trips, $check] = self::toVerify($cid, $date, $trips);
         $ids = $trips->pluck('id')->all();
-        $points = DB::table('transport_trip_boardings as b')->leftJoin('transport_locations as l', 'l.id', '=', 'b.location_id')->whereIn('b.trip_id', $ids ?: [0])
+        $points =DB::table('transport_trip_boardings as b')->leftJoin('transport_locations as l', 'l.id', '=', 'b.location_id')->whereIn('b.trip_id', $ids ?: [0])
             ->orderBy('b.seq')->get(['b.trip_id', 'b.label', 'l.name', 'b.board_at'])->groupBy('trip_id')
             ->map(fn ($g) => $g->map(fn ($p) => ['name' => $p->label ?: $p->name, 'at' => $p->board_at])->values()->all())->all();
         $timetable = [];
@@ -256,7 +257,59 @@ class TransportProduction
             ->whereDate('departure_at', '<=', now()->toDateString())->min('departure_at');
 
         return ['enabled' => true, 'date' => $date, 'prev' => $prev ? substr($prev, 0, 10) : null, 'next' => $next ? substr($next, 0, 10) : null,
-            'lima' => $half($ends['LIMA']), 'chiclayo' => $half($ends['CHICLAYO']), 'channels' => $channels];
+            'lima' => $half($ends['LIMA']), 'chiclayo' => $half($ends['CHICLAYO']), 'channels' => $channels, 'check' => $check];
+    }
+
+    /**
+     * "Por verificar" (2026-12-03, Mayte: "tengo 7 buses programados y ustedes 10"): departures that are NOT counted with the
+     * day's sales but shown apart, so nobody takes them for real ones:
+     *  - dropped: an earlier AuraSoft file of the day brought them and the latest one no longer does (re-programmed buses);
+     *  - jelaf:   AuraSoft brings passengers but Jelaf's boarding control has none for that bus within an hour (a past day
+     *             with Jelaf data only). These leave the day's lists until someone checks them.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: array}
+     */
+    private static function toVerify(int $cid, string $date, $trips): array
+    {
+        $check = [];
+        $side = fn ($origin) => str_starts_with(mb_strtoupper(trim((string) $origin)), 'LIM') ? 'lima' : 'chiclayo';
+        $dropped = DB::table('transport_aurasoft_rows as r')->leftJoin('vehicles as v', 'v.id', '=', 'r.vehicle_id')
+            ->leftJoin('transport_aurasoft_imports as i', 'i.id', '=', 'r.import_id')
+            ->where('r.company_id', $cid)->where('r.trip_date', $date)->where('r.is_current', 0)->where('r.action', '!=', 'same')
+            ->whereNotExists(fn ($q) => $q->from('transport_aurasoft_rows as c')->whereColumn('c.company_id', 'r.company_id')
+                ->whereColumn('c.departure_key', 'r.departure_key')->where('c.is_current', 1))
+            ->orderByDesc('r.id')->get(['r.departure_key', 'r.departure_time', 'r.origin', 'r.plate', 'r.seats', 'r.ticket_income', 'v.name as bus',
+                'i.original_name', 'i.created_at as file_at'])
+            ->unique('departure_key');
+        foreach ($dropped as $r) {
+            if ((int) $r->seats === 0 && (float) $r->ticket_income == 0.0) {
+                continue;
+            }
+            $check[] = ['reason' => 'dropped', 'side' => $side($r->origin), 'bus' => $r->bus ?: $r->plate, 'at' => $date.' '.$r->departure_time,
+                'pax' => (int) $r->seats, 'amount' => round((float) $r->ticket_income, 2), 'file' => $r->original_name, 'file_at' => $r->file_at];
+        }
+        $jelaf = $date < now()->toDateString() && DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', $date)->exists();
+        if ($jelaf) {
+            $board = DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', $date)->whereNotNull('vehicle_id')
+                ->get(['vehicle_id', 'departure_time'])->groupBy('vehicle_id');
+            $ends = self::ends($cid);
+            $trips = $trips->reject(function ($t) use ($board, $date, &$check, $ends) {
+                if ($t->source !== 'aurasoft' || (int) $t->pax === 0) {
+                    return false;
+                }
+                $at = strtotime($t->at);
+                $seen = collect($board[$t->vehicle_id] ?? [])->contains(fn ($b) => abs(strtotime($date.' '.$b->departure_time) - $at) <= 3600);
+                if (! $seen) {
+                    $check[] = ['reason' => 'jelaf', 'side' => $t->origin_id === $ends['LIMA'] ? 'lima' : 'chiclayo', 'bus' => $t->bus, 'at' => $t->at,
+                        'pax' => (int) $t->pax, 'amount' => round((float) $t->tickets, 2), 'file' => null, 'file_at' => null];
+                }
+
+                return ! $seen;
+            })->values();
+        }
+        usort($check, fn ($a, $b) => [$a['side'], $a['at']] <=> [$b['side'], $b['at']]);
+
+        return [$trips, $check];
     }
 
     /**

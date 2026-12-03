@@ -120,11 +120,17 @@ class AuraSoftImport
                 'seats' => $seats, 'ticket_income' => round($income, 2), 'production' => round($production, 2),
             ]);
 
+            // The file is the whole truth of its days (2026-12-03): what an earlier file of those days brought and this one does not
+            // (buses programmed and then moved during the day) stops counting, and its AuraSoft-made departure goes.
+            $days = array_values(array_unique(array_column($parsed['rows'], 'trip_date')));
+            $dropped = self::supersede($companyId, $importId, $parsed['from'], $parsed['to'], $days, $seen);
+
             // Its departures reach the boards as Murano departures (2026-11-23), in the same transaction.
             $keys = DB::table('transport_aurasoft_rows')->where('import_id', $importId)->pluck('departure_key')->unique()->values()->all();
-            $sync = AuraSoftTrips::sync($companyId, $keys);
+            $sync = AuraSoftTrips::sync($companyId, array_values(array_unique(array_merge($keys, $dropped))));
             $imp = DB::table('transport_aurasoft_imports')->where('id', $importId)->first();
             $imp->trips = $sync;
+            $imp->dropped = count($dropped);
 
             return $imp;
         });
@@ -170,6 +176,15 @@ class AuraSoftImport
                     DB::table('transport_aurasoft_rows')->where('id', $prev)->update(['is_current' => 1, 'updated_at' => now()]);
                 }
             }
+            // What this file had made stop counting counts again (unless another current row holds the departure).
+            $sup = json_decode((string) DB::table('transport_aurasoft_imports')->where('id', $importId)->value('superseded'), true) ?: [];
+            foreach (DB::table('transport_aurasoft_rows')->whereIn('id', $sup ?: [0])->get(['id', 'departure_key']) as $r) {
+                if (! DB::table('transport_aurasoft_rows')->where('company_id', $companyId)->where('departure_key', $r->departure_key)->where('is_current', 1)->exists()) {
+                    DB::table('transport_aurasoft_rows')->where('id', $r->id)->update(['is_current' => 1, 'updated_at' => now()]);
+                    $keys->push($r->departure_key);
+                }
+            }
+            $keys = $keys->unique()->values();
             DB::table('transport_aurasoft_imports')->where('company_id', $companyId)->where('id', $importId)->delete();
             // The departures back to the earlier file's figures; one no file holds any more goes (AuraSoft-made only).
             AuraSoftTrips::sync($companyId, $keys->all());
@@ -181,6 +196,66 @@ class AuraSoftImport
                 }
             }
         });
+    }
+
+    /**
+     * Rows of the file's days, from EARLIER files, whose departure this file does not bring stop being current (2026-12-03:
+     * the 10:59 and 16:08 files of 02-12 left 3 phantom buses from Lima beside the 22:00 file's 7). Their ids are kept on the
+     * import (superseded) so removing it puts them back. Returns the departure keys touched.
+     */
+    private static function supersede(int $companyId, int $importId, ?string $from, ?string $to, array $days, array $keep): array
+    {
+        $q = DB::table('transport_aurasoft_rows')->where('company_id', $companyId)->where('is_current', 1)->where('import_id', '<', $importId);
+        ($from && $to) ? $q->whereBetween('trip_date', [$from, $to]) : $q->whereIn('trip_date', $days ?: ['-']);
+        $rows = $q->get(['id', 'departure_key'])->reject(fn ($r) => isset($keep[$r->departure_key]))->values();
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        DB::table('transport_aurasoft_rows')->whereIn('id', $rows->pluck('id'))->update(['is_current' => 0, 'updated_at' => now()]);
+        $had = json_decode((string) DB::table('transport_aurasoft_imports')->where('id', $importId)->value('superseded'), true) ?: [];
+        DB::table('transport_aurasoft_imports')->where('id', $importId)
+            ->update(['superseded' => json_encode(array_values(array_unique(array_merge($had, $rows->pluck('id')->all()))))]);
+
+        return $rows->pluck('departure_key')->unique()->values()->all();
+    }
+
+    /**
+     * The same rule over the rows already imported (migration 2026_12_03_150000): a current row whose day is covered by a LATER
+     * production file that does not bring its departure stops counting. Safe to run twice. Returns the rows made not current.
+     */
+    public static function supersedeStale(int $companyId): int
+    {
+        $imps = DB::table('transport_aurasoft_imports')->where('company_id', $companyId)->where(fn ($q) => $q->whereNull('kind')->orWhere('kind', 'production'))
+            ->whereNotNull('period_from')->whereNotNull('period_to')->orderBy('id')->get(['id', 'period_from', 'period_to']);
+        $byImport = [];
+        $keys = [];
+        $cur = DB::table('transport_aurasoft_rows')->where('company_id', $companyId)->where('is_current', 1)->get(['id', 'import_id', 'departure_key', 'trip_date']);
+        $newest = $cur->groupBy('departure_key')->map(fn ($g) => $g->max('id'));
+        foreach ($cur as $r) {
+            // One departure current twice (a dev copy merged from two PCs): only its newest row counts.
+            if ($newest[$r->departure_key] != $r->id) {
+                $byImport[DB::table('transport_aurasoft_rows')->where('id', $newest[$r->departure_key])->value('import_id')][] = $r->id;
+                $keys[$r->departure_key] = true;
+                continue;
+            }
+            $last =$imps->filter(fn ($i) => $i->id > $r->import_id && $i->period_from <= $r->trip_date && $i->period_to >= $r->trip_date)->max('id');
+            if ($last && ! DB::table('transport_aurasoft_rows')->where('import_id', $last)->where('departure_key', $r->departure_key)->exists()) {
+                $byImport[$last][] = $r->id;
+                $keys[$r->departure_key] = true;
+            }
+        }
+        $n = 0;
+        foreach ($byImport as $importId => $ids) {
+            DB::table('transport_aurasoft_rows')->whereIn('id', $ids)->update(['is_current' => 0, 'updated_at' => now()]);
+            $had = json_decode((string) DB::table('transport_aurasoft_imports')->where('id', $importId)->value('superseded'), true) ?: [];
+            DB::table('transport_aurasoft_imports')->where('id', $importId)->update(['superseded' => json_encode(array_values(array_unique(array_merge($had, $ids))))]);
+            $n += count($ids);
+        }
+        if ($keys) {
+            AuraSoftTrips::sync($companyId, array_keys($keys));
+        }
+
+        return $n;
     }
 
     /** @return array{company: ?string, from: ?string, to: ?string, headers: array, rows: array, skipped: array} */

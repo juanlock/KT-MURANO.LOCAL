@@ -131,7 +131,9 @@ class AuraSoftTrips
             foreach (array_diff($keys, array_keys($held)) as $key) {
                 $ids = DB::table('transport_aurasoft_rows')->where('company_id', $companyId)->where('departure_key', $key)->whereNotNull('trip_id')->pluck('trip_id')->unique();
                 foreach ($ids as $id) {
-                    $own = DB::table('transport_tickets')->where('trip_id', $id)->exists() || DB::table('transport_parcels')->where('trip_id', $id)->exists();
+                    // Never one another current row still holds (2026-12-03: a phantom row on the same trip as a real one).
+                    $own = DB::table('transport_tickets')->where('trip_id', $id)->exists() || DB::table('transport_parcels')->where('trip_id', $id)->exists()
+                        || DB::table('transport_aurasoft_rows')->where('trip_id', $id)->where('is_current', 1)->exists();
                     if (! $own && DB::table('transport_trips')->where('id', $id)->where('source', 'aurasoft')->where('notes', 'AuraSoft')->delete()) {
                         $out['removed']++;
                     }
