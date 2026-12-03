@@ -90,7 +90,14 @@ class AuraSoftTrips
                     DB::table('transport_trips')->where('id', $tripId)->where('status', 'cancelled')->where('notes', self::NOT_LEFT)
                         ->update(['status' => $dep->isPast() ? 'completed' : 'scheduled', 'notes' => 'AuraSoft']);
                 }
-                DB::table('transport_trips')->where('id', $tripId)->update($set);
+                // An AuraSoft-made departure takes the time of its row with passengers (2026-12-03: a re-programmed bus kept the
+                // phantom's 16:30 instead of the real 17:02).
+                $upd = $set;
+                if (! $empty && DB::table('transport_trips')->where('id', $tripId)->where('source', 'aurasoft')->where('notes', 'AuraSoft')->exists()) {
+                    $upd['departure_at'] = $dep;
+                    $upd['arrival_at'] = $route->duration_min ? $dep->copy()->addMinutes((int) $route->duration_min) : null;
+                }
+                DB::table('transport_trips')->where('id', $tripId)->update($upd);
                 // A departure that was still to leave when it was first imported is closed once its time has passed (2026-11-27).
                 DB::table('transport_trips')->where('id', $tripId)->where('status', 'scheduled')->where('departure_at', '<=', now())->update(['status' => 'completed']);
                 $out['updated']++;
@@ -120,7 +127,7 @@ class AuraSoftTrips
                     ->update(['status' => 'completed', 'notes' => 'AuraSoft']);
                 DB::table('transport_trips')->where('id', $id)->where('status', 'completed')->where('departure_at', '>', now())->update(['status' => 'scheduled']);
             }
-            if ((int) $s->n > 1) {
+            if ((int) $s->n >= 1) {
                 DB::table('transport_trips')->where('id', $id)->update(['reported_passengers' => (int) $s->seats, 'reported_income' => round((float) $s->ti, 2),
                     'reported_parcels' => (int) $s->p, 'reported_parcel_income' => round((float) $s->pi, 2), 'reported_excess_income' => round((float) $s->ei, 2)]);
             }

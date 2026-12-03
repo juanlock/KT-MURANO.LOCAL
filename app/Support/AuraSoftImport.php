@@ -216,7 +216,15 @@ class AuraSoftImport
         DB::table('transport_aurasoft_imports')->where('id', $importId)
             ->update(['superseded' => json_encode(array_values(array_unique(array_merge($had, $rows->pluck('id')->all()))))]);
 
-        return $rows->pluck('departure_key')->unique()->values()->all();
+        return array_values(array_unique(array_merge($rows->pluck('departure_key')->all(), self::sharing($rows->pluck('id')->all()))));
+    }
+
+    /** Keys of the current rows on the same Murano departures as these rows (re-synced so their figures and time are right). */
+    private static function sharing(array $rowIds): array
+    {
+        $trips = DB::table('transport_aurasoft_rows')->whereIn('id', $rowIds ?: [0])->whereNotNull('trip_id')->pluck('trip_id')->unique()->all();
+
+        return DB::table('transport_aurasoft_rows')->whereIn('trip_id', $trips ?: [0])->where('is_current', 1)->pluck('departure_key')->unique()->values()->all();
     }
 
     /**
@@ -250,6 +258,9 @@ class AuraSoftImport
             $had = json_decode((string) DB::table('transport_aurasoft_imports')->where('id', $importId)->value('superseded'), true) ?: [];
             DB::table('transport_aurasoft_imports')->where('id', $importId)->update(['superseded' => json_encode(array_values(array_unique(array_merge($had, $ids))))]);
             $n += count($ids);
+        }
+        foreach (self::sharing(array_merge([], ...array_values($byImport))) as $k) {
+            $keys[$k] = true;
         }
         if ($keys) {
             AuraSoftTrips::sync($companyId, array_keys($keys));
