@@ -9,13 +9,9 @@
       <div class="kpi" style="--c:#c62828"><span>{{ L('Overdue', 'Vencidas') }}</span><b>{{ cards.overdue }} <small>· {{ cards.n_overdue }} {{ L('inv.', 'fact.') }}</small></b></div>
     </div>
     <div class="tools">
-      <!-- Filters as coloured buttons: invoices / debt / overdue / all, then one button per type -->
-      <button v-for="o in withOptions" :key="o.value" class="fbtn" :class="{ on: withFilter === o.value }" :style="{ '--c': o.color }" @click="setWith(o.value)">{{ o.label }}</button>
-      <span class="sep" />
-      <button class="fbtn" :class="{ on: !kindFilter }" style="--c:#475569" @click="setKind('')">{{ L('Every type', 'Todos los tipos') }}</button>
-      <button v-for="k in cards?.kinds || []" :key="k.key" class="fbtn" :class="{ on: kindFilter === k.key }" :style="{ '--c': kindColor(k.key) }" @click="setKind(k.key)">
-        {{ kindName(k.key) }} <small>{{ k.n }}</small>
-      </button>
+      <!-- Filters as two dropdowns (user, 2026-12-03: not buttons): which suppliers, and the type of expense -->
+      <a-select :value="withFilter" size="small" style="width: 170px" :options="withOptions" :dropdown-style="{ minWidth: '260px' }" @change="setWith" />
+      <a-select :value="kindFilter" size="small" style="width: 220px" :options="kindOptions" :dropdown-style="{ minWidth: '260px' }" @change="setKind" />
       <span class="grow" />
       <a-button v-if="canMerges" size="small" @click="openMerges"><HistoryOutlined /> {{ L('Merge history', 'Historial de uniones') }}</a-button>
       <span v-if="dupes" class="dupes"><WarningOutlined /> {{ L(`${dupes} names look repeated: tick them and press «Merge».`, `${dupes} nombres parecen repetidos: márquelos y pulse «Unir».`) }}</span>
@@ -158,6 +154,7 @@ import { useBarTitle } from '../../composables/useBarTitle';
 import { useUiStore } from '../../stores/ui';
 import { useAuthStore } from '../../stores/auth';
 import http from '../../lib/http';
+import { sortByLabel } from '../../lib/filterOptions';
 
 const ui = useUiStore();
 const auth = useAuthStore();
@@ -171,7 +168,7 @@ const canMerges = computed(() => auth.can('transport_supplier_merges'));
 
 const withFilter = ref('invoices');
 const withOptions = computed(() => [
-  { value: 'invoices', label: L('With invoices', 'Con facturas'), color: '#0b3d80' },
+  { value: 'invoices', label: L('Invoices', 'Facturas'), color: '#0b3d80' },
   { value: 'open', label: L('With debt', 'Con deuda'), color: '#c2410c' },
   { value: 'overdue', label: L('Overdue', 'Vencidas'), color: '#c62828' },
   { value: 'all', label: L('All', 'Todos'), color: '#475569' },
@@ -183,6 +180,9 @@ const KIND_COLORS = { mantenimiento: '#0f766e', reparacion: '#b45309', repuestos
 const kindColor = k => KIND_COLORS[k] || '#64748b';
 const kindName = k => { const x = (crud.payload.value?.cards?.kinds || []).find(y => y.key === k); return x ? L(x.en, x.es).replace(/\s*\(.*\)$/, '') : k; };
 const cards = computed(() => crud.payload.value?.cards || null);
+// the type dropdown: "every type" first, then the types by name, each with its number of suppliers
+const kindOptions = computed(() => [{ value: '', label: L('Every type', 'Todos los tipos') },
+  ...sortByLabel((cards.value?.kinds || []).map(k => ({ value: k.key, label: `${kindName(k.key)} (${k.n})` })))]);
 function setWith(v) { withFilter.value = v; reload(); }
 function setKind(k) { kindFilter.value = k; reload(); }
 const crud = useCrudTable('transport/suppliers', { rowsKey: 'rows', sortField: 'billed', sortType: 'desc', limit: 30, params: () => ({ with: withFilter.value, kind: kindFilter.value }) });
