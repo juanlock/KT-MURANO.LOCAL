@@ -146,6 +146,8 @@
           <!-- Facturación: the payment schedule of Factura, here in its modal (user, 2026-12-03) -->
           <a-button v-if="transportTab === 'transport_payables' && auth.can('transport_payables')" size="small" @click="schOpen = true"><CalendarOutlined /> {{ es ? 'Programación' : 'Schedule' }}</a-button>
           <TransportPayables v-if="schOpen" schedule-only @close="schOpen = false" />
+          <!-- Proveedores board: a shortcut to the Suppliers screen (user, 2026-12-03) -->
+          <a-button v-if="transportTab === 'transport_suppliers' && auth.can('transport_payables')" size="small" @click="router.push({ name: 'transport-suppliers' })"><ShopOutlined /> {{ es ? 'Proveedores' : 'Suppliers' }}</a-button>
           <!-- Text size of the boards (the user, 2026-11-27): 3 sizes, saved on the user's account. -->
           <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
             <a-button size="small" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</a-button>
@@ -525,7 +527,8 @@
 <script setup>
 import { t as tEs } from '../i18n/index.js';
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, provide, defineAsyncComponent } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+const router = useRouter();
 import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
 import DayPresetControl from '../components/DayPresetControl.vue';
