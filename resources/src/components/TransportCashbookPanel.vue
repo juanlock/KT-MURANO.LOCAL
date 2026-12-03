@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <!-- "Caja y clientes" (2026-11-24): AuraSoft's Liquidación Detallada as a board (App\Services\TransportAuraBoards::cashbook):
        cancelled documents, cash expenses, how the customers paid and the customers who buy most. By sale date. -->
   <div>
@@ -10,12 +10,12 @@
         <div v-if="data.totals?.docs" class="cx">
           <div v-if="partial" class="cx-warn"><InfoCircleOutlined /> {{ partial }}</div>
           <div class="cx-row">
-            <div class="cx-box cx-sales">
+            <div class="cx-box cx-sales t-blue">
               <div class="cx-h">{{ tr('Sales', 'Ventas') }} <b>{{ money(t.sales) }}</b>
                 <span class="cx-d">{{ tr('tickets + parcels + excess + collected at destination', 'pasajes + encomiendas + exceso + cobros en destino') }}</span></div>
               <div class="cx-stack"><span v-for="p in payParts" :key="p.key" :style="{ width: p.pct + '%', background: p.color }" /></div>
               <div class="cx-subs">
-                <div v-for="(p, i) in payParts" :key="p.key" class="cx-sub" :style="{ borderTopColor: p.color }">
+                <div v-for="(p, i) in payParts" :key="p.key" class="cx-sub" :style="{ background: p.color }">
                   <span v-if="i" class="cx-op">+</span>
                   <div class="cx-l">{{ p.label }} <a-tooltip :title="p.help"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
                   <div class="cx-v">{{ money(p.amount) }}</div>
@@ -23,7 +23,7 @@
                 </div>
               </div>
             </div>
-            <div class="cx-box">
+            <div class="cx-box t-green">
               <div class="cx-h">{{ tr('Cash left in the tills', 'Efectivo que queda en caja') }}
                 <a-tooltip :title="tr('The cash received minus what was paid out of the tills (expenses of the agencies and the head office). This is what should have been deposited.', 'El efectivo recibido menos lo que se pagó desde las cajas (egresos de las agencias y de la central). Es lo que debería haberse depositado.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
               <div class="cx-eq">
@@ -33,13 +33,13 @@
               </div>
             </div>
             <div class="cx-col">
-              <div class="cx-box cx-small">
+              <div class="cx-box cx-small t-red">
                 <div class="cx-h">{{ tr('Cancelled', 'Anulados') }}
                   <a-tooltip :title="tr('Documents cancelled in the period. They are NOT in Sales. Who cancelled them is in the list below.', 'Documentos anulados en el período. NO están en Ventas. Quién los anuló está en la lista de abajo.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
                 <div class="cx-v">{{ t.cancelled || 0 }} <span class="cb-mut">docs</span> · {{ money(t.cancelled_amount) }}</div>
                 <div class="cx-p">{{ t.cancelled_pct || 0 }} % {{ tr('of the', 'de los') }} {{ (t.docs || 0).toLocaleString('es-PE') }} {{ tr('documents', 'documentos') }}</div>
               </div>
-              <div class="cx-box cx-small">
+              <div class="cx-box cx-small t-purple">
                 <div class="cx-h">{{ tr('Companies (RUC)', 'Empresas (RUC)') }}
                   <a-tooltip :title="tr('Part of Sales bought by customers with a RUC (11 digits). The rest are people with a DNI or no document.', 'Parte de las Ventas que compraron clientes con RUC (11 dígitos). El resto son personas con DNI o sin documento.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
                 <div class="cx-v">{{ money(t.ruc_amount) }} <span class="cx-p">· {{ pctOf(t.ruc_amount, t.sales) }} % {{ tr('of sales', 'de las ventas') }}</span></div>
@@ -51,7 +51,7 @@
         <a-empty v-if="!data.totals?.docs" :description="emptyText" />
         <div v-else class="cb-grid">
           <!-- How the customers paid -->
-          <div class="cb-box">
+          <div class="cb-box t-blue">
             <div class="cb-h">{{ tr('How it was paid', 'Cómo se pagó') }}</div>
             <div v-for="m in methods" :key="m.key" class="cb-bar">
               <span class="cb-l">{{ m.label }}</span>
@@ -60,7 +60,7 @@
             </div>
           </div>
           <!-- Cancellations -->
-          <div class="cb-box">
+          <div class="cb-box t-red">
             <div class="cb-h">{{ tr('Cancelled documents by cashier', 'Documentos anulados por cajero') }}
               <a-tooltip :title="tr('A cancellation is normal now and then; many at one cashier is worth a look.', 'Anular de vez en cuando es normal; muchas en un mismo cajero merecen una revisión.')"><InfoCircleOutlined class="cb-i" /></a-tooltip>
             </div>
@@ -76,7 +76,7 @@
             </table>
           </div>
           <!-- Cash expenses -->
-          <div class="cb-box">
+          <div class="cb-box t-amber">
             <div class="cb-h">{{ tr('Cash expenses by point of sale', 'Egresos de caja por punto de venta') }}</div>
             <table class="cb-t">
               <thead><tr><th>{{ tr('Point', 'Punto') }}</th><th>{{ tr('Count', 'Cant.') }}</th><th>S/</th><th>{{ tr('Biggest', 'Mayor') }}</th></tr></thead>
@@ -91,7 +91,7 @@
             </table>
           </div>
           <!-- Customers -->
-          <div class="cb-box">
+          <div class="cb-box t-teal">
             <div class="cb-h">{{ tr('Customers who buy most', 'Clientes que más compran') }}
               <span class="cb-mut">· {{ data.totals.ruc }} {{ tr('companies (RUC)', 'empresas (RUC)') }}, {{ data.totals.dni }} {{ tr('people (DNI)', 'personas (DNI)') }}</span>
             </div>
@@ -182,7 +182,7 @@ const methods = computed(() => {
 .cx-d { font-weight: 400; font-size: 11px; opacity: 0.6; margin-left: 8px; }
 .cx-stack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0; background: rgba(128, 128, 128, 0.12); }
 .cx-subs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.cx-sub { position: relative; border-top: 3px solid; background: var(--ant-color-bg-container, #fff); border-radius: 4px; padding: 4px 8px; }
+.cx-sub { position: relative; border-radius: 6px; padding: 4px 8px; }
 .cx-op { position: absolute; left: -12px; top: 14px; font-weight: 700; opacity: 0.55; }
 .cx-l { font-size: 11.5px; opacity: 0.75; white-space: nowrap; }
 .cx-v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -191,9 +191,28 @@ const methods = computed(() => {
 .cx-eq > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 12.5px; }
 .cx-n { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .cx-n.neg { color: #c62828; }
-.cx-tot { border-top: 1px solid rgba(128, 128, 128, 0.35); margin-top: 2px; }
+.cx-tot { border-top: 1px solid rgba(128, 128, 128, 0.35); margin-top: 2px; } /* the "=" rule of a subtraction, not a card border */
 .cx-tot .cx-n { font-size: 16px; color: #15803d; }
 @media (max-width: 1100px) { .cx-row { grid-template-columns: 1fr; } }
+/* Each section in its own soft colour, Microsoft (Fluent) style (user, 2026-12-03: "colores tenues a lo Microsoft"): a light
+   tinted background, a soft border of the same hue and the title band in its deeper tone. Never a coloured line on the left. */
+/* No coloured line on any side of a card (user, 2026-12-03): a colour is a FILL with white text -- the title band in the
+   section's Fluent tone, the body in a very light tint of it, no borders (a soft shadow sets the box apart). */
+.t-blue { --bg: #f3f9fd; --hb: #2b88d8; }
+.t-green { --bg: #f3faf3; --hb: #498205; }
+.t-red { --bg: #fdf6f6; --hb: #d13438; }
+.t-purple { --bg: #f8f5fc; --hb: #8764b8; }
+.t-amber { --bg: #fffbf0; --hb: #986f0b; }
+.t-teal { --bg: #f2fafa; --hb: #038387; }
+.cx-box[class*="t-"], .cb-box[class*="t-"] { background: var(--bg); border: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09); }
+.cx-box[class*="t-"] .cx-h, .cb-box[class*="t-"] .cb-h { background: var(--hb); color: #fff; margin: -6px -10px 6px; padding: 5px 10px; border-radius: 6px 6px 0 0; }
+.cb-box[class*="t-"] .cb-h { margin: -6px -8px 6px; padding: 5px 8px; border-radius: 4px 4px 0 0; }
+.cx-box[class*="t-"] .cx-h .cx-d, .cb-box[class*="t-"] .cb-h .cb-mut { color: #fff; opacity: 0.85; }
+.cx-box[class*="t-"] .cx-h .cb-i, .cb-box[class*="t-"] .cb-h .cb-i { color: #fff; opacity: 0.85; }
+/* The three parts of Sales: each filled with its colour, white text. */
+.cx-sub { border: none !important; color: #fff; }
+.cx-sub .cx-l, .cx-sub .cx-p { color: #fff; opacity: 0.9; }
+.cx-sub .cb-i { color: #fff; }
 .cb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .cb-box { border: 1px solid rgba(128, 128, 128, 0.14); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07); padding: 6px 8px; min-width: 0; max-height: calc(50vh - 120px); min-height: 180px; overflow: auto; }
 .cb-h { font-weight: 600; font-size: 12.5px; margin-bottom: 4px; position: sticky; top: 0; background: var(--ant-color-bg-container, transparent); }

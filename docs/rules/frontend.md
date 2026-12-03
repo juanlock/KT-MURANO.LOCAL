@@ -6,6 +6,18 @@
 
 (Reloaded by Wake-up, like the Development Standards.)
 
+- **No coloured line on ANY side of a card (user's rule, 2026-12-03: "no me agrada la línea de la izquierda en un box"; then "no
+  línea, bordes arriba o izquierda o derecha de una tarjeta, prefiero color y texto blanco si tienes que ponerle color").** Never
+  `border-left / -top / -right: 2px+ solid <colour>` nor `box-shadow: inset ...` to mark a box, card, note, row or quote. When a
+  card needs colour it is a FILL with white text; otherwise a very light tinted background and a soft shadow, no border lines.
+- **Board sections in soft colours, Microsoft (Fluent) style (user, 2026-12-03, "colores tenues a lo Microsoft"):** each section
+  of a board gets its own hue -- the title band filled in the section's Fluent tone with white text, the body in a very light tint
+  of it, no borders (blue #2b88d8 / #f3f9fd, green #498205 / #f3faf3, red #d13438 / #fdf6f6, purple #8764b8 / #f8f5fc, amber
+  #986f0b / #fffbf0, teal #038387 / #f2fafa -- `TransportCashbookPanel.vue` `.t-*`). Never neon / saturated fills.
+- **A card that is a sum shows its parts inside (user, 2026-12-03, Caja):** a total and the figures that make it up are one box --
+  the total on top, its parts as sub-boxes joined by "+" (or "−" / "=" for a difference), each with its % and a one-line helper (i).
+  A figure that is a PART of another says so ("20 % de las ventas"), never sits beside it as if it were added.
+
 - **Warehouses are scoped by the model (2026-11-05).** `Warehouse` has a global scope `company` on routes behind `auth:api` (like `Account`): an Admin sees their
   company's, a SuperAdmin the picked company's, AdminSystem all. Relations to a warehouse use `->withoutGlobalScope('company')`: old `product_warehouse` rows (1,305) point to other
   companies' warehouses and must not come back null. A new relation to Warehouse does the same.

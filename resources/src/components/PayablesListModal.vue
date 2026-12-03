@@ -114,8 +114,6 @@ defineExpose({ show });
 .row:hover td { background: rgba(37, 99, 235, 0.07); }
 .t tbody tr.tint-paid td { background: rgba(18, 135, 58, 0.09); }
 .t tbody tr.tint-open td { background: rgba(198, 40, 40, 0.09); }
-.t tbody tr.tint-paid td:first-child { box-shadow: inset 4px 0 #12873a; }
-.t tbody tr.tint-open td:first-child { box-shadow: inset 4px 0 #c62828; }
 .r { text-align: right; font-variant-numeric: tabular-nums; }
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
