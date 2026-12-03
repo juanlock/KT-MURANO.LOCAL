@@ -33,6 +33,33 @@ class TransportPayables
 
     public const PEN = 2;
 
+    /**
+     * Today's dollar (user, 2026-12-03: "usa el tipo de cambio del día"): SUNAT's selling rate via apis.net.pe v1 (free, no
+     * token -- the same source as the RUC lookup), cached for 6 hours; unreachable -> the rate of the latest invoice in dollars.
+     */
+    public static function todayRate(int $cid): array
+    {
+        $r = \Illuminate\Support\Facades\Cache::remember('sunat_usd_rate', now()->addHours(6), function () {
+            try {
+                $j = \Illuminate\Support\Facades\Http::timeout(8)->acceptJson()->get('https://api.apis.net.pe/v1/tipo-cambio-sunat')->json();
+                if (! empty($j['venta']) && (float) $j['venta'] > 0) {
+                    return ['rate' => (float) $j['venta'], 'date' => $j['fecha'] ?? now()->toDateString(), 'source' => 'SUNAT'];
+                }
+            } catch (\Throwable $e) {
+            }
+
+            return null;
+        });
+        if ($r) {
+            return $r;
+        }
+        \Illuminate\Support\Facades\Cache::forget('sunat_usd_rate');
+        $last = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->where('currency_id', self::USD)
+            ->where('exchange_rate', '>', 0)->orderByDesc('date')->first(['exchange_rate', 'date']);
+
+        return ['rate' => $last ? (float) $last->exchange_rate : 3.75, 'date' => $last->date ?? null, 'source' => 'invoice'];
+    }
+
     /** The kind from the concept's words (her sheet has no kind column). */
     public static function classify(string $concept, ?int $vehicleId = null): string
     {

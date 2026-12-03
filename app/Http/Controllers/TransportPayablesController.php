@@ -206,9 +206,13 @@ class TransportPayablesController extends Controller
         $weekEnd = now()->endOfWeek()->toDateString();
         $thisWeek = (float) $base()->where('p.payment_statut', '!=', 'paid')->whereBetween('p.due_date', [$today, $weekEnd])->sum(DB::raw("(p.GrandTotal - p.paid_amount) * $soles"));
 
-        // monthly spend by group (invoice date)
+        // spend by group (invoice date), its bar follows the filter (user, 2026-12-03): a week -> per day, a month -> per
+        // week (Monday), longer -> per month. `month` keeps the bucket's key (yyyy-mm, or the day / Monday as yyyy-mm-dd).
+        $days = \Carbon\Carbon::parse($from)->diffInDays(\Carbon\Carbon::parse($to)) + 1;
+        $unit = $days <= 10 ? 'day' : ($days <= 45 ? 'week' : 'month');
+        $bucket = ['day' => 'DATE(p.date)', 'week' => 'DATE(DATE_SUB(p.date, INTERVAL WEEKDAY(p.date) DAY))', 'month' => "DATE_FORMAT(p.date, '%Y-%m')"][$unit];
         $monthly = [];
-        foreach ($inPeriod()->selectRaw("DATE_FORMAT(p.date, '%Y-%m') m, $group g, SUM(p.GrandTotal * $soles) amount")->groupBy('m', 'g')->orderBy('m')->get() as $r) {
+        foreach ($inPeriod()->selectRaw("$bucket m, $group g, SUM(p.GrandTotal * $soles) amount")->groupBy('m', 'g')->orderBy('m')->get() as $r) {
             $monthly[$r->m] = ($monthly[$r->m] ?? ['month' => $r->m, 'fuel' => 0, 'maintenance' => 0, 'services' => 0]);
             $monthly[$r->m][$r->g] = round((float) $r->amount, 2);
         }
@@ -230,15 +234,21 @@ class TransportPayablesController extends Controller
         $weeks = [];
         $mon = now()->startOfWeek();
         $weeks[] = ['key' => 'overdue', 'from' => null, 'to' => $today, 'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->where('p.due_date', '<', $today))];
-        for ($i = 0; $i < 8; $i++) {
+        // a month's filter -> only the next 4 weeks (user, 2026-12-03), otherwise 8
+        for ($i = 0; $i < ($unit === 'week' ? 4 : 8); $i++) {
             $a = $mon->copy()->addWeeks($i);
             $b = $a->copy()->addDays(6);
             $weeks[] = ['key' => 'w'.$i, 'from' => max($a->toDateString(), $today), 'to' => $b->toDateString(),
                 'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->whereBetween('p.due_date', [max($a->toDateString(), $today), $b->toDateString()]))];
         }
         $weeks[] = ['key' => 'nodate', 'from' => null, 'to' => null, 'items' => $rows($base()->where('p.payment_statut', '!=', 'paid')->whereNull('p.due_date'))];
+        // every bar: what is owed in soles and in dollars, and both together in soles at today's rate (user, 2026-12-03)
+        $rate = TransportPayables::todayRate($cid);
         foreach ($weeks as &$w) {
-            $w['amount'] = round((float) collect($w['items'])->sum('left_soles'), 2);
+            $items = collect($w['items']);
+            $w['pen'] = round((float) $items->where('currency', 'PEN')->sum('left'), 2);
+            $w['usd'] = round((float) $items->where('currency', 'USD')->sum('left'), 2);
+            $w['amount'] = round($w['pen'] + $w['usd'] * $rate['rate'], 2);
             $w['n'] = count($w['items']);
         }
         unset($w);
@@ -250,12 +260,16 @@ class TransportPayablesController extends Controller
         // maintenance by bus (period)
         $buses = $inPeriod()->join('vehicles as b', 'b.id', '=', 'p.vehicle_id')->whereIn('p.expense_kind', ['mantenimiento', 'reparacion', 'repuestos', 'llantas'])
             ->selectRaw("b.id, b.name, COUNT(*) n, SUM(p.GrandTotal * $soles) amount")->groupBy('b.id', 'b.name')->orderByDesc('amount')->limit(19)->get();
+        // by type of service (period, user 2026-12-03): every expense kind, with what is still owed
+        $kinds = $inPeriod()->selectRaw("p.expense_kind kind, COUNT(*) n, SUM(p.GrandTotal * $soles) amount, SUM((p.GrandTotal - p.paid_amount) * $soles) open_amount")
+            ->groupBy('p.expense_kind')->orderByDesc('amount')->get();
 
         return [
             'from' => $from, 'to' => $to,
             'cards' => ['received' => (int) $k->n, 'billed' => round((float) $k->billed, 2), 'paid' => round($paid, 2), 'providers' => (int) $k->providers,
                 'avg' => $k->n ? round((float) $k->billed / $k->n, 2) : 0, 'open' => $open, 'due_week' => round($thisWeek, 2)],
-            'monthly' => array_values($monthly), 'by_group' => $byGroup, 'weeks' => $weeks, 'providers' => $providers, 'buses' => $buses,
+            'monthly' => array_values($monthly), 'by_group' => $byGroup, 'weeks' => $weeks, 'providers' => $providers, 'buses' => $buses, 'kinds' => $kinds,
+            'unit' => $unit, 'rate' => $rate,
         ];
     }
 
@@ -421,6 +435,7 @@ class TransportPayablesController extends Controller
         }
         ksort($cal);
         $out['calendar'] = array_values($cal);
+        $out['rate'] = TransportPayables::todayRate($cid);   // the day's dollar, SUNAT (2026-12-03)
 
         return $out;
     }

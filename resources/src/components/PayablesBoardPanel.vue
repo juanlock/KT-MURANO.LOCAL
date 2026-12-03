@@ -16,17 +16,17 @@
       <div class="grid">
         <!-- Monthly spend, stacked: fuel / maintenance / services -->
         <a-card size="small" class="blk h-navy">
-          <template #title>{{ L('Monthly spend', 'Gasto mensual') }}</template>
+          <template #title>{{ spendTitle }}</template>
           <template #extra>
             <span v-for="g in GROUPS" :key="g.key" class="lg"><i :style="{ background: g.color }" />{{ L(g.en, g.es) }} <b>S/ {{ m0(d.by_group?.[g.key]) }}</b> <small>{{ pctOf(d.by_group?.[g.key]) }}</small></span>
           </template>
           <div class="cols">
-            <div v-for="mo in d.monthly || []" :key="mo.month" class="col" :title="monthTip(mo)" @click="openList(`${L('Invoices of', 'Facturas de')} ${monthName(mo.month)}`, monthRange(mo.month))">
+            <div v-for="mo in d.monthly || []" :key="mo.month" class="col" :title="monthTip(mo)" @click="openList(`${L('Invoices of', 'Facturas de')} ${bucketName(mo.month)}`, bucketRange(mo.month))">
               <span class="cv">{{ k0(mo.fuel + mo.maintenance + mo.services) }}</span>
               <div class="stack" :style="{ height: barH(mo.fuel + mo.maintenance + mo.services, maxMonth) }">
                 <i v-for="g in GROUPS" :key="g.key" :style="{ height: (mo[g.key] / Math.max(1, mo.fuel + mo.maintenance + mo.services) * 100) + '%', background: g.color }" />
               </div>
-              <span class="cl">{{ monthShort(mo.month) }}</span>
+              <span class="cl">{{ bucketShort(mo.month) }}</span>
             </div>
             <div v-if="!(d.monthly || []).length" class="mut">{{ L('No invoices in the period.', 'Sin facturas en el período.') }}</div>
           </div>
@@ -35,13 +35,23 @@
         <!-- What falls due, week by week -->
         <a-card size="small" class="blk h-orange">
           <template #title>{{ L('Due, week by week', 'Facturas por vencer, por semana') }}</template>
-          <template #extra><a-tooltip :title="L('What is left to pay of the invoices that fall due each week (Monday to Sunday), the overdue ones and those without a due date. Click a bar for its invoices.', 'Lo que falta pagar de las facturas que vencen cada semana (lunes a domingo), las vencidas y las que no tienen fecha. Clic en una barra para ver sus facturas.')"><InfoCircleOutlined class="i" /></a-tooltip></template>
+          <template #extra>
+            <span class="lg"><i class="sw-pen" />S/</span><span class="lg"><i class="sw-usd" />US$</span>
+            <span class="lg rate" :title="rateTip">{{ L('Rate', 'T.C.') }} {{ rate.source === 'SUNAT' ? 'SUNAT' : L('last invoice', 'última factura') }} {{ Number(rate.rate || 0).toFixed(3) }}<small v-if="rate.date"> ({{ date(rate.date) }})</small></span>
+            <a-tooltip :title="L('What is left to pay of the invoices that fall due each week (Monday to Sunday), the overdue ones and those without a due date: soles and dollars apart, and both together in soles at the day\'s rate. Click a bar for its invoices.', 'Lo que falta pagar de las facturas que vencen cada semana (lunes a domingo), las vencidas y las que no tienen fecha: soles y dólares por separado, y el total aproximado de los dos en soles al tipo de cambio del día. Clic en una barra para ver sus facturas.')"><InfoCircleOutlined class="i" /></a-tooltip>
+          </template>
+          <!-- each bar (user, 2026-12-03): soles and dollars stacked (dollars at the day's rate), the total on top, both amounts below -->
           <div class="cols">
-            <div v-for="w in weeks" :key="w.key" class="col" :class="{ click: w.n }" @click="w.n && openWeek(w)">
-              <span class="cv">{{ w.n ? k0(w.amount) : '' }}</span>
-              <span class="cb" :class="{ late: w.key === 'overdue', none: w.key === 'nodate' }" :style="{ height: barH(w.amount, maxWeek) }" />
-              <span class="cl">{{ weekLabel(w) }}</span>
+            <div v-for="w in weeks" :key="w.key" class="col" :class="{ click: w.n, late: w.key === 'overdue', none: w.key === 'nodate' }" @click="w.n && openWeek(w)">
+              <span class="cv">{{ w.n ? '≈ S/ ' + k0(w.amount) : '' }}</span>
+              <div class="stack due" :style="{ height: barH(w.amount, maxWeek) }">
+                <i class="s-pen" :style="{ height: (Number(w.pen) / Math.max(1, w.amount) * 100) + '%' }" />
+                <i class="s-usd" :style="{ height: (Number(w.usd) * rateVal / Math.max(1, w.amount) * 100) + '%' }" />
+              </div>
+              <span class="cl b">{{ weekLabel(w) }}</span>
               <span class="cn">{{ w.n }} {{ L('inv.', 'fact.') }}</span>
+              <span v-if="Number(w.pen)" class="cn cur">S/ {{ k0(w.pen) }}</span>
+              <span v-if="Number(w.usd)" class="cn cur">US$ {{ k0(w.usd) }}</span>
             </div>
           </div>
         </a-card>
@@ -70,6 +80,20 @@
               <span class="hv">S/ {{ m0(b.amount) }}</span>
             </div>
             <div v-if="!(d.buses || []).length" class="mut">{{ L('No maintenance invoices with a bus.', 'Sin facturas de mantenimiento con bus.') }}</div>
+          </div>
+        </a-card>
+
+        <!-- By type of service (user, 2026-12-03): every kind of invoice, what is still owed in red -->
+        <a-card size="small" class="blk h-green">
+          <template #title>{{ L('By type of service', 'Por tipo de servicio') }}</template>
+          <template #extra><span class="mut">{{ L('click: its invoices', 'clic: sus facturas') }}</span></template>
+          <div class="hbars">
+            <div v-for="t in d.kinds || []" :key="t.kind" class="hb click" @click="openList(kindLabel(t.kind), { kind: t.kind })">
+              <span class="hl" :title="kindLabel(t.kind)">{{ kindLabel(t.kind) }} <small>{{ t.n }}</small></span>
+              <span class="ht"><span class="hf knd" :style="{ width: (Number(t.amount) / maxKind * 100) + '%' }" /><span v-if="Number(t.open_amount) > 0" class="ho" :style="{ width: (Number(t.open_amount) / maxKind * 100) + '%' }" /></span>
+              <span class="hv">S/ {{ m0(t.amount) }}<small v-if="Number(t.open_amount) > 0" class="bad">{{ L('owed', 'debe') }} {{ m0(t.open_amount) }}</small></span>
+            </div>
+            <div v-if="!(d.kinds || []).length" class="mut">{{ L('No invoices in the period.', 'Sin facturas en el período.') }}</div>
           </div>
         </a-card>
       </div>
@@ -111,7 +135,19 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const monthShort = m => (es.value ? MES : MON)[Number(m.slice(5, 7)) - 1] + ' ' + m.slice(2, 4);
 const monthName = m => monthShort(m);
 const monthRange = m => ({ from: `${m}-01`, to: dayjs(`${m}-01`).endOf('month').format('YYYY-MM-DD') });
-const monthTip = mo => GROUPS.map(g => `${L(g.en, g.es)}: S/ ${m0(mo[g.key])}`).join(' · ');
+// the spend chart's bar follows the filter (2026-12-03): a week -> days, a month -> weeks (from Monday), longer -> months
+const unit = computed(() => d.value.unit || 'month');
+const spendTitle = computed(() => ({ day: L('Spend per day', 'Gasto por día'), week: L('Spend per week', 'Gasto por semana') }[unit.value] || L('Monthly spend', 'Gasto mensual')));
+const bucketShort = k => (unit.value === 'day' ? dayjs(k).format('DD-MM') : unit.value === 'week' ? `${L('Wk', 'Sem')} ${dayjs(k).format('DD-MM')}` : monthShort(k));
+const bucketName = k => (unit.value === 'day' ? date(k) : unit.value === 'week' ? `${L('the week of', 'la semana del')} ${date(k)}` : monthName(k));
+const bucketRange = k => (unit.value === 'day' ? { from: k, to: k } : unit.value === 'week' ? { from: k, to: dayjs(k).add(6, 'day').format('YYYY-MM-DD') } : monthRange(k));
+// the day's dollar (SUNAT selling rate; the latest invoice's when SUNAT does not answer)
+const rate = computed(() => d.value.rate || {});
+const rateVal = computed(() => Number(rate.value.rate) || 3.75);
+const rateTip = computed(() => (rate.value.source === 'SUNAT'
+  ? L('SUNAT selling rate of the day, used to add dollars and soles in this chart.', 'Tipo de cambio venta SUNAT del día, usado para sumar dólares y soles en este gráfico.')
+  : L('SUNAT did not answer: the rate of the latest invoice in dollars is used.', 'SUNAT no respondió: se usa el tipo de cambio de la última factura en dólares.')));
+const monthTip = mo =>GROUPS.map(g => `${L(g.en, g.es)}: S/ ${m0(mo[g.key])}`).join(' · ');
 
 const d = ref({});
 const c = computed(() => d.value.cards || {});
@@ -127,6 +163,10 @@ watch(() => [props.range?.[0], props.range?.[1]], load);
 const maxMonth = computed(() => Math.max(1, ...(d.value.monthly || []).map(mo => mo.fuel + mo.maintenance + mo.services)));
 const maxWeek = computed(() => Math.max(1, ...weeks.value.map(w => w.amount)));
 const maxProv = computed(() => Math.max(1, ...(d.value.providers || []).map(p => Number(p.amount))));
+const maxKind = computed(() => Math.max(1, ...(d.value.kinds || []).map(t => Number(t.amount))));
+const KINDS_EN = { mantenimiento: 'Maintenance', reparacion: 'Repairs', repuestos: 'Parts', llantas: 'Tyres', seguros: 'Insurance', combustible: 'Fuel',
+  local: 'Premises', servicios: 'Services', comisiones: 'Commissions', publicidad: 'Advertising', legal: 'Legal', otros: 'Others' };
+const kindLabel = k => (es.value ? KINDS[k] : KINDS_EN[k]) || k || L('No type', 'Sin tipo');
 const maxBus = computed(() => Math.max(1, ...(d.value.buses || []).map(b => Number(b.amount))));
 const barH = (v, max) => `${Math.max(v ? 4 : 0, Math.round((v / max) * 100))}%`;
 const pctOf = v => { const t = Object.values(d.value.by_group || {}).reduce((a, b) => a + b, 0); return t ? `${Math.round(v / t * 100)} %` : ''; };
@@ -166,7 +206,11 @@ function openList(title, params) {
 .c-blue { background: rgba(37, 99, 235, 0.08); color: #1d4ed8; }
 .c-red { background: rgba(198, 40, 40, 0.08); color: #c62828; }
 .c-orange { background: rgba(217, 119, 6, 0.1); color: #b45309; }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+/* top row: 2 charts; bottom row: 3 lists (supplier, bus, type of service -- 2026-12-03) */
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.grid > .blk:nth-child(-n+2) { grid-column: span 3; }
+.grid > .blk:nth-child(n+3) { grid-column: span 2; }
+.grid > .blk:nth-child(n+3) .hb { grid-template-columns: 130px 1fr 100px; }
 .blk :deep(.ant-card-body) { height: calc((100vh - 400px) / 2); min-height: 170px; overflow: auto; }
 .i { opacity: 0.6; cursor: help; }
 /* Each section's header in its own soft colour (user, 2026-12-02), like the cards. */
@@ -176,6 +220,7 @@ function openList(title, params) {
 .h-orange :deep(.ant-card-head) { background: rgba(217, 119, 6, 0.12); color: #b45309; }
 .h-purple :deep(.ant-card-head) { background: rgba(92, 46, 145, 0.1); color: #5c2e91; }
 .h-teal :deep(.ant-card-head) { background: rgba(15, 118, 110, 0.1); color: #0f766e; }
+.h-green :deep(.ant-card-head) { background: rgba(18, 135, 58, 0.1); color: #12873a; }
 .mut { opacity: 0.6; font-size: 11.5px; }
 .bad { color: #c62828; font-weight: 700; }
 .lg { font-size: 11px; margin-left: 10px; white-space: nowrap; }
@@ -184,12 +229,20 @@ function openList(title, params) {
 /* vertical bars */
 .cols { display: flex; align-items: flex-end; gap: 6px; height: 100%; min-height: 150px; }
 .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
-.col:hover .stack, .col.click:hover .cb { filter: brightness(1.12); }
+.col:hover .stack { filter: brightness(1.12); }
 .stack { width: 72%; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; cursor: pointer; }
 .stack i { display: block; width: 100%; }
-.cb { width: 66%; border-radius: 4px 4px 0 0; background: #d97706; }
-.cb.late { background: #c62828; }
-.cb.none { background: #9ca3af; }
+/* due chart: soles + dollars stacked; overdue in reds, without a date in greys */
+.stack.due { width: 66%; cursor: inherit; }
+.s-pen, .sw-pen { background: #d97706; }
+.s-usd, .sw-usd { background: #1d4ed8; }
+.col.late .s-pen { background: #c62828; }
+.col.late .s-usd { background: #7f1d1d; }
+.col.none .s-pen { background: #9ca3af; }
+.col.none .s-usd { background: #4b5563; }
+.col.late .cl { color: #c62828; }
+.cur { opacity: 0.8; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rate { font-weight: 600; }
 .cv { font-size: 10.5px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; }
 .cl { font-size: 10.5px; opacity: 0.75; margin-top: 3px; white-space: nowrap; }
 .cn { font-size: 10px; opacity: 0.55; white-space: nowrap; }
@@ -203,6 +256,7 @@ function openList(title, params) {
 .ht { position: relative; height: 12px; border-radius: 6px; background: rgba(128, 128, 128, 0.12); overflow: hidden; }
 .hf { position: absolute; inset: 0 auto 0 0; background: #5c2e91; border-radius: 6px; }
 .hf.mnt { background: #d97706; }
+.hf.knd { background: #12873a; }
 .ho { position: absolute; inset: 0 auto 0 0; background: rgba(198, 40, 40, 0.75); border-radius: 6px; }
 .hv { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* list modal */
@@ -218,5 +272,5 @@ function openList(title, params) {
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
 .cc { white-space: normal; word-break: break-word; }
-@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } .grid > .blk:nth-child(n) { grid-column: auto; } }
 </style>

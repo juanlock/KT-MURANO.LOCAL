@@ -143,6 +143,9 @@
               </a-menu>
             </template>
           </a-dropdown>
+          <!-- Facturación: the payment schedule of Factura, here in its modal (user, 2026-12-03) -->
+          <a-button v-if="transportTab === 'transport_payables' && auth.can('transport_payables')" size="small" @click="schOpen = true"><CalendarOutlined /> {{ es ? 'Programación' : 'Schedule' }}</a-button>
+          <TransportPayables v-if="schOpen" schedule-only @close="schOpen = false" />
           <!-- Text size of the boards (the user, 2026-11-27): 3 sizes, saved on the user's account. -->
           <span class="bt-size" :title="es ? 'Tamaño de la letra de los tableros' : 'Text size of the boards'">
             <a-button size="small" :disabled="boardSize <= 0" @click="setBoardSize(boardSize - 1)">A−</a-button>
@@ -516,7 +519,7 @@
 
 <script setup>
 import { t as tEs } from '../i18n/index.js';
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, provide } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, provide, defineAsyncComponent } from 'vue';
 import { useRoute } from 'vue-router';
 import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
@@ -552,6 +555,9 @@ import TransportLiveBoard from '../components/TransportLiveBoard.vue';
 import TransportExpensesPanel from '../components/TransportExpensesPanel.vue';
 import HrPersonalPanel from '../components/HrPersonalPanel.vue';
 import PayablesBoardPanel from '../components/PayablesBoardPanel.vue';
+// Factura's payment schedule, opened from the Facturación board (2026-12-03): loaded only when the button is used
+const TransportPayables = defineAsyncComponent(() => import('./transport/TransportPayables.vue'));
+const schOpen = ref(false);
 import TransportFuelPanel from '../components/TransportFuelPanel.vue';
 
 import TransportOwnerPanel from '../components/TransportOwnerPanel.vue';

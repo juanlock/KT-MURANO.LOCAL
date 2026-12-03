@@ -1,8 +1,8 @@
 <template>
-  <div class="page pay">
+  <div class="page pay" :class="{ 'sch-only': scheduleOnly }">
     <!-- What is owed, by currency (her sheet keeps soles and dollars apart). -->
     <!-- Each card opens its invoices (user, 2026-12-02). -->
-    <div class="cards">
+    <div v-if="!scheduleOnly" class="cards">
       <div class="card c-navy click" @click="openCard(L('To pay in soles', 'Por pagar en soles'), { status: 'open', currency: 'PEN' })"><span>{{ L('To pay S/', 'Por pagar S/') }}</span><b>{{ money(sum.PEN?.open_amount) }}</b><small>{{ num(sum.PEN?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
       <div class="card c-teal click" @click="openCard(L('To pay in dollars', 'Por pagar en dólares'), { status: 'open', currency: 'USD' })"><span>{{ L('To pay US$', 'Por pagar US$') }}</span><b>{{ money(sum.USD?.open_amount) }}</b><small>{{ num(sum.USD?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
       <div class="card c-red click" @click="openCard(L('Overdue invoices', 'Facturas vencidas'), { status: 'overdue' })"><span>{{ L('Overdue', 'Vencidas') }}</span><b>S/ {{ money(sum.PEN?.overdue_amount) }}</b><small>US$ {{ money(sum.USD?.overdue_amount) }} · {{ num(Number(sum.PEN?.n_overdue || 0) + Number(sum.USD?.n_overdue || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
@@ -29,12 +29,12 @@
       <SupplierDetails v-if="supCard.open" :supplier-id="supCard.id" embedded @open-invoice="id => { supCard.open = false; pick({ id }); }" />
     </a-modal>
 
-    <div class="tools">
+    <div v-if="!scheduleOnly" class="tools">
       <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
     </div>
 
-    <a-row :gutter="12">
+    <a-row v-if="!scheduleOnly" :gutter="12">
       <a-col :xs="24" :xl="panel ? 16 : 24" class="col-list">
         <a-card size="small">
           <!-- Status as coloured buttons, then Agregar Nuevo and Programación de pagos (2026-12-02); the search and the other
@@ -218,6 +218,11 @@
           <b>{{ calTitle }}</b>
           <a-button size="small" type="text" @click="calMonth = calMonth.add(1, 'month')"><RightOutlined /></a-button>
           <span class="mut">{{ L('Left to pay, due up to', 'Por pagar, con vencimiento hasta') }} <b>{{ date(sch.to) }}</b> {{ L('(and those without a due date)', '(y las que no tienen fecha)') }}</span>
+          <!-- the day's dollar, SUNAT (user, 2026-12-03) -->
+          <span v-if="sch.data?.rate" class="sch-rate" :title="sch.data.rate.source === 'SUNAT' ? L('SUNAT selling rate of the day', 'Tipo de cambio venta SUNAT del día') : L('SUNAT did not answer: the rate of the latest invoice in dollars', 'SUNAT no respondió: tipo de cambio de la última factura en dólares')">
+            {{ L('Exchange rate', 'Tipo de cambio') }} {{ sch.data.rate.source === 'SUNAT' ? 'SUNAT' : L('(last invoice)', '(última factura)') }}: <b>{{ Number(sch.data.rate.rate).toFixed(3) }}</b><small v-if="sch.data.rate.date"> · {{ date(sch.data.rate.date) }}</small>
+            <template v-if="Number(sch.data?.USD?.total)"> · {{ L('dollars in soles', 'dólares en soles') }} ≈ S/ {{ money(Number(sch.data.USD.total) * Number(sch.data.rate.rate)) }} · {{ L('total', 'total') }} ≈ S/ {{ money(Number(sch.data?.PEN?.total || 0) + Number(sch.data.USD.total) * Number(sch.data.rate.rate)) }}</template>
+          </span>
         </div>
         <div class="cal-grid">
           <span v-for="d in DOW" :key="d" class="cal-dow">{{ d }}</span>
@@ -279,6 +284,8 @@
  * boards. Server: TransportPayablesController / App\Support\TransportPayables.
  */
 import { ref, reactive, computed, onMounted, watch } from 'vue';
+const props = defineProps({ scheduleOnly: { type: Boolean, default: false } });
+const emit = defineEmits(['close']);
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, UploadOutlined, CalendarOutlined, InfoCircleOutlined, EditOutlined, DeleteOutlined, SearchOutlined, PaperClipOutlined,
@@ -576,8 +583,11 @@ async function importFile(file) {
 
 async function loadMeta() { meta.value = await http.get('transport/payables/meta'); }
 // Opens with the latest record selected (user's rule, 2026-11-23); useCrudTable never fetches by itself.
+// The Facturación board's "Programación" button (2026-12-03): only the schedule modal, its pay modal included; closed -> 'close'.
+watch(() => sch.open, o => { if (!o && props.scheduleOnly) emit('close'); });
 onMounted(async () => {
   await loadMeta();
+  if (props.scheduleOnly) { openSchedule(); return; }
   applyQuery(route.query || {});
   await crud.fetchRows();
   // The detail opens only on a click on a row (user, 2026-12-02), or when a link asks for one invoice (?open=).
@@ -661,6 +671,8 @@ onMounted(async () => {
 .sch .ck { width: 28px; }
 .sch-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; font-size: 12.5px; }
 .sch-bar .grow { flex: 1; }
+.sch-rate { margin-left: auto; font-size: 12.5px; color: #1d4ed8; }
+.pay.sch-only { display: contents; }
 .cal { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
 .cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
 .cal-nav .mut { margin-left: 12px; }
