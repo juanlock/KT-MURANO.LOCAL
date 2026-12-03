@@ -26,8 +26,6 @@
     </a-modal>
 
     <div class="tools">
-      <a-button type="primary" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
-      <a-button @click="openSchedule"><CalendarOutlined /> {{ L('Payment schedule', 'Programación de pagos') }}</a-button>
       <a-upload :show-upload-list="false" accept=".xlsx,.xls" :before-upload="importFile">
         <a-button :loading="importing"><UploadOutlined /> {{ L('Import weekly sheet', 'Importar hoja semanal') }}</a-button>
       </a-upload>
@@ -39,6 +37,14 @@
     <a-row :gutter="12">
       <a-col :xs="24" :xl="16" class="col-list">
         <a-card size="small">
+          <!-- Status as coloured buttons, then Agregar Nuevo and Programación de pagos (2026-12-02); the search and the other
+               filters go in the table's own bar below. -->
+          <div class="st-row">
+            <button v-for="o in statusOptions" :key="o.value" class="fbtn" :class="{ on: status === o.value }" :style="{ '--c': o.color }" @click="status = o.value; reload()">{{ o.label }}</button>
+            <span class="sep" />
+            <a-button type="primary" size="small" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
+            <a-button size="small" @click="openSchedule"><CalendarOutlined /> {{ L('Payment schedule', 'Programación de pagos') }}</a-button>
+          </div>
           <DataTable :crud="crud" :columns="columns" compact-toolbar bulk-select table-key="transport-payables" :row-click="pick" :selected-key="selId">
             <!-- several invoices paid at once (user, 2026-12-02): each for what is left -->
             <template #bulk="{ ids }">
@@ -46,7 +52,6 @@
             </template>
             <template #filters>
               <a-tag v-if="provider" closable color="purple" @close="provider = undefined; reload()">{{ meta.providers.find(p => p.id === provider)?.name || L('Supplier', 'Proveedor') }}</a-tag>
-              <a-segmented v-model:value="status" size="small" :options="statusOptions" @change="reload" />
               <a-select v-model:value="currency" allow-clear size="small" style="width: 92px" :placeholder="L('Currency', 'Moneda')" :options="currencyOptions" @change="reload" />
               <a-select v-model:value="kind" allow-clear size="small" style="width: 150px" :placeholder="L('Kind', 'Rubro')" :options="kindOptions" @change="reload" />
               <a-select v-model:value="vehicle" allow-clear show-search option-filter-prop="label" size="small" style="width: 110px" :placeholder="L('Bus', 'Bus')" :options="busFilterOptions" @change="reload" />
@@ -272,8 +277,8 @@ const currencyOptions = [{ value: 'PEN', label: 'S/' }, { value: 'USD', label: '
 // ---- list
 const status = ref('open');
 const statusOptions = computed(() => [
-  { value: 'open', label: L('To pay', 'Por pagar') }, { value: 'overdue', label: L('Overdue', 'Vencidas') },
-  { value: 'paid', label: L('Paid', 'Pagadas') }, { value: 'all', label: L('All', 'Todas') },
+  { value: 'open', label: L('To pay', 'Por pagar'), color: '#c2410c' }, { value: 'overdue', label: L('Overdue', 'Vencidas'), color: '#c62828' },
+  { value: 'paid', label: L('Paid', 'Pagadas'), color: '#12873a' }, { value: 'all', label: L('All', 'Todas'), color: '#475569' },
 ]);
 const currency = ref(undefined);
 const kind = ref(undefined);
@@ -496,6 +501,11 @@ onMounted(async () => {
 .c-red { background: rgba(198, 40, 40, 0.08); color: #c62828; }
 .c-purple { background: rgba(92, 46, 145, 0.08); color: #5c2e91; }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.st-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 8px; }
+.st-row .sep { width: 1px; height: 20px; background: rgba(128, 128, 128, 0.35); margin: 0 4px; }
+.fbtn { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c);
+  border-radius: 14px; padding: 2px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fbtn.on { background: var(--c); color: #fff; border-color: var(--c); }
 .i { opacity: 0.6; cursor: help; }
 .mut { opacity: 0.65; font-size: 11.5px; }
 .nw { white-space: nowrap; }
