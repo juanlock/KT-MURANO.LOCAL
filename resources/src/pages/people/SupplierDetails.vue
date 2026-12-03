@@ -103,6 +103,31 @@
       </a-col>
     </a-row>
 
+    <!-- An invoice opened from the modal's purchases (2026-12-02: the reference sent the user away): shown on top, here. -->
+    <a-modal v-if="embedded" :open="!!inv" :footer="null" width="min(760px, 96vw)" :title="inv ? (tr('Invoice', 'Factura') + ' ' + (inv.supplier_invoice || inv.Ref)) : ''" @cancel="inv = null">
+      <template v-if="inv">
+        <div class="iv-grid">
+          <div><span>{{ tr('Date', 'Fecha') }}</span><b>{{ fmtDate(inv.date) }}</b></div>
+          <div><span>{{ tr('Due', 'Vence') }}</span><b :class="{ bad: inv.overdue }">{{ inv.due_date ? fmtDate(inv.due_date) : '—' }}</b></div>
+          <div><span>{{ tr('Internal ref.', 'Ref. interna') }}</span><b>{{ inv.Ref }}</b></div>
+          <div v-if="inv.bus || inv.buses"><span>Bus</span><b>{{ inv.buses || inv.bus }}</b></div>
+          <div class="wide"><span>{{ tr('Concept', 'Concepto') }}</span><b>{{ inv.concept || '—' }}</b></div>
+          <div><span>{{ tr('Total', 'Total') }}</span><b>{{ inv.currency === 'USD' ? 'US$' : 'S/' }} {{ money(inv.GrandTotal) }}</b></div>
+          <div><span>{{ tr('Paid', 'Pagado') }}</span><b class="ok">{{ money(inv.paid_amount) }}</b></div>
+          <div><span>{{ tr('Pending', 'Pendiente') }}</span><b :class="inv.left > 0 ? 'bad' : 'ok'">{{ money(inv.left) }}</b></div>
+        </div>
+        <h4 class="iv-h">{{ tr('Payments', 'Pagos') }}</h4>
+        <table class="iv-t">
+          <thead><tr><th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Paid with', 'Pagado con') }}</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Note', 'Nota') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="p in inv.payments || []" :key="p.id"><td>{{ fmtDate(p.date) }}</td><td>{{ paidWith({ pay_methods: [p.method], pay_bank: bankOf(inv), pay_date: p.date }) }}</td><td class="r">{{ money(p.montant) }}</td><td class="nt">{{ p.notes || '' }}</td></tr>
+            <tr v-if="!(inv.payments || []).length"><td colspan="4" class="muted">{{ tr('No payments yet.', 'Sin pagos todavía.') }}</td></tr>
+          </tbody>
+        </table>
+        <div class="iv-foot"><a-button size="small" @click="$emit('open-invoice', inv.id)">{{ tr('Open in Invoices', 'Abrir en Factura') }}</a-button></div>
+      </template>
+    </a-modal>
+
     <a-tabs v-model:activeKey="tab">
       <!-- In the modal (2026-12-02): the company's data as a label beside the tabs. -->
       <template v-if="embedded && info" #rightExtra>
@@ -129,7 +154,7 @@
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'Ref'">
               <!-- In the modal the reference opens the invoice (Factura) -->
-              <a v-if="embedded" @click="$emit('open-invoice', record.id)">{{ record.supplier_invoice || record.Ref }}</a>
+              <a v-if="embedded" @click="openInv(record.id)">{{ record.supplier_invoice || record.Ref }}</a>
               <router-link v-else :to="`/purchases/${record.id}`">{{ record.Ref }}</router-link>
             </template>
             <template v-else-if="column.key === 'date' || column.key === 'pay_date'">{{ record[column.key] ? fmtDate(record[column.key]) : '—' }}</template>
@@ -142,7 +167,7 @@
         </ReportTab>
       </a-tab-pane>
 
-      <a-tab-pane key="returns" :tab="$t('Returns')">
+      <a-tab-pane v-if="!embedded" key="returns" :tab="$t('Returns')">
         <ReportTab
           endpoint="provider_details/returns" rows-key="returns_supplier" row-key="id"
           :columns="returnColumns" :extra-params="{ id }" :title="titleFor('Returns')"
@@ -461,6 +486,12 @@ const paidWith = r => {
   return s || '—';
 };
 const { date: fmtDate } = useFormat();
+// An invoice opened from the purchases table, in a modal on top (transport/payables/{id}).
+const inv = ref(null);
+async function openInv(pid) {
+  try { inv.value = await http.get(`transport/payables/${pid}`); } catch (e) { message.error(tr('Could not open it.', 'No se pudo abrir.')); }
+}
+const bankOf = r => (/Banco:\s*([A-Za-z0-9 ]+?)(?:\.|$)/.exec(r?.import_note || '') || [])[1] || null;
 
 const purchaseColumns = computed(() => (props.embedded ? [
   { title: tr('Date', 'Fecha'), dataIndex: 'date', key: 'date', width: 100 },
@@ -582,6 +613,19 @@ onMounted(() => {
   border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); display: flex; flex-direction: column; gap: 2px; }
 .sd-card span { font-size: 13px; font-weight: 600; color: var(--c); }
 .sd-card b { font-size: 20px; line-height: 1.2; color: var(--c); font-variant-numeric: tabular-nums; }
+.iv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 14px; margin-bottom: 10px; }
+.iv-grid > div { display: flex; flex-direction: column; }
+.iv-grid .wide { grid-column: 1 / -1; }
+.iv-grid span { font-size: 11.5px; color: #6b7280; }
+.iv-grid b { font-size: 14px; }
+.iv-grid .bad, .iv-t .bad { color: #c62828; }
+.iv-grid .ok { color: #12873a; }
+.iv-h { margin: 6px 0 4px; font-size: 13px; color: #0b3d80; }
+.iv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.iv-t th, .iv-t td { padding: 3px 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.18); text-align: left; white-space: nowrap; }
+.iv-t .r { text-align: right; font-variant-numeric: tabular-nums; }
+.iv-t .nt { white-space: normal; color: #6b7280; }
+.iv-foot { margin-top: 10px; text-align: right; }
 .sd-edit { max-width: 640px; }
 .sd-edit :deep(.ant-form-item) { margin-bottom: 8px; }
 .sd-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }

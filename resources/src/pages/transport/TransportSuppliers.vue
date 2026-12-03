@@ -1,7 +1,23 @@
 <template>
   <div class="page sup">
+    <!-- Small indicators on top (2026-12-02) -->
+    <div v-if="cards" class="kpis">
+      <div class="kpi" style="--c:#0b3d80"><span>{{ L('Suppliers', 'Proveedores') }}</span><b>{{ cards.total }}</b></div>
+      <div class="kpi" style="--c:#0f766e"><span>{{ L('Billed', 'Facturado') }}</span><b>S/ {{ money(cards.billed) }}</b></div>
+      <div class="kpi" style="--c:#c2410c"><span>{{ L('To pay', 'Por pagar') }}</span><b>S/ {{ money(cards.open_amount) }}</b></div>
+      <div class="kpi" style="--c:#7c3aed"><span>{{ L('With debt', 'Con deuda') }}</span><b>{{ cards.owed }} <small>· {{ cards.n_open }} {{ L('inv.', 'fact.') }}</small></b></div>
+      <div class="kpi" style="--c:#c62828"><span>{{ L('Overdue', 'Vencidas') }}</span><b>{{ cards.overdue }} <small>· {{ cards.n_overdue }} {{ L('inv.', 'fact.') }}</small></b></div>
+    </div>
     <div class="tools">
-      <a-button v-if="canMerges" @click="openMerges"><HistoryOutlined /> {{ L('Merge history', 'Historial de uniones') }}</a-button>
+      <!-- Filters as coloured buttons: invoices / debt / overdue / all, then one button per type -->
+      <button v-for="o in withOptions" :key="o.value" class="fbtn" :class="{ on: withFilter === o.value }" :style="{ '--c': o.color }" @click="setWith(o.value)">{{ o.label }}</button>
+      <span class="sep" />
+      <button class="fbtn" :class="{ on: !kindFilter }" style="--c:#475569" @click="setKind('')">{{ L('Every type', 'Todos los tipos') }}</button>
+      <button v-for="k in cards?.kinds || []" :key="k.key" class="fbtn" :class="{ on: kindFilter === k.key }" :style="{ '--c': kindColor(k.key) }" @click="setKind(k.key)">
+        {{ kindName(k.key) }} <small>{{ k.n }}</small>
+      </button>
+      <span class="grow" />
+      <a-button v-if="canMerges" size="small" @click="openMerges"><HistoryOutlined /> {{ L('Merge history', 'Historial de uniones') }}</a-button>
       <span v-if="dupes" class="dupes"><WarningOutlined /> {{ L(`${dupes} names look repeated: tick them and press «Merge».`, `${dupes} nombres parecen repetidos: márquelos y pulse «Unir».`) }}</span>
     </div>
 
@@ -12,13 +28,11 @@
             <template #bulk="{ ids }">
               <a-button type="primary" size="small" :disabled="ids.length < 2" @click="openMerge(ids)"><MergeCellsOutlined /> {{ L('Merge', 'Unir') }}</a-button>
             </template>
-            <template #filters>
-              <a-segmented v-model:value="withFilter" size="small" :options="withOptions" @change="reload" />
-            </template>
             <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'name'">
+              <template v-if="column.key === 'kind'"><span v-if="record.kind" class="ktag" :style="{ '--c': kindColor(record.kind) }">{{ kindName(record.kind) }}</span></template>
+              <template v-else-if="column.key === 'name'">
                 <!-- A click on the name opens the supplier's card in a modal (2026-12-02). -->
-                <div class="nm" :title="record.name"><a class="nm-link" @click.stop="openCard(record)"><b>{{ record.name }}</b></a>
+                <div class="nm" :title="record.name"><a class="nm-link" @click.stop="openCard(record)">{{ record.name }}</a>
                   <a-tooltip v-if="record.twins?.length" :title="L('Another supplier has almost the same name', 'Otro proveedor tiene casi el mismo nombre')"><span class="twin">≈ {{ record.twins.length }}</span></a-tooltip>
                 </div>
               </template>
@@ -156,11 +170,26 @@ const money = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigit
 const canMerges = computed(() => auth.can('transport_supplier_merges'));
 
 const withFilter = ref('invoices');
-const withOptions = computed(() => [{ value: 'invoices', label: L('With invoices', 'Con facturas') }, { value: 'open', label: L('Owed', 'Con deuda') }, { value: 'all', label: L('All', 'Todos') }]);
-const crud = useCrudTable('transport/suppliers', { rowsKey: 'rows', sortField: 'billed', sortType: 'desc', limit: 30, params: () => ({ with: withFilter.value }) });
+const withOptions = computed(() => [
+  { value: 'invoices', label: L('With invoices', 'Con facturas'), color: '#0b3d80' },
+  { value: 'open', label: L('With debt', 'Con deuda'), color: '#c2410c' },
+  { value: 'overdue', label: L('Overdue', 'Vencidas'), color: '#c62828' },
+  { value: 'all', label: L('All', 'Todos'), color: '#475569' },
+]);
+// The type of expense (2026-12-02): a button per type and a column.
+const kindFilter = ref('');
+const KIND_COLORS = { mantenimiento: '#0f766e', reparacion: '#b45309', repuestos: '#9333ea', llantas: '#334155', seguros: '#0369a1', combustible: '#c2410c',
+  local: '#4f46e5', servicios: '#0891b2', comisiones: '#be185d', publicidad: '#db2777', legal: '#6d28d9', otros: '#64748b' };
+const kindColor = k => KIND_COLORS[k] || '#64748b';
+const kindName = k => { const x = (crud.payload.value?.cards?.kinds || []).find(y => y.key === k); return x ? L(x.en, x.es).replace(/\s*\(.*\)$/, '') : k; };
+const cards = computed(() => crud.payload.value?.cards || null);
+function setWith(v) { withFilter.value = v; reload(); }
+function setKind(k) { kindFilter.value = k; reload(); }
+const crud = useCrudTable('transport/suppliers', { rowsKey: 'rows', sortField: 'billed', sortType: 'desc', limit: 30, params: () => ({ with: withFilter.value, kind: kindFilter.value }) });
 const dupes = computed(() => crud.payload.value?.duplicates || 0);
 const columns = computed(() => [
   { title: L('Supplier', 'Proveedor'), key: 'name', dataIndex: 'name', sorter: true, full: true },   // never cut (2026-12-02)
+  { title: L('Type', 'Tipo'), key: 'kind', dataIndex: 'kind', width: 118 },
   { title: 'RUC', key: 'tax_number', dataIndex: 'tax_number', sorter: true, width: 104 },
   { title: L('Invoices', 'Facturas'), key: 'n', dataIndex: 'n', sorter: true, width: 76, align: 'right' },
   { title: L('Billed S/', 'Facturado S/'), key: 'billed', dataIndex: 'billed', sorter: true, width: 116, align: 'right' },
@@ -232,9 +261,21 @@ onMounted(async () => {
 
 <style scoped>
 .sup { display: flex; flex-direction: column; gap: 10px; }
-.tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.tools .grow { flex: 1; }
+.tools .sep { width: 1px; height: 20px; background: rgba(128, 128, 128, 0.35); margin: 0 4px; }
+.fbtn { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); border-radius: 14px; padding: 2px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fbtn small { opacity: .75; margin-left: 2px; }
+.fbtn.on { background: var(--c); color: #fff; border-color: var(--c); }
+.kpis { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.kpi { flex: 1 1 150px; max-width: 230px; padding: 5px 12px; border-radius: 8px; text-align: center; background: color-mix(in srgb, var(--c) 8%, #fff); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); display: flex; flex-direction: column; }
+.kpi span { font-size: 11.5px; font-weight: 600; color: var(--c); }
+.kpi b { font-size: 17px; line-height: 1.2; color: var(--c); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi b small { font-size: 11px; font-weight: 500; opacity: .8; }
+.ktag { display: inline-block; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 12%, #fff); white-space: nowrap; }
 .dupes { color: #b45309; font-size: 12.5px; font-weight: 600; }
-.nm { white-space: nowrap; }   /* the whole name, never cut (2026-12-02) */
+.nm { white-space: nowrap; font-size: 12px; }   /* the whole name, never cut, smaller (2026-12-02) */
+.col-list :deep(.ant-table-tbody > tr > td) { padding-top: 3px !important; padding-bottom: 3px !important; }
 .nm-link { color: inherit; cursor: pointer; }
 .nm-link:hover { color: var(--ant-color-primary, #1677ff); text-decoration: underline; }
 .twin { margin-left: 6px; font-size: 11px; font-weight: 700; color: #b45309; background: rgba(217, 119, 6, 0.12); border-radius: 8px; padding: 0 6px; }

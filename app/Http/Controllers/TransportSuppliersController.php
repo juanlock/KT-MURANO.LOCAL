@@ -60,8 +60,16 @@ class TransportSuppliersController extends Controller
         }
         if ($request->input('with') === 'open') {
             $q->where('s.n_open', '>', 0);
+        } elseif ($request->input('with') === 'overdue') {
+            $q->where('s.n_overdue', '>', 0);
         } elseif ($request->input('with') === 'invoices') {
             $q->where('s.n', '>', 0);
+        }
+        // By type of expense (2026-12-02): suppliers with at least one invoice of that kind.
+        $kind = (string) $request->input('kind');
+        if (isset(TransportPayables::KINDS[$kind])) {
+            $q->whereExists(fn ($w) => $w->from('purchases as k')->whereColumn('k.provider_id', 'v.id')->where('k.company_id', $cid)
+                ->whereNull('k.deleted_at')->where('k.expense_kind', $kind));
         }
         $total = (clone $q)->count();
         $sortable = ['name' => 'v.name', 'tax_number' => 'v.tax_number', 'n' => 's.n', 'billed' => 's.billed', 'open_amount' => 's.open_amount', 'last_date' => 's.last_date'];
@@ -77,13 +85,40 @@ class TransportSuppliersController extends Controller
         foreach (DB::table('providers')->where('company_id', $cid)->whereNull('deleted_at')->get(['id', 'name']) as $p) {
             $keys[self::nameKey($p->name)][] = $p->id;
         }
+        // Each supplier's type = the kind of most of its invoices (2026-12-02).
+        $kinds = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('expense_kind')
+            ->whereIn('provider_id', $rows->pluck('id')->all() ?: [0])->selectRaw('provider_id, expense_kind, COUNT(*) n')
+            ->groupBy('provider_id', 'expense_kind')->orderByDesc('n')->get()->groupBy('provider_id');
         foreach ($rows as $r) {
             $twins = array_values(array_diff($keys[self::nameKey($r->name)] ?? [], [$r->id]));
             $r->twins = $twins;
+            $r->kind = optional($kinds[$r->id] ?? null)->first()->expense_kind ?? null;
         }
 
         return response()->json(['rows' => $rows, 'totalRows' => $total,
-            'duplicates' => count(array_filter($keys, fn ($ids) => count($ids) > 1))]);
+            'duplicates' => count(array_filter($keys, fn ($ids) => count($ids) > 1)), 'cards' => $this->cards($cid)]);
+    }
+
+    /** The indicators on top of the list and the suppliers per type (2026-12-02). */
+    private function cards(int $cid): array
+    {
+        $s = DB::table('providers as v')->leftJoinSub($this->stats($cid), 's', 's.provider_id', '=', 'v.id')
+            ->where('v.company_id', $cid)->whereNull('v.deleted_at')
+            ->selectRaw('COUNT(*) total, SUM(COALESCE(s.n,0) > 0) with_invoices, SUM(COALESCE(s.n_open,0) > 0) owed,
+                SUM(COALESCE(s.n_overdue,0) > 0) overdue, SUM(COALESCE(s.open_amount,0)) open_amount, SUM(COALESCE(s.billed,0)) billed,
+                SUM(COALESCE(s.n_open,0)) n_open, SUM(COALESCE(s.n_overdue,0)) n_overdue')->first();
+        $byKind = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('expense_kind')
+            ->selectRaw('expense_kind, COUNT(DISTINCT provider_id) n')->groupBy('expense_kind')->pluck('n', 'expense_kind');
+        $kinds = [];
+        foreach (TransportPayables::KINDS as $k => [$en, $es]) {
+            if ((int) ($byKind[$k] ?? 0) > 0) {
+                $kinds[] = ['key' => $k, 'en' => $en, 'es' => $es, 'n' => (int) $byKind[$k]];
+            }
+        }
+
+        return ['total' => (int) $s->total, 'with_invoices' => (int) $s->with_invoices, 'owed' => (int) $s->owed, 'overdue' => (int) $s->overdue,
+            'open_amount' => round((float) $s->open_amount, 2), 'billed' => round((float) $s->billed, 2), 'n_open' => (int) $s->n_open,
+            'n_overdue' => (int) $s->n_overdue, 'kinds' => $kinds];
     }
 
     /** "SCANIA DEL PERÚ S.A.C." and "Scania del Peru SAC" -> "SCANIADELPERU". */
