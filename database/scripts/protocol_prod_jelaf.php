@@ -62,3 +62,37 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
 }
 echo "Jelaf files (server -> KT-TOOLS/files/turismo/JELAF_INTEGRACION): $new downloaded, $same already here",
     ($failed ? ', FAILED '.count($failed).': '.implode(', ', array_slice($failed, 0, 10)) : ''), PHP_EOL;
+
+// The files people UPLOAD in Murano (user, 2026-12-02: "quiero esos archivos en todas las dev pc, por eso la ruta"): AuraSoft
+// (Integración -> Producción AuraSoft) and Repsol (Combustible Repsol) live in public/files/company_{id}/transport/... --
+// the app serves them from there, so they stay -- and a COPY goes to JELAF_INTEGRACION/<report>/Subidos/ with its
+// original name, so the KT-TOOLS sync carries them to every PC. Runs after the production files reached public/files.
+$folders = ['production' => '01 Produccion por Bus', 'liquidation' => '08 Liquidacion por cajero y punto de venta',
+    'detail' => '08 Liquidacion por cajero y punto de venta', 'parcels' => '09 Kardex de encomiendas'];
+$copies = [];
+foreach (\Illuminate\Support\Facades\DB::table('transport_aurasoft_imports')->whereNotNull('file')->get(['id', 'kind', 'file', 'original_name']) as $i) {
+    $copies[] = [$i->file, ($folders[$i->kind] ?? '01 Produccion por Bus').'/Subidos', $i->original_name, $i->id];
+}
+foreach (\Illuminate\Support\Facades\DB::table('transport_fuel_imports')->whereNotNull('file')->get(['id', 'file', 'original_name']) as $i) {
+    $copies[] = [$i->file, '10 Combustible Repsol/Subidos', $i->original_name, $i->id];
+}
+$up = $upSame = 0;
+foreach ($copies as [$rel, $sub, $name, $id]) {
+    $from = public_path($rel);
+    if (! is_file($from)) {
+        continue;
+    }
+    $name = preg_replace('/[\\\\\/:*?"<>|]/', '-', (string) ($name ?: basename($rel)));
+    $to = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $sub).DIRECTORY_SEPARATOR.$name;
+    // The same name already there with other bytes (another upload with that name): keep both, this one with its id.
+    if (is_file($to) && filesize($to) !== filesize($from)) {
+        $to = preg_replace('/(\.[^.]+)$/', " (#$id)$1", $to);
+    }
+    if (is_file($to) && filesize($to) === filesize($from)) {
+        $upSame++;
+        continue;
+    }
+    @mkdir(dirname($to), 0775, true);
+    copy($from, $to) ? $up++ : null;
+}
+echo "Uploaded AuraSoft / Repsol files (public/files -> JELAF_INTEGRACION/.../Subidos): $up copied, $upSame already there", PHP_EOL;
