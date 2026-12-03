@@ -4,7 +4,50 @@
   <div>
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
-        <TransportStrip :items="tiles" :toggle="false" />
+        <!-- The cards as their arithmetic (user, 2026-12-03: "los números no cuadran... un cuadro con ese valor arriba y dentro
+             3 subcuadros"): Ventas = Efectivo + Tarjetas/Yape + En línea; Efectivo − Egresos = queda en caja; anulados and
+             companies apart, each with its % and a one-line explanation. -->
+        <div v-if="data.totals?.docs" class="cx">
+          <div v-if="partial" class="cx-warn"><InfoCircleOutlined /> {{ partial }}</div>
+          <div class="cx-row">
+            <div class="cx-box cx-sales">
+              <div class="cx-h">{{ tr('Sales', 'Ventas') }} <b>{{ money(t.sales) }}</b>
+                <span class="cx-d">{{ tr('tickets + parcels + excess + collected at destination', 'pasajes + encomiendas + exceso + cobros en destino') }}</span></div>
+              <div class="cx-stack"><span v-for="p in payParts" :key="p.key" :style="{ width: p.pct + '%', background: p.color }" /></div>
+              <div class="cx-subs">
+                <div v-for="(p, i) in payParts" :key="p.key" class="cx-sub" :style="{ borderTopColor: p.color }">
+                  <span v-if="i" class="cx-op">+</span>
+                  <div class="cx-l">{{ p.label }} <a-tooltip :title="p.help"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
+                  <div class="cx-v">{{ money(p.amount) }}</div>
+                  <div class="cx-p">{{ p.pct }} % {{ tr('of sales', 'de las ventas') }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="cx-box">
+              <div class="cx-h">{{ tr('Cash left in the tills', 'Efectivo que queda en caja') }}
+                <a-tooltip :title="tr('The cash received minus what was paid out of the tills (expenses of the agencies and the head office). This is what should have been deposited.', 'El efectivo recibido menos lo que se pagó desde las cajas (egresos de las agencias y de la central). Es lo que debería haberse depositado.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
+              <div class="cx-eq">
+                <div><span class="cx-l">{{ tr('Cash', 'Efectivo') }}</span><span class="cx-n">{{ money(t.cash) }}</span></div>
+                <div><span class="cx-l">− {{ tr('Cash expenses', 'Egresos de caja') }} <span class="cb-mut">({{ t.expense_n || 0 }})</span></span><span class="cx-n neg">{{ money(t.expenses) }}</span></div>
+                <div class="cx-tot"><span class="cx-l">= {{ tr('Left in the tills', 'Queda en caja') }}</span><span class="cx-n">{{ money((t.cash || 0) - (t.expenses || 0)) }}</span></div>
+              </div>
+            </div>
+            <div class="cx-col">
+              <div class="cx-box cx-small">
+                <div class="cx-h">{{ tr('Cancelled', 'Anulados') }}
+                  <a-tooltip :title="tr('Documents cancelled in the period. They are NOT in Sales. Who cancelled them is in the list below.', 'Documentos anulados en el período. NO están en Ventas. Quién los anuló está en la lista de abajo.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
+                <div class="cx-v">{{ t.cancelled || 0 }} <span class="cb-mut">docs</span> · {{ money(t.cancelled_amount) }}</div>
+                <div class="cx-p">{{ t.cancelled_pct || 0 }} % {{ tr('of the', 'de los') }} {{ (t.docs || 0).toLocaleString('es-PE') }} {{ tr('documents', 'documentos') }}</div>
+              </div>
+              <div class="cx-box cx-small">
+                <div class="cx-h">{{ tr('Companies (RUC)', 'Empresas (RUC)') }}
+                  <a-tooltip :title="tr('Part of Sales bought by customers with a RUC (11 digits). The rest are people with a DNI or no document.', 'Parte de las Ventas que compraron clientes con RUC (11 dígitos). El resto son personas con DNI o sin documento.')"><InfoCircleOutlined class="cb-i" /></a-tooltip></div>
+                <div class="cx-v">{{ money(t.ruc_amount) }} <span class="cx-p">· {{ pctOf(t.ruc_amount, t.sales) }} % {{ tr('of sales', 'de las ventas') }}</span></div>
+                <div class="cx-p">{{ (t.ruc || 0).toLocaleString('es-PE') }} {{ tr('companies', 'empresas') }} · {{ (t.dni || 0).toLocaleString('es-PE') }} {{ tr('people (DNI)', 'personas (DNI)') }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
         <a-empty v-if="!data.totals?.docs" :description="emptyText" />
         <div v-else class="cb-grid">
           <!-- How the customers paid -->
@@ -76,7 +119,6 @@ import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
-import TransportStrip from './TransportStrip.vue';
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { money, tr } = useTransportCharts();
@@ -100,17 +142,22 @@ const emptyText = computed(() => (data.value.available?.from
   : tr('Upload AuraSoft\'s "Liquidación Detallada" to see this board.', 'Suba la «Liquidación Detallada» de AuraSoft para ver este tablero.')));
 const maxCancel = computed(() => Math.max(1, ...(data.value.cancelled_by || []).map(c => c.n)));
 
-const tiles = computed(() => {
-  const t = data.value.totals || {};
-  return [
-    { label: tr('Sales', 'Ventas'), value: money(t.sales || 0), help: tr('Tickets, parcels, excess and collections at destination.', 'Pasajes, encomiendas, exceso y cobros en destino.') },
-    { label: tr('Cash', 'Efectivo'), value: money(t.cash || 0) },
-    { label: tr('Cards / Yape', 'Tarjetas / Yape'), value: money(t.cards || 0) },
-    { label: tr('Online', 'En línea'), value: money(t.online || 0), help: 'Web + RedBus + delivery' },
-    { label: tr('Cash expenses', 'Egresos de caja'), value: money(t.expenses || 0), help: `${t.expense_n || 0} ${tr('expenses', 'egresos')}` },
-    { label: tr('Cancelled', 'Anulados'), value: `${t.cancelled || 0} · ${money(t.cancelled_amount || 0)}`, help: `${t.cancelled_pct || 0} % ${tr('of the documents', 'de los documentos')}` },
-    { label: tr('Companies (RUC)', 'Empresas (RUC)'), value: money(t.ruc_amount || 0), help: `${t.ruc || 0} ${tr('companies bought', 'empresas compraron')}` },
-  ];
+const t = computed(() => data.value.totals || {});
+const pctOf = (a, b) => (b ? Math.round((Number(a || 0) / Number(b)) * 1000) / 10 : 0);
+// Sales = cash + cards / Yape + online (cash is what is left: AuraSoft has no "cash" line).
+const payParts = computed(() => [
+  { key: 'cash', label: tr('Cash', 'Efectivo'), amount: t.value.cash, color: '#3A4FC4',
+    help: tr('What is left of Sales after cards / Yape and online: AuraSoft has no cash line of its own.', 'Lo que queda de las Ventas después de tarjetas / Yape y en línea: AuraSoft no tiene una línea propia de efectivo.') },
+  { key: 'cards', label: tr('Cards / Yape', 'Tarjetas / Yape'), amount: t.value.cards, color: '#0F9D8A',
+    help: tr('Paid at the counter with a card or Yape (tickets, parcels and excess). Detail by card in "How it was paid".', 'Cobrado en ventanilla con tarjeta o Yape (pasajes, encomiendas y exceso). El detalle por tarjeta está en «Cómo se pagó».') },
+  { key: 'online', label: tr('Online', 'En línea'), amount: t.value.online, color: '#C2410C',
+    help: tr('Sold outside the counter: the website, RedBus and delivery.', 'Vendido fuera de la ventanilla: la web, RedBus y delivery.') },
+].map(p => ({ ...p, pct: pctOf(p.amount, t.value.sales) })));
+// The Liquidación Detallada loaded does not cover the whole period: say up to when it goes.
+const partial = computed(() => {
+  const a = data.value.available?.to, to = data.value.to;
+  return a && to && a < to ? tr(`AuraSoft's Liquidación Detallada is loaded up to ${date(a)}: what came after is not in these figures yet.`,
+    `La Liquidación Detallada de AuraSoft está cargada hasta el ${date(a)}: lo posterior todavía no está en estas cifras.`) : '';
 });
 const COLORS = { cash: '#3A4FC4', VISA: '#0F9D8A', 'BCP YAPE': '#722ED1', MAESTRO: '#B08F00', MASTERCARD: '#D64545', WEB: '#2A78D6', REDBUS: '#C2410C', DELIVERY: '#64748B' };
 const methods = computed(() => {
@@ -124,6 +171,29 @@ const methods = computed(() => {
 </script>
 
 <style scoped>
+.cx { margin-bottom: 6px; }
+.cx-warn { font-size: 12px; padding: 4px 10px; border-radius: 4px; background: rgba(217, 119, 6, 0.1); color: #b45309; margin-bottom: 6px; }
+.cx-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: 8px; }
+.cx-col { display: grid; gap: 8px; }
+.cx-box { border: 1px solid rgba(128, 128, 128, 0.18); border-radius: 6px; padding: 6px 10px; min-width: 0; }
+.cx-sales { border-color: rgba(58, 79, 196, 0.35); background: rgba(58, 79, 196, 0.04); }
+.cx-h { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-h b { font-size: 18px; margin-left: 6px; }
+.cx-d { font-weight: 400; font-size: 11px; opacity: 0.6; margin-left: 8px; }
+.cx-stack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0; background: rgba(128, 128, 128, 0.12); }
+.cx-subs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cx-sub { position: relative; border-top: 3px solid; background: var(--ant-color-bg-container, #fff); border-radius: 4px; padding: 4px 8px; }
+.cx-op { position: absolute; left: -12px; top: 14px; font-weight: 700; opacity: 0.55; }
+.cx-l { font-size: 11.5px; opacity: 0.75; white-space: nowrap; }
+.cx-v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cx-p { font-size: 11px; opacity: 0.6; white-space: nowrap; }
+.cx-small .cx-v { font-size: 14px; }
+.cx-eq > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 12.5px; }
+.cx-n { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.cx-n.neg { color: #c62828; }
+.cx-tot { border-top: 1px solid rgba(128, 128, 128, 0.35); margin-top: 2px; }
+.cx-tot .cx-n { font-size: 16px; color: #15803d; }
+@media (max-width: 1100px) { .cx-row { grid-template-columns: 1fr; } }
 .cb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .cb-box { border: 1px solid rgba(128, 128, 128, 0.14); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07); padding: 6px 8px; min-width: 0; max-height: calc(50vh - 120px); min-height: 180px; overflow: auto; }
 .cb-h { font-weight: 600; font-size: 12.5px; margin-bottom: 4px; position: sticky; top: 0; background: var(--ant-color-bg-container, transparent); }
