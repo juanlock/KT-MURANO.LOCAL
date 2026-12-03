@@ -51,3 +51,13 @@ if ($attach) {
     $ktAttachFiles = $attach;
     require __DIR__.'/protocol_kt_attach.php';
 }
+// The day's answers page of this PC, rewritten after every row (2026-12-02); a failure never stops the logging.
+try {
+    $answersDate = now()->toDateString();
+    $answersPc = $row['location'] ?? null;
+    ob_start();
+    require __DIR__.'/protocol_answers_file.php';
+    ob_end_clean();
+} catch (\Throwable $e) {
+    @ob_end_clean();
+}

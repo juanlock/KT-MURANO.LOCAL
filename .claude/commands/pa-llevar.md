@@ -42,6 +42,11 @@ Run Protocol Pa Llevar ("to go") -- the end-of-day counterpart of Wake-up (`.cla
 
 9b. **KT-TOOLS to the clouds -- the LAST step** (user's rule, 2026-11-18): `php artisan tinker --execute="$toolsMode = 'push'; require '<repo>\database\scripts\protocol_tools_sync.php';"` (absolute path): Google Drive (`G:\My Drive\Bck_WEBSITE-LOCAL\KT-MURANO\Versions\KT-TOOLS`) and OneDrive (`D:\NetLock\OneDrive\A_WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS`) become exactly `D:\WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS` (new / changed up, deleted here = deleted there) and get a `_sync.json` receipt the next Wake-up reads. The only moment the clouds change. Report the counts per cloud.
 
+9c. **Answers page of the day** (user's rule, 2026-12-02) -- BEFORE 9b, so it travels with KT-TOOLS: after this protocol's
+own kt_logs row, `php artisan tinker --execute="require '<repo>\database\scripts\protocol_answers_file.php';"` ->
+`KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html` (+ `.md`): every request of the day on this PC, what the user asked in full
+and the answer word for word. One file per day and PC.
+
 10. **Report** to the user: production sync, manual entries changed, build, kt_logs rows added, backup file + size, commit hash + subject, push result, and anything left out and why. Write the same summary into this protocol's `kt_logs` row (Kelsy), so it can be read tomorrow even if the chat closes.
 
 11. **Never shut the PC down** (user's rule, 2026-11-03, replacing 2026-10-25's automatic shutdown): no protocol turns the PC off. Only when the user asks for it in that moment ("apaga la PC") -- then `shutdown /s /t 120` and say `shutdown /a` cancels it.

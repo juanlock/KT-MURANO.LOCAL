@@ -38,6 +38,10 @@ Needs on this PC (per machine, git-ignored -- never ask for passwords, never pri
    - Re-read `CLAUDE.md` (it came with step 1) -- its rules apply to the rest of the session.
    - History: `require '<repo>\database\scripts\protocol_preparate_history.php';` (one line per `kt_logs` row -- after step 2 that is production's, i.e. every PC's); read the full rows of anything related to today's work before touching it. Refresh the memory digest `reference_project_activity_digest.md` (overwrite, not append) with the history in narrative form plus "Recurring patterns".
    - Kelsy catch-up: requests of this conversation not yet in `kt_logs` get their row (`.claude/commands/kelsy.md`).
+   - **Answers pages** (user's rule, 2026-12-02: one per day and PC): `php artisan tinker --execute="require '<repo>\database\scripts\protocol_answers_file.php';"`
+     writes today's `KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html` (+ `.md`) for THIS PC -- what the user asked, in full, and
+     the answer, newest first (every kt_logs row rewrites it too). Yesterday's of this PC, if it is not there yet: same with
+     `$answersDate = '<yesterday>';`. The other PCs' pages arrive with the KT-TOOLS pull.
 
 6. **Report -- in the chat only** (no HTML file): git, installs, the production copy (time, size, migrations run locally, files), build, production code status (deployed / pending), and the last 5 changes from `kt_logs` (date, PC, one line each).
 

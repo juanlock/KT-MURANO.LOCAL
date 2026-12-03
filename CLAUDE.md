@@ -146,8 +146,9 @@ when the user asks for one ("report for the last N requests").
 ("no me sirve y no logro ver rápidamente la respuesta"). So: (1) all the work and the bookkeeping (kt_logs row, answers
 file, memory) happens BEFORE the answer -- the answer is always the LAST thing in the turn, with no tool call and no
 "Registrado en kt_logs" line after it; (2) almost no text between tool calls; (3) the answer is self-contained (the user may
-read only it). Every answer is also in `KT-TOOLS/Respuestas/respuestas-<date>.html` (`database/scripts/protocol_answers_file.php`,
-regenerated after each kt_logs row; dark page, one answer under the other, reloads every 15 s) and, in production, in
+read only it). Every answer is also in `KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html` + `.md` -- ONE PER DAY AND PC, with
+what the user asked in full and the answer (`database/scripts/protocol_answers_file.php`, rewritten by every kt_logs row
+(`protocol_kt_log.php`), Wake-up and Pa Llevar; user, 2026-12-02; dark page, one answer under the other, reloads every 15 s) and, in production, in
 Settings -> KT-Log -> "Respuestas (en vivo)".
 
 **Glossary — "multicompany"**: when the user uses this word, it refers to the
