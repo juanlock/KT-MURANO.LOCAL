@@ -1488,6 +1488,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Dashboard: Billing (supplier invoices)"
             },
             {
+                "v": "transport_supplier_merges",
+                "l": "Perm_Transport_Supplier_Merges",
+                "f": "Suppliers: see and undo the merges"
+            },
+            {
                 "v": "transport_mobile_board",
                 "l": "Perm_Transport_Mobile",
                 "f": "Phone board: summary, coverage, sales, expenses, production and complaints"

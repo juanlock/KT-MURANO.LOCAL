@@ -982,7 +982,7 @@ class TransportOperationsController extends Controller
             return response()->json(['enabled' => false]);
         }
 
-        return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds()));
+        return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds(), $request->boolean('costs')));
     }
 
     /** GET transport/day-sales/period?from&to (2026-12-02): Ventas over a period, one row per day and direction. */

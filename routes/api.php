@@ -941,11 +941,21 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::post('employees/{id}/whatsapp-link', 'whatsappLink')->whereNumber('id')->middleware('throttle:30,1');
     });
     // Facturas de proveedores (2026-12-02, task #225): invoices, payments and the week's payment schedule (soles / dollars).
+    // Proveedores (2026-12-02): the basic supplier form -- list, one supplier with its invoices, merge and its undo (IT Admin).
+    Route::prefix('transport/suppliers')->controller(\App\Http\Controllers\TransportSuppliersController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/merges', 'merges');
+        Route::post('/merge', 'merge');
+        Route::post('/merges/{id}/revert', 'revert')->whereNumber('id');
+        Route::get('/{id}', 'show')->whereNumber('id');
+        Route::put('/{id}', 'update')->whereNumber('id');
+    });
     Route::prefix('transport/payables')->controller(\App\Http\Controllers\TransportPayablesController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('/meta', 'meta');
         Route::get('/schedule', 'schedule');
         Route::post('/import', 'import');
+        Route::post('/pay-many', 'payMany');
         Route::post('/', 'store');
         Route::delete('/payments/{pid}', 'unpay')->whereNumber('pid');
         Route::get('/board', 'board');

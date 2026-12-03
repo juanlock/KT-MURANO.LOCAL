@@ -50,11 +50,25 @@
             <div class="mv-card"><span>{{ tr('Departures', 'Salidas') }}</span><b>{{ num(prod.totals.trips) }}</b></div>
             <div class="mv-card"><span>{{ tr('Complaints', 'Reclamos') }}</span><b>{{ num(claims?.total || 0) }}</b></div>
           </div>
+          <!-- Where the income and the expenses come from (Julio, 2026-12-02: "que se detalle los ingresos y egresos") -->
           <div class="mv-list">
+            <div class="mv-head inc">{{ tr('Income', 'Ingresos') }} <small>S/ {{ money(prod.totals.income) }}</small></div>
+            <div v-for="r in incomeRows" :key="r.key" class="mv-row bar inc"><span>{{ r.name }}</span><b>S/ {{ money(r.amount) }}</b><small>{{ share(r.amount, prod.totals.income) }} %</small>
+              <i :style="{ width: share(r.amount, prod.totals.income) + '%' }" /></div>
+          </div>
+          <div class="mv-list">
+            <div class="mv-head cost">{{ tr('Expenses', 'Egresos') }} <small>S/ {{ money(exp?.total || 0) }}</small></div>
+            <div v-for="r in costRows" :key="r.key" class="mv-row bar"><span>{{ r.name }}</span><b>S/ {{ money(r.amount) }}</b><small>{{ share(r.amount, exp?.total) }} %</small>
+              <i :style="{ width: share(r.amount, exp?.total) + '%' }" /></div>
+            <div v-if="!costRows.length" class="mv-empty">{{ tr('No expenses in this period', 'Sin egresos en este período') }}</div>
+          </div>
+          <div class="mv-list">
+            <div class="mv-head">{{ tr('By direction', 'Por dirección') }}</div>
             <div class="mv-row"><span>Lima → Chiclayo</span><b>S/ {{ money(prod.totals.lima) }}</b><small>{{ prod.totals.occ_lima ?? '—' }} %</small></div>
             <div class="mv-row"><span>Chiclayo → Lima</span><b>S/ {{ money(prod.totals.chiclayo) }}</b><small>{{ prod.totals.occ_chiclayo ?? '—' }} %</small></div>
           </div>
-          <p class="mv-warn">{{ tr('Staff and maintenance costs are still missing: the profit looks higher than it is.', 'Faltan los costos de personal y mantenimiento: la ganancia se ve mayor de lo que es.') }}</p>
+          <p v-if="gapText" class="mv-warn">{{ gapText }}</p>
+          <p v-else class="mv-note">{{ tr('Expenses include staff, maintenance, depreciation and the supplier invoices (premises, services, insurance...).', 'Los egresos incluyen personal, mantenimiento, depreciación y las facturas de proveedores (locales, servicios, seguros...).') }}</p>
         </template>
 
         <!-- COBERTURA: the coming days, sold seats vs what covers the costs -->
@@ -88,16 +102,24 @@
             <span>{{ tr('Sold that day', 'Vendido ese día') }}</span>
             <b>S/ {{ money(salesTotal.amount) }}</b>
           </div>
+          <!-- Tickets, parcels and excess baggage apart (Julio, 2026-12-02: "que se agregue la información de encomiendas") -->
+          <div class="mv-grid three">
+            <div class="mv-card"><span>{{ tr('Tickets', 'Pasajes') }}</span><b>S/ {{ money(salesTotal.tickets) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Parcels', 'Encomiendas') }}</span><b>S/ {{ money(salesTotal.parcels) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Excess', 'Excesos') }}</span><b>S/ {{ money(salesTotal.excess) }}</b></div>
+          </div>
           <div v-for="side in ['lima', 'chiclayo']" :key="side" class="mv-list">
             <div class="mv-head">{{ side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima' }}
               <small>{{ num(sideSum(side).pax) }} {{ tr('pax', 'pas.') }} · S/ {{ money(sideSum(side).amount) }}</small></div>
+            <div class="mv-split">{{ tr('Tickets', 'Pasajes') }} S/ {{ money(sideSum(side).tickets) }} · {{ tr('Parcels', 'Encomiendas') }} S/ {{ money(sideSum(side).parcels) }}
+              · {{ tr('Excess', 'Excesos') }} S/ {{ money(sideSum(side).excess) }}</div>
             <!-- What each column is (2026-12-01: "no sé si ese monto es ganancia o pérdida") -->
             <div v-if="(sales[side] || []).length" class="mv-cols"><span>{{ tr('Time · Bus', 'Hora · Bus') }}</span><span>{{ tr('Sold', 'Vendidos') }}</span><span>{{ tr('Profit / loss', 'Ganancia / pérdida') }}</span></div>
-            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row tap" @click="tripOpen = { ...b, side }">
+            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row tap sale" @click="tripOpen = { ...b, side }">
               <span>{{ hour(b.points?.[0]?.at) }} · {{ busNo(b.bus) }}</span>
               <b>{{ b.pax }}/{{ b.seats }}</b>
               <small class="mv-res" :class="tripResult(b) >= 0 ? 'pos' : 'neg'">{{ tripResult(b) >= 0 ? '+' : '−' }}S/ {{ money(Math.abs(tripResult(b))) }}
-                <i>{{ tr('income', 'ingreso') }} {{ money(tripIncome(b)) }}</i></small>
+                <i>{{ tr('income', 'ingreso') }} {{ money(tripIncome(b)) }}<template v-if="Number(b.parcels)"> · {{ tr('parc.', 'encom.') }} {{ money(b.parcels) }}</template></i></small>
             </div>
             <div v-if="!(sales[side] || []).length" class="mv-empty">{{ tr('No departures', 'Sin salidas') }}</div>
           </div>
@@ -119,7 +141,7 @@
             <div class="mv-card"><span>{{ tr('Per departure', 'Por salida') }}</span><b>S/ {{ money(exp.per_trip) }}</b></div>
             <div class="mv-card"><span>{{ tr('Of income', 'Del ingreso') }}</span><b>{{ exp.of_income ?? '—' }} %</b></div>
           </div>
-          <p class="mv-warn">{{ tr('Staff and maintenance are not counted yet.', 'Todavía no se cuentan el personal ni el mantenimiento.') }}</p>
+          <p v-if="gapText" class="mv-warn">{{ gapText }}</p>
         </template>
 
         <!-- PRODUCCIÓN: each bus, best first -->
@@ -198,8 +220,15 @@
             <small>{{ tripOpen.fuel_est ? tr('estimated', 'estimado') : '' }}</small></div>
           <div class="mv-row"><span>{{ tr('Tolls', 'Peajes') }}</span><b>{{ tripOpen.toll != null ? 'S/ ' + money(tripOpen.toll) : tr('no data', 'sin dato') }}</b>
             <small>{{ tripOpen.toll_est ? tr('estimated', 'estimado') : '' }}</small></div>
+          <template v-if="tripOpen.costs">
+            <div class="mv-row"><span>{{ tr('Staff', 'Personal') }}</span><b>S/ {{ money(tripOpen.costs.staff) }}</b><small /></div>
+            <div class="mv-row"><span>{{ tr('Maintenance', 'Mantenimiento') }}</span><b>S/ {{ money(tripOpen.costs.maintenance) }}</b><small>{{ tr('per km', 'por km') }}</small></div>
+            <div class="mv-row"><span>{{ tr('Depreciation', 'Depreciación') }}</span><b>S/ {{ money(tripOpen.costs.depreciation) }}</b><small>{{ tr('per km', 'por km') }}</small></div>
+            <div v-if="Number(tripOpen.costs.other)" class="mv-row"><span>{{ tr('Other', 'Otros') }}</span><b>S/ {{ money(tripOpen.costs.other) }}</b><small /></div>
+          </template>
         </div>
-        <p class="mv-warn">{{ tr('Staff and maintenance are not counted yet: the real profit is lower.', 'Todavía no se cuentan personal ni mantenimiento: la ganancia real es menor.') }}</p>
+        <p v-if="gapText" class="mv-warn">{{ gapText }}</p>
+        <p v-else class="mv-note">{{ tr('Staff = the payroll shared among the day\'s departures. Premises, services and other supplier invoices are counted in Summary and Expenses, not per departure.', 'Personal = la planilla repartida entre las salidas del día. Locales, servicios y otras facturas de proveedores se cuentan en Resumen y Gastos, no por salida.') }}</p>
       </template>
     </a-modal>
 
@@ -285,7 +314,8 @@ function coverRange() {
 function setCover(k) { cover.value = k; openDay.value = ''; load(); }
 // A departure of Ventas: income, fuel + tolls, and what is left (2026-12-01: the amount said nothing on its own).
 const tripIncome = b => Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0);
-const tripCost = b => Number(b.fuel || 0) + Number(b.toll || 0);
+const tripCost = b => Number(b.fuel || 0) + Number(b.toll || 0)
+  + (b.costs ? Number(b.costs.staff || 0) + Number(b.costs.maintenance || 0) + Number(b.costs.depreciation || 0) + Number(b.costs.other || 0) : 0);
 const tripResult = b => tripIncome(b) - tripCost(b);
 const typeLabel = t => (t === 'claim' ? tr('Claim', 'Reclamo') : t === 'complaint' ? tr('Complaint', 'Queja') : tr('Other', 'Otro'));
 
@@ -323,8 +353,45 @@ const coverDays = computed(() => {
   const last = dayjs(r.from).add(r.days - 1, 'day').format('YYYY-MM-DD');
   return (out.value?.daily || []).filter(d => d.date >= r.from && d.date <= last && (!d.gone || d.date === dayjs().format('YYYY-MM-DD')));
 });
-const sideSum = side => (sales.value?.[side] || []).reduce((s, b) => ({ pax: s.pax + Number(b.pax || 0), amount: s.amount + Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0) }), { pax: 0, amount: 0 });
-const salesTotal = computed(() => { const a = sideSum('lima'); const b = sideSum('chiclayo'); return { pax: a.pax + b.pax, amount: a.amount + b.amount }; });
+const sideSum = side => (sales.value?.[side] || []).reduce((s, b) => ({ pax: s.pax + Number(b.pax || 0),
+  tickets: s.tickets + Number(b.amount || 0), parcels: s.parcels + Number(b.parcels || 0), excess: s.excess + Number(b.excess || 0),
+  amount: s.amount + Number(b.amount || 0) + Number(b.parcels || 0) + Number(b.excess || 0) }), { pax: 0, tickets: 0, parcels: 0, excess: 0, amount: 0 });
+const salesTotal = computed(() => {
+  const a = sideSum('lima'); const b = sideSum('chiclayo');
+  return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + b[k]]));
+});
+const share = (a, total) => (Number(total) ? Math.min(100, Math.round((Number(a) / Number(total)) * 100)) : 0);
+// Resumen's Ingresos and Egresos (2026-12-02), grouped like every board (lib/moneyColumns: Combustible, Peajes, Personal,
+// Depreciación, Mantenimiento, Otros gastos). Bus repairs / parts / tyres invoiced without a bus join Mantenimiento.
+const incomeRows = computed(() => [
+  { key: 'tickets', name: tr('Tickets', 'Pasajes'), amount: Number(prod.value?.totals?.tickets || 0) },
+  { key: 'parcels', name: tr('Parcels', 'Encomiendas'), amount: Number(prod.value?.totals?.parcels || 0) },
+  { key: 'excess', name: tr('Excess baggage', 'Excesos'), amount: Number(prod.value?.totals?.excess || 0) },
+]);
+const COST_GROUPS = [
+  { key: 'fuel', name: tr('Fuel', 'Combustible'), of: ['fuel'] },
+  { key: 'tolls', name: tr('Tolls', 'Peajes'), of: ['tolls'] },
+  { key: 'staff', name: tr('Staff', 'Personal'), of: ['payroll', 'staff'] },
+  { key: 'maintenance', name: tr('Maintenance', 'Mantenimiento'), of: ['maintenance', 'inv:mantenimiento', 'inv:reparacion', 'inv:repuestos', 'inv:llantas'] },
+  { key: 'depreciation', name: tr('Depreciation', 'Depreciación'), of: ['depreciation'] },
+  { key: 'premises', name: tr('Premises and terminals', 'Locales y terminales'), of: ['inv:local', 'agency'] },
+];
+const costRows = computed(() => {
+  const kinds = exp.value?.kinds || [];
+  const used = new Set();
+  const rows = COST_GROUPS.map(g => {
+    const amount = kinds.filter(k => g.of.includes(k.key)).reduce((s, k) => { used.add(k.key); return s + Number(k.amount || 0); }, 0);
+    return { key: g.key, name: g.name, amount };
+  });
+  rows.push({ key: 'other', name: tr('Other expenses', 'Otros gastos'), amount: kinds.filter(k => !used.has(k.key)).reduce((s, k) => s + Number(k.amount || 0), 0) });
+  return rows.filter(r => r.amount > 0).sort((a, b) => b.amount - a.amount);
+});
+// The red band only while some cost is really missing (transport/cost-gaps, the same check as the dashboard's).
+const gaps = ref({ payroll: false, maintenance: false });
+const gapText = computed(() => {
+  const g = [gaps.value.payroll ? tr('staff', 'personal') : '', gaps.value.maintenance ? tr('maintenance', 'mantenimiento') : ''].filter(Boolean);
+  return g.length ? tr(`The costs of ${g.join(' and ')} are still missing: the profit looks higher than it is.`, `Faltan los costos de ${g.join(' y ')}: la ganancia se ve mayor de lo que es.`) : '';
+});
 
 async function safe(fn) { try { return await fn(); } catch (e) { return null; } }
 async function load() {
@@ -343,7 +410,7 @@ async function load() {
 async function loadSales(date, inner = false) {
   if (!inner) loading.value = true;
   try {
-    sales.value = await safe(() => http.get('transport/day-sales', { date }));
+    sales.value = await safe(() => http.get('transport/day-sales', { date, costs: 1 }));
     salesDate.value = sales.value?.date || date;
   } finally { if (!inner) loading.value = false; }
 }
@@ -374,6 +441,7 @@ function refresh() {
   window.location.reload();
 }
 onMounted(() => {
+  http.get('transport/cost-gaps').then(r => { if (r) gaps.value = r; }).catch(() => {});
   let s = null;
   try { s = JSON.parse(sessionStorage.getItem(REFRESH_KEY) || 'null'); sessionStorage.removeItem(REFRESH_KEY); } catch (e) { s = null; }
   if (!s) return;
@@ -475,5 +543,12 @@ async function shareImage() {
 .mv-tag.claim { background: #fee2e2; color: #b91c1c; }
 .mv-tag.complaint { background: #ffedd5; color: #c2410c; }
 b.wrap { white-space: normal; text-align: right; }
+.mv-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.mv-row.sale, .mv-cols { grid-template-columns: 1fr 64px 150px; }
+.mv-row.sale b { text-align: center; }
+.mv-cols span:nth-child(2) { text-align: center; }
+.mv-grid.three .mv-card b { font-size: 17px; }
+.mv-split { font-size: 13px; color: #6b7280; padding: 0 0 6px; border-bottom: 1px solid #eef1f5; }
+.mv-row.bar.inc i { background: #86efac; }
 .mv-warn { font-size: 13px; color: #fff; background: #c62828; border-radius: 8px; padding: 6px 10px; margin: 4px 0 0; }
 </style>

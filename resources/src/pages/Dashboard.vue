@@ -124,6 +124,7 @@
           </a-button>
           <!-- What is selected, apart from the button (user, 2026-12-01): the period's name and its dates. -->
           <span v-if="boardUsesDates" class="bt-period"><CalendarOutlined /> <b>{{ periodFull.replace(/ \(.*$/, '') }}</b><span v-if="periodFull.includes('(')" class="bt-rng">{{ periodFull.slice(periodFull.indexOf('(')) }}</span></span>
+          <span v-if="boardUsesDates && slowNote" class="bt-slow">{{ slowNote }}</span>
           <span class="grow" />
           <span id="bt-tools-slot" class="bt-slot" />
           <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
@@ -528,7 +529,7 @@ import {
 import dayjs from 'dayjs';
 import { boardDir, DIR_BOARDS } from '../lib/boardDirection';
 import { useI18n } from 'vue-i18n';
-import http from '../lib/http';
+import http, { httpGetsInFlight } from '../lib/http';
 import { useAuthStore } from '../stores/auth';
 import { useFormat } from '../composables/useFormat';
 import { blockOrder } from '../config/dashboardSections';
@@ -765,6 +766,33 @@ const transportTab = computed({
       : (transportTabs.value.includes('transport_daysales') ? 'transport_daysales' : transportTabs.value[0]))),
   set: v => { transportPick.value = v; },
 });
+// Slow range warning (user, 2026-12-02): when a long range (more than a month) makes a board take a while to load, a red line
+// beside the period says how long it took and suggests a shorter range. Timed from the change of board / range until every
+// GET in flight has answered; the last time of each board and range length is kept in this browser, so it shows at once.
+const SLOW_SECS = 4;
+const slowSecs = ref(0);
+const rangeDays = computed(() => { const r = rangeFields.value; return r ? dayjs(r[1]).diff(dayjs(r[0]), 'day') + 1 : 0; });
+const slowKey = () => `boardSlow.${transportTab.value}.${rangeDays.value > 300 ? 'y' : rangeDays.value > 92 ? 'q' : 'm'}`;
+let slowStart = 0;
+let slowSeen = false;
+watch(() => [transportTab.value, rangeFields.value?.[0], rangeFields.value?.[1]], () => {
+  slowSecs.value = 0;
+  if (rangeDays.value > 31) { try { slowSecs.value = Number(localStorage.getItem(slowKey()) || 0); } catch (e) { /* storage off */ } }
+  slowStart = performance.now();
+  slowSeen = false;
+}, { immediate: true });
+watch(httpGetsInFlight, n => {
+  if (n > 0) { slowSeen = true; return; }
+  if (!slowSeen || !slowStart) return;
+  const secs = Math.round((performance.now() - slowStart) / 1000);
+  slowStart = 0;
+  if (rangeDays.value <= 31) return;
+  slowSecs.value = secs;
+  try { localStorage.setItem(slowKey(), String(secs)); } catch (e) { /* storage off */ }
+});
+const slowNote = computed(() => (slowSecs.value >= SLOW_SECS
+  ? (es.value ? `<== Este rango de fechas hace que el reporte demore ${slowSecs.value} s; si desea verlo más rápido, cámbielo a un rango menor.`
+    : `<== This date range makes the report take ${slowSecs.value} s; for a faster view pick a shorter range.`) : ''));
 // Boards whose Egresos include staff / maintenance, and whether that data is missing (2026-12-01).
 const COST_TABS = ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook', 'transport_expenses', 'transport_programming'];
 const costGaps = ref({ payroll: false, maintenance: false });
@@ -1349,6 +1377,7 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-period { margin-left: 28px; font-size: 13px; color: #334155; white-space: nowrap; }
 .bt-period b { color: #152d4a; }
 .bt-rng { margin-left: 6px; }
+.bt-slow { margin-left: 10px; color: #c62828; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cost-gap { margin-top: 8px; padding: 6px 12px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 700; font-size: 13px; text-align: center; letter-spacing: .2px; }
 .bt-period :deep(.anticon) { color: #f28c13; }
 .bt-size { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }

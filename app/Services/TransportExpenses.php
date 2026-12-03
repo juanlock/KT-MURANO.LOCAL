@@ -109,6 +109,19 @@ class TransportExpenses
             $add('svc:'.$name, $es ? (self::CATEGORY_ES[$name] ?? $name) : $name, 'services', (float) $x->amount, (string) $x->date);
         }
 
+        // Supplier invoices (Factura, 2026-12-02: "ya tienes personal, mantenimiento y otros gastos"): the ones not counted yet.
+        // Left out: fuel (the trips' fuel already counts it) and the bus invoices that became maintenance rows (their cost
+        // reaches the trips through the bus's maintenance per km). In soles, by the invoice's date.
+        $invoices = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('expense_kind')
+            ->where('expense_kind', '!=', 'combustible')->whereNull('maintenance_id')->whereBetween('date', [$from, $to])
+            ->when($warehouses !== null, fn ($q) => $q->whereIn('warehouse_id', $warehouses ?: [0]))
+            ->get(['date', 'GrandTotal', 'currency_id', 'exchange_rate', 'expense_kind']);
+        foreach ($invoices as $x) {
+            $k = \App\Support\TransportPayables::KINDS[$x->expense_kind] ?? \App\Support\TransportPayables::KINDS['otros'];
+            $soles = (float) $x->GrandTotal * ((int) $x->currency_id === 1 ? (float) ($x->exchange_rate ?: 3.75) : 1);
+            $add('inv:'.$x->expense_kind, $es ? $k[1] : $k[0], 'invoices', $soles, (string) $x->date);
+        }
+
         // Every bucket of the period, empty ones included, oldest first.
         $points = [];
         for ($d = Carbon::parse($bucket($from)); $d->lte(Carbon::parse($to)); $d = $unit === 'day' ? $d->addDay() : ($unit === 'week' ? $d->addWeek() : $d->addMonth())) {

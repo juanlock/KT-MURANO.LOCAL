@@ -20,7 +20,7 @@
                   <tbody>
                     <!-- A click opens where the amount comes from (2026-12-01). -->
                     <tr v-for="k in data.kinds" :key="k.key" class="te-click" @click="openDetail(k.key, k.name)">
-                      <td><i class="te-dot" :style="{ background: colorOf(k.key) }" /><span class="te-link">{{ k.name }}</span><span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span></td>
+                      <td><i class="te-dot" :style="{ background: colorOf(k.key) }" /><span class="te-link">{{ k.name }}</span><span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span><span v-else-if="k.group === 'invoices'" class="te-tag">{{ tr('invoice', 'factura') }}</span></td>
                       <td class="num" :class="k.key === 'fuel' ? fuelSumCls(k.validated, k.amount) : ''" :title="k.key === 'fuel' ? fuelSumTip(k.validated, k.amount) : ''">{{ whole(k.amount) }}</td>
                       <td class="num">{{ k.share }}</td>
                       <td class="num" :class="k.change > 0 ? 'up' : k.change < 0 ? 'down' : ''">{{ k.change === null ? '—' : (k.change > 0 ? '+' : '') + k.change + ' %' }}</td>
@@ -97,6 +97,7 @@ import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import { noDataHelp, COST_KINDS_ALWAYS } from '../lib/transportNoData';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
+import { useRouter } from 'vue-router';
 import http from '../lib/http';
 import { useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
@@ -107,6 +108,7 @@ import { fuelSumCls, fuelSumTip } from '../lib/fuelSource';
 
 // The dashboard's own date filter: [from, to], null = this month.
 const props = defineProps({ range: { type: Array, default: null } });
+const router = useRouter();
 
 const { money, tr, short, small, base } = useTransportCharts();
 const { dayMonth } = useFormat();
@@ -134,6 +136,11 @@ watch(() => props.range, load);
 // The detail of a kind (2026-12-01).
 const det = ref({ open: false, loading: false, kind: '', title: '', data: null });
 async function openDetail(kind, name) {
+  // A supplier-invoice kind (2026-12-02) opens its invoices in Factura, same period.
+  if (String(kind).startsWith('inv:')) {
+    router.push({ path: '/transport/payables', query: { kind: kind.slice(4), from: props.range?.[0], to: props.range?.[1] } });
+    return;
+  }
   det.value = { open: true, loading: true, kind, title: `${tr('Where it comes from', 'De dónde sale')}: ${name}`, data: null };
   try { det.value.data = await http.get('transport/expenses/detail', { kind, from: props.range?.[0], to: props.range?.[1] }); } catch (e) { det.value.data = null; } finally { det.value.loading = false; }
 }
@@ -155,7 +162,7 @@ const tiles = computed(() => {
   const top = (d.kinds || [])[0];
   return [
     { label: tr('Expenses', 'Gastos'), value: money(d.total), note: change === null ? '' : `${change > 0 ? '+' : ''}${change} % ${tr('vs before', 'vs anterior')}`,
-      help: tr('The trips run (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals) and the services paid in Accounting -> Expenses. Compared with the same number of days just before.', 'Los viajes realizados (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios) y los servicios pagados en Contabilidad -> Gastos. Comparado con los mismos días justo antes.') },
+      help: tr('The trips run (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals) , the services paid in Accounting -> Expenses and the supplier invoices not counted yet (premises, services, insurance...; fuel and bus repairs are already in the trips). Compared with the same number of days just before.', 'Los viajes realizados (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios), los servicios pagados en Contabilidad -> Gastos y las facturas de proveedores que no estaban contadas (locales, servicios, seguros...; el combustible y las reparaciones de buses ya están en los viajes). Comparado con los mismos días justo antes.') },
     { label: tr('Of the income', 'De los ingresos'), value: d.of_income === null ? '—' : `${d.of_income} %`, note: money(d.income) },
     { label: tr('Per trip', 'Por viaje'), value: d.per_trip === null ? '—' : money(d.per_trip), note: `${d.trips} ${tr('trips', 'viajes')}` },
     { label: tr('Largest', 'Mayor rubro'), value: top ? top.name : '—', note: top ? `${top.share} %` : '' },

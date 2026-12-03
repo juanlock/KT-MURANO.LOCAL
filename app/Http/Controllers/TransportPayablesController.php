@@ -45,21 +45,34 @@ class TransportPayablesController extends Controller
     }
 
     private const COLS = ['p.id', 'p.Ref', 'p.supplier_invoice', 'p.date', 'p.due_date', 'p.concept', 'p.expense_kind', 'p.vehicle_id', 'p.currency_id',
-        'p.exchange_rate', 'p.GrandTotal', 'p.paid_amount', 'p.payment_statut', 'p.notes', 'p.provider_id', 'p.maintenance_id', 'p.created_at',
+        'p.exchange_rate', 'p.GrandTotal', 'p.paid_amount', 'p.payment_statut', 'p.notes', 'p.import_note', 'p.vehicle_ids', 'p.provider_id', 'p.maintenance_id', 'p.created_at',
         'v.name as provider', 'v.tax_number as provider_ruc', 'b.name as bus'];
+
+    /** Last payment date of each invoice (the "Pagado" column: amount paid and when). */
+    private const PAID_ON = '(SELECT MAX(y.date) FROM payment_purchases y WHERE y.purchase_id = p.id AND y.deleted_at IS NULL) as paid_on';
+
+    private static array $busNames = [];
 
     private function shape($r): object
     {
         $r->currency = (int) $r->currency_id === TransportPayables::USD ? 'USD' : 'PEN';
         $r->left = round((float) $r->GrandTotal - (float) $r->paid_amount, 2);
         $r->overdue = $r->left > 0 && $r->due_date && $r->due_date < now()->toDateString();
+        // several buses: "230, 200, 220, 270"
+        $ids = TransportPayables::busIds($r);
+        $r->vehicle_ids = $ids;
+        $missing = array_diff($ids, array_keys(self::$busNames));
+        if ($missing) {
+            self::$busNames += DB::table('vehicles')->whereIn('id', $missing)->pluck('name', 'id')->all();
+        }
+        $r->buses = implode(', ', array_map(fn ($id) => preg_replace('/^Bus\s+/i', '', (string) (self::$busNames[$id] ?? $id)), $ids));
 
         return $r;
     }
 
-    public function index(Request $request)
+    /** The list's filters, shared by the list and the multi-pay (status, currency, kind, supplier, bus, period, search, ids). */
+    private function filtered(Request $request, int $cid)
     {
-        $cid = $this->company($request);
         $q = $this->base($cid);
         if ($s = trim((string) $request->input('search'))) {
             $q->where(fn ($w) => $w->where('v.name', 'like', "%$s%")->orWhere('p.concept', 'like', "%$s%")->orWhere('p.supplier_invoice', 'like', "%$s%")->orWhere('p.Ref', 'like', "%$s%"));
@@ -68,26 +81,47 @@ class TransportPayablesController extends Controller
         if ($status === 'open') $q->where('p.payment_statut', '!=', 'paid');
         elseif ($status === 'paid') $q->where('p.payment_statut', 'paid');
         elseif ($status === 'overdue') $q->where('p.payment_statut', '!=', 'paid')->where('p.due_date', '<', now()->toDateString());
+        elseif ($status === 'nodate') $q->where('p.payment_statut', '!=', 'paid')->whereNull('p.due_date');
         if (in_array($request->input('currency'), ['PEN', 'USD'], true)) $q->where('p.currency_id', $request->input('currency') === 'USD' ? TransportPayables::USD : TransportPayables::PEN);
-        if ($k = $request->input('kind')) $q->where('p.expense_kind', $k);
+        if ($k = $request->input('kind')) $q->whereIn('p.expense_kind', explode(',', (string) $k));
         if ($pv = $request->input('provider')) $q->where('p.provider_id', (int) $pv);
-        if ($vid = $request->input('vehicle')) $vid === 'none' ? $q->whereNull('p.vehicle_id') : $q->where('p.vehicle_id', (int) $vid);
+        if ($ids = $request->input('ids')) $q->whereIn('p.id', array_map('intval', explode(',', (string) $ids)));
+        if ($vid = $request->input('vehicle')) {
+            $vid === 'none' ? $q->whereNull('p.vehicle_id')
+                : $q->where(fn ($w) => $w->where('p.vehicle_id', (int) $vid)->orWhereRaw('JSON_CONTAINS(p.vehicle_ids, ?)', [(string) (int) $vid]));
+        }
         if ($request->input('from')) $q->where('p.date', '>=', $request->input('from'));
         if ($request->input('to')) $q->where('p.date', '<=', $request->input('to'));
+        if ($request->input('due_from')) $q->where('p.due_date', '>=', $request->input('due_from'));
+        if ($request->input('due_to')) $q->where('p.due_date', '<=', $request->input('due_to'));
+        if ($request->input('paid_from') || $request->input('paid_to')) {
+            $q->whereExists(fn ($w) => $w->from('payment_purchases as y')->whereColumn('y.purchase_id', 'p.id')->whereNull('y.deleted_at')
+                ->when($request->input('paid_from'), fn ($x, $v) => $x->where('y.date', '>=', $v))->when($request->input('paid_to'), fn ($x, $v) => $x->where('y.date', '<=', $v)));
+        }
+
+        return $q;
+    }
+
+    public function index(Request $request)
+    {
+        $cid = $this->company($request);
+        $q = $this->filtered($request, $cid);
 
         $sum = (clone $q)->selectRaw('p.currency_id, SUM(p.GrandTotal) total, SUM(p.GrandTotal - p.paid_amount) open_amount, COUNT(*) n,
             SUM(p.payment_statut != "paid") n_open, SUM(p.payment_statut != "paid" AND p.due_date < CURDATE()) n_overdue,
             SUM(IF(p.payment_statut != "paid" AND p.due_date < CURDATE(), p.GrandTotal - p.paid_amount, 0)) overdue_amount')->groupBy('p.currency_id')->get()
             ->mapWithKeys(fn ($r) => [((int) $r->currency_id === TransportPayables::USD ? 'USD' : 'PEN') => $r]);
         $total = (clone $q)->count();
-        $sortable = ['date' => 'p.date', 'due_date' => 'p.due_date', 'provider' => 'v.name', 'GrandTotal' => 'p.GrandTotal', 'left' => DB::raw('p.GrandTotal - p.paid_amount'), 'Ref' => 'p.id', 'bus' => 'b.name'];
+        $sortable = ['date' => 'p.date', 'due_date' => 'p.due_date', 'provider' => 'v.name', 'GrandTotal' => 'p.GrandTotal', 'left' => DB::raw('p.GrandTotal - p.paid_amount'), 'Ref' => 'p.id', 'bus' => 'b.name',
+            'paid_amount' => 'p.paid_amount', 'paid_on' => 'paid_on'];
         $field = $sortable[$request->input('SortField')] ?? 'p.id';
         $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $limit = max(1, min(200, (int) $request->input('limit', 30)));
         if ($field === 'p.due_date') {
             $q->orderByRaw('p.due_date IS NULL');   // the ones without a due date last
         }
-        $rows = $q->orderBy($field, $dir)->orderByDesc('p.id')->forPage(max(1, (int) $request->input('page', 1)), $limit)->get(self::COLS)->map(fn ($r) => $this->shape($r));
+        $rows = $q->select(self::COLS)->selectRaw(self::PAID_ON)->orderBy($field, $dir)->orderByDesc('p.id')
+            ->forPage(max(1, (int) $request->input('page', 1)), $limit)->get()->map(fn ($r) => $this->shape($r));
 
         return response()->json(['rows' => $rows, 'totalRows' => $total, 'summary' => $sum]);
     }
@@ -112,7 +146,7 @@ class TransportPayablesController extends Controller
     public function show(Request $request, int $id)
     {
         $cid = $this->company($request);
-        $r = $this->base($cid)->where('p.id', $id)->first(self::COLS);
+        $r = $this->base($cid)->where('p.id', $id)->select(self::COLS)->selectRaw(self::PAID_ON)->first();
         abort_unless($r, 404);
         $r = $this->shape($r);
         $r->payments = DB::table('payment_purchases as y')->leftJoin('payment_methods as m', 'm.id', '=', 'y.payment_method_id')->leftJoin('users as u', 'u.id', '=', 'y.user_id')
@@ -277,9 +311,12 @@ class TransportPayablesController extends Controller
             'provider_id' => 'nullable|integer', 'provider_name' => 'nullable|string|max:190', 'supplier_invoice' => 'nullable|string|max:60',
             'date' => 'required|date', 'due_date' => 'nullable|date', 'currency' => 'required|in:PEN,USD', 'exchange_rate' => 'nullable|numeric|min:0.1|max:20',
             'amount' => 'required|numeric|min:0.01', 'concept' => 'required|string|max:255', 'kind' => 'required|in:'.implode(',', array_keys(TransportPayables::KINDS)),
-            'vehicle_id' => 'nullable|integer', 'notes' => 'nullable|string|max:2000',
+            'vehicle_id' => 'nullable|integer', 'vehicle_ids' => 'nullable|array', 'vehicle_ids.*' => 'integer', 'notes' => 'nullable|string|max:2000',
             'provider_ruc' => 'nullable|digits:11', 'provider_address' => 'nullable|string|max:255',
         ]);
+        foreach ($d['vehicle_ids'] ?? [] as $vid) {
+            abort_unless(DB::table('vehicles')->where('id', $vid)->where('company_id', $cid)->exists(), 422, __('Vehicle not found.'));
+        }
         if (empty($d['provider_id'])) {
             abort_unless(trim((string) ($d['provider_name'] ?? '')) !== '', 422, __('Pick or type the supplier.'));
             $d['provider_id'] = TransportPayables::providerId($cid, $d['provider_name'], $d['provider_ruc'] ?? null, $d['provider_address'] ?? null);
@@ -333,6 +370,18 @@ class TransportPayablesController extends Controller
         return $this->show($request, $id);
     }
 
+    /** POST transport/payables/pay-many {ids[], date, method_id, bank, reference} -- pay what is left of several invoices at once. */
+    public function payMany(Request $request)
+    {
+        $cid = $this->company($request);
+        $d = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer', 'date' => 'required|date', 'method_id' => 'nullable|integer',
+            'bank' => 'nullable|string|max:60', 'reference' => 'nullable|string|max:120']);
+        $ids = $d['ids'];
+        unset($d['ids']);
+
+        return TransportPayables::payMany($cid, (int) $request->user('api')->id, $ids, $d);
+    }
+
     public function unpay(Request $request, int $pid)
     {
         $cid = $this->company($request);
@@ -353,7 +402,7 @@ class TransportPayablesController extends Controller
         $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->endOfWeek()->toDateString();
         $rows = $this->base($cid)->where('p.payment_statut', '!=', 'paid')
             ->where(fn ($w) => $w->whereNull('p.due_date')->orWhere('p.due_date', '<=', $to))
-            ->orderByRaw('p.due_date IS NULL, p.due_date')->orderBy('v.name')->get(self::COLS)->map(fn ($r) => $this->shape($r));
+            ->orderByRaw('p.due_date IS NULL, p.due_date')->orderBy('v.name')->select(self::COLS)->get()->map(fn ($r) => $this->shape($r));
         $out = ['to' => $to, 'PEN' => ['rows' => [], 'total' => 0], 'USD' => ['rows' => [], 'total' => 0]];
         foreach ($rows as $r) {
             $out[$r->currency]['rows'][] = $r;

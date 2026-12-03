@@ -1,0 +1,122 @@
+<template>
+  <!-- The supplier invoices behind a card or a bar (2026-12-02), shared by the "Facturación" board and the Factura screen.
+       Wide modal, never a horizontal bar (user's rule): the long concept wraps. Each row says whether it was paid and when. -->
+  <a-modal v-model:open="open" :title="title" :footer="null" width="min(1400px, 96vw)" class="plm">
+    <a-spin :spinning="loading">
+      <div class="ltop">
+        <span>{{ rows.length }}{{ total > rows.length ? ` ${L('of', 'de')} ${total}` : '' }} {{ L('invoices', 'facturas') }}</span>
+        <span>S/ {{ m0(sumSoles(r => r.GrandTotal)) }}</span>
+        <span class="ok">{{ L('paid', 'pagado') }} S/ {{ m0(sumSoles(r => r.paid_amount)) }}</span>
+        <span v-if="rows.some(r => r.left > 0)" class="bad">{{ L('left to pay', 'por pagar') }} S/ {{ m0(sumSoles(r => r.left)) }}</span>
+        <a-tooltip :title="L('Status: green = paid (with the date of its last payment), amber = partly paid, blue = to pay, red = overdue. Amounts in each invoice\'s currency; the totals in soles (dollars at the invoice\'s rate). Click a row to open the invoice.', 'Estado: verde = pagada (con la fecha de su último pago), ámbar = pago parcial, azul = por pagar, rojo = vencida. Montos en la moneda de cada factura; los totales en soles (dólares al tipo de cambio de la factura). Clic en una fila para abrir la factura.')">
+          <QuestionCircleOutlined class="help" />
+        </a-tooltip>
+        <a class="go" @click="goList">{{ L('Open in Factura', 'Abrir en Factura') }} ›</a>
+      </div>
+      <div class="lscroll">
+        <table class="t">
+          <thead><tr>
+            <th>{{ L('Date', 'Fecha') }}</th><th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ L('Concept', 'Concepto') }}</th><th>Bus</th><th>{{ L('Kind', 'Rubro') }}</th>
+            <th class="r">{{ L('Amount', 'Monto') }}</th><th class="r">{{ L('Paid', 'Pagado') }}</th><th>{{ L('Paid on', 'Fecha pago') }}</th><th class="r">{{ L('Left', 'Saldo') }}</th><th>{{ L('Due', 'Vence') }}</th><th>{{ L('Status', 'Estado') }}</th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="r in rows" :key="r.id" class="row" @click="pick(r)">
+              <td class="nw">{{ date(r.date) }}</td><td class="b pv">{{ r.provider }}</td><td class="cc">{{ r.concept }}</td><td class="bs">{{ r.buses || '' }}</td>
+              <td class="nw mut">{{ KINDS[r.expense_kind] || r.expense_kind }}</td>
+              <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}</td>
+              <td class="r nw" :class="{ ok: Number(r.paid_amount) > 0 }">{{ Number(r.paid_amount) > 0 ? m2(r.paid_amount) : '—' }}</td>
+              <td class="nw">{{ r.paid_on ? date(r.paid_on) : '—' }}</td>
+              <td class="r nw" :class="{ bad: r.left > 0 && r.overdue }">{{ r.left > 0 ? m2(r.left) : '—' }}</td>
+              <td class="nw" :class="{ bad: r.overdue }">{{ r.due_date ? date(r.due_date) : '—' }}</td>
+              <td class="nw"><span class="dot" :class="'s-' + stateOf(r)" />{{ stateName(r) }}</td>
+            </tr>
+            <tr v-if="!loading && !rows.length"><td colspan="11" class="mut">{{ L('No invoices.', 'Sin facturas.') }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </a-spin>
+  </a-modal>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import { useRouter } from 'vue-router';
+import { QuestionCircleOutlined } from '@ant-design/icons-vue';
+import http from '../lib/http';
+import { useFormat } from '../composables/useFormat';
+import { useUiStore } from '../stores/ui';
+
+const emit = defineEmits(['open-invoice']);
+const props = defineProps({ inPage: { type: Boolean, default: false } });
+const router = useRouter();
+const ui = useUiStore();
+const es = computed(() => String(ui.locale || 'en').startsWith('es'));
+const L = (en, s) => (es.value ? s : en);
+const { date } = useFormat();
+const m0 = v => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const m2 = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const KINDS = { mantenimiento: 'Mantenimiento', reparacion: 'Reparación', repuestos: 'Repuestos', llantas: 'Llantas', seguros: 'Seguros', combustible: 'Combustible',
+  local: 'Locales', servicios: 'Servicios', comisiones: 'Comisiones', publicidad: 'Publicidad', legal: 'Legal', otros: 'Otros' };
+const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' : r.payment_statut === 'partial' ? 'part' : 'open');
+const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
+const soles = (v, r) => Number(v || 0) * (r.currency === 'USD' ? (Number(r.exchange_rate) || 3.75) : 1);
+
+const open = ref(false);
+const title = ref('');
+const rows = ref([]);
+const total = ref(0);
+const loading = ref(false);
+let lastParams = {};
+const sumSoles = f => rows.value.reduce((n, r) => n + soles(f(r), r), 0);
+
+/** Open with the list's filters (status, currency, kind, provider, vehicle, from/to, due_from/due_to...) or with rows already at hand. */
+async function show(t, params, given = null) {
+  title.value = t;
+  open.value = true;
+  lastParams = params || {};
+  if (given) { rows.value = given; total.value = given.length; return; }
+  rows.value = [];
+  loading.value = true;
+  try {
+    const r = await http.get('transport/payables', { page: 1, limit: 200, SortField: 'date', SortType: 'desc', status: 'all', ...lastParams });
+    rows.value = r.rows || [];
+    total.value = r.totalRows || rows.value.length;
+  } catch (e) { rows.value = []; } finally { loading.value = false; }
+}
+function pick(r) {
+  open.value = false;
+  if (props.inPage) emit('open-invoice', r.id);
+  else router.push({ path: '/transport/payables', query: { open: r.id } });
+}
+function goList() {
+  open.value = false;
+  const q = Object.fromEntries(Object.entries(lastParams).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+  if (props.inPage) emit('open-invoice', null, q);
+  else router.push({ path: '/transport/payables', query: q });
+}
+defineExpose({ show });
+</script>
+
+<style scoped>
+.ltop { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+.ltop .go { margin-left: auto; font-weight: 400; }
+.help { opacity: 0.6; cursor: help; }
+.lscroll { max-height: 64vh; overflow-y: auto; overflow-x: hidden; }
+.t { width: 100%; border-collapse: collapse; font-size: 12px; }
+.t th { text-align: left; font-size: 11.5px; opacity: 0.8; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); white-space: nowrap; }
+.t td { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); vertical-align: top; }
+.t tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.04); }
+.row { cursor: pointer; }
+.row:hover td { background: rgba(37, 99, 235, 0.07); }
+.r { text-align: right; font-variant-numeric: tabular-nums; }
+.nw { white-space: nowrap; }
+.b { font-weight: 600; }
+.pv { min-width: 140px; }
+.cc { white-space: normal; word-break: break-word; }
+.bs { min-width: 40px; font-size: 11.5px; }
+.mut { opacity: 0.65; }
+.ok { color: #12873a; }
+.bad { color: #c62828; font-weight: 700; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.s-paid { background: #12873a; } .s-late { background: #c62828; } .s-part { background: #d97706; } .s-open { background: #2563eb; }
+</style>

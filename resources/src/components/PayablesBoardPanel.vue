@@ -5,9 +5,9 @@
   <div class="pb">
     <a-spin :spinning="loading">
       <div class="cards">
-        <div class="card c-navy"><span>{{ L('Invoices received', 'Facturas recibidas') }}</span><b>{{ num(c.received) }}</b><small>{{ num(c.providers) }} {{ L('suppliers', 'proveedores') }}</small></div>
-        <div class="card c-purple"><span>{{ L('Billed', 'Total facturado') }}</span><b>S/ {{ m0(c.billed) }}</b><small>{{ L('avg.', 'prom.') }} S/ {{ m0(c.avg) }} {{ L('per invoice', 'por factura') }}</small></div>
-        <div class="card c-green"><span>{{ L('Paid in the period', 'Pagado en el período') }}</span><b>S/ {{ m0(c.paid) }}</b><small>{{ c.billed ? Math.round(c.paid / c.billed * 100) : 0 }} % {{ L('of the billed', 'de lo facturado') }}</small></div>
+        <div class="card c-navy click" @click="openList(L('Invoices received in the period', 'Facturas recibidas en el período'), {})"><span>{{ L('Invoices received', 'Facturas recibidas') }}</span><b>{{ num(c.received) }}</b><small>{{ num(c.providers) }} {{ L('suppliers', 'proveedores') }}</small></div>
+        <div class="card c-purple click" @click="openList(L('Invoices received in the period', 'Facturas recibidas en el período'), {})"><span>{{ L('Billed', 'Total facturado') }}</span><b>S/ {{ m0(c.billed) }}</b><small>{{ L('avg.', 'prom.') }} S/ {{ m0(c.avg) }} {{ L('per invoice', 'por factura') }}</small></div>
+        <div class="card c-green click" @click="openList(L('Invoices paid in the period', 'Facturas pagadas en el período'), { paid_from: range?.[0], paid_to: range?.[1], from: undefined, to: undefined })"><span>{{ L('Paid in the period', 'Pagado en el período') }}</span><b>S/ {{ m0(c.paid) }}</b><small>{{ c.billed ? Math.round(c.paid / c.billed * 100) : 0 }} % {{ L('of the billed', 'de lo facturado') }}</small></div>
         <div class="card c-blue click" @click="openList(L('To pay', 'Por pagar'), { status: 'open' })"><span>{{ L('To pay today', 'Por pagar hoy') }}</span><b>S/ {{ m0(c.open?.PEN?.amount) }}</b><small>US$ {{ m0(c.open?.USD?.amount) }} · {{ num(Number(c.open?.PEN?.n || 0) + Number(c.open?.USD?.n || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
         <div class="card c-red click" @click="openWeek(weeks.find(w => w.key === 'overdue'))"><span>{{ L('Overdue', 'Vencido') }}</span><b>S/ {{ m0(c.open?.PEN?.overdue) }}</b><small>US$ {{ m0(c.open?.USD?.overdue) }} · {{ num(Number(c.open?.PEN?.n_overdue || 0) + Number(c.open?.USD?.n_overdue || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
         <div class="card c-orange click" @click="openWeek(weeks.find(w => w.key === 'w0'))"><span>{{ L('Due this week', 'Vence esta semana') }}</span><b>S/ {{ m0(c.due_week) }}</b><small>{{ L('in soles, dollars converted', 'en soles, dólares convertidos') }}</small></div>
@@ -15,7 +15,7 @@
 
       <div class="grid">
         <!-- Monthly spend, stacked: fuel / maintenance / services -->
-        <a-card size="small" class="blk">
+        <a-card size="small" class="blk h-navy">
           <template #title>{{ L('Monthly spend', 'Gasto mensual') }}</template>
           <template #extra>
             <span v-for="g in GROUPS" :key="g.key" class="lg"><i :style="{ background: g.color }" />{{ L(g.en, g.es) }} <b>S/ {{ m0(d.by_group?.[g.key]) }}</b> <small>{{ pctOf(d.by_group?.[g.key]) }}</small></span>
@@ -33,7 +33,7 @@
         </a-card>
 
         <!-- What falls due, week by week -->
-        <a-card size="small" class="blk">
+        <a-card size="small" class="blk h-orange">
           <template #title>{{ L('Due, week by week', 'Facturas por vencer, por semana') }}</template>
           <template #extra><a-tooltip :title="L('What is left to pay of the invoices that fall due each week (Monday to Sunday), the overdue ones and those without a due date. Click a bar for its invoices.', 'Lo que falta pagar de las facturas que vencen cada semana (lunes a domingo), las vencidas y las que no tienen fecha. Clic en una barra para ver sus facturas.')"><InfoCircleOutlined class="i" /></a-tooltip></template>
           <div class="cols">
@@ -47,7 +47,7 @@
         </a-card>
 
         <!-- By supplier -->
-        <a-card size="small" class="blk">
+        <a-card size="small" class="blk h-purple">
           <template #title>{{ L('By supplier', 'Por proveedor') }}</template>
           <template #extra><span class="mut">{{ L('click: its invoices', 'clic: sus facturas') }}</span></template>
           <div class="hbars">
@@ -60,7 +60,7 @@
         </a-card>
 
         <!-- Maintenance by bus -->
-        <a-card size="small" class="blk">
+        <a-card size="small" class="blk h-teal">
           <template #title>{{ L('Maintenance by bus', 'Mantenimiento por bus') }}</template>
           <template #extra><a-tooltip :title="L('Invoices of maintenance, repairs, parts and tyres with their bus, in the period. They also count in the boards\' profit (cost per km of each bus).', 'Facturas de mantenimiento, reparación, repuestos y llantas con su bus, en el período. También cuentan en la ganancia de los tableros (costo por km de cada bus).')"><InfoCircleOutlined class="i" /></a-tooltip></template>
           <div class="hbars">
@@ -75,36 +75,17 @@
       </div>
     </a-spin>
 
-    <!-- The invoices behind a card / bar -->
-    <a-modal v-model:open="list.open" :title="list.title" :footer="null" width="1000px">
-      <a-spin :spinning="list.loading">
-        <div class="ltop"><span>{{ list.rows.length }} {{ L('invoices', 'facturas') }}</span><span>S/ {{ m0(list.rows.reduce((n, r) => n + soles(r.GrandTotal, r), 0)) }}</span>
-          <span v-if="list.rows.some(r => r.left > 0)" class="bad">{{ L('left to pay', 'por pagar') }} S/ {{ m0(list.rows.reduce((n, r) => n + soles(r.left, r), 0)) }}</span>
-          <PermLink to="/transport/payables" permission="transport_payables" class="go">{{ L('Open Supplier invoices', 'Abrir Facturas de proveedores') }} ›</PermLink></div>
-        <div class="lscroll">
-          <table class="t">
-            <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ L('Concept', 'Concepto') }}</th><th>Bus</th><th>{{ L('Kind', 'Rubro') }}</th><th class="r">{{ L('Amount', 'Monto') }}</th><th class="r">{{ L('Left', 'Saldo') }}</th><th>{{ L('Due', 'Vence') }}</th></tr></thead>
-            <tbody>
-              <tr v-for="r in list.rows" :key="r.id">
-                <td class="nw">{{ date(r.date) }}</td><td class="nw b">{{ r.provider }}</td><td class="cc" :title="r.concept">{{ r.concept }}</td><td>{{ (r.bus || '').replace(/^Bus\s+/i, '') }}</td>
-                <td class="nw mut">{{ KINDS[r.expense_kind] || r.expense_kind }}</td>
-                <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}</td>
-                <td class="r nw" :class="{ bad: r.left > 0 }">{{ r.left > 0 ? m2(r.left) : '—' }}</td>
-                <td class="nw" :class="{ bad: r.left > 0 && r.due_date && r.due_date < today }">{{ r.due_date ? date(r.due_date) : '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </a-spin>
-    </a-modal>
+    <!-- The invoices behind a card / bar: paid or not, and when -->
+    <PayablesListModal ref="listModal" />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import dayjs from 'dayjs';
 import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
+import PayablesListModal from './PayablesListModal.vue';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
 
@@ -152,25 +133,21 @@ const pctOf = v => { const t = Object.values(d.value.by_group || {}).reduce((a, 
 const weekLabel = w => (w.key === 'overdue' ? L('Overdue', 'Vencido') : w.key === 'nodate' ? L('No date', 'Sin fecha') : dayjs(w.from).format('DD-MM'));
 const soles = (v, r) => Number(v || 0) * (r.currency === 'USD' ? (Number(r.exchange_rate) || 3.75) : 1);
 
-// The invoices of a card / bar: a week's come with the board; the rest are asked for (supplier, bus, month, to pay).
-const list = reactive({ open: false, title: '', rows: [], loading: false });
+// The invoices of a card / bar (PayablesListModal): what came in the period follows the date filter; what is owed today
+// (to pay, overdue, the weeks ahead) does not.
+const listModal = ref(null);
 function openWeek(w) {
   if (!w) return;
-  list.title = w.key === 'overdue' ? L('Overdue invoices', 'Facturas vencidas') : w.key === 'nodate' ? L('To pay, without a due date', 'Por pagar sin fecha de vencimiento')
+  const title = w.key === 'overdue' ? L('Overdue invoices', 'Facturas vencidas') : w.key === 'nodate' ? L('To pay, without a due date', 'Por pagar sin fecha de vencimiento')
     : `${L('Due', 'Vencen del')} ${date(w.from)} ${L('to', 'al')} ${date(w.to)}`;
-  list.rows = w.items || [];
-  list.open = true;
+  const params = w.key === 'overdue' ? { status: 'overdue' } : w.key === 'nodate' ? { status: 'nodate' } : { status: 'open', due_from: w.from, due_to: w.to };
+  listModal.value?.show(title, params);
 }
-async function openList(title, params) {
-  list.title = title;
-  list.rows = [];
-  list.open = true;
-  list.loading = true;
-  try {
-    const period = params.from ? {} : { from: props.range?.[0], to: props.range?.[1] };
-    const r = await http.get('transport/payables', { page: 1, limit: 200, SortField: 'date', SortType: 'desc', status: params.status || 'all', ...period, ...params });
-    list.rows = r.rows || [];
-  } catch (e) { list.rows = []; } finally { list.loading = false; }
+function openList(title, params) {
+  const owed = ['open', 'overdue', 'nodate'].includes(params.status);
+  const period = owed || 'from' in params ? {} : { from: props.range?.[0], to: props.range?.[1] };
+  const clean = Object.fromEntries(Object.entries({ ...period, ...params }).filter(([, v]) => v !== undefined && v !== null));
+  listModal.value?.show(title, clean);
 }
 </script>
 
@@ -192,6 +169,13 @@ async function openList(title, params) {
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .blk :deep(.ant-card-body) { height: calc((100vh - 400px) / 2); min-height: 170px; overflow: auto; }
 .i { opacity: 0.6; cursor: help; }
+/* Each section's header in its own soft colour (user, 2026-12-02), like the cards. */
+.blk :deep(.ant-card-head) { min-height: 34px; border-radius: 8px 8px 0 0; }
+.blk :deep(.ant-card-head-title) { font-weight: 700; }
+.h-navy :deep(.ant-card-head) { background: rgba(30, 58, 138, 0.1); color: #1e3a8a; }
+.h-orange :deep(.ant-card-head) { background: rgba(217, 119, 6, 0.12); color: #b45309; }
+.h-purple :deep(.ant-card-head) { background: rgba(92, 46, 145, 0.1); color: #5c2e91; }
+.h-teal :deep(.ant-card-head) { background: rgba(15, 118, 110, 0.1); color: #0f766e; }
 .mut { opacity: 0.6; font-size: 11.5px; }
 .bad { color: #c62828; font-weight: 700; }
 .lg { font-size: 11px; margin-left: 10px; white-space: nowrap; }
@@ -224,7 +208,8 @@ async function openList(title, params) {
 /* list modal */
 .ltop { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .ltop .go { margin-left: auto; font-weight: 400; }
-.lscroll { max-height: 62vh; overflow: auto; }
+/* never a horizontal bar in a table (user's rule, 2026-12-02): the modal is wide, the long concept wraps */
+.lscroll { max-height: 62vh; overflow-y: auto; overflow-x: hidden; }
 .t { width: 100%; border-collapse: collapse; font-size: 12px; }
 .t th { text-align: left; font-size: 11.5px; opacity: 0.75; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); }
 .t td { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); }
@@ -232,6 +217,6 @@ async function openList(title, params) {
 .r { text-align: right; font-variant-numeric: tabular-nums; }
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
-.cc { max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc { white-space: normal; word-break: break-word; }
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } }
 </style>

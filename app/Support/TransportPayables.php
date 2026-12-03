@@ -47,7 +47,7 @@ class TransportPayables
             'local' => '/ALQUILER|LOCAL|TERMINAL|EMBARQUE|COUNTER|GASTO COMUN|PARQUEO/',
             'servicios' => '/GPS|INTERNET|ENERGIA|LUZ|VIGILANCIA|SISTEMA|POWER BI|MONITOREO|RECARGA DE AGUA|TELEF|PLATAFORMA|TOTEN|TOTEM/',
             'mantenimiento' => '/MANTTO|MANTENIMIENTO|PREVENTIVO|BALANCEO|GEOMETRIA|LAVADO|EXTINTOR|CALIBRACION|ALINEA/',
-            'reparacion' => '/REPARA|REP\.|SERV\.|SERVICIO|SOLDA|TAPIZ|CORTINA|POLARIZ/',
+            'reparacion' => '/REPARA|REP\.|SERV\.|SERVICIO|SOLDA|TAPIZ|CORTINA|POLARIZ|PINTURA|PINTADO|THINER|THINNER|BICAPA|MASILLA|BARNIZ|PLANCHADO/',
             'repuestos' => '/FILTRO|KIT|REPUESTO|PERNO|SENSOR|FARO|ROTULA|TAMBOR|ZAPATA|VALVULA|TENSOR|BARRA|EMPAQUE|RADIADOR|COMPRESOR|MOTOR|ACEITE|CORREA|BATER|ASIENTO|RESPALD|EMBRAGUE|INTERRUPTOR|SOPORTE|TANQUE|RETEN|MANGUERA|BOCINA|PIN|AIRE|FORRO|TIRANTE|HIDRAUL|ENGINE|FACTOR K/',
         ];
         foreach ($rules as $kind => $re) {
@@ -59,24 +59,46 @@ class TransportPayables
         return $vehicleId ? 'repuestos' : 'otros';
     }
 
-    /** The bus of a concept: "BUS 330", "BUSES 220-250" -> only when ONE bus is named (a shared cost stays without bus). */
-    public static function busOf(int $cid, string $concept): ?int
+    /**
+     * Every bus a concept names (user, 2026-12-02: "PAGO DE THINER,BICAPA BUS 230-200-220,MASILLA BARNIZ BUS 270" is for buses
+     * 230, 200, 220 and 270): "BUS 330", "BUS330", "BUSES 220 Y 250", "BUS 230-200-220", "BUS N° 300", "B-330"... Only numbers
+     * that are buses of the company count. Returns vehicle ids in the order named.
+     */
+    public static function busesOf(int $cid, string $concept): array
     {
-        if (! preg_match_all('/BUS(?:ES)?\s*((?:\d{3}[\s,\-y\/]*)+)/i', $concept, $m)) {
-            return null;
+        static $fleet = [];
+        if (! isset($fleet[$cid])) {
+            $fleet[$cid] = [];
+            foreach (DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->get(['id', 'name']) as $v) {
+                if (preg_match('/(\d{3})/', (string) $v->name, $mm)) {
+                    $fleet[$cid][$mm[1]] = (int) $v->id;
+                }
+            }
         }
+        $c = mb_strtoupper($concept);
         $nums = [];
-        foreach ($m[1] as $grp) {
-            preg_match_all('/\d{3}/', $grp, $n);
-            $nums = array_merge($nums, $n[0]);
+        if (preg_match_all('/\b(?:BUS(?:ES)?|B)\s*(?:N[°ºO]?\.?\s*)?[-:#]?\s*((?:\d{3}(?!\d)(?:\s*(?:[,\-\/+&]|\bY\b|\bE\b)\s*)?)+)/u', $c, $m)) {
+            foreach ($m[1] as $grp) {
+                preg_match_all('/(?<!\d)\d{3}(?!\d)/', $grp, $n);
+                $nums = array_merge($nums, $n[0]);
+            }
         }
-        $nums = array_values(array_unique($nums));
-        if (count($nums) !== 1) {
-            return null;
+        $ids = [];
+        foreach (array_unique($nums) as $num) {
+            if (isset($fleet[$cid][$num])) {
+                $ids[] = $fleet[$cid][$num];
+            }
         }
 
-        return DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')
-            ->where(fn ($q) => $q->where('name', 'Bus '.$nums[0])->orWhere('name', $nums[0]))->value('id');
+        return array_values(array_unique($ids));
+    }
+
+    /** The bus of a concept when exactly one is named (kept for callers that need one). */
+    public static function busOf(int $cid, string $concept): ?int
+    {
+        $ids = self::busesOf($cid, $concept);
+
+        return count($ids) === 1 ? $ids[0] : null;
     }
 
     /** The supplier by its name in this company (created when new). */
@@ -149,13 +171,22 @@ class TransportPayables
             $kind = isset(self::KINDS[$d['kind'] ?? '']) ? $d['kind'] : 'otros';
             [$productId, $unit] = self::serviceProduct($cid, $kind);
             $amount = round((float) $d['amount'], 2);
+            // several buses: vehicle_ids; vehicle_id = the first one (filters, older screens)
+            $buses = array_values(array_unique(array_map('intval', array_filter((array) ($d['vehicle_ids'] ?? [])))));
+            if (! $buses && ! empty($d['vehicle_id'])) {
+                $buses = [(int) $d['vehicle_id']];
+            }
+            $d['vehicle_id'] = $buses[0] ?? null;
             $row = [
                 'provider_id' => (int) $d['provider_id'], 'supplier_invoice' => $d['supplier_invoice'] ?? null, 'date' => $d['date'],
                 'due_date' => $d['due_date'] ?? null, 'currency_id' => ($d['currency'] ?? 'PEN') === 'USD' ? self::USD : self::PEN,
                 'exchange_rate' => ($d['currency'] ?? 'PEN') === 'USD' ? (float) ($d['exchange_rate'] ?? 3.75) : 1,
                 'GrandTotal' => $amount, 'concept' => mb_substr((string) ($d['concept'] ?? ''), 0, 255), 'expense_kind' => $kind,
-                'vehicle_id' => $d['vehicle_id'] ?? null, 'notes' => $d['notes'] ?? null, 'updated_at' => now(),
+                'vehicle_id' => $d['vehicle_id'], 'vehicle_ids' => $buses ? json_encode($buses) : null, 'notes' => $d['notes'] ?? null, 'updated_at' => now(),
             ];
+            if (array_key_exists('import_note', $d)) {
+                $row['import_note'] = $d['import_note'] ? mb_substr($d['import_note'], 0, 500) : null;
+            }
             if ($id) {
                 $cur = DB::table('purchases')->where('id', $id)->where('company_id', $cid)->whereNull('deleted_at')->first();
                 abort_unless($cur, 404);
@@ -189,32 +220,104 @@ class TransportPayables
             'payment_statut' => $paid <= 0 ? 'unpaid' : ($paid + 0.005 >= $total ? 'paid' : 'partial'), 'updated_at' => now()]);
     }
 
-    /** The bus's maintenance row of an invoice (kinds with a maintenance type and a bus); removed when it no longer applies. */
+    /** The buses of an invoice (vehicle_ids, else vehicle_id). */
+    public static function busIds(object $p): array
+    {
+        $ids = $p->vehicle_ids ? (json_decode($p->vehicle_ids, true) ?: []) : [];
+
+        return $ids ?: ($p->vehicle_id ? [(int) $p->vehicle_id] : []);
+    }
+
+    /**
+     * The buses' maintenance rows of an invoice (kinds with a maintenance type): one per bus, the amount in soles shared equally
+     * (the last bus takes the cents); removed when it no longer applies. Rows are found by vehicle_maintenances.purchase_id.
+     */
     public static function syncMaintenance(int $id, ?int $userId = null): void
     {
         $p = DB::table('purchases as p')->leftJoin('providers as v', 'v.id', '=', 'p.provider_id')->where('p.id', $id)
             ->first(['p.*', 'v.name as provider_name']);
         $type = self::KINDS[$p->expense_kind ?? '']['2'] ?? null;
-        $applies = $p && ! $p->deleted_at && $p->vehicle_id && $type;
-        if (! $applies) {
+        $buses = $p ? self::busIds($p) : [];
+        $current = DB::table('vehicle_maintenances')->where('purchase_id', $id)->get(['id', 'vehicle_id'])->keyBy('vehicle_id');
+        if (! ($p && ! $p->deleted_at && $buses && $type)) {
+            DB::table('vehicle_maintenances')->where('purchase_id', $id)->whereNull('deleted_at')->update(['deleted_at' => now(), 'updated_at' => now()]);
             if ($p && $p->maintenance_id) {
-                DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->update(['deleted_at' => now(), 'updated_at' => now()]);
                 DB::table('purchases')->where('id', $id)->update(['maintenance_id' => null]);
             }
 
             return;
         }
         $soles = round((float) $p->GrandTotal * ((int) $p->currency_id === self::USD ? (float) ($p->exchange_rate ?: 3.75) : 1), 2);
-        $row = ['vehicle_id' => $p->vehicle_id, 'type' => $type, 'title' => mb_substr($p->concept ?: self::KINDS[$p->expense_kind][1], 0, 190),
-            'service_date' => $p->date, 'cost' => $soles, 'vendor' => $p->provider_name, 'performed_by' => 'workshop', 'provider_id' => $p->provider_id,
-            'status' => 'completed', 'notes' => 'Factura de proveedor '.$p->Ref.($p->supplier_invoice ? ' ('.$p->supplier_invoice.')' : ''),
-            'deleted_at' => null, 'updated_at' => now()];
-        if ($p->maintenance_id && DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->exists()) {
-            DB::table('vehicle_maintenances')->where('id', $p->maintenance_id)->update($row);
-        } else {
-            $mid = DB::table('vehicle_maintenances')->insertGetId($row + ['created_by' => $userId, 'created_at' => now()]);
-            DB::table('purchases')->where('id', $id)->update(['maintenance_id' => $mid]);
+        $n = count($buses);
+        $share = floor($soles / $n * 100) / 100;
+        $first = null;
+        foreach ($buses as $i => $vid) {
+            $cost = $i === $n - 1 ? round($soles - $share * ($n - 1), 2) : $share;
+            $row = ['vehicle_id' => $vid, 'purchase_id' => $id, 'type' => $type, 'title' => mb_substr($p->concept ?: self::KINDS[$p->expense_kind][1], 0, 190),
+                'service_date' => $p->date, 'cost' => $cost, 'vendor' => $p->provider_name, 'performed_by' => 'workshop', 'provider_id' => $p->provider_id,
+                'status' => 'completed', 'notes' => 'Factura de proveedor '.$p->Ref.($p->supplier_invoice ? ' ('.$p->supplier_invoice.')' : '').($n > 1 ? " -- 1/$n de S/ ".number_format($soles, 2) : ''),
+                'deleted_at' => null, 'updated_at' => now()];
+            if ($m = $current->get($vid)) {
+                DB::table('vehicle_maintenances')->where('id', $m->id)->update($row);
+                $mid = $m->id;
+            } else {
+                $mid = DB::table('vehicle_maintenances')->insertGetId($row + ['created_by' => $userId, 'created_at' => now()]);
+            }
+            $first ??= $mid;
         }
+        DB::table('vehicle_maintenances')->where('purchase_id', $id)->whereNotIn('vehicle_id', $buses)->whereNull('deleted_at')
+            ->update(['deleted_at' => now(), 'updated_at' => now()]);
+        DB::table('purchases')->where('id', $id)->update(['maintenance_id' => $first]);
+    }
+
+    /**
+     * Re-read the buses of the company's invoices from their concepts (user, 2026-12-02: the import left the Bus column empty
+     * when several buses were named). Only invoices whose buses were not set by hand: those with none, or with the ones a
+     * concept gives. Returns how many changed.
+     */
+    public static function rebus(int $cid): int
+    {
+        $changed = 0;
+        foreach (DB::table('purchases')->where('company_id', $cid)->whereNotNull('expense_kind')->whereNull('deleted_at')
+            ->get(['id', 'concept', 'vehicle_id', 'vehicle_ids', 'expense_kind']) as $p) {
+            $found = self::busesOf($cid, (string) $p->concept);
+            $now = self::busIds($p);
+            if (! $found || $found == $now || count($now) > 1) {
+                continue;
+            }
+            $kind = $p->expense_kind;
+            if (! $now && in_array($kind, ['otros'], true)) {
+                $kind = self::classify((string) $p->concept, $found[0]);
+            }
+            DB::table('purchases')->where('id', $p->id)->update(['vehicle_id' => $found[0], 'vehicle_ids' => json_encode($found), 'expense_kind' => $kind, 'updated_at' => now()]);
+            self::syncMaintenance((int) $p->id);
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Pay several invoices at once (user, 2026-12-02: "selección múltiple para que haga el pago"): each one for what is left, same
+     * date / method / bank / operation. One transaction. Returns [count, by currency].
+     */
+    public static function payMany(int $cid, int $userId, array $ids, array $d): array
+    {
+        return DB::transaction(function () use ($cid, $userId, $ids, $d) {
+            $out = ['n' => 0, 'PEN' => 0.0, 'USD' => 0.0];
+            foreach (DB::table('purchases')->where('company_id', $cid)->whereIn('id', $ids)->whereNull('deleted_at')->whereNotNull('expense_kind')
+                ->where('payment_statut', '!=', 'paid')->lockForUpdate()->get() as $p) {
+                $left = round((float) $p->GrandTotal - (float) $p->paid_amount, 2);
+                if ($left <= 0) {
+                    continue;
+                }
+                self::pay((int) $p->id, $userId, ['amount' => $left] + $d);
+                $out['n']++;
+                $out[(int) $p->currency_id === self::USD ? 'USD' : 'PEN'] += $left;
+            }
+
+            return $out;
+        });
     }
 
     public static function pay(int $id, int $userId, array $d): int
@@ -322,12 +425,12 @@ class TransportPayables
                     }
                     continue;
                 }
-                $vehicle = self::busOf($cid, $concept);
+                $buses = self::busesOf($cid, $concept);
                 $id = self::save($cid, $userId, [
                     'provider_id' => self::providerId($cid, $prov, $ruc), 'supplier_invoice' => null, 'date' => $due ?: now()->toDateString(), 'due_date' => $due,
                     'currency' => $usd ? 'USD' : 'PEN', 'exchange_rate' => $rate, 'amount' => $amount, 'concept' => $concept,
-                    'kind' => self::classify($concept, $vehicle), 'vehicle_id' => $vehicle,
-                    'notes' => trim('Importado de la hoja '.$name.'. '.(($b = $cells[$col['bank'] ?? -1] ?? null) ? 'Banco: '.$b.'. ' : '').(($a = $cells[$col['account'] ?? -1] ?? null) ? 'Cuenta: '.$a : '')),
+                    'kind' => self::classify($concept, $buses[0] ?? null), 'vehicle_ids' => $buses, 'notes' => null,
+                    'import_note' => trim('Importado de la hoja '.$name.'. '.(($b = $cells[$col['bank'] ?? -1] ?? null) ? 'Banco: '.$b.'. ' : '').(($a = $cells[$col['account'] ?? -1] ?? null) ? 'Cuenta: '.$a : '')),
                     'source_ref' => $ref,
                 ]);
                 if ($isPaid) {
@@ -460,12 +563,12 @@ class TransportPayables
             $existing = DB::table('purchases')->where('company_id', $cid)->where('source_ref', $ref)->whereNull('deleted_at')->first(['id', 'payment_statut', 'GrandTotal', 'paid_amount']);
             $id = $existing->id ?? null;
             if (! $id) {
-                $vehicle = self::busOf($cid, $l['concept']);
+                $buses = self::busesOf($cid, $l['concept']);
                 $id = self::save($cid, $userId, [
                     'provider_id' => self::providerId($cid, $l['prov'], $l['ruc']), 'supplier_invoice' => null, 'date' => $l['first'], 'due_date' => $l['due'],
                     'currency' => $cur, 'exchange_rate' => $rate, 'amount' => $l['amount'], 'concept' => $l['concept'],
-                    'kind' => self::classify($l['concept'], $vehicle), 'vehicle_id' => $vehicle,
-                    'notes' => trim('Importado de las hojas semanales ('.$l['sheet'].' a '.$l['last'].'). '.($l['bank'] ? 'Banco: '.$l['bank'].'. ' : '').($l['account'] ? 'Cuenta: '.$l['account'] : '')),
+                    'kind' => self::classify($l['concept'], $buses[0] ?? null), 'vehicle_ids' => $buses, 'notes' => null,
+                    'import_note' => trim('Importado de las hojas semanales ('.$l['sheet'].' a '.$l['last'].'). '.($l['bank'] ? 'Banco: '.$l['bank'].'. ' : '').($l['account'] ? 'Cuenta: '.$l['account'] : '')),
                     'source_ref' => $ref,
                 ]);
                 $out['new']++;

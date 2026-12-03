@@ -1,12 +1,29 @@
 <template>
   <div class="page pay">
     <!-- What is owed, by currency (her sheet keeps soles and dollars apart). -->
+    <!-- Each card opens its invoices (user, 2026-12-02). -->
     <div class="cards">
-      <div class="card c-navy"><span>{{ L('To pay S/', 'Por pagar S/') }}</span><b>{{ money(sum.PEN?.open_amount) }}</b><small>{{ num(sum.PEN?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
-      <div class="card c-teal"><span>{{ L('To pay US$', 'Por pagar US$') }}</span><b>{{ money(sum.USD?.open_amount) }}</b><small>{{ num(sum.USD?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
-      <div class="card c-red"><span>{{ L('Overdue', 'Vencidas') }}</span><b>S/ {{ money(sum.PEN?.overdue_amount) }}</b><small>US$ {{ money(sum.USD?.overdue_amount) }} · {{ num(Number(sum.PEN?.n_overdue || 0) + Number(sum.USD?.n_overdue || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
-      <div class="card c-purple"><span>{{ L('Invoices listed', 'Facturas en la lista') }}</span><b>{{ num(crud.total?.value ?? crud.rows.value?.length) }}</b><small>S/ {{ money(sum.PEN?.total) }} · US$ {{ money(sum.USD?.total) }}</small></div>
+      <div class="card c-navy click" @click="openCard(L('To pay in soles', 'Por pagar en soles'), { status: 'open', currency: 'PEN' })"><span>{{ L('To pay S/', 'Por pagar S/') }}</span><b>{{ money(sum.PEN?.open_amount) }}</b><small>{{ num(sum.PEN?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
+      <div class="card c-teal click" @click="openCard(L('To pay in dollars', 'Por pagar en dólares'), { status: 'open', currency: 'USD' })"><span>{{ L('To pay US$', 'Por pagar US$') }}</span><b>{{ money(sum.USD?.open_amount) }}</b><small>{{ num(sum.USD?.n_open) }} {{ L('invoices', 'facturas') }}</small></div>
+      <div class="card c-red click" @click="openCard(L('Overdue invoices', 'Facturas vencidas'), { status: 'overdue' })"><span>{{ L('Overdue', 'Vencidas') }}</span><b>S/ {{ money(sum.PEN?.overdue_amount) }}</b><small>US$ {{ money(sum.USD?.overdue_amount) }} · {{ num(Number(sum.PEN?.n_overdue || 0) + Number(sum.USD?.n_overdue || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
+      <div class="card c-purple click" @click="openCard(L('Invoices in the list', 'Facturas en la lista'), listParams())"><span>{{ L('Invoices listed', 'Facturas en la lista') }}</span><b>{{ num(crud.total?.value ?? crud.rows.value?.length) }}</b><small>S/ {{ money(sum.PEN?.total) }} · US$ {{ money(sum.USD?.total) }}</small></div>
     </div>
+    <PayablesListModal ref="cardModal" in-page @open-invoice="pickId" />
+
+    <!-- Pay the selected invoices: each for what is left, same date, method, bank and operation -->
+    <a-modal v-model:open="many.open" :title="L('Pay the selected invoices', 'Pagar las facturas seleccionadas')" width="min(900px, 96vw)"
+      :ok-text="L('Pay', 'Pagar')" :cancel-text="L('Cancel', 'Cancelar')" :confirm-loading="many.saving" @ok="payMany">
+      <table class="pt">
+        <tr v-for="r in many.rows" :key="r.id"><td class="nw">{{ date(r.date) }}</td><td><b>{{ r.provider }}</b> <span class="mut">{{ r.concept }}</span></td><td class="n">{{ cur(r.currency) }} {{ money(r.left) }}</td></tr>
+      </table>
+      <div class="many-tot">{{ many.rows.length }} {{ L('invoices', 'facturas') }}<span v-for="(v, c) in manyTotals" :key="c"> · {{ cur(c) }} {{ money(v) }}</span></div>
+      <div class="payf">
+        <a-date-picker v-model:value="many.date" value-format="YYYY-MM-DD" style="width: 140px" />
+        <a-select v-model:value="many.method_id" style="width: 180px" :options="methodOptions" />
+        <a-input v-model:value="many.bank" style="width: 110px" placeholder="BCP / BBVA" />
+        <a-input v-model:value="many.reference" style="width: 160px" :placeholder="L('Operation No.', 'Nº operación')" />
+      </div>
+    </a-modal>
 
     <div class="tools">
       <a-button type="primary" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
@@ -18,10 +35,15 @@
     </div>
 
     <a-row :gutter="12">
-      <a-col :xs="24" :xl="14" class="col-list">
+      <a-col :xs="24" :xl="16" class="col-list">
         <a-card size="small">
-          <DataTable :crud="crud" :columns="columns" compact-toolbar table-key="transport-payables" :row-click="pick" :selected-key="selId">
+          <DataTable :crud="crud" :columns="columns" compact-toolbar bulk-select table-key="transport-payables" :row-click="pick" :selected-key="selId">
+            <!-- several invoices paid at once (user, 2026-12-02): each for what is left -->
+            <template #bulk="{ ids }">
+              <a-button type="primary" size="small" @click="openPayMany(ids)"><DollarOutlined /> {{ L('Pay selected', 'Pagar seleccionadas') }}</a-button>
+            </template>
             <template #filters>
+              <a-tag v-if="provider" closable color="purple" @close="provider = undefined; reload()">{{ meta.providers.find(p => p.id === provider)?.name || L('Supplier', 'Proveedor') }}</a-tag>
               <a-segmented v-model:value="status" size="small" :options="statusOptions" @change="reload" />
               <a-select v-model:value="currency" allow-clear size="small" style="width: 92px" :placeholder="L('Currency', 'Moneda')" :options="currencyOptions" @change="reload" />
               <a-select v-model:value="kind" allow-clear size="small" style="width: 150px" :placeholder="L('Kind', 'Rubro')" :options="kindOptions" @change="reload" />
@@ -31,18 +53,21 @@
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'date'"><span class="nw">{{ date(record.date) }}</span></template>
               <template v-else-if="column.key === 'provider'"><div class="pc" :title="`${record.provider} · ${record.concept}`"><b>{{ record.provider }}</b> <span class="mut">{{ record.concept }}</span></div></template>
-              <template v-else-if="column.key === 'bus'">{{ record.bus ? record.bus.replace(/^Bus\s+/i, '') : '—' }}</template>
+              <template v-else-if="column.key === 'bus'"><span class="buses" :title="record.buses">{{ record.buses || '—' }}</span></template>
+              <template v-else-if="column.key === 'paid_amount'">
+                <span v-if="Number(record.paid_amount) > 0" class="paidc"><span class="n ok">{{ money(record.paid_amount) }}</span><small>{{ record.paid_on ? date(record.paid_on) : '' }}</small></span>
+                <span v-else class="mut">—</span>
+              </template>
               <template v-else-if="column.key === 'kind'"><span class="nw">{{ kindName(record.expense_kind).replace(/\s*\(.*\)$/, '') }}</span></template>
               <template v-else-if="column.key === 'GrandTotal'"><span class="n">{{ cur(record.currency) }} {{ money(record.GrandTotal) }}</span></template>
               <template v-else-if="column.key === 'left'"><span class="n" :class="{ bad: record.overdue }">{{ record.left > 0 ? money(record.left) : '—' }}</span></template>
-              <template v-else-if="column.key === 'due_date'"><span class="nw" :class="{ bad: record.overdue }">{{ record.due_date ? date(record.due_date) : '—' }}</span></template>
-              <template v-else-if="column.key === 'status'"><span class="nw"><span class="dot" :class="'s-' + stateOf(record)" /> {{ stateName(record) }}</span></template>
+              <template v-else-if="column.key === 'due_date'"><span class="nw" :class="{ bad: record.overdue }" :title="stateName(record)"><span class="dot" :class="'s-' + stateOf(record)" />{{ record.due_date ? date(record.due_date) : '—' }}</span></template>
             </template>
           </DataTable>
         </a-card>
       </a-col>
 
-      <DetailPanel :open="!!panel" :title="panelTitle" :xs="24" :xl="10" class="col-form" @close="panel = null">
+      <DetailPanel :open="!!panel" :title="panelTitle" :xs="24" :xl="8" class="col-form" @close="panel = null">
         <a-card v-if="panel" size="small" class="detail">
           <!-- The invoice form: new or edit -->
           <template v-if="panel === 'form'">
@@ -77,9 +102,11 @@
                 <a-form-item v-if="form.currency === 'USD'" :label="L('Exchange rate', 'Tipo de cambio')"><a-input-number v-model:value="form.exchange_rate" :min="0.1" :step="0.01" :precision="3" style="width: 100%" /></a-form-item>
               </div>
               <a-form-item :label="L('Concept', 'Concepto')" required><a-input v-model:value="form.concept" :placeholder="L('e.g. Brake parts bus 330', 'Ej. Repuestos de freno bus 330')" @blur="guessBus" /></a-form-item>
-              <a-form-item :label="L('Bus', 'Bus')">
-                <a-select v-model:value="form.vehicle_id" allow-clear show-search option-filter-prop="label" :options="busOptions" :placeholder="L('None (shared cost)', 'Ninguno (gasto común)')" />
-                <div v-if="form.vehicle_id && kindHasBus(form.kind)" class="hint-ok">{{ L('It counts in this bus\'s maintenance on every board.', 'Cuenta en el mantenimiento de este bus en todos los tableros.') }}</div>
+              <a-form-item :label="L('Buses', 'Buses')">
+                <a-select v-model:value="form.vehicle_ids" mode="multiple" allow-clear show-search option-filter-prop="label" :options="busOptions" :placeholder="L('None (shared cost)', 'Ninguno (gasto común)')" />
+                <div v-if="form.vehicle_ids.length && kindHasBus(form.kind)" class="hint-ok">{{ form.vehicle_ids.length > 1
+                  ? L(`Shared equally among the ${form.vehicle_ids.length} buses in their maintenance on every board.`, `Se reparte por igual entre los ${form.vehicle_ids.length} buses en su mantenimiento en todos los tableros.`)
+                  : L('It counts in this bus\'s maintenance on every board.', 'Cuenta en el mantenimiento de este bus en todos los tableros.') }}</div>
               </a-form-item>
               <a-form-item :label="L('Notes', 'Notas')"><a-textarea v-model:value="form.notes" :rows="2" /></a-form-item>
               <a-space>
@@ -111,11 +138,14 @@
               <div><span>{{ L('Invoice date', 'Fecha') }}</span><b>{{ date(sel.date) }}</b></div>
               <div><span>{{ L('Due', 'Vence') }}</span><b :class="{ bad: sel.overdue }">{{ sel.due_date ? date(sel.due_date) : '—' }}</b></div>
               <div><span>{{ L('Kind', 'Rubro') }}</span><b>{{ kindName(sel.expense_kind) }}</b></div>
-              <div><span>Bus</span><b>{{ sel.bus || '—' }}</b></div>
+              <div><span>{{ sel.vehicle_ids?.length > 1 ? L('Buses', 'Buses') : 'Bus' }}</span><b>{{ sel.buses || '—' }}</b></div>
+              <div><span>{{ L('Paid on', 'Fecha de pago') }}</span><b :class="{ ok: sel.paid_on }">{{ sel.paid_on ? date(sel.paid_on) : '—' }}</b></div>
               <div v-if="sel.currency === 'USD'"><span>{{ L('Rate', 'T. cambio') }}</span><b>{{ Number(sel.exchange_rate).toFixed(3) }}</b></div>
               <div><span>{{ L('Status', 'Estado') }}</span><b><span class="dot" :class="'s-' + stateOf(sel)" /> {{ stateName(sel) }}</b></div>
             </div>
-            <div v-if="sel.maintenance_id" class="hint-ok">{{ L('Counted in the bus\'s maintenance on the boards.', 'Contada en el mantenimiento del bus en los tableros.') }}</div>
+            <div v-if="sel.maintenance_id" class="hint-ok">{{ sel.vehicle_ids?.length > 1
+              ? L(`Counted in the maintenance of the ${sel.vehicle_ids.length} buses on the boards (shared equally).`, `Contada en el mantenimiento de los ${sel.vehicle_ids.length} buses en los tableros (repartida por igual).`)
+              : L('Counted in the bus\'s maintenance on the boards.', 'Contada en el mantenimiento del bus en los tableros.') }}</div>
             <div v-if="sel.notes" class="notes">{{ sel.notes }}</div>
 
             <h4>{{ L('Payments', 'Pagos') }}</h4>
@@ -157,13 +187,16 @@
             <a-upload-dragger v-else :show-upload-list="false" :before-upload="addFile" multiple class="drop">
               <span class="mut">{{ L('Drop the invoice PDF, XML or a photo here', 'Suelte aquí el PDF, XML o una foto de la factura') }}</span>
             </a-upload-dragger>
+
+            <!-- What the system recorded (the import), always at the foot -- not the user's notes (user, 2026-12-02). -->
+            <div v-if="sel.import_note" class="sysnote"><InfoCircleOutlined /> {{ L('System', 'Sistema') }}: {{ sel.import_note }}</div>
           </template>
         </a-card>
       </DetailPanel>
     </a-row>
 
     <!-- The week's payment schedule: her sheet, from the invoices. -->
-    <a-modal v-model:open="sch.open" :title="L('Payment schedule', 'Programación de pagos')" :footer="null" width="1000px">
+    <a-modal v-model:open="sch.open" :title="L('Payment schedule', 'Programación de pagos')" :footer="null" width="min(1400px, 96vw)">
       <div class="sch-top">
         <span>{{ L('Left to pay, due up to', 'Por pagar, con vencimiento hasta') }}</span>
         <a-date-picker v-model:value="sch.to" value-format="YYYY-MM-DD" size="small" @change="loadSchedule" />
@@ -199,7 +232,9 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, UploadOutlined, CalendarOutlined, InfoCircleOutlined, EditOutlined, DeleteOutlined, SearchOutlined, PaperClipOutlined,
-  FilePdfOutlined, FileImageOutlined, FileOutlined } from '@ant-design/icons-vue';
+  FilePdfOutlined, FileImageOutlined, FileOutlined, DollarOutlined } from '@ant-design/icons-vue';
+import { useRoute } from 'vue-router';
+import PayablesListModal from '../../components/PayablesListModal.vue';
 import DataTable from '../../components/DataTable.vue';
 import DetailPanel from '../../components/DetailPanel.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';
@@ -213,7 +248,8 @@ import http from '../../lib/http';
 const ui = useUiStore();
 const es = computed(() => String(ui.locale || 'en').startsWith('es'));
 const L = (en, s) => (es.value ? s : en);
-useBarTitle(L('Supplier invoices', 'Facturas de proveedores'));
+useBarTitle(L('Invoices', 'Factura'));
+const route = useRoute();
 const { date } = useFormat();
 const num = v => Number(v || 0).toLocaleString('en-US');
 const money = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -244,18 +280,21 @@ const vehicle = ref(undefined);
 const range = ref(null);
 const crud = useCrudTable('transport/payables', {
   rowsKey: 'rows', sortField: 'due_date', sortType: 'asc', limit: 30,
-  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, from: range.value?.[0], to: range.value?.[1] }),
+  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1] }),
 });
 const sum = computed(() => crud.payload.value?.summary || {});
 const columns = computed(() => [
-  { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 92 },
-  { title: L('Supplier / concept', 'Proveedor / concepto'), key: 'provider', dataIndex: 'provider', sorter: true, width: 300 },
-  { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 56, align: 'center' },
-  { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 110 },
-  { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 120, align: 'right' },
-  { title: L('Left', 'Saldo'), key: 'left', dataIndex: 'left', sorter: true, width: 100, align: 'right' },
+  // Every column fits the list's width (user's rule, 2026-12-02: never a horizontal scroll bar in a table); the status is the
+  // coloured dot before the due date (its name on hover).
+  { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 84 },
+  { title: L('Supplier / concept', 'Proveedor / concepto'), key: 'provider', dataIndex: 'provider', sorter: true, width: 180 },
+  { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 62, align: 'center' },
+  { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 92 },
+  { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 106, align: 'right' },
+  // what was paid and when (user, 2026-12-02: "así no lo tenga el Excel, una columna importe pagado y su fecha")
+  { title: L('Paid', 'Pagado'), key: 'paid_amount', dataIndex: 'paid_amount', sorter: true, width: 92, align: 'right' },
+  { title: L('Left', 'Saldo'), key: 'left', dataIndex: 'left', sorter: true, width: 84, align: 'right' },
   { title: L('Due', 'Vence'), key: 'due_date', dataIndex: 'due_date', sorter: true, width: 92 },
-  { title: L('Status', 'Estado'), key: 'status', dataIndex: 'payment_statut', width: 100 },
 ]);
 const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' : r.payment_statut === 'partial' ? 'part' : 'open');
 const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
@@ -270,7 +309,7 @@ async function pick(r) {
   try { sel.value = await http.get(`transport/payables/${r.id}`); panel.value = 'view'; resetPay(); } catch (e) { message.error(L('Could not open it.', 'No se pudo abrir.')); }
 }
 const blank = () => ({ id: null, provider_id: undefined, provider_name: '', provider_ruc: '', provider_address: '', supplier_invoice: '', date: dayjs().format('YYYY-MM-DD'), due_date: null,
-  currency: 'PEN', exchange_rate: meta.value.usd_rate, amount: null, concept: '', kind: 'mantenimiento', vehicle_id: undefined, notes: '' });
+  currency: 'PEN', exchange_rate: meta.value.usd_rate, amount: null, concept: '', kind: 'mantenimiento', vehicle_ids: [], notes: '' });
 const form = reactive(blank());
 function startNew() { Object.assign(form, blank()); rucFound.value = null; panel.value = 'form'; }
 
@@ -298,15 +337,15 @@ function editSel() {
   const s = sel.value;
   Object.assign(form, { id: s.id, provider_id: s.provider_id, provider_name: '', supplier_invoice: s.supplier_invoice || '', date: s.date, due_date: s.due_date,
     currency: s.currency, exchange_rate: Number(s.exchange_rate) || meta.value.usd_rate, amount: Number(s.GrandTotal), concept: s.concept || '',
-    kind: s.expense_kind, vehicle_id: s.vehicle_id || undefined, notes: s.notes || '' });
+    kind: s.expense_kind, vehicle_ids: [...(s.vehicle_ids || [])], notes: s.notes || '' });
   panel.value = 'form';
 }
 function cancelForm() { panel.value = sel.value ? 'view' : null; }
-// "bus 330" typed in the concept picks the bus (only one bus named).
+// "bus 230-200-220, bus 270" typed in the concept picks those buses (as the import does).
 function guessBus() {
-  if (form.vehicle_id) return;
-  const nums = [...new Set((form.concept.match(/bus(?:es)?\s*([\d\s,\-y/]+)/gi) || []).flatMap(g => g.match(/\d{3}/g) || []))];
-  if (nums.length === 1) { const v = meta.value.vehicles.find(x => x.name === `Bus ${nums[0]}`); if (v) form.vehicle_id = v.id; }
+  if (form.vehicle_ids.length) return;
+  const nums = [...new Set((form.concept.match(/\bbus(?:es)?\s*(?:n[°ºo]?\.?\s*)?((?:\d{3}(?!\d)\s*(?:[,\-/+&]|\by\b)?\s*)+)/gi) || []).flatMap(g => g.match(/\d{3}/g) || []))];
+  form.vehicle_ids = nums.map(n => meta.value.vehicles.find(x => (x.name.match(/\d{3}/) || [])[0] === n)?.id).filter(Boolean);
 }
 const saving = ref(false);
 async function save() {
@@ -316,7 +355,7 @@ async function save() {
   }
   saving.value = true;
   try {
-    const body = { ...form, vehicle_id: form.vehicle_id || null, provider_id: form.provider_id || null };
+    const body = { ...form, vehicle_ids: form.vehicle_ids, vehicle_id: form.vehicle_ids[0] || null, provider_id: form.provider_id || null };
     const r = form.id ? await http.put(`transport/payables/${form.id}`, body) : await http.post('transport/payables', body);
     message.success(L('Saved', 'Guardado'));
     sel.value = r;
@@ -344,6 +383,47 @@ async function pay() {
 async function unpay(y) {
   try { sel.value = await http.delete(`transport/payables/payments/${y.id}`); resetPay(); await crud.fetchRows(); }
   catch (e) { message.error(e?.data?.message || L('Could not remove it.', 'No se pudo quitar.')); }
+}
+
+// ---- the cards' lists (each card opens its invoices) and an invoice by id (from a list or a board's link)
+const cardModal = ref(null);
+const listParams = () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, from: range.value?.[0], to: range.value?.[1], search: crud.search?.value || undefined });
+function openCard(title, params) { cardModal.value?.show(title, params); }
+async function pickId(id, query) {
+  if (query) { applyQuery(query); await reload(); return; }
+  if (id) await pick({ id });
+}
+// ?open=ID opens that invoice; ?provider / ?vehicle / ?status / ?kind / ?currency / ?from / ?to filter the list (from the board).
+const provider = ref(undefined);
+function applyQuery(q) {
+  if (q.status) status.value = q.status;
+  if (q.currency) currency.value = q.currency;
+  if (q.kind) kind.value = q.kind;
+  if (q.vehicle) vehicle.value = String(q.vehicle);
+  if (q.provider) provider.value = Number(q.provider);
+  if (q.from || q.to) range.value = [q.from || '2000-01-01', q.to || dayjs().format('YYYY-MM-DD')];
+}
+
+// ---- several invoices paid at once
+const many = reactive({ open: false, ids: [], rows: [], date: dayjs().format('YYYY-MM-DD'), method_id: 6, bank: '', reference: '', saving: false });
+async function openPayMany(ids) {
+  const r = await http.get('transport/payables', { page: 1, limit: 500, status: 'open', ids: ids.join(',') });
+  many.rows = (r.rows || []).filter(x => ids.includes(x.id) && x.left > 0);
+  many.ids = many.rows.map(x => x.id);
+  if (!many.ids.length) { message.info(L('The selected invoices are already paid.', 'Las facturas seleccionadas ya están pagadas.')); return; }
+  Object.assign(many, { open: true, date: dayjs().format('YYYY-MM-DD'), method_id: 6, bank: '', reference: '' });
+}
+const manyTotals = computed(() => many.rows.reduce((t, r) => { t[r.currency] = (t[r.currency] || 0) + r.left; return t; }, {}));
+async function payMany() {
+  many.saving = true;
+  try {
+    const r = await http.post('transport/payables/pay-many', { ids: many.ids, date: many.date, method_id: many.method_id, bank: many.bank, reference: many.reference });
+    message.success(L(`${r.n} invoices paid`, `${r.n} facturas pagadas`));
+    many.open = false;
+    crud.selectedIds.value = [];
+    await crud.fetchRows();
+    if (sel.value && many.ids.includes(sel.value.id)) await pick({ id: sel.value.id });
+  } catch (e) { message.error(e?.data?.message || L('Could not pay.', 'No se pudo pagar.')); } finally { many.saving = false; }
 }
 
 // ---- attachments
@@ -395,7 +475,9 @@ async function loadMeta() { meta.value = await http.get('transport/payables/meta
 // Opens with the latest record selected (user's rule, 2026-11-23); useCrudTable never fetches by itself.
 onMounted(async () => {
   await loadMeta();
+  applyQuery(route.query || {});
   await crud.fetchRows();
+  if (route.query.open) { pick({ id: Number(route.query.open) }); return; }
   const first = crud.rows.value?.[0];
   if (first && !window.matchMedia?.('(max-width: 768px)').matches) pick(first);
 });
@@ -417,13 +499,23 @@ onMounted(async () => {
 .mut { opacity: 0.65; font-size: 11.5px; }
 .nw { white-space: nowrap; }
 /* One line per invoice (compact rows): supplier in bold, then the concept, cut with "…" (the whole text in the tooltip). */
-.pc { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buses { display: inline-block; max-width: 62px; white-space: normal; line-height: 1.2; font-size: 11.5px; }
+.paidc { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.paidc small { font-size: 10.5px; opacity: 0.65; }
+.ok { color: #12873a; }
+.many-tot { margin: 8px 0; font-weight: 600; }
+.click { cursor: pointer; }
+.card.click:hover { filter: brightness(0.96); }
+.sysnote { margin-top: 14px; padding-top: 6px; border-top: 1px dashed rgba(128, 128, 128, 0.35); font-size: 11px; opacity: 0.6; }
+.pc { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .bad { color: #c62828; font-weight: 600; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 .s-paid { background: #12873a; } .s-late { background: #c62828; } .s-part { background: #d97706; } .s-open { background: #2563eb; }
 .detail h3 { margin: 0; font-size: 15px; }
-.detail h4 { margin: 12px 0 4px; font-size: 13px; }
+/* section headers on a tinted band (user, 2026-12-02) */
+.detail h4 { margin: 12px 0 6px; font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: rgba(92, 46, 145, 0.1); color: #5c2e91; }
+.detail h4.att-h { background: rgba(15, 118, 110, 0.1); color: #0f766e; }
 .d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .concept { margin: 8px 0; font-size: 13px; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }

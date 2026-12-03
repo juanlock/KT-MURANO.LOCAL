@@ -196,7 +196,7 @@ class TransportProduction
         return ['vehicle_id' => $vehicleId, 'bus' => $f->bus ?? '', 'plate' => $f->plate ?? '', 'category' => $f->category ?? '', 'seats' => $f->seats ?? null, 'rows' => $rows];
     }
 
-    public static function daySales(int $cid, string $date, ?array $warehouses): array
+    public static function daySales(int $cid, string $date, ?array $warehouses, bool $withCosts = false): array
     {
         $ends = self::ends($cid);
         // A day without departures: the latest one that has them (never a day ahead).
@@ -220,12 +220,19 @@ class TransportProduction
         // Fuel nobody typed yet (the user, 2026-11-27: "llena la columna combustible si lo tenemos"): TransportProfit's estimate
         // -- the bus's cost per km (its real fuel of the last year) x the route's km --, flagged so the screen tells it apart.
         $fuelEst = [];
-        if ($trips->contains(fn ($t) => $t->fuel === null)) {
+        // The rest of each departure's Egresos (Julio's phone, 2026-12-02: "ya tienes personal, mantenimiento y otros gastos"),
+        // the same split as TransportProfit: personal = crew + payroll share, maintenance and depreciation per km, others.
+        $costs = [];
+        if ($withCosts || $trips->contains(fn ($t) => $t->fuel === null)) {
             foreach (TransportProfit::compute($cid, $date, $date, null)['routes'] ?? [] as $rt) {
                 foreach ($rt['trips'] as $tr) {
                     if (in_array('fuel', $tr['estimated'] ?? [], true) && ($tr['costs']['fuel'] ?? 0) > 0) {
                         $fuelEst[$tr['id']] = round((float) $tr['costs']['fuel'], 2);
                     }
+                    $c = $tr['costs'];
+                    $costs[$tr['id']] = ['staff' => round((float) ($c['staff'] ?? 0) + (float) ($c['payroll'] ?? 0), 2),
+                        'maintenance' => round((float) ($c['maintenance'] ?? 0), 2), 'depreciation' => round((float) ($c['depreciation'] ?? 0), 2),
+                        'other' => round((float) ($c['agency'] ?? 0) + (float) ($c['meals'] ?? 0), 2)];
                 }
             }
         }
@@ -235,7 +242,7 @@ class TransportProduction
             'amount' => $t->tickets, 'parcels' => $t->parcels, 'excess' => $t->excess, 'toll' => $t->toll, 'toll_est' => $t->toll_est,
             'fuel' => $t->fuel ?? ($fuelEst[$t->id] ?? null), 'fuel_est' => $t->fuel === null && isset($fuelEst[$t->id]), 'source' => $t->source,
             'fuel_src' => $t->fuel_src ?? (isset($fuelEst[$t->id]) ? 'estimated' : null),
-        ])->sortBy(fn ($r) => $r['points'][0]['at'])->values()->all();
+        ] + ($withCosts ? ['costs' => $costs[$t->id] ?? null] : []))->sortBy(fn ($r) => $r['points'][0]['at'])->values()->all();
         $channels = [];
         foreach (DB::table('transport_aurasoft_rows')->where('company_id', $cid)->where('is_current', 1)->whereIn('trip_id', $ids ?: [0])->get(['trip_id', 'channels']) as $r) {
             $origin = $trips->firstWhere('id', (int) $r->trip_id)->origin_id ?? 0;

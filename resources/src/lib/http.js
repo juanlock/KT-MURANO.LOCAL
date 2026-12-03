@@ -8,7 +8,12 @@
  * Throws on non-2xx; a 401/419 redirects to the login page.
  */
 
+import { ref } from 'vue';
 import { getActingCompanyId } from './actingCompany';
+
+// GET requests in flight (2026-12-02): the dashboard times how long a board takes to load with the chosen range, to warn
+// when a long range makes it slow.
+export const httpGetsInFlight = ref(0);
 
 const BASE = '/api/';
 
@@ -86,15 +91,21 @@ async function request(method, url, { params, body, formData, raw } = {}) {
         payload = JSON.stringify(body);
     }
 
-    const res = await fetch(full, {
-        method,
-        credentials: 'same-origin',
-        // Always the server's current answer: a browser-cached GET showed
-        // old data (e.g. an email reopened after it was recorded).
-        cache: 'no-store',
-        headers,
-        body: payload,
-    });
+    if (method === 'GET') httpGetsInFlight.value++;
+    let res;
+    try {
+        res = await fetch(full, {
+            method,
+            credentials: 'same-origin',
+            // Always the server's current answer: a browser-cached GET showed
+            // old data (e.g. an email reopened after it was recorded).
+            cache: 'no-store',
+            headers,
+            body: payload,
+        });
+    } finally {
+        if (method === 'GET') httpGetsInFlight.value = Math.max(0, httpGetsInFlight.value - 1);
+    }
 
     if (res.status === 401 || res.status === 419) {
         window.location.href = '/login';
