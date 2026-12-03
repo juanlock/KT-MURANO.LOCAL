@@ -98,7 +98,7 @@
               <th rowspan="2">Bus</th>
               <th rowspan="2" class="c">{{ L('Seats', 'Asien.') }}</th>
               <th :colspan="channelKeys.length + 1" class="c md-g-sold">{{ L('Tickets sold by channel', 'Pasajes vendidos por medio') }}</th>
-              <th rowspan="2" class="c" :title="L('Passengers expected when it leaves (the 2026 sales curve)', 'Pasajeros que se esperan cuando salga (curva de ventas de 2026)')">{{ data.past ? L('Travelled', 'Viajaron') : L('Expected', 'Esper.') }}</th>
+              <th rowspan="2" class="c" :title="L('Passengers expected when it leaves (the 2026 sales curve); a departure already gone shows those who travelled, in green. The % is how full the bus is: passengers ÷ its seats.', 'Pasajeros que se esperan cuando salga (curva de ventas de 2026); una salida que ya partió muestra los que viajaron, en verde. El % es cuánto se llenó el bus: pasajeros ÷ sus asientos.')">{{ data.past ? L('Travelled', 'Viajaron') : L('Expected', 'Esperado') }}</th>
               <th v-if="!data.past" rowspan="2" class="c" :title="L('Tickets still to sell to cover its expenses', 'Pasajes que faltan vender para cubrir sus egresos')">{{ L('To cover', 'Faltan') }}</th>
               <template v-if="data.money">
                 <!-- The standard money groups (2026-11-27, lib/moneyColumns.js): Ingresos then Egresos. -->
@@ -139,7 +139,7 @@
                 <td class="c">{{ r.seats || '—' }}</td>
                 <td v-for="k in channelKeys" :key="k" class="c md-ch">{{ r.channels?.[k]?.n || '' }}</td>
                 <td class="c"><b>{{ r.sold }}</b></td>
-                <td class="c">{{ r.forecast }}<small v-if="r.seats" class="md-pct">{{ pct(r.forecast, r.seats) }}</small><span v-if="r.over" class="md-over" :title="L(`About ${r.over} more passengers than seats: reinforce`, `Unos ${r.over} pasajeros más que asientos: reforzar`)">↑{{ r.over }}</span></td>
+                <td class="c" :class="{ 'md-real': r.gone }" :title="r.gone ? L(`Already left: ${r.forecast} travelled on ${r.seats || '?'} seats`, `Ya salió: viajaron ${r.forecast} en ${r.seats || '?'} asientos`) : L(`Expected ${r.forecast} on ${r.seats || '?'} seats`, `Se esperan ${r.forecast} en ${r.seats || '?'} asientos`)">{{ r.forecast }}<small v-if="r.seats" class="md-pct">{{ pct(r.forecast, r.seats) }}</small><span v-if="r.over" class="md-over" :title="L(`About ${r.over} more passengers than seats: reinforce`, `Unos ${r.over} pasajeros más que asientos: reforzar`)">↑{{ r.over }}</span></td>
                 <td v-if="!data.past" class="c" :class="{ 'md-miss': r.missing > 0 }">{{ r.missing == null ? '—' : (r.missing || '✓') }}</td>
                 <template v-if="data.money">
                   <td v-for="c in INCOME_COLS" :key="c.key" class="r md-cost">{{ r.income == null ? '—' : money0(r.income_parts?.[c.key]) }}</td>
@@ -415,6 +415,8 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-cost { color: #605e5c; }
 .md-cost-t { font-weight: 600; }
 .md-pct { color: #98a2b3; font-size: 11px; margin-left: 5px; }
+/* a departure already gone: the passengers who travelled, not a forecast (2026-12-03) */
+.md-real { color: #12873a; font-weight: 600; }
 .md-over { margin-left: 5px; color: #e66c37; font-weight: 700; font-size: 11px; cursor: help; }
 .md-miss { color: #d64550; font-weight: 700; }
 .md-neg { color: #d64550; }
