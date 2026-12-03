@@ -29,6 +29,10 @@ use App\Support\BackupPaths;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 
+// 2026-12-03: applying two PCs' versions (1,297 invoices + 618 maintenances + 509 menu rows) ran out of tinker's 512 MB.
+@ini_set('memory_limit', '4G');
+DB::connection()->disableQueryLog();
+
 $mode = $devSyncMode ?? null;
 $dir = BackupPaths::archive().DIRECTORY_SEPARATOR.'dev_sync';
 @mkdir($dir, 0775, true);
