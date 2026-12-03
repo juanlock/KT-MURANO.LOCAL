@@ -387,10 +387,13 @@ const costRows = computed(() => {
   return rows.filter(r => r.amount > 0).sort((a, b) => b.amount - a.amount);
 });
 // The red band only while some cost is really missing (transport/cost-gaps, the same check as the dashboard's).
-const gaps = ref({ payroll: false, maintenance: false });
+const gaps = ref({ payroll: false, maintenance: false, depreciation: false });
 const gapText = computed(() => {
   const g = [gaps.value.payroll ? tr('staff', 'personal') : '', gaps.value.maintenance ? tr('maintenance', 'mantenimiento') : ''].filter(Boolean);
-  return g.length ? tr(`The costs of ${g.join(' and ')} are still missing: the profit looks higher than it is.`, `Faltan los costos de ${g.join(' y ')}: la ganancia se ve mayor de lo que es.`) : '';
+  // Depreciation counts 0 until the buses' real cost is in (user, 2026-12-03).
+  const dep = gaps.value.depreciation ? tr('The buses\' cost is needed to apply depreciation; today it counts 0. Formula (IAS 16, units of production): (cost − residual 20 %) ÷ 1,500,000 km × km driven.', 'Se necesita el costo de los buses para aplicar la depreciación; hoy se cuenta en 0. Fórmula (NIC 16, unidades de producción): (costo − residual 20 %) ÷ 1,500,000 km × km recorridos.') : '';
+  const base = g.length ? tr(`The costs of ${g.join(' and ')} are still missing: the profit looks higher than it is.`, `Faltan los costos de ${g.join(' y ')}: la ganancia se ve mayor de lo que es.`) : '';
+  return [base, dep].filter(Boolean).join(' ');
 });
 
 async function safe(fn) { try { return await fn(); } catch (e) { return null; } }

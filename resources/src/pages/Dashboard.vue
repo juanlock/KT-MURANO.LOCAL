@@ -262,6 +262,14 @@
           <div v-if="COST_TABS.includes(transportTab) && (costGaps.payroll || costGaps.maintenance)" class="cost-gap">
             FALTA INFORMACIÓN DE {{ [costGaps.payroll ? 'PERSONAL' : '', costGaps.maintenance ? 'MANTENIMIENTO' : ''].filter(Boolean).join(' Y ') }} PARA ATERRIZAR CÁLCULOS
           </div>
+          <!-- Depreciation counts 0 until the buses' real cost is in (user, 2026-12-03). -->
+          <div v-if="COST_TABS.includes(transportTab) && costGaps.depreciation" class="cost-gap">
+            {{ tr('THE BUSES\' COST IS NEEDED TO APPLY DEPRECIATION. TODAY IT COUNTS 0.', 'SE NECESITA EL COSTO DE LOS BUSES PARA APLICAR LA DEPRECIACIÓN. HOY SE CUENTA EN 0.') }}
+            <div class="cost-gap-how">
+              {{ tr('Formula (units-of-production method): depreciation = (bus cost − residual value) ÷ useful life in km × km driven. Suggested values: residual 20 % of the cost, life 1,500,000 km.', 'Fórmula (método de unidades de producción): depreciación = (costo del bus − valor residual) ÷ vida útil en km × km recorridos. Valores sugeridos: residual 20 % del costo, vida útil 1,500,000 km.') }}
+              {{ tr('Basis:', 'Base:') }} <a :href="DEP_BASIS_URL" target="_blank" rel="noopener">{{ tr('IAS 16 Property, Plant and Equipment (par. 62)', 'NIC 16 Propiedades, Planta y Equipo (párr. 62)') }}</a>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -568,6 +576,7 @@ import { DATE_DEFAULT_KEY, savedDatePreset, startPreset, toggleDatePreset } from
 import { viewCurrencies, viewCurrencyId, viewBaseCurrencyId } from '../lib/viewCurrencyState';
 import { shortcuts, pageLabel, pageFullLabel, pageOptions } from '../lib/startPage';
 import { sortByLabel } from '../lib/filterOptions';
+import { useTr } from '../lib/useTr';
 import { t as tf } from '../i18n';
 
 const { t } = useI18n();
@@ -829,7 +838,10 @@ const slowNote = computed(() => {
 provide('boardSlowNote', slowNote);
 // Boards whose Egresos include staff / maintenance, and whether that data is missing (2026-12-01).
 const COST_TABS = ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook', 'transport_expenses', 'transport_programming'];
-const costGaps = ref({ payroll: false, maintenance: false });
+const costGaps = ref({ payroll: false, maintenance: false, depreciation: false });
+const tr = useTr();
+// IAS 16 par. 62: the units-of-production method (depreciation by the asset's use -- km for a bus).
+const DEP_BASIS_URL = 'https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/';
 onMounted(() => { if (boardMode.value) http.get('transport/cost-gaps').then(r => { costGaps.value = r || costGaps.value; }).catch(() => {}); });
 // The open board, for the panels that send their buttons to the tools line (#bt-tools-slot, 2026-12-01).
 provide('boardTab', transportTab);
@@ -1413,6 +1425,8 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 .bt-rng { margin-left: 6px; }
 .bt-slow { margin-left: 10px; color: #c62828; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cost-gap { margin-top: 8px; padding: 6px 12px; border-radius: 6px; background: #c62828; color: #fff; font-weight: 700; font-size: 13px; text-align: center; letter-spacing: .2px; }
+.cost-gap-how { margin-top: 3px; font-weight: 400; font-size: 12px; letter-spacing: 0; }
+.cost-gap-how a { color: #fff; text-decoration: underline; }
 .bt-period :deep(.anticon) { color: #f28c13; }
 .bt-size { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
 .bt-size span { min-width: 52px; text-align: center; opacity: .8; }

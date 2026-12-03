@@ -688,6 +688,11 @@ class TransportOperationsController extends Controller
         abort_unless($v, 404);
         $d = $request->validate(['purchase_date' => 'nullable|date', 'purchase_price' => 'nullable|numeric|min:0', 'residual_value' => 'nullable|numeric|min:0',
             'useful_life_km' => 'nullable|integer|min:1']);
+        // A real price without the rest (user, 2026-12-03): the standard -- residual 20 % of the price, 1,500,000 km of life.
+        if (($d['purchase_price'] ?? null) !== null) {
+            $d['residual_value'] = $d['residual_value'] ?? round((float) $d['purchase_price'] * 0.2, 2);
+            $d['useful_life_km'] = $d['useful_life_km'] ?? 1500000;
+        }
         // Typed by hand = no longer the estimate.
         $notes = trim(preg_replace('/Valor estimado \(Jarvis[^\n]*/u', '', (string) $v->notes));
         DB::table('vehicles')->where('id', $id)->update($d + ['notes' => $notes ?: null, 'updated_at' => now()]);
@@ -703,14 +708,18 @@ class TransportOperationsController extends Controller
     {
         $cid = (int) $this->resolveActingCompanyId($request);
         if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
-            return response()->json(['payroll' => false, 'maintenance' => false]);
+            return response()->json(['payroll' => false, 'maintenance' => false, 'depreciation' => false]);
         }
         $payroll = (float) DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->sum('basic_salary') > 0;
         $buses = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->pluck('id');
         $maintenance = $buses->isNotEmpty() && DB::table('vehicle_maintenances')->whereNull('deleted_at')->whereIn('vehicle_id', $buses)
             ->whereNotIn('status', ['scheduled', 'cancelled'])->where('created_at', '>=', now()->subYear())->exists();
 
-        return response()->json(['payroll' => ! $payroll, 'maintenance' => ! $maintenance]);
+        // Depreciation (user, 2026-12-03): a bus without its real cost counts 0 -- warn until every bus has it.
+        $depreciation = DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')
+            ->where(fn ($q) => $q->whereNull('purchase_price')->orWhereNull('useful_life_km'))->exists();
+
+        return response()->json(['payroll' => ! $payroll, 'maintenance' => ! $maintenance, 'depreciation' => $depreciation]);
     }
 
     /** GET transport/risks?from&to -- the "Riesgos" board, rebuilt (2026-12-01): ventas / operación / reclamos. */
