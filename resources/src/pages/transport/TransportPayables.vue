@@ -37,11 +37,12 @@
                filters go in the table's own bar below. -->
           <div class="st-row">
             <button v-for="o in statusOptions" :key="o.value" class="fbtn" :class="{ on: status === o.value }" :style="{ '--c': o.color }" @click="status = o.value; reload()">{{ o.label }}</button>
-            <span class="sep" />
+            <!-- the three buttons at the far right of the table (2026-12-02) -->
+            <span class="grow" />
             <a-button type="primary" size="small" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
-            <a-button size="small" @click="openSchedule"><CalendarOutlined /> {{ L('Payment schedule', 'Programación de pagos') }}</a-button>
+            <a-button size="small" @click="openSchedule"><CalendarOutlined /> {{ L('Schedule', 'Programación') }}</a-button>
             <a-upload :show-upload-list="false" accept=".xlsx,.xls" :before-upload="importFile">
-              <a-button size="small" :loading="importing"><UploadOutlined /> {{ L('Import weekly sheet', 'Importar hoja semanal') }}</a-button>
+              <a-button size="small" :loading="importing"><UploadOutlined /> {{ L('Import', 'Importar') }}</a-button>
             </a-upload>
             <a-tooltip :title="L('Upload «PAGO DE PROVEEDORES» as it is: its latest soles and dollars sheets become the invoices to pay. A line already imported is never repeated; one marked PAGADO is recorded as paid.', 'Suba «PAGO DE PROVEEDORES» tal cual: sus últimas hojas de soles y dólares pasan a ser las facturas por pagar. Una línea ya importada nunca se repite; una marcada PAGADO queda pagada.')"><InfoCircleOutlined class="i" /></a-tooltip>
           </div>
@@ -502,7 +503,7 @@ onMounted(async () => {
 .c-purple { background: rgba(92, 46, 145, 0.08); color: #5c2e91; }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .st-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 8px; }
-.st-row .sep { width: 1px; height: 20px; background: rgba(128, 128, 128, 0.35); margin: 0 4px; }
+.st-row .grow { flex: 1; }
 .fbtn { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c);
   border-radius: 14px; padding: 2px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .fbtn.on { background: var(--c); color: #fff; border-color: var(--c); }
