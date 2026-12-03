@@ -209,26 +209,63 @@
     </a-row>
 
     <!-- The week's payment schedule: her sheet, from the invoices. -->
-    <a-modal v-model:open="sch.open" :title="L('Payment schedule', 'Programación de pagos')" :footer="null" width="min(1400px, 96vw)">
-      <div class="sch-top">
-        <span>{{ L('Left to pay, due up to', 'Por pagar, con vencimiento hasta') }}</span>
-        <a-date-picker v-model:value="sch.to" value-format="YYYY-MM-DD" size="small" @change="loadSchedule" />
-        <span class="mut">{{ L('(and those without a due date)', '(y las que no tienen fecha)') }}</span>
+    <a-modal v-model:open="sch.open" :title="L('Payment schedule', 'Programación de pagos')" :footer="null" width="min(1400px, 96vw)" :style="{ top: '16px' }">
+      <!-- The payment days (2026-12-02: she pays on Wednesdays): a month with its Wednesdays marked -- how many invoices fall
+           on each and how much --; a click filters the schedule up to that day. -->
+      <div class="cal">
+        <div class="cal-nav">
+          <a-button size="small" type="text" @click="calMonth = calMonth.subtract(1, 'month')"><LeftOutlined /></a-button>
+          <b>{{ calTitle }}</b>
+          <a-button size="small" type="text" @click="calMonth = calMonth.add(1, 'month')"><RightOutlined /></a-button>
+          <span class="mut">{{ L('Left to pay, due up to', 'Por pagar, con vencimiento hasta') }} <b>{{ date(sch.to) }}</b> {{ L('(and those without a due date)', '(y las que no tienen fecha)') }}</span>
+        </div>
+        <div class="cal-grid">
+          <span v-for="d in DOW" :key="d" class="cal-dow">{{ d }}</span>
+          <div v-for="c in calCells" :key="c.key" class="cal-d"
+            :class="{ out: !c.inMonth, wed: c.wed, has: !!c.info, late: c.info?.overdue, on: c.date === sch.to, today: c.today }"
+            @click="c.wed || c.info ? pickDay(c.date) : null">
+            <span class="cal-n">{{ c.day }}</span>
+            <small v-if="c.info">{{ c.info.n }} · {{ calAmount(c.info) }}</small>
+          </div>
+        </div>
       </div>
       <a-spin :spinning="sch.loading">
-        <template v-for="c in ['PEN', 'USD']" :key="c">
-          <h4 class="sch-h">{{ c === 'PEN' ? L('Soles', 'Soles') : L('Dollars', 'Dólares') }} · {{ cur(c) }} {{ money(sch.data?.[c]?.total) }}</h4>
-          <table class="pt sch">
-            <thead><tr><th>#</th><th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ L('Concept', 'Concepto') }}</th><th>Bus</th><th>{{ L('Due', 'Vence') }}</th><th class="n">{{ L('Left', 'Saldo') }}</th></tr></thead>
-            <tbody>
-              <tr v-for="(r, i) in sch.data?.[c]?.rows || []" :key="r.id" :class="{ late: r.overdue }">
-                <td>{{ i + 1 }}</td><td><b>{{ r.provider }}</b></td><td class="mut">{{ r.concept }}</td><td>{{ r.bus ? r.bus.replace(/^Bus\s+/i, '') : '' }}</td>
-                <td>{{ r.due_date ? date(r.due_date) : '—' }}</td><td class="n">{{ money(r.left) }}</td>
-              </tr>
-              <tr v-if="!(sch.data?.[c]?.rows || []).length"><td colspan="6" class="mut">{{ L('Nothing to pay.', 'Nada por pagar.') }}</td></tr>
-            </tbody>
-          </table>
-        </template>
+        <a-tabs v-model:activeKey="sch.tab" size="small">
+          <a-tab-pane v-for="c in ['PEN', 'USD']" :key="c" :tab="`${c === 'PEN' ? L('Soles', 'Soles') : L('Dollars', 'Dólares')} · ${cur(c)} ${money(sch.data?.[c]?.total)} (${(sch.data?.[c]?.rows || []).length})`" />
+        </a-tabs>
+        <div class="sch-bar">
+          <span class="mut">{{ L('Columns', 'Columnas') }}:</span>
+          <a-checkbox v-model:checked="sch.cols.amount">{{ L('Amount', 'Importe') }}</a-checkbox>
+          <a-checkbox v-model:checked="sch.cols.left">{{ L('To pay', 'Por pagar') }}</a-checkbox>
+          <a-checkbox v-model:checked="sch.cols.paid">{{ L('Paid (date)', 'Pagado (fecha)') }}</a-checkbox>
+          <span class="grow" />
+          <span v-if="sch.sel.length" class="mut">{{ sch.sel.length }} {{ L('selected', 'seleccionadas') }} · {{ cur(sch.tab) }} {{ money(selTotal) }}</span>
+          <a-button size="small" type="primary" :disabled="!sch.sel.length" @click="openPayMany(sch.sel)"><DollarOutlined /> {{ L('Record payment', 'Registrar pago') }}</a-button>
+          <a-button size="small" @click="schExport('pdf')"><FilePdfOutlined /> PDF</a-button>
+          <a-button size="small" @click="schExport('xlsx')"><FileExcelOutlined /> Excel</a-button>
+        </div>
+        <table class="pt sch">
+          <thead><tr>
+            <th class="ck"><a-checkbox :checked="schRows.length > 0 && sch.sel.length === schRows.length" :indeterminate="sch.sel.length > 0 && sch.sel.length < schRows.length" @change="e => sch.sel = e.target.checked ? schRows.map(r => r.id) : []" /></th>
+            <th>#</th><th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ L('Concept', 'Concepto') }}</th><th>{{ L('Type', 'Tipo') }}</th><th>Bus</th><th>{{ L('Due', 'Vence') }}</th>
+            <th v-if="sch.cols.amount" class="n">{{ L('Amount', 'Importe') }}</th>
+            <th v-if="sch.cols.paid" class="n">{{ L('Paid', 'Pagado') }}</th>
+            <th v-if="sch.cols.left" class="n">{{ L('To pay', 'Por pagar') }}</th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="(r, i) in schRows" :key="r.id" :class="{ late: r.overdue }">
+              <td class="ck"><a-checkbox :checked="sch.sel.includes(r.id)" @change="e => toggleSel(r.id, e.target.checked)" /></td>
+              <td>{{ i + 1 }}</td><td class="nw"><b>{{ r.provider }}</b></td><td class="mut cc">{{ r.concept }}</td>
+              <td class="nw">{{ kindName(r.expense_kind).replace(/\s*\(.*\)$/, '') }}</td>
+              <td>{{ r.buses || (r.bus ? r.bus.replace(/^Bus\s+/i, '') : '') }}</td>
+              <td class="nw">{{ r.due_date ? date(r.due_date) : '—' }}</td>
+              <td v-if="sch.cols.amount" class="n">{{ money(r.GrandTotal) }}</td>
+              <td v-if="sch.cols.paid" class="n">{{ Number(r.paid_amount) > 0 ? money(r.paid_amount) + (r.paid_on ? ' (' + date(r.paid_on) + ')' : '') : '—' }}</td>
+              <td v-if="sch.cols.left" class="n">{{ money(r.left) }}</td>
+            </tr>
+            <tr v-if="!schRows.length"><td colspan="10" class="mut">{{ L('Nothing to pay.', 'Nada por pagar.') }}</td></tr>
+          </tbody>
+        </table>
       </a-spin>
     </a-modal>
   </div>
@@ -241,11 +278,11 @@
  * Mayte's "PAGO DE PROVEEDORES" sheet (which can be imported as it is). An invoice of a bus counts in its maintenance on the
  * boards. Server: TransportPayablesController / App\Support\TransportPayables.
  */
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, UploadOutlined, CalendarOutlined, InfoCircleOutlined, EditOutlined, DeleteOutlined, SearchOutlined, PaperClipOutlined,
-  FilePdfOutlined, FileImageOutlined, FileOutlined, DollarOutlined } from '@ant-design/icons-vue';
+  FilePdfOutlined, FileImageOutlined, FileOutlined, DollarOutlined, FileExcelOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons-vue';
 import { useRoute } from 'vue-router';
 import PayablesListModal from '../../components/PayablesListModal.vue';
 import DataTable from '../../components/DataTable.vue';
@@ -444,6 +481,7 @@ async function payMany() {
     crud.selectedIds.value = [];
     await crud.fetchRows();
     if (sel.value && many.ids.includes(sel.value.id)) await pick({ id: sel.value.id });
+    if (sch.open) { sch.sel = []; await loadSchedule(); }   // paid from the schedule: it refreshes there
   } catch (e) { message.error(e?.data?.message || L('Could not pay.', 'No se pudo pagar.')); } finally { many.saving = false; }
 }
 
@@ -473,7 +511,51 @@ async function removeFile(f) {
 }
 
 // ---- schedule
-const sch = reactive({ open: false, to: dayjs().day() === 0 ? dayjs().format('YYYY-MM-DD') : dayjs().add(7 - dayjs().day(), 'day').format('YYYY-MM-DD'), loading: false, data: null });
+// Up to the next Wednesday (her payment day; today when it is Wednesday).
+const nextWed = () => dayjs().add((3 - dayjs().day() + 7) % 7, 'day').format('YYYY-MM-DD');
+const sch = reactive({ open: false, to: nextWed(), loading: false, data: null, tab: 'PEN', sel: [],
+  cols: { amount: true, left: true, paid: false } });
+const schRows = computed(() => sch.data?.[sch.tab]?.rows || []);
+const selTotal = computed(() => schRows.value.filter(r => sch.sel.includes(r.id)).reduce((t, r) => t + Number(r.left || 0), 0));
+function toggleSel(id, on) { sch.sel = on ? [...new Set([...sch.sel, id])] : sch.sel.filter(x => x !== id); }
+watch(() => sch.tab, () => { sch.sel = []; });
+// The calendar: a month, Monday first; Wednesdays marked, the days with invoices due show how many and how much.
+const DOW = computed(() => (L('x', 'y') === 'y' ? ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']));
+const calMonth = ref(dayjs().startOf('month'));
+const calTitle = computed(() => { const s = calMonth.value.format('MMMM YYYY'); return s.charAt(0).toUpperCase() + s.slice(1); });
+const calCells = computed(() => {
+  const info = Object.fromEntries((sch.data?.calendar || []).map(c => [c.date, c]));
+  const first = calMonth.value;
+  const start = first.subtract((first.day() + 6) % 7, 'day');
+  const today = dayjs().format('YYYY-MM-DD');
+  return Array.from({ length: 42 }, (_, i) => {
+    const d = start.add(i, 'day');
+    const ds = d.format('YYYY-MM-DD');
+    return { key: ds, date: ds, day: d.date(), inMonth: d.month() === first.month(), wed: d.day() === 3, info: info[ds] || null, today: ds === today };
+  });
+});
+const calAmount = c => [Number(c.PEN) > 0 ? 'S/ ' + money(c.PEN) : '', Number(c.USD) > 0 ? 'US$ ' + money(c.USD) : ''].filter(Boolean).join(' + ');
+function pickDay(d) { sch.to = d; sch.sel = []; loadSchedule(); }
+// PDF / Excel of the tab on screen, with the chosen columns.
+async function schExport(kind) {
+  const cols = [
+    { title: '#', key: 'n', exportValue: (r, i) => i + 1 },
+    { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider' },
+    { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept' },
+    { title: L('Type', 'Tipo'), key: 'kind', exportValue: r => kindName(r.expense_kind).replace(/\s*\(.*\)$/, '') },
+    { title: 'Bus', key: 'bus', exportValue: r => r.buses || (r.bus || '').replace(/^Bus\s+/i, '') },
+    { title: L('Due', 'Vence'), key: 'due', exportValue: r => (r.due_date ? date(r.due_date) : '') },
+    ...(sch.cols.amount ? [{ title: L('Amount', 'Importe'), key: 'amt', exportValue: r => money(r.GrandTotal) }] : []),
+    ...(sch.cols.paid ? [{ title: L('Paid', 'Pagado'), key: 'paid', exportValue: r => (Number(r.paid_amount) > 0 ? money(r.paid_amount) + (r.paid_on ? ' (' + date(r.paid_on) + ')' : '') : '') }] : []),
+    ...(sch.cols.left ? [{ title: L('To pay', 'Por pagar'), key: 'left', exportValue: r => money(r.left) }] : []),
+  ];
+  const rows = schRows.value.map((r, i) => ({ ...r, n: i + 1 }));
+  cols[0].exportValue = r => r.n;
+  const title = `${L('Payment schedule', 'Programación de pagos')} ${sch.tab === 'PEN' ? L('Soles', 'Soles') : L('Dollars', 'Dólares')} ${L('up to', 'al')} ${date(sch.to)}`;
+  const { exportExcel, exportPdf } = await import('../../lib/exporters');
+  if (kind === 'xlsx') await exportExcel(title, cols, rows);
+  else await exportPdf(title, cols, rows, { landscape: true });
+}
 async function loadSchedule() { sch.loading = true; try { sch.data = await http.get('transport/payables/schedule', { to: sch.to }); } finally { sch.loading = false; } }
 function openSchedule() { sch.open = true; loadSchedule(); }
 
@@ -574,5 +656,24 @@ onMounted(async () => {
 .sch-top { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .sch-h { margin: 10px 0 4px; }
 .sch tr.late td { color: #c62828; }
+.sch td, .sch th { white-space: nowrap; }
+.sch td.cc { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.sch .ck { width: 28px; }
+.sch-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; font-size: 12.5px; }
+.sch-bar .grow { flex: 1; }
+.cal { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+.cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
+.cal-nav .mut { margin-left: 12px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-dow { text-align: center; font-size: 11px; font-weight: 700; color: #6b7280; }
+.cal-d { min-height: 34px; border-radius: 6px; padding: 2px 5px; font-size: 11px; background: rgba(128, 128, 128, 0.04); display: flex; flex-direction: column; }
+.cal-d.out { opacity: .4; }
+.cal-d.today .cal-n { color: #1677ff; font-weight: 700; }
+.cal-d.wed { background: rgba(92, 46, 145, 0.08); cursor: pointer; }
+.cal-d.has { background: rgba(194, 65, 12, 0.12); cursor: pointer; }
+.cal-d.has small { color: #c2410c; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-d.late small { color: #c62828; }
+.cal-d.on { outline: 2px solid #5c2e91; background: rgba(92, 46, 145, 0.18); }
+.cal-n { font-weight: 600; }
 @media (max-width: 768px) { .cards { grid-template-columns: 1fr 1fr; } }
 </style>

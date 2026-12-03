@@ -402,12 +402,25 @@ class TransportPayablesController extends Controller
         $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->endOfWeek()->toDateString();
         $rows = $this->base($cid)->where('p.payment_statut', '!=', 'paid')
             ->where(fn ($w) => $w->whereNull('p.due_date')->orWhere('p.due_date', '<=', $to))
-            ->orderByRaw('p.due_date IS NULL, p.due_date')->orderBy('v.name')->select(self::COLS)->get()->map(fn ($r) => $this->shape($r));
+            ->orderByRaw('p.due_date IS NULL, p.due_date')->orderBy('v.name')->select(self::COLS)->selectRaw(self::PAID_ON)->get()->map(fn ($r) => $this->shape($r));
         $out = ['to' => $to, 'PEN' => ['rows' => [], 'total' => 0], 'USD' => ['rows' => [], 'total' => 0]];
         foreach ($rows as $r) {
             $out[$r->currency]['rows'][] = $r;
             $out[$r->currency]['total'] = round($out[$r->currency]['total'] + $r->left, 2);
         }
+        // The payment days (2026-12-02: Mayte pays on Wednesdays): every unpaid invoice falls on the Wednesday on or after its
+        // due date; per Wednesday, how many and how much in each currency (for the calendar on top of the schedule).
+        $cal = [];
+        foreach ($this->base($cid)->where('p.payment_statut', '!=', 'paid')->whereNotNull('p.due_date')->select(self::COLS)->get()->map(fn ($r) => $this->shape($r)) as $r) {
+            $d = \Carbon\Carbon::parse($r->due_date);
+            $wed = $d->copy()->addDays((3 - $d->dayOfWeek + 7) % 7)->toDateString();
+            $cal[$wed] ??= ['date' => $wed, 'n' => 0, 'PEN' => 0, 'USD' => 0, 'overdue' => 0];
+            $cal[$wed]['n']++;
+            $cal[$wed][$r->currency] = round($cal[$wed][$r->currency] + $r->left, 2);
+            $cal[$wed]['overdue'] += $r->overdue ? 1 : 0;
+        }
+        ksort($cal);
+        $out['calendar'] = array_values($cal);
 
         return $out;
     }
