@@ -101,8 +101,9 @@ class TransportSuppliersController extends Controller
     {
         $cid = $this->company($request);
         $v = DB::table('providers')->where('company_id', $cid)->where('id', $id)->whereNull('deleted_at')
-            ->first(['id', 'name', 'tax_number', 'phone', 'email', 'adresse', 'city', 'country', 'code']);
+            ->first(['id', 'name', 'tax_number', 'phone', 'email', 'adresse', 'city', 'country', 'code', 'contact_name', 'contact_phone', 'contact_email', 'logo']);
         abort_unless($v, 404);
+        $v->logo_url = $v->logo && is_file(public_path($v->logo)) ? url($v->logo) : null;
         $v->stats = $this->stats($cid)->where('p.provider_id', $id)->first();
         $v->invoices = DB::table('purchases as p')->leftJoin('vehicles as b', 'b.id', '=', 'p.vehicle_id')->where('p.company_id', $cid)->where('p.provider_id', $id)
             ->whereNull('p.deleted_at')->whereNotNull('p.expense_kind')->orderByDesc('p.date')->orderByDesc('p.id')->limit(500)
@@ -125,8 +126,22 @@ class TransportSuppliersController extends Controller
         $cid = $this->company($request);
         abort_unless(DB::table('providers')->where('company_id', $cid)->where('id', $id)->whereNull('deleted_at')->exists(), 404);
         $d = $request->validate(['name' => 'required|string|max:190', 'tax_number' => 'nullable|string|max:30', 'phone' => 'nullable|string|max:60',
-            'email' => 'nullable|email|max:190', 'adresse' => 'nullable|string|max:190']);
-        DB::table('providers')->where('id', $id)->update($d + ['updated_at' => now()]);
+            'email' => 'nullable|email|max:190', 'adresse' => 'nullable|string|max:190', 'city' => 'nullable|string|max:120',
+            // the contact person (2026-12-02, the supplier's card)
+            'contact_name' => 'nullable|string|max:190', 'contact_phone' => 'nullable|string|max:60', 'contact_email' => 'nullable|email|max:190']);
+        DB::table('providers')->where('id', $id)->update(array_intersect_key($d, $request->all()) + ['name' => $d['name'], 'updated_at' => now()]);
+
+        return $this->show($request, $id);
+    }
+
+    /** POST transport/suppliers/{id}/logo (file) -- the supplier's logo, in files/company_{id}/suppliers/ (2026-12-02). */
+    public function logo(Request $request, int $id)
+    {
+        $cid = $this->company($request);
+        abort_unless(DB::table('providers')->where('company_id', $cid)->where('id', $id)->whereNull('deleted_at')->exists(), 404);
+        $request->validate(['file' => 'required|image|max:4096']);
+        $path = \App\Support\CompanyFiles::putUpload($cid, 'suppliers', $request->file('file'));
+        DB::table('providers')->where('id', $id)->update(['logo' => $path, 'updated_at' => now()]);
 
         return $this->show($request, $id);
     }

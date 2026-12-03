@@ -949,6 +949,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::post('/merges/{id}/revert', 'revert')->whereNumber('id');
         Route::get('/{id}', 'show')->whereNumber('id');
         Route::put('/{id}', 'update')->whereNumber('id');
+        Route::post('/{id}/logo', 'logo')->whereNumber('id');
     });
     Route::prefix('transport/payables')->controller(\App\Http\Controllers\TransportPayablesController::class)->group(function () {
         Route::get('/', 'index');

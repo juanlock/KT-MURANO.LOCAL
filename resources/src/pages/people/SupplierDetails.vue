@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader :title="$t('Provider_details')" :breadcrumb="[$t('People'), $t('Suppliers'), $t('Provider_details')]">
+    <PageHeader v-if="!embedded" :title="$t('Provider_details')" :breadcrumb="[$t('People'), $t('Suppliers'), $t('Provider_details')]">
       <template #actions>
         <a-space wrap>
           <a-button @click="$goBack('/suppliers')">
@@ -150,12 +150,34 @@
       <a-tab-pane key="info" :tab="$t('Supplier_Info')">
         <a-card size="small" :loading="!info">
           <template #extra>
-            <a-button v-if="auth.can('Suppliers_edit')" size="small" @click="$router.push(`/suppliers/${id}/edit`)">
+            <!-- In a modal (Proveedores of transport, 2026-12-02: "no un formulario aparte") the data is edited right here. -->
+            <a-button v-if="embedded" size="small" @click="startEdit"><template #icon><EditOutlined /></template>{{ editing ? $t('Cancel') : $t('Edit') }}</a-button>
+            <a-button v-else-if="auth.can('Suppliers_edit')" size="small" @click="$router.push(`/suppliers/${id}/edit`)">
               <template #icon><EditOutlined /></template>
               {{ $t('Edit') }}
             </a-button>
           </template>
-          <a-descriptions v-if="info" :column="{ xs: 1, md: 2 }" size="small" bordered>
+          <a-form v-if="embedded && editing" layout="horizontal" :label-col="{ style: { width: '130px' } }" class="sd-edit">
+            <div class="sd-logo">
+              <img v-if="info.logo_url" :src="info.logo_url" alt="logo" />
+              <div v-else class="sd-nologo">{{ (info.name || '?').slice(0, 2) }}</div>
+              <a-upload :show-upload-list="false" accept="image/*" :before-upload="uploadLogo"><a-button size="small" :loading="logoBusy">{{ tr('Change logo', 'Cambiar logo') }}</a-button></a-upload>
+            </div>
+            <a-form-item :label="tr('Company name', 'Razón social')" required><a-input v-model:value="ed.name" /></a-form-item>
+            <a-form-item label="RUC">
+              <a-input-search v-model:value="ed.tax_number" :maxlength="11" :enter-button="tr('SUNAT', 'SUNAT')" :loading="rucBusy" @search="lookupRuc" />
+            </a-form-item>
+            <a-form-item :label="tr('Phone', 'Teléfono')"><a-input v-model:value="ed.phone" /></a-form-item>
+            <a-form-item label="Email"><a-input v-model:value="ed.email" /></a-form-item>
+            <a-form-item :label="tr('Address', 'Dirección')"><a-input v-model:value="ed.adresse" /></a-form-item>
+            <a-form-item :label="tr('City', 'Ciudad')"><a-input v-model:value="ed.city" /></a-form-item>
+            <a-form-item :label="tr('Contact', 'Contacto')"><a-input v-model:value="ed.contact_name" :placeholder="tr('Name', 'Nombre')" /></a-form-item>
+            <a-form-item :label="tr('Contact phone', 'Teléfono contacto')"><a-input v-model:value="ed.contact_phone" /></a-form-item>
+            <a-form-item :label="tr('Contact email', 'Correo contacto')"><a-input v-model:value="ed.contact_email" /></a-form-item>
+            <a-button type="primary" :loading="saving" @click="saveEdit">{{ $t('Save') }}</a-button>
+          </a-form>
+          <div v-if="embedded && !editing && info?.logo_url" class="sd-logo"><img :src="info.logo_url" alt="logo" /></div>
+          <a-descriptions v-if="info && !(embedded && editing)" :column="{ xs: 1, md: 2 }" size="small" bordered>
             <a-descriptions-item :label="$t('SupplierName')">{{ info.name }}</a-descriptions-item>
             <a-descriptions-item :label="$t('Code')">{{ info.code || '—' }}</a-descriptions-item>
             <a-descriptions-item :label="$t('Email')">
@@ -245,7 +267,7 @@ import { t as tEs } from '../../i18n/index.js';
  * Note the field-name trap kept verbatim: payments carry `purchase_Ref`
  * (capital R), returns carry `purchase_ref`.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
@@ -269,9 +291,53 @@ const { t } = useI18n();
 const { money, roundMoney, dateTime } = useFormat();
 const auth = useAuthStore();
 const route = useRoute();
-const id = route.params.id;
+// Also embedded in a modal (transport Proveedores, 2026-12-02): the supplier comes as a prop, no page header / back.
+const props = defineProps({ supplierId: { type: [Number, String], default: null }, embedded: { type: Boolean, default: false } });
+const emit = defineEmits(['saved']);
+const id = props.supplierId || route.params.id;
+const tr = (en, es) => (String(t('Save')).toLowerCase() === 'guardar' ? es : en);
 
-const tab = ref(String(route.query.tab || 'purchases'));
+const tab = ref(String(route.query.tab || (props.embedded ? 'info' : 'purchases')));
+
+/* ---- Edit in place (embedded): general data, contact, RUC (SUNAT) and logo ---- */
+const editing = ref(false);
+const saving = ref(false);
+const rucBusy = ref(false);
+const logoBusy = ref(false);
+const ed = reactive({ name: '', tax_number: '', phone: '', email: '', adresse: '', city: '', contact_name: '', contact_phone: '', contact_email: '' });
+function startEdit() {
+  editing.value = !editing.value;
+  if (editing.value) Object.keys(ed).forEach(k => { ed[k] = info.value?.[k] || ''; });
+}
+async function lookupRuc() {
+  if (!/^\d{11}$/.test(ed.tax_number || '')) { message.warning(tr('The RUC has 11 digits.', 'El RUC tiene 11 dígitos.')); return; }
+  rucBusy.value = true;
+  try {
+    const r = await http.get(`transport/payables/ruc/${ed.tax_number}`);
+    if (r?.name) ed.name = r.name;
+    if (r?.address && !ed.adresse) ed.adresse = r.address;
+    message.success(tr('SUNAT data loaded.', 'Datos de SUNAT cargados.'));
+  } catch (e) { message.error(e?.data?.message || tr('SUNAT did not answer.', 'SUNAT no respondió.')); } finally { rucBusy.value = false; }
+}
+async function saveEdit() {
+  saving.value = true;
+  try {
+    info.value = { ...info.value, ...(await http.put(`transport/suppliers/${id}`, { ...ed })) };
+    editing.value = false;
+    message.success(t('Saved') !== 'Saved' ? t('Saved') : tr('Saved', 'Guardado'));
+    emit('saved');
+  } catch (e) { message.error(e?.data?.message || tr('Could not save.', 'No se pudo guardar.')); } finally { saving.value = false; }
+}
+async function uploadLogo(file) {
+  logoBusy.value = true;
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    info.value = { ...info.value, ...(await http.post(`transport/suppliers/${id}/logo`, fd)) };
+    emit('saved');
+  } catch (e) { message.error(e?.data?.message || tr('Could not upload it.', 'No se pudo subir.')); } finally { logoBusy.value = false; }
+  return false;
+}
 
 /* ---- Supplier info tab (GET providers/{id}) ---- */
 const info = ref(null);
@@ -284,6 +350,13 @@ async function loadInfo() {
   try {
     const d = await http.get(`providers/${id}`);
     info.value = d.provider || d;
+    // In the transport modal: its logo and contact fields too (transport/suppliers/{id}).
+    if (props.embedded) {
+      try {
+        const x = await http.get(`transport/suppliers/${id}`);
+        info.value = { ...info.value, logo_url: x.logo_url, contact_name: x.contact_name, contact_phone: x.contact_phone, contact_email: x.contact_email, city: x.city };
+      } catch (e) { /* not a transport company */ }
+    }
   } catch (e) { info.value = { name: provider.value.name }; }
 }
 
@@ -454,6 +527,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.sd-edit { max-width: 640px; }
+.sd-edit :deep(.ant-form-item) { margin-bottom: 8px; }
+.sd-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sd-logo img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; border: 1px solid rgba(128, 128, 128, 0.25); background: #fff; }
+.sd-nologo { width: 72px; height: 72px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #ede9fe; color: #5c2e91; font-weight: 700; font-size: 22px; text-transform: uppercase; }
 .muted {
   color: rgba(0, 0, 0, 0.45);
   font-size: 12px;

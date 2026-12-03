@@ -17,7 +17,8 @@
             </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'name'">
-                <div class="nm" :title="record.name"><b>{{ record.name }}</b>
+                <!-- A click on the name opens the supplier's card in a modal (2026-12-02). -->
+                <div class="nm" :title="record.name"><a class="nm-link" @click.stop="openCard(record)"><b>{{ record.name }}</b></a>
                   <a-tooltip v-if="record.twins?.length" :title="L('Another supplier has almost the same name', 'Otro proveedor tiene casi el mismo nombre')"><span class="twin">≈ {{ record.twins.length }}</span></a-tooltip>
                 </div>
               </template>
@@ -80,6 +81,12 @@
       </DetailPanel>
     </a-row>
 
+    <!-- The supplier's card (People -> Suppliers -> details) as a modal: purchases and their dates, payments, what is owed,
+         and its general data (phone, contact, address, RUC, logo) edited right there. -->
+    <a-modal v-model:open="card.open" :title="card.name" :footer="null" width="min(1300px, 96vw)" :style="{ top: '16px' }" destroy-on-close>
+      <SupplierDetails v-if="card.open" :supplier-id="card.id" embedded @saved="onCardSaved" />
+    </a-modal>
+
     <!-- Merge: pick which one stays -->
     <a-modal v-model:open="mg.open" :title="L('Merge suppliers', 'Unir proveedores')" width="min(820px, 96vw)" :ok-text="L('Merge', 'Unir')" :cancel-text="L('Cancel', 'Cancelar')"
       :confirm-loading="mg.saving" :ok-button-props="{ disabled: !mg.keep }" @ok="doMerge">
@@ -125,6 +132,12 @@ import { message } from 'ant-design-vue';
 import { EditOutlined, HistoryOutlined, MergeCellsOutlined, UndoOutlined, WarningOutlined } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
 import DetailPanel from '../../components/DetailPanel.vue';
+import SupplierDetails from '../people/SupplierDetails.vue';
+
+// The supplier's card in a modal, opened by a click on its name (2026-12-02).
+const card = reactive({ open: false, id: null, name: '' });
+function openCard(r) { Object.assign(card, { open: true, id: r.id, name: r.name }); }
+function onCardSaved() { crud.reload(); if (sel.value?.id === card.id) pick({ id: card.id }); }
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
@@ -222,6 +235,8 @@ onMounted(async () => {
 .tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dupes { color: #b45309; font-size: 12.5px; font-weight: 600; }
 .nm { white-space: nowrap; }   /* the whole name, never cut (2026-12-02) */
+.nm-link { color: inherit; cursor: pointer; }
+.nm-link:hover { color: var(--ant-color-primary, #1677ff); text-decoration: underline; }
 .twin { margin-left: 6px; font-size: 11px; font-weight: 700; color: #b45309; background: rgba(217, 119, 6, 0.12); border-radius: 8px; padding: 0 6px; }
 .n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .nw { white-space: nowrap; }
