@@ -25,13 +25,17 @@
       </div>
     </a-modal>
 
+    <a-modal v-model:open="supCard.open" :title="supCard.name" :footer="null" width="min(1300px, 96vw)" :style="{ top: '16px' }" destroy-on-close>
+      <SupplierDetails v-if="supCard.open" :supplier-id="supCard.id" embedded @open-invoice="id => { supCard.open = false; pick({ id }); }" />
+    </a-modal>
+
     <div class="tools">
       <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
     </div>
 
     <a-row :gutter="12">
-      <a-col :xs="24" :xl="16" class="col-list">
+      <a-col :xs="24" :xl="panel ? 16 : 24" class="col-list">
         <a-card size="small">
           <!-- Status as coloured buttons, then Agregar Nuevo and Programación de pagos (2026-12-02); the search and the other
                filters go in the table's own bar below. -->
@@ -59,7 +63,9 @@
             </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'date'"><span class="nw">{{ date(record.date) }}</span></template>
-              <template v-else-if="column.key === 'provider'"><div class="pc" :title="`${record.provider} · ${record.concept}`"><b>{{ record.provider }}</b> <span class="mut">{{ record.concept }}</span></div></template>
+              <!-- The supplier's whole name, small, one line; a click on it opens the supplier's card (its own modal). -->
+              <template v-else-if="column.key === 'provider'"><a class="pc" @click.stop="openSupplier(record)">{{ record.provider }}</a></template>
+              <template v-else-if="column.key === 'concept'"><span class="mut">{{ record.concept }}</span></template>
               <template v-else-if="column.key === 'bus'"><span class="buses" :title="record.buses">{{ record.buses || '—' }}</span></template>
               <template v-else-if="column.key === 'paid_amount'">
                 <span v-if="Number(record.paid_amount) > 0" class="paidc"><span class="n ok">{{ money(record.paid_amount) }}</span><small>{{ record.paid_on ? date(record.paid_on) : '' }}</small></span>
@@ -245,6 +251,11 @@ import PayablesListModal from '../../components/PayablesListModal.vue';
 import DataTable from '../../components/DataTable.vue';
 import DetailPanel from '../../components/DetailPanel.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';
+import SupplierDetails from '../people/SupplierDetails.vue';
+
+// The supplier's card in its own modal, from a click on its name in the list (2026-12-02).
+const supCard = reactive({ open: false, id: null, name: '' });
+function openSupplier(r) { if (r.provider_id) Object.assign(supCard, { open: true, id: r.provider_id, name: r.provider }); }
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
@@ -294,7 +305,10 @@ const columns = computed(() => [
   // Every column fits the list's width (user's rule, 2026-12-02: never a horizontal scroll bar in a table); the status is the
   // coloured dot before the due date (its name on hover).
   { title: L('Date', 'Fecha'), key: 'date', dataIndex: 'date', sorter: true, width: 84 },
-  { title: L('Supplier / concept', 'Proveedor / concepto'), key: 'provider', dataIndex: 'provider', sorter: true, width: 180 },
+  // the supplier's name is never cut (user, 2026-12-02: "su importancia es el nombre del proveedor"); the concept, in its
+  // own column, may end in "…" (whole on hover)
+  { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider', sorter: true, full: true },
+  { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept', width: 170 },
   { title: 'Bus', key: 'bus', dataIndex: 'bus', sorter: true, width: 62, align: 'center' },
   { title: L('Kind', 'Rubro'), key: 'kind', dataIndex: 'expense_kind', width: 92 },
   { title: L('Amount', 'Monto'), key: 'GrandTotal', dataIndex: 'GrandTotal', sorter: true, width: 106, align: 'right' },
@@ -484,9 +498,8 @@ onMounted(async () => {
   await loadMeta();
   applyQuery(route.query || {});
   await crud.fetchRows();
-  if (route.query.open) { pick({ id: Number(route.query.open) }); return; }
-  const first = crud.rows.value?.[0];
-  if (first && !window.matchMedia?.('(max-width: 768px)').matches) pick(first);
+  // The detail opens only on a click on a row (user, 2026-12-02), or when a link asks for one invoice (?open=).
+  if (route.query.open) pick({ id: Number(route.query.open) });
 });
 </script>
 
@@ -519,7 +532,9 @@ onMounted(async () => {
 .click { cursor: pointer; }
 .card.click:hover { filter: brightness(0.96); }
 .sysnote { margin-top: 14px; padding-top: 6px; border-top: 1px dashed rgba(128, 128, 128, 0.35); font-size: 11px; opacity: 0.6; }
-.pc { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc { white-space: nowrap; font-size: 12px; font-weight: 600; color: inherit; cursor: pointer; }
+.pc:hover { color: var(--ant-color-primary, #1677ff); text-decoration: underline; }
+.col-list :deep(.ant-table-tbody > tr > td) { white-space: nowrap; }
 .n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .bad { color: #c62828; font-weight: 600; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
