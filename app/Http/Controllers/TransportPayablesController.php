@@ -216,6 +216,9 @@ class TransportPayablesController extends Controller
             $monthly[$r->m] = ($monthly[$r->m] ?? ['month' => $r->m, 'fuel' => 0, 'maintenance' => 0, 'services' => 0]);
             $monthly[$r->m][$r->g] = round((float) $r->amount, 2);
         }
+        // paid / still to pay of what was billed in each bar (user, 2026-12-03: "pagado y por pagar")
+        $paidSplit = $inPeriod()->selectRaw("$bucket m, SUM(p.paid_amount * $soles) paid, SUM((p.GrandTotal - p.paid_amount) * $soles) open, COUNT(*) n, SUM(p.payment_statut != 'paid') n_open")
+            ->groupBy('m')->orderBy('m')->get()->map(fn ($r) => ['key' => $r->m, 'paid' => round((float) $r->paid, 2), 'open' => round((float) $r->open, 2), 'n' => (int) $r->n, 'n_open' => (int) $r->n_open]);
         $byGroup = ['fuel' => 0, 'maintenance' => 0, 'services' => 0];
         foreach ($monthly as $m) {
             foreach ($byGroup as $g => $v) $byGroup[$g] += $m[$g];
@@ -269,7 +272,7 @@ class TransportPayablesController extends Controller
             'cards' => ['received' => (int) $k->n, 'billed' => round((float) $k->billed, 2), 'paid' => round($paid, 2), 'providers' => (int) $k->providers,
                 'avg' => $k->n ? round((float) $k->billed / $k->n, 2) : 0, 'open' => $open, 'due_week' => round($thisWeek, 2)],
             'monthly' => array_values($monthly), 'by_group' => $byGroup, 'weeks' => $weeks, 'providers' => $providers, 'buses' => $buses, 'kinds' => $kinds,
-            'unit' => $unit, 'rate' => $rate,
+            'unit' => $unit, 'rate' => $rate, 'paid_split' => $paidSplit,
         ];
     }
 

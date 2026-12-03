@@ -32,28 +32,55 @@
           </div>
         </a-card>
 
+        <!-- Paid and still to pay of what was billed, per bar of the filter (user, 2026-12-03) -->
+        <a-card size="small" class="blk h-green">
+          <template #title>{{ L('Paid and to pay', 'Pagado y por pagar') }}</template>
+          <template #extra>
+            <span class="lg"><i class="sw-paid" />{{ L('Paid', 'Pagado') }} <b>S/ {{ m0(splitTot.paid) }}</b> <small>{{ splitPct(splitTot.paid) }}</small></span>
+            <span class="lg"><i class="sw-open" />{{ L('To pay', 'Por pagar') }} <b>S/ {{ m0(splitTot.open) }}</b> <small>{{ splitPct(splitTot.open) }}</small></span>
+          </template>
+          <div class="cols">
+            <div v-for="s in d.paid_split || []" :key="s.key" class="col" :title="`${L('Paid', 'Pagado')}: S/ ${m0(s.paid)} · ${L('To pay', 'Por pagar')}: S/ ${m0(s.open)} (${s.n_open} ${L('inv.', 'fact.')})`">
+              <span class="cv" :class="{ bad: s.open > 0 }">{{ s.open > 0 ? k0(s.open) : '✓' }}</span>
+              <div class="stack" :style="{ height: barH(s.paid + s.open, maxSplit) }">
+                <i class="s-paid" :style="{ height: (s.paid / Math.max(1, s.paid + s.open) * 100) + '%' }" @click="openList(`${L('Paid', 'Pagadas')} · ${bucketName(s.key)}`, { ...bucketRange(s.key), status: 'paid' })" />
+                <i class="s-open" :style="{ height: (s.open / Math.max(1, s.paid + s.open) * 100) + '%' }" @click="openList(`${L('To pay', 'Por pagar')} · ${bucketName(s.key)}`, { ...bucketRange(s.key), status: 'open' })" />
+              </div>
+              <span class="cl">{{ bucketShort(s.key) }}</span>
+            </div>
+            <div v-if="!(d.paid_split || []).length" class="mut">{{ L('No invoices in the period.', 'Sin facturas en el período.') }}</div>
+          </div>
+        </a-card>
+
         <!-- What falls due, week by week -->
         <a-card size="small" class="blk h-orange">
-          <template #title>{{ L('Due, week by week', 'Facturas por vencer, por semana') }}</template>
+          <template #title>{{ L('To pay, by due week', 'Por pagar, según vencimiento') }}</template>
           <template #extra>
-            <span class="lg"><i class="sw-pen" />S/</span><span class="lg"><i class="sw-usd" />US$</span>
             <span class="lg rate" :title="rateTip">{{ L('Rate', 'T.C.') }} {{ rate.source === 'SUNAT' ? 'SUNAT' : L('last invoice', 'última factura') }} {{ Number(rate.rate || 0).toFixed(3) }}<small v-if="rate.date"> ({{ date(rate.date) }})</small></span>
-            <a-tooltip :title="L('What is left to pay of the invoices that fall due each week (Monday to Sunday), the overdue ones and those without a due date: soles and dollars apart, and both together in soles at the day\'s rate. Click a bar for its invoices.', 'Lo que falta pagar de las facturas que vencen cada semana (lunes a domingo), las vencidas y las que no tienen fecha: soles y dólares por separado, y el total aproximado de los dos en soles al tipo de cambio del día. Clic en una barra para ver sus facturas.')"><InfoCircleOutlined class="i" /></a-tooltip>
           </template>
-          <!-- each bar (user, 2026-12-03): soles and dollars stacked (dollars at the day's rate), the total on top, both amounts below -->
-          <div class="cols">
-            <div v-for="w in weeks" :key="w.key" class="col" :class="{ click: w.n, late: w.key === 'overdue', none: w.key === 'nodate' }" @click="w.n && openWeek(w)">
-              <span class="cv">{{ w.n ? '≈ S/ ' + k0(w.amount) : '' }}</span>
-              <div class="stack due" :style="{ height: barH(w.amount, maxWeek) }">
-                <i class="s-pen" :style="{ height: (Number(w.pen) / Math.max(1, w.amount) * 100) + '%' }" />
-                <i class="s-usd" :style="{ height: (Number(w.usd) * rateVal / Math.max(1, w.amount) * 100) + '%' }" />
-              </div>
-              <span class="cl b">{{ weekLabel(w) }}</span>
-              <span class="cn">{{ w.n }} {{ L('inv.', 'fact.') }}</span>
-              <span v-if="Number(w.pen)" class="cn cur">S/ {{ k0(w.pen) }}</span>
-              <span v-if="Number(w.usd)" class="cn cur">US$ {{ k0(w.usd) }}</span>
-            </div>
-          </div>
+          <!-- A table, not bars (user, 2026-12-03: "el de barras no me explica"): one row per moment -- overdue, this week, next
+               week... , without a date --, its invoices, soles, dollars, both in soles at the day's rate, and a bar of its share. -->
+          <div class="due-note">{{ L('What is still unpaid, from today on (it does not follow the date filter). A row opens its invoices.', 'Lo que falta pagar, desde hoy (no depende del filtro de fechas). Clic en una fila para ver sus facturas.') }}</div>
+          <table class="dt">
+            <thead><tr>
+              <th>{{ L('When', 'Cuándo vence') }}</th><th class="r">{{ L('Inv.', 'Fact.') }}</th><th class="r">S/</th><th class="r">US$</th>
+              <th class="r">{{ L('Total ≈ S/', 'Total ≈ S/') }}</th><th class="bar-h" />
+            </tr></thead>
+            <tbody>
+              <tr v-for="w in weeks" :key="w.key" :class="{ click: w.n, late: w.key === 'overdue' && w.n, mutd: !w.n }" @click="w.n && openWeek(w)">
+                <td class="nw"><b>{{ dueName(w) }}</b> <small v-if="w.from" class="mut">{{ dayjs(w.from).format('DD-MM') }} {{ L('to', 'al') }} {{ dayjs(w.to).format('DD-MM') }}</small></td>
+                <td class="r">{{ w.n || '—' }}</td>
+                <td class="r">{{ Number(w.pen) ? m0(w.pen) : '—' }}</td>
+                <td class="r">{{ Number(w.usd) ? m0(w.usd) : '—' }}</td>
+                <td class="r b">{{ w.n ? m0(w.amount) : '—' }}</td>
+                <td class="bar-c"><span class="ht"><span class="hf" :class="{ lt: w.key === 'overdue', nd: w.key === 'nodate' }" :style="{ width: (Number(w.amount) / maxWeek * 100) + '%' }" /></span></td>
+              </tr>
+            </tbody>
+            <tfoot><tr>
+              <td><b>{{ L('Total to pay', 'Total por pagar') }}</b></td><td class="r b">{{ dueTot.n }}</td><td class="r b">{{ m0(dueTot.pen) }}</td>
+              <td class="r b">{{ m0(dueTot.usd) }}</td><td class="r b">{{ m0(dueTot.amount) }}</td><td />
+            </tr></tfoot>
+          </table>
         </a-card>
 
         <!-- By supplier -->
@@ -147,7 +174,15 @@ const rateVal = computed(() => Number(rate.value.rate) || 3.75);
 const rateTip = computed(() => (rate.value.source === 'SUNAT'
   ? L('SUNAT selling rate of the day, used to add dollars and soles in this chart.', 'Tipo de cambio venta SUNAT del día, usado para sumar dólares y soles en este gráfico.')
   : L('SUNAT did not answer: the rate of the latest invoice in dollars is used.', 'SUNAT no respondió: se usa el tipo de cambio de la última factura en dólares.')));
-const monthTip = mo =>GROUPS.map(g => `${L(g.en, g.es)}: S/ ${m0(mo[g.key])}`).join(' · ');
+// "Pagado y por pagar": totals of the period and the tallest bar
+const splitTot = computed(() => (d.value.paid_split || []).reduce((t, s) => ({ paid: t.paid + s.paid, open: t.open + s.open }), { paid: 0, open: 0 }));
+const splitPct = v => { const t = splitTot.value.paid + splitTot.value.open; return t ? `${Math.round(v / t * 100)} %` : ''; };
+const maxSplit = computed(() => Math.max(1, ...(d.value.paid_split || []).map(s => s.paid + s.open)));
+// rows of "Por pagar, según vencimiento" in words
+const dueName = w => ({ overdue: L('Overdue', 'Vencidas'), nodate: L('No due date', 'Sin fecha de vencimiento'), w0: L('This week', 'Esta semana'), w1: L('Next week', 'Próxima semana') }[w.key]
+  || `${L('In', 'En')} ${Number(w.key.slice(1))} ${L('weeks', 'semanas')}`);
+const dueTot = computed(() => weeks.value.reduce((t, w) => ({ n: t.n + w.n, pen: t.pen + Number(w.pen || 0), usd: t.usd + Number(w.usd || 0), amount: t.amount + Number(w.amount || 0) }), { n: 0, pen: 0, usd: 0, amount: 0 }));
+const monthTip = mo => GROUPS.map(g => `${L(g.en, g.es)}: S/ ${m0(mo[g.key])}`).join(' · ');
 
 const d = ref({});
 const c = computed(() => d.value.cards || {});
@@ -206,11 +241,14 @@ function openList(title, params) {
 .c-blue { background: rgba(37, 99, 235, 0.08); color: #1d4ed8; }
 .c-red { background: rgba(198, 40, 40, 0.08); color: #c62828; }
 .c-orange { background: rgba(217, 119, 6, 0.1); color: #b45309; }
-/* top row: 2 charts; bottom row: 3 lists (supplier, bus, type of service -- 2026-12-03) */
-.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.grid > .blk:nth-child(-n+2) { grid-column: span 3; }
-.grid > .blk:nth-child(n+3) { grid-column: span 2; }
-.grid > .blk:nth-child(n+3) .hb { grid-template-columns: 130px 1fr 100px; }
+/* 3 charts on top (spend, paid / to pay, due) and 3 lists below (supplier, bus, type of service) -- 2026-12-03 */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.grid .hb { grid-template-columns: 130px 1fr 100px; }
+/* a clear gap between the cards and the charts (user, 2026-12-03: they looked like one block) */
+.cards { margin-bottom: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(128, 128, 128, 0.18); }
+.s-paid, .sw-paid { background: #12873a; }
+.s-open, .sw-open { background: #c62828; }
+.stack i.s-paid, .stack i.s-open { cursor: pointer; }
 .blk :deep(.ant-card-body) { height: calc((100vh - 400px) / 2); min-height: 170px; overflow: auto; }
 .i { opacity: 0.6; cursor: help; }
 /* Each section's header in its own soft colour (user, 2026-12-02), like the cards. */
@@ -232,6 +270,23 @@ function openList(title, params) {
 .col:hover .stack { filter: brightness(1.12); }
 .stack { width: 72%; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; cursor: pointer; }
 .stack i { display: block; width: 100%; }
+/* "Por pagar, según vencimiento": a table with a share bar per row (2026-12-03) */
+.due-note { font-size: 11.5px; opacity: 0.7; margin-bottom: 4px; }
+.dt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.dt th { font-size: 11.5px; opacity: 0.75; font-weight: 600; text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+.dt td { padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); font-variant-numeric: tabular-nums; }
+.dt tbody tr.click:hover { background: rgba(37, 99, 235, 0.06); }
+.dt tr.late td { color: #c62828; }
+.dt tr.mutd td { opacity: 0.45; }
+.dt tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); border-bottom: 0; }
+.dt .bar-h, .dt .bar-c { width: 16%; }
+.dt td, .dt th { white-space: nowrap; }
+.dt .bar-c .ht { display: block; }
+.hf.lt { background: #c62828; }
+.hf.nd { background: #9ca3af; }
+.dt .hf { background: #d97706; }
+.dt .hf.lt { background: #c62828; }
+.dt .hf.nd { background: #9ca3af; }
 /* due chart: soles + dollars stacked; overdue in reds, without a date in greys */
 .stack.due { width: 66%; cursor: inherit; }
 .s-pen, .sw-pen { background: #d97706; }
@@ -272,5 +327,5 @@ function openList(title, params) {
 .nw { white-space: nowrap; }
 .b { font-weight: 600; }
 .cc { white-space: normal; word-break: break-word; }
-@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } .grid > .blk:nth-child(n) { grid-column: auto; } }
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .grid { grid-template-columns: 1fr; } }
 </style>
