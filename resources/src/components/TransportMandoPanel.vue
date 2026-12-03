@@ -98,10 +98,10 @@
               <th rowspan="2">Bus</th>
               <th rowspan="2" class="c">{{ L('Seats', 'Asien.') }}</th>
               <th :colspan="channelKeys.length + 1" class="c md-g-sold">{{ L('Tickets sold by channel', 'Pasajes vendidos por medio') }}</th>
-              <th rowspan="2" class="c" :title="L('Passengers expected when it leaves (the 2026 sales curve); a departure already gone shows those who travelled, in green.', 'Pasajeros que se esperan cuando salga (curva de ventas de 2026); una salida que ya partió muestra los que viajaron, en verde.')">{{ data.past ? L('Travelled', 'Viajaron') : L('Expected', 'Esperado') }}</th>
-              <!-- its own column (user, 2026-12-03: "de 45 a 45, 80 %?" read as expected vs sold): how full the bus is -->
-              <th rowspan="2" class="c" :title="L('How full the bus is: passengers ÷ its seats (e.g. 45 of 56 seats = 80 %)', 'Cuánto se llena el bus: pasajeros ÷ sus asientos (ej. 45 de 56 asientos = 80 %)')">{{ L('Occup.', 'Ocupación') }}</th>
-              <th v-if="!data.past" rowspan="2" class="c" :title="L('Tickets still to sell to cover its expenses', 'Pasajes que faltan vender para cubrir sus egresos')">{{ L('To cover', 'Faltan') }}</th>
+              <!-- The two columns follow the day shown (user, 2026-12-03): a day gone = "Se esperaba" vs "Viajaron"; today and
+                   ahead = "Se espera" and "Faltan vender". Each number with its occupancy (% of the bus's seats). -->
+              <th rowspan="2" class="c" :title="dayPast ? L('The usual passengers of that weekday and hour (the base of the projection), up to the bus\'s seats; the % is of its seats.', 'Los pasajeros habituales de ese día de la semana y esa hora (la base de la proyección), hasta los asientos del bus; el % es de sus asientos.') : L('Passengers expected when it leaves (what is sold + the 2026 sales curve), up to the bus\'s seats; the % is of its seats.', 'Pasajeros que se esperan al salir (lo vendido + la curva de ventas de 2026), hasta los asientos del bus; el % es de sus asientos.')">{{ dayPast ? L('Was expected', 'Se esperaba') : L('Expected', 'Se espera') }}</th>
+              <th rowspan="2" class="c" :title="dayPast ? L('Passengers who travelled; the % is of its seats; green = as expected or more, red = fewer.', 'Pasajeros que viajaron; el % es de sus asientos; verde = lo esperado o más, rojo = menos.') : L('Tickets still to sell to cover its expenses', 'Pasajes que faltan vender para cubrir sus egresos')">{{ dayPast ? L('Travelled', 'Viajaron') : L('To sell', 'Faltan vender') }}</th>
               <template v-if="data.money">
                 <!-- The standard money groups (2026-11-27, lib/moneyColumns.js): Ingresos then Egresos. -->
                 <th :colspan="INCOME_COLS.length + 1" class="c md-g-inc" :title="data.past ? '' : L('Projected: expected passengers × its ticket price; parcels and excess are not projected', 'Proyectado: esperados × el precio de su pasaje; encomiendas y excesos no se proyectan')">{{ L('Income', 'Ingresos') }}</th>
@@ -141,9 +141,18 @@
                 <td class="c">{{ r.seats || '—' }}</td>
                 <td v-for="k in channelKeys" :key="k" class="c md-ch">{{ r.channels?.[k]?.n || '' }}</td>
                 <td class="c"><b>{{ r.sold }}</b></td>
-                <td class="c" :class="{ 'md-real': r.gone }" :title="r.gone ? L(`Already left: ${r.forecast} travelled on ${r.seats || '?'} seats`, `Ya salió: viajaron ${r.forecast} en ${r.seats || '?'} asientos`) : L(`Expected ${r.forecast} on ${r.seats || '?'} seats`, `Se esperan ${r.forecast} en ${r.seats || '?'} asientos`)">{{ r.forecast }}<span v-if="r.over" class="md-over" :title="L(`About ${r.over} more passengers than seats: reinforce`, `Unos ${r.over} pasajeros más que asientos: reforzar`)">↑{{ r.over }}</span></td>
-                <td class="c md-occ" :title="r.seats ? `${r.forecast} / ${r.seats}` : ''">{{ r.seats ? pct(r.forecast, r.seats) : '—' }}</td>
-                <td v-if="!data.past" class="c" :class="{ 'md-miss': r.missing > 0 }">{{ r.missing == null ? '—' : (r.missing || '✓') }}</td>
+                <!-- a day gone: what was expected, and who travelled (green = as expected or more, red = fewer) -->
+                <template v-if="dayPast">
+                  <td class="c nw">{{ r.expected_was ?? '—' }}<small v-if="r.seats && r.expected_was != null" class="md-pct">{{ pct(r.expected_was, r.seats) }}</small></td>
+                  <td class="c nw" :class="r.expected_was == null ? '' : (r.sold >= r.expected_was ? 'md-real' : 'md-short')"
+                    :title="L(`${r.sold} travelled on ${r.seats || '?'} seats`, `Viajaron ${r.sold} en ${r.seats || '?'} asientos`)">{{ r.sold }}<small v-if="r.seats" class="md-pct">{{ pct(r.sold, r.seats) }}</small></td>
+                </template>
+                <!-- today and ahead: what is expected and the tickets missing to cover its expenses (a departure of today already
+                     gone shows who travelled, in green) -->
+                <template v-else>
+                  <td class="c nw" :class="{ 'md-real': r.gone }" :title="r.gone ? L(`Already left: ${r.forecast} travelled on ${r.seats || '?'} seats`, `Ya salió: viajaron ${r.forecast} en ${r.seats || '?'} asientos`) : L(`Expected ${r.forecast} on ${r.seats || '?'} seats`, `Se esperan ${r.forecast} en ${r.seats || '?'} asientos`)">{{ r.forecast }}<small v-if="r.seats" class="md-pct">{{ pct(r.forecast, r.seats) }}</small><span v-if="r.over" class="md-over" :title="L(`About ${r.over} more passengers than seats: reinforce`, `Unos ${r.over} pasajeros más que asientos: reforzar`)">↑{{ r.over }}</span></td>
+                  <td class="c" :class="{ 'md-miss': r.missing > 0 }">{{ r.gone ? '—' : (r.missing == null ? '—' : (r.missing || '✓')) }}</td>
+                </template>
                 <template v-if="data.money">
                   <td v-for="c in INCOME_COLS" :key="c.key" class="r md-cost">{{ r.income == null ? '—' : money0(r.income_parts?.[c.key]) }}</td>
                   <td class="r md-cost-t">{{ r.income == null ? '—' : money0(r.income) }}</td>
@@ -162,9 +171,8 @@
               <td class="c">{{ s.seats }}</td>
               <td v-for="k in channelKeys" :key="k" class="c">{{ s.channels?.[k] || 0 }}</td>
               <td class="c">{{ s.sold }}</td>
-              <td class="c">{{ s.forecast }}</td>
-              <td class="c md-occ">{{ s.seats ? pct(s.forecast, s.seats) : '—' }}</td>
-              <td v-if="!data.past" class="c">{{ s.missing }}</td>
+              <td class="c">{{ dayPast ? dayTot.expected : s.forecast }}</td>
+              <td class="c">{{ dayPast ? dayTot.sold : s.missing }}</td>
               <template v-if="data.money">
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ money0(rows.reduce((n, r) => n + Number(r.income_parts?.[c.key] || 0), 0)) }}</td>
                 <td class="r">{{ money0(s.income) }}</td>
@@ -317,7 +325,12 @@ const costRaw = (r, k) => k.keys.reduce((n, x) => n + Number(r.costs?.[x] || 0),
 const costOf = (r, k) => (r.costs ? money0(costRaw(r, k)) : '—');
 // Fuel validated with Repsol (blue) or typed / projected (red), 2026-11-30.
 const fuelValRows = computed(() => rows.value.reduce((n, r) => n + (r.fuel_src === 'validated' ? Number(r.costs?.fuel || 0) : 0), 0));
-const colCount = computed(() => (data.value.past ? 6 : 7) +channelKeys.value.length + (data.value.money ? 3 + INCOME_COLS.length + costCols.length : 0));
+// The day on screen is already gone (a past week picked, or a day before today): "Se esperaba / Viajaron" (2026-12-03).
+const dayPast = computed(() => !!data.value.past || (!!curDay.value && !!data.value.today && curDay.value < data.value.today));
+const dayTot = computed(() => rows.value.filter(r => r.date === curDay.value)
+  .reduce((t, r) => ({ expected: t.expected + Number(r.expected_was || 0), sold: t.sold + Number(r.sold || 0) }), { expected: 0, sold: 0 }));
+// Hora, Bus, Asien., the channels + Total, and the day's two columns (Se esperaba / Viajaron or Se espera / Faltan vender)
+const colCount = computed(() => 6 + channelKeys.value.length + (data.value.money ? 3 + INCOME_COLS.length + costCols.length : 0));
 // Per day, and inside each day per direction (Lima → Chiclayo first) with its subtotal.
 const groups = computed(() => {
   const out = [];
@@ -421,7 +434,8 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-pct { color: #98a2b3; font-size: 11px; margin-left: 5px; }
 /* a departure already gone: the passengers who travelled, not a forecast (2026-12-03) */
 .md-real { color: #12873a; font-weight: 600; }
-.md-occ { color: #667085; font-size: 12px; white-space: nowrap; }
+.md-short { color: #c62828; font-weight: 600; }
+.nw { white-space: nowrap; }
 .md-over { margin-left: 5px; color: #e66c37; font-weight: 700; font-size: 11px; cursor: help; }
 .md-miss { color: #d64550; font-weight: 700; }
 .md-neg { color: #d64550; }

@@ -334,6 +334,12 @@ class TransportProgramming
                     $fcUsual = self::usualFor($usual, $side, $date->isoWeekday(), intdiv((int) self::minutes($time), 60));
                     $forecast = (int) round($sold + (1 - $fcR) * $fcUsual);
                 }
+                // A day already gone (user, 2026-12-03: "se esperaba X y llegó Y"): what was expected = the usual passengers of
+                // that weekday and hour (the same base as the projection), never more than the bus holds.
+                $expectedWas = $left === null ? (int) round(self::usualFor($usual, $side, $date->isoWeekday(), intdiv((int) self::minutes($time), 60))) : null;
+                if ($expectedWas !== null && $seats) {
+                    $expectedWas = min($expectedWas, (int) $seats);
+                }
                 $pct = $seats ? $forecast / $seats : null;
                 $suggest = null;
                 if ($left !== null && $pct !== null && ! ($p['removed'] ?? false)) {
@@ -359,7 +365,7 @@ class TransportProgramming
                     'key' => $day.'|'.($p['slot_id'] ?? '').'|'.($p['change_id'] ?? '').'|'.($j['programacion'] ?? ''),
                     'side' => $side, 'time' => $time, 'terminal' => $p['terminal'] ?? null, 'tag' => $p['tag'] ?? null,
                     'vehicle_id' => $vid, 'bus_from' => $busFrom, 'bus' => $v['name'] ?? ($jVid ? ($j['plate'] ?? null) : null), 'plate' => $v['plate'] ?? ($jVid ? ($j['plate'] ?? null) : null), 'seats' => $seats,
-                    'sold' => $sold, 'boarded' => $j['boarded'] ?? 0, 'amount' => $j['amount'] ?? 0, 'forecast' => $forecast, 'pct' => $pct !== null ? round($pct, 3) : null,
+                    'sold' => $sold, 'boarded' => $j['boarded'] ?? 0, 'amount' => $j['amount'] ?? 0, 'forecast' => $forecast, 'expected_was' => $expectedWas, 'pct' => $pct !== null ? round($pct, 3) : null,
                     'suggest' => $suggest, 'source' => $p && $j ? 'both' : ($p ? 'plan' : 'jelaf'), 'programacion' => $j['programacion'] ?? null,
                     'channels' => $j['channels'] ?? [], 'sellers' => $j['sellers'] ?? [], 'by_point' => $j['by_point'] ?? [],
                     'route' => $j ? trim(($j['origin'] ?? '').' → '.($j['destination'] ?? '')) : null, 'points' => $j['points'] ?? null,
@@ -580,6 +586,7 @@ class TransportProgramming
                         : ['tickets' => (float) $x['amount'], 'parcels' => 0.0, 'excess' => 0.0];
                     $rows[] = ['date' => $date, 'day' => $day['label'], 'time' => $x['time'], 'side' => $x['side'], 'route' => $route, 'bus' => $x['bus'], 'tag' => $x['tag'], 'income_parts' => $parts,
                         'bus_from' => $x['bus_from'], 'seats' => $x['seats'], 'sold' => $x['sold'], 'channels' => $x['channels'], 'forecast' => $x['sold'],
+                        'expected_was' => $x['expected_was'] ?? null,
                         'over' => 0, 'costs' => $costs, 'price' => $x['sold'] ? round($income / $x['sold'], 2) : null, 'income' => $income, 'cost' => $cost,
                         'result' => $cost !== null ? round($income - $cost, 2) : null, 'break_even' => null, 'missing' => null, 'source' => $x['source'],
                         'gone' => true, 'real_costs' => (bool) ($m && ! empty($m['costs']['total'])),
