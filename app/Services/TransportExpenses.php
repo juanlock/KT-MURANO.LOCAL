@@ -52,7 +52,7 @@ class TransportExpenses
             'total' => round($now['total'], 2), 'previous' => round($prev['total'], 2),
             'income' => round($now['income'], 2), 'of_income' => $now['income'] > 0 ? (int) round($now['total'] / $now['income'] * 100) : null,
             'trips' => $now['trips'], 'per_trip' => $now['trips'] ? round($now['trips_cost'] / $now['trips'], 2) : null,
-            'kinds' => $kinds, 'trend' => $now['trend'], 'unit' => $now['unit'],
+            'kinds' => $kinds, 'trend' => $now['trend'], 'unit' => $now['unit'], 'usd' => $now['usd'],
         ];
     }
 
@@ -116,9 +116,17 @@ class TransportExpenses
             ->where('expense_kind', '!=', 'combustible')->whereNull('maintenance_id')->whereBetween('date', [$from, $to])
             ->when($warehouses !== null, fn ($q) => $q->whereIn('warehouse_id', $warehouses ?: [0]))
             ->get(['date', 'GrandTotal', 'currency_id', 'exchange_rate', 'expense_kind']);
+        // Dollar invoices turned into soles (2026-12-03): the board says so under the chart.
+        $usd = ['count' => 0, 'usd' => 0.0, 'soles' => 0.0, 'rate_min' => null, 'rate_max' => null];
         foreach ($invoices as $x) {
             $k = \App\Support\TransportPayables::KINDS[$x->expense_kind] ?? \App\Support\TransportPayables::KINDS['otros'];
             $soles = (float) $x->GrandTotal * ((int) $x->currency_id === 1 ? (float) ($x->exchange_rate ?: 3.75) : 1);
+            if ((int) $x->currency_id === 1) {
+                $rate = (float) ($x->exchange_rate ?: 3.75);
+                $usd['count']++; $usd['usd'] += (float) $x->GrandTotal; $usd['soles'] += $soles;
+                $usd['rate_min'] = $usd['rate_min'] === null ? $rate : min($usd['rate_min'], $rate);
+                $usd['rate_max'] = $usd['rate_max'] === null ? $rate : max($usd['rate_max'], $rate);
+            }
             $add('inv:'.$x->expense_kind, $es ? $k[1] : $k[0], 'invoices', $soles, (string) $x->date);
         }
 
@@ -134,6 +142,7 @@ class TransportExpenses
                 + (isset($k['validated']) ? ['validated' => round($k['validated'], 2)] : []), $kinds),
             'total' => array_sum(array_column($kinds, 'amount')), 'income' => $income, 'trips' => $run->count(), 'trips_cost' => $tripsCost,
             'trend' => $points, 'unit' => $unit,
+            'usd' => ['count' => $usd['count'], 'usd' => round($usd['usd'], 2), 'soles' => round($usd['soles'], 2), 'rate_min' => $usd['rate_min'], 'rate_max' => $usd['rate_max']],
         ];
     }
 }

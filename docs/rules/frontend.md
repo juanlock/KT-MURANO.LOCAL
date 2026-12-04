@@ -28,6 +28,20 @@
   button to see / edit the record in another modal) or an explanation of why it has that value. Cards: `TransportStrip` item
   `onClick` (hover shadow + "Clic para ver el detalle"). Example: Reclamos board (`TransportClaimsPanel.vue` +
   `FormSubmissionModal.vue`). New board cards should be live by default.
+- **A live chart = EVERY part of it, ALWAYS in a modal (user, 2026-12-03, Gastos):** every box / bar / slice / point / legend
+  name opens a modal with its detail (also "Otros": the list of what it groups, each with Abrir); never a jump to another
+  screen (supplier invoices: `PayablesListModal`). Apex: `chart.events.dataPointSelection` (treemap, bar, donut) or `click`
+  (area / line, by `dataPointIndex`), `legendClick` with `toggleDataSeries: false`. Example: `TransportExpensesPanel.vue`.
+- **Text inside a chart is 14 px or more, or it is not shown (user, 2026-12-03):** a box / slice too small for a readable
+  label keeps at least its % and amount (user, 2026-12-03: "por lo menos pon en cada cuadro el % y monto") and only its name
+  goes to the helper (tooltip). The % and the amount are the big lines.
+- **A board never scrolls, not even inside a block (user, 2026-12-03, Reclamos):** no vertical or horizontal scrollbar; a
+  list on a board shows the rows that fit (the most urgent first) and a "Ver todos (N)" link opens the rest in a modal.
+  Adding a block means shrinking the others.
+- **The bar chart is the LAST option (user, 2026-12-03):** first a pie / donut or an area chart (the user's preference; squares were rejected on Reclamos), then a table / grid of squares (one per item with its figure,
+  e.g. Combustible's rhythm per bus), cards, a treemap or a donut; bars only when nothing else reads better.
+- **Every money chart says its currency** in the title ("(S/)" / "(US$)"), and when it adds dollar invoices converted to
+  soles, a note UNDER the chart says how many, US$ -> S/ and at what rate (`TransportExpenses` returns `usd`).
 - **Card content always centred (user, 2026-12-03):** title, figures and helpers of every card / KPI box are centred; a
   label-amount list inside a card (a subtraction) is a centred block. Tables / lists inside board sections keep their alignment.
 

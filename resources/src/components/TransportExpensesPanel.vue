@@ -8,8 +8,15 @@
         <template v-else>
           <TransportStrip :items="tiles" :toggle="false" />
           <div class="te-grid">
-            <TransportChartBlock :chart="donutChart" class="te-donut" />
-            <TransportChartBlock :chart="trendChart" class="te-trend" />
+            <div class="te-donut">
+              <TransportChartBlock :chart="donutChart" />
+              <!-- Dollar invoices converted to soles: said under the chart (user's convention, 2026-12-03). -->
+              <div v-if="data.usd?.count" class="te-fx">{{ fxNote }}</div>
+            </div>
+            <div class="te-trend">
+              <TransportChartBlock :chart="trendChart" />
+              <div v-if="data.usd?.count" class="te-fx">{{ fxNote }}</div>
+            </div>
             <div class="te-box te-table">
               <div class="te-title">{{ tr('By kind', 'Por rubro') }}</div>
               <div class="te-wrap" :style="{ maxHeight: `${tall}px` }">
@@ -40,6 +47,14 @@
         </template>
       </a-spin>
     </a-card>
+    <PayablesListModal ref="plm" />
+    <!-- "Otros" of the chart (2026-12-03): the kinds under 2 %, one line each, Abrir = its detail. -->
+    <a-modal v-model:open="others.open" :title="others.title || tr('Others: the small kinds', 'Otros: los rubros pequeños')" :footer="null" width="560px">
+      <table class="td-t"><thead><tr><th>{{ tr('Kind', 'Rubro') }}</th><th class="num">S/</th><th class="num">%</th><th /></tr></thead>
+        <tbody><tr v-for="k in others.kinds" :key="k.key" class="te-click" @click="openFromOthers(k)">
+          <td><i class="te-dot" :style="{ background: colorOf(k.key) }" />{{ k.name }}</td><td class="num">{{ whole(k.amount) }}</td><td class="num">{{ k.share }}</td>
+          <td><a-button size="small" type="link">{{ tr('Open', 'Abrir') }}</a-button></td></tr></tbody></table>
+    </a-modal>
     <!-- Where a kind's amount comes from (user, 2026-12-01). -->
     <a-modal v-model:open="det.open" :title="det.title" :footer="null" width="1000px">
       <a-spin :spinning="det.loading">
@@ -104,6 +119,7 @@ import { useFormat } from '../composables/useFormat';
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
+import PayablesListModal from './PayablesListModal.vue';
 import { fuelSumCls, fuelSumTip } from '../lib/fuelSource';
 
 // The dashboard's own date filter: [from, to], null = this month.
@@ -135,10 +151,20 @@ onMounted(load);
 watch(() => props.range, load);
 // The detail of a kind (2026-12-01).
 const det = ref({ open: false, loading: false, kind: '', title: '', data: null });
+// The chart's "Others" box: its small kinds, each one opening its own detail.
+const others = ref({ open: false, kinds: [] });
+const plm = ref(null);
+const fxNote = computed(() => {
+  const u = data.value.usd || {};
+  const r = u.rate_min === u.rate_max ? `${u.rate_min}` : `${u.rate_min} – ${u.rate_max}`;
+  return tr(`Includes ${u.count} dollar invoice(s): US$ ${whole(u.usd)} converted to S/ ${whole(u.soles)} at each invoice's rate (${r}).`,
+    `Incluye ${u.count} factura(s) en dólares: US$ ${whole(u.usd)} convertidos a S/ ${whole(u.soles)} al tipo de cambio de cada factura (${r}).`);
+});
+function openFromOthers(k) { others.value.open = false; openDetail(k.key, k.name); }
 async function openDetail(kind, name) {
-  // A supplier-invoice kind (2026-12-02) opens its invoices in Factura, same period.
+  // A supplier-invoice kind opens its invoices in a modal, same period (user, 2026-12-03: "siempre en un modal").
   if (String(kind).startsWith('inv:')) {
-    router.push({ path: '/transport/payables', query: { kind: kind.slice(4), from: props.range?.[0], to: props.range?.[1] } });
+    plm.value?.show(`${tr('Invoices', 'Facturas')}: ${name}`, { kind: kind.slice(4), from: props.range?.[0], to: props.range?.[1] });
     return;
   }
   det.value = { open: true, loading: true, kind, title: `${tr('Where it comes from', 'De dónde sale')}: ${name}`, data: null };
@@ -161,11 +187,11 @@ const tiles = computed(() => {
   const change = d.previous >= d.total * 0.2 ? Math.round((d.total - d.previous) / d.previous * 100) : null;
   const top = (d.kinds || [])[0];
   return [
-    { label: tr('Expenses', 'Gastos'), value: money(d.total), note: change === null ? '' : `${change > 0 ? '+' : ''}${change} % ${tr('vs before', 'vs anterior')}`,
+    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Expenses', 'Egresos'), value: money(d.total), note: change === null ? '' : `${change > 0 ? '+' : ''}${change} % ${tr('vs before', 'vs anterior')}`,
       help: tr('The trips run (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals) , the services paid in Accounting -> Expenses and the supplier invoices not counted yet (premises, services, insurance...; fuel and bus repairs are already in the trips). Compared with the same number of days just before.', 'Los viajes realizados (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios), los servicios pagados en Contabilidad -> Gastos y las facturas de proveedores que no estaban contadas (locales, servicios, seguros...; el combustible y las reparaciones de buses ya están en los viajes). Comparado con los mismos días justo antes.') },
-    { label: tr('Of the income', 'De los ingresos'), value: d.of_income === null ? '—' : `${d.of_income} %`, note: money(d.income) },
-    { label: tr('Per trip', 'Por viaje'), value: d.per_trip === null ? '—' : money(d.per_trip), note: `${d.trips} ${tr('trips', 'viajes')}` },
-    { label: tr('Largest', 'Mayor rubro'), value: top ? top.name : '—', note: top ? `${top.share} %` : '' },
+    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Of the income', 'De los ingresos'), value: d.of_income === null ? '—' : `${d.of_income} %`, note: money(d.income) },
+    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Per trip', 'Por viaje'), value: d.per_trip === null ? '—' : money(d.per_trip), note: `${d.trips} ${tr('trips', 'viajes')}` },
+    { onClick: top ? () => openDetail(top.key, top.name) : null, label: tr('Largest', 'Mayor rubro'), value: top ? top.name : '—', note: top ? `${top.share} %` : '' },
   ];
 });
 
@@ -176,19 +202,30 @@ const donutChart = computed(() => {
   const main = ks.filter(k => k.share >= 2);
   const rest = ks.filter(k => k.share < 2);
   const total = data.value.total || 1;
-  const items = [...main.map(k => ({ name: k.name, value: k.amount, color: colorOf(k.key) })),
-    ...(rest.length ? [{ name: tr('Others', 'Otros'), value: rest.reduce((s, k) => s + k.amount, 0), color: '#9aa0a6' }] : [])];
+  const items = [...main.map(k => ({ key: k.key, name: k.name, value: k.amount, color: colorOf(k.key) })),
+    ...(rest.length ? [{ key: '__others', name: tr('Others', 'Otros'), value: rest.reduce((s, k) => s + k.amount, 0), color: '#9aa0a6' }] : [])];
   const o = base('treemap');
   return {
-    key: 'donut', title: tr('Where the money goes', 'En qué se va el dinero'), type: 'treemap', height: tall.value,
-    help: tr('Each box is a kind, sized by what it cost in the period. Kinds under 2 % go together in Others.', 'Cada recuadro es un rubro, del tamaño de lo que costó en el periodo. Los rubros de menos del 2 % van juntos en Otros.'),
+    key: 'donut', title: tr('Where the money goes (S/)', 'En qué se va el dinero (S/)'), type: 'treemap', height: tall.value,
+    help: tr('Each box is a kind, sized by what it cost in the period. Kinds under 2 % go together in Others. Click a box to see where its amount comes from.', 'Cada recuadro es un rubro, del tamaño de lo que costó en el periodo. Los rubros de menos del 2 % van juntos en Otros. Clic en un recuadro para ver de dónde sale su monto.'),
     series: [{ data: items.map(i => ({ x: i.name, y: Math.round(i.value) })) }],
-    options: { ...o, legend: { show: false }, colors: items.map(i => i.color),
+    // Live chart (user, 2026-12-03): a click on a box opens its detail; Others lists its small kinds.
+    options: { ...o, chart: { ...o.chart, events: { dataPointSelection: (e, ctx, cfg) => {
+      const it = items[cfg.dataPointIndex];
+      if (!it) return;
+      if (it.key === '__others') others.value = { open: true, title: '', kinds: rest };
+      else openDetail(it.key, it.name);
+    } } }, states: { active: { filter: { type: 'none' } } }, legend: { show: false }, colors: items.map(i => i.color),
       plotOptions: { treemap: { distributed: true, enableShades: false, borderRadius: 3 } },
-      dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 600 }, offsetY: -2,
-        formatter: (text, op) => [text, `${Math.round((op.value / total) * 100)} % · ${short(op.value)}`] },
+      // Readable or nothing (user's convention, 2026-12-03): never under 14 px; a box too small for it shows no text and
+      // its name, % and amount go to the helper (tooltip). The % and the amount are the big lines.
+      dataLabels: { enabled: true, style: { fontSize: '15px', fontWeight: 700 }, offsetY: -4,
+        formatter: (text, op) => {
+          const pct = (op.value / total) * 100;
+          return pct < 14 ? [`${Math.round(pct)} %`, `S/ ${short(op.value)}`] : [text, `${Math.round(pct)} %`, `S/ ${short(op.value)}`];
+        } },
       stroke: { width: 2, colors: ['#ffffff'] },
-      tooltip: { ...o.tooltip, y: { formatter: v => `${money(v)} (${Math.round((v / total) * 100)} %)` } } },
+      tooltip: { ...o.tooltip, y: { formatter: v => `S/ ${whole(v)} (${Math.round((v / total) * 100)} %) · ${tr('click for the detail', 'clic para el detalle')}` } } },
     table: { cols: [tr('Kind', 'Rubro'), 'S/'], rows: items.map(i => [i.name, money(i.value)]) },
   };
 });
@@ -208,11 +245,21 @@ const trendChart = computed(() => {
   // Stacked areas (2026-11-23, instead of stacked bars): the whole band is the total spend, each layer a kind.
   const o = base('area');
   return {
-    key: 'trend', title: tr('Trend', 'Tendencia') + ` · ${d.unit === 'day' ? tr('per day', 'por día') : d.unit === 'week' ? tr('per week', 'por semana') : tr('per month', 'por mes')}`,
+    key: 'trend', title: tr('Trend (S/)', 'Tendencia (S/)') + ` · ${d.unit === 'day' ? tr('per day', 'por día') : d.unit === 'week' ? tr('per week', 'por semana') : tr('per month', 'por mes')}`,
     type: 'area', height: tall.value,
     help: tr('Expenses of each period, stacked by kind (the 6 largest; the rest in Others): the top edge is the total.', 'Gastos de cada periodo, apilados por rubro (los 6 mayores; el resto en Otros): el borde de arriba es el total.'),
     series,
-    options: { ...o, chart: { ...o.chart, stacked: true }, colors: [...top.map(k => colorOf(k.key)), '#9aa0a6'],
+    // Live (2026-12-03): a click on a day / week / month lists its kinds (modal, each with Abrir); a legend name opens that kind.
+    options: { ...o, chart: { ...o.chart, stacked: true, events: {
+      click: (e, ctx, cfg) => {
+        const p = points[cfg.dataPointIndex];
+        if (!p) return;
+        const kinds = ks.map(k => ({ ...k, amount: p.values[k.key] || 0 })).filter(k => k.amount > 0);
+        const sum = kinds.reduce((n, k) => n + k.amount, 0) || 1;
+        others.value = { open: true, title: `${tr('Expenses of', 'Egresos de')} ${label(p)}`, kinds: kinds.map(k => ({ ...k, share: Math.round(k.amount / sum * 1000) / 10 })) };
+      },
+      legendClick: (ctx, i) => { const k = top[i]; if (k) openDetail(k.key, k.name); else others.value = { open: true, title: '', kinds: rest }; },
+    } }, legend: { ...(o.legend || {}), onItemClick: { toggleDataSeries: false } }, colors: [...top.map(k => colorOf(k.key)), '#9aa0a6'],
       stroke: { width: 1.5, curve: 'smooth' }, fill: { type: 'solid', opacity: 0.72 }, markers: { size: 0 },
       xaxis: { categories: points.map(label), labels: { style: small, rotate: -45, hideOverlappingLabels: true }, axisTicks: { show: false } },
       yaxis: { labels: { style: small, formatter: v => short(v) } },
@@ -243,6 +290,10 @@ const trendChart = computed(() => {
 .te-nodata td { color: #98a2b3; }
 .te-ni { margin-left: 4px; cursor: help; }
 .te-click { cursor: pointer; }
+.te-donut { min-width: 0; }
+.te-fx { font-size: 12.5px; color: #8a5a00; background: #fff8e1; border-radius: 6px; padding: 3px 8px; margin-top: 4px; }
+.te-donut :deep(.apexcharts-treemap-rect) { cursor: pointer; }
+.te-donut :deep(.apexcharts-treemap-rect:hover) { filter: brightness(1.08); }
 .te-click:hover td { background: #eef4fb; }
 .te-link { text-decoration: underline dotted; }
 .td-total { font-size: 14px; margin-bottom: 8px; }

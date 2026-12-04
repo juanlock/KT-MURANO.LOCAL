@@ -78,13 +78,13 @@
           : view === 'bubbles' ? (es ? 'Cada ruta: lo que ingresó, lo que gastó y lo que ganó.' : 'Each route: income, costs and profit.') : '' }}</div>
         <!-- Plain bars (2026-11-27): readable in a narrow column. -->
         <div v-if="view === 'waterfall'" class="pp-bars">
-          <div v-for="b in flowBars" :key="b.label" class="pp-bar-row">
+          <div v-for="b in flowBars" :key="b.label" class="pp-bar-row pp-live" @click="openFlow(b)">
             <div class="pp-bar-l"><span>{{ b.label }}</span><b :class="b.cls">{{ b.sign }}{{ short(b.value) }}</b> <small>{{ b.pct }} %</small></div>
             <div class="pp-bar-t"><i :style="{ width: Math.min(100, b.pct) + '%', background: b.color }" /></div>
           </div>
         </div>
         <div v-else-if="view === 'bubbles'" class="pp-bars">
-          <div v-for="r in routeBars" :key="r.route" class="pp-rb">
+          <div v-for="r in routeBars" :key="r.route" class="pp-rb pp-live" @click="openRoute(r.route)">
             <div class="pp-rb-h">{{ r.route }}</div>
             <div v-for="b in r.bars" :key="b.label" class="pp-bar-row">
               <div class="pp-bar-l"><span>{{ b.label }}</span><b :class="b.cls">{{ short(b.value) }}</b></div>
@@ -92,11 +92,21 @@
             </div>
           </div>
         </div>
-        <apexchart v-else-if="data.legs?.length" :key="`l${chartH}`" type="treemap" :height="chartH" :options="legsMap.options" :series="legsMap.series" />
+        <apexchart v-else-if="data.legs?.length" :key="`l${chartH}`" class="pp-tm" type="treemap" :height="chartH" :options="legsMap.options" :series="legsMap.series" />
       </div>
       </div>
     </a-spin>
   </a-card>
+  <!-- Live board (user, 2026-12-03): every bar, route, stretch and card opens its detail here, always a modal. -->
+  <a-modal v-model:open="lv.open" :title="lv.title" :footer="null" width="min(900px, 96vw)">
+    <div v-if="lv.note" class="lv-note">{{ lv.note }}</div>
+    <div class="lv-scroll"><table class="lv-t">
+      <thead><tr><th v-for="(h, i) in lv.cols" :key="i" :class="{ r: i > 0 }">{{ h }}</th></tr></thead>
+      <tbody><tr v-for="(row, n) in lv.rows" :key="n" :class="{ 'pp-live': !!lv.onRow }" @click="lv.onRow && lv.onRow(n)">
+        <td v-for="(v, i) in row" :key="i" :class="{ r: i > 0 }">{{ v }}</td></tr></tbody>
+      <tfoot v-if="lv.foot"><tr><td v-for="(v, i) in lv.foot" :key="i" :class="{ r: i > 0 }"><b>{{ v }}</b></td></tr></tfoot>
+    </table></div>
+  </a-modal>
   </div>
 </template>
 
@@ -163,14 +173,14 @@ const missingLines = computed(() => {
 const tiles = computed(() => {
   const t = totals.value;
   const out = [
-    { label: es.value ? 'Ganancia' : 'Profit', value: money(t.profit), level: t.profit < 0 ? 'bad' : 'ok', help: `${t.trips_run || 0} ${es.value ? 'viajes realizados' : 'trips run'}${t.trips_pending ? ` · ${t.trips_pending} ${es.value ? 'por salir' : 'to leave'}` : ''}` },
-    { label: es.value ? 'Ingresos' : 'Income', value: money(t.income), help: `${es.value ? 'Pasajes' : 'Tickets'} ${money(t.tickets_income)} · ${es.value ? 'Encomiendas' : 'Parcels'} ${money(t.parcels_income)}` },
-    { label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} (${fuelSumTip(t.fuel_validated, t.fuel)}) · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
-    { label: es.value ? 'Viajes +/-' : 'Trips +/-', value: `${t.gain_trips || 0} / ${t.loss_trips || 0}`, help: es.value ? 'Con ganancia / con pérdida.' : 'With profit / with loss.' },
-    { label: es.value ? 'Ocupación' : 'Occupancy', value: t.occupancy != null ? `${t.occupancy} %` : '—', help: `${t.tickets || 0} ${es.value ? 'boletos' : 'tickets'} · ${t.vip || 0} VIP` },
+    { onClick: () => openFlow(flowBars.value[flowBars.value.length - 1]), label: es.value ? 'Ganancia' : 'Profit', value: money(t.profit), level: t.profit < 0 ? 'bad' : 'ok', help: `${t.trips_run || 0} ${es.value ? 'viajes realizados' : 'trips run'}${t.trips_pending ? ` · ${t.trips_pending} ${es.value ? 'por salir' : 'to leave'}` : ''}` },
+    { onClick: () => openFlow(flowBars.value[0]), label: es.value ? 'Ingresos' : 'Income', value: money(t.income), help: `${es.value ? 'Pasajes' : 'Tickets'} ${money(t.tickets_income)} · ${es.value ? 'Encomiendas' : 'Parcels'} ${money(t.parcels_income)}` },
+    { onClick: () => show(es.value ? 'Egresos por rubro (S/)' : 'Expenses by kind (S/)', [es.value ? 'Rubro' : 'Kind', 'S/', es.value ? '% de los ingresos' : '% of income'], flowBars.value.filter(b => b.col).map(b => [b.label.replace(/^−\s*/, ''), whole(b.value), b.pct + ' %']), { onRow: n => openFlow(flowBars.value.filter(b => b.col)[n]), note: es.value ? 'Clic en un rubro para verlo por ruta.' : 'Click a kind to see it by route.' }), label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} (${fuelSumTip(t.fuel_validated, t.fuel)}) · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
+    { onClick: () => openTrips('loss'), label: es.value ? 'Viajes +/-' : 'Trips +/-', value: `${t.gain_trips || 0} / ${t.loss_trips || 0}`, help: es.value ? 'Con ganancia / con pérdida.' : 'With profit / with loss.' },
+    { onClick: () => show(es.value ? 'Ocupación por ruta' : 'Occupancy by route', [es.value ? 'Ruta' : 'Route', es.value ? 'Salidas' : 'Departures', es.value ? 'Pasajes' : 'Tickets', es.value ? 'Ocupación' : 'Occupancy'], ranRoutes().map(r => [r.route, r.trips_run, r.sold, r.occupancy != null ? r.occupancy + ' %' : '—']), { onRow: n => openRoute(ranRoutes()[n].route) }), label: es.value ? 'Ocupación' : 'Occupancy', value: t.occupancy != null ? `${t.occupancy} %` : '—', help: `${t.tickets || 0} ${es.value ? 'boletos' : 'tickets'} · ${t.vip || 0} VIP` },
   ];
   if (missingLines.value.length) {
-    out.push({ label: es.value ? 'Faltan datos' : 'Data missing', value: missingLines.value.length, level: 'warn', warn: true, help: missingLines.value.join(' · ') });
+    out.push({ onClick: () => show(es.value ? 'Faltan datos' : 'Data missing', [es.value ? 'Qué falta' : 'What is missing'], missingLines.value.map(l => [l])), label: es.value ? 'Faltan datos' : 'Data missing', value: missingLines.value.length, level: 'warn', warn: true, help: missingLines.value.join(' · ') });
   }
   return out;
 });
@@ -236,13 +246,13 @@ const flowBars = computed(() => {
   const t = totals.value;
   const inc = Number(t.income || 0);
   const pct = v => (inc ? Math.round((v / inc) * 100) : 0);
-  const out = [{ label: es.value ? 'Ingresos' : 'Income', value: inc, pct: 100, color: BLUE, sign: '' }];
+  const out = [{ key: 'income', label: es.value ? 'Ingresos' : 'Income', value: inc, pct: 100, color: BLUE, sign: '' }];
   EXPENSE_COLS.forEach(c => {
     const v = expenseOf(t, c);
-    if (v > 0) out.push({ label: `− ${es.value ? c.es : c.en}`, value: v, pct: pct(v), color: ORANGE, sign: '' });
+    if (v > 0) out.push({ col: c, label: `− ${es.value ? c.es : c.en}`, value: v, pct: pct(v), color: ORANGE, sign: '' });
   });
   const p = Number(t.profit || 0);
-  out.push({ label: `= ${es.value ? 'Ganancia' : 'Profit'}`, value: Math.abs(p), pct: pct(Math.abs(p)), color: p >= 0 ? GOOD : BAD, sign: p < 0 ? '−' : '', cls: p >= 0 ? 'pos' : 'neg' });
+  out.push({ key: 'profit', label: `= ${es.value ? 'Ganancia' : 'Profit'}`, value: Math.abs(p), pct: pct(Math.abs(p)), color: p >= 0 ? GOOD : BAD, sign: p < 0 ? '−' : '', cls: p >= 0 ? 'pos' : 'neg' });
   return out;
 });
 const routeBars = computed(() => {
@@ -266,6 +276,45 @@ const OTHER_KEYS = ['staff', 'payroll', 'maintenance', 'depreciation', 'agency',
 const otherOf = t => OTHER_KEYS.reduce((n, k) => n + Number(t.costs?.[k] || 0), 0);
 const otherHelp = computed(() => (es.value ? 'Planilla, pago por viaje, mantenimiento, depreciación, agencia y refrigerios. Hoy sin datos: se muestran en 0.' : 'Payroll, crew pay, maintenance, depreciation, agency and meals. No data yet: shown as 0.'));
 const whole = v => Math.round(Number(v || 0)).toLocaleString('es-PE');
+// ---- Live board (user, 2026-12-03): every part opens its detail in a modal.
+const lv = ref({ open: false, title: '', note: '', cols: [], rows: [], foot: null, onRow: null });
+const show = (title, cols, rows, extra = {}) => { lv.value = { open: true, title, note: '', foot: null, onRow: null, cols, rows, ...extra }; };
+const ranRoutes = () => routeRows.value.filter(r => r.trips_run);
+// A line of "Resultado" (income, a cost, profit): its amount route by route.
+function openFlow(b) {
+  const val = r => (b.key === 'income' ? r.m.income.total : b.key === 'profit' ? r.profit : expenseOf(r.m.costs, b.col));
+  const rs = ranRoutes();
+  const tot = rs.reduce((n, r) => n + Number(val(r) || 0), 0);
+  show(`${b.label.replace(/^[−=]\s*/, '')} ${es.value ? 'por ruta' : 'by route'} (S/)`,
+    [es.value ? 'Ruta' : 'Route', es.value ? 'Salidas' : 'Departures', 'S/', '%'],
+    rs.map(r => [r.route, r.trips_run, whole(val(r)), tot ? `${Math.round((val(r) / tot) * 100)} %` : '—']),
+    { foot: ['Total', rs.reduce((n, r) => n + r.trips_run, 0), whole(tot), ''], note: es.value ? 'Clic en una ruta para ver sus salidas.' : 'Click a route to see its departures.',
+      onRow: n => openRoute(rs[n].route) });
+}
+// A route: its departures, one line each.
+function openRoute(name) {
+  const r = routeRows.value.find(x => x.route === name);
+  if (!r) return;
+  const ts = (r.trips || []).filter(t => t.result !== 'pending');
+  show(`${name} — ${es.value ? 'salidas' : 'departures'} (S/)`,
+    [es.value ? 'Salida · bus' : 'Departure · bus', es.value ? 'Pasajes' : 'Tickets', es.value ? 'Ingresos' : 'Income', es.value ? 'Egresos' : 'Expenses', es.value ? 'Ganancia' : 'Profit'],
+    ts.map(t => [`${fmt(t.departure_at)} · ${String(t.vehicle || '').replace(/^Bus\s+/i, '')}`, `${t.sold}${t.occupancy != null ? ` (${t.occupancy} %)` : ''}`, whole(t.income.total), whole(t.costs.total), whole(t.profit)]),
+    { foot: ['Total', r.sold, whole(r.m.income.total), whole(r.costs), whole(r.profit)] });
+}
+// Stretches, or every stretch from a card.
+function openLegs(only = null) {
+  const legs = (data.value.legs || []).filter(l => !only || l.leg === only);
+  const tot = (data.value.legs || []).reduce((n, l) => n + Number(l.income || 0), 0) || 1;
+  show(`${es.value ? 'Tramos' : 'Stretches'} (S/)`, [es.value ? 'Tramo' : 'Stretch', es.value ? 'Pasajes' : 'Tickets', 'S/', '%', es.value ? 'Por pasaje' : 'Per ticket'],
+    legs.map(l => [l.leg, l.tickets, whole(l.income), `${Math.round((l.income / tot) * 100)} %`, l.tickets ? whole(l.income / l.tickets) : '—']));
+}
+// Trips with profit / with loss.
+function openTrips(kind) {
+  const rows = [];
+  routeRows.value.forEach(r => (r.trips || []).filter(t => !kind || t.result === kind).forEach(t => rows.push([r.route, `${fmt(t.departure_at)} · ${String(t.vehicle || '').replace(/^Bus\s+/i, '')}`, `${t.sold}${t.occupancy != null ? ` (${t.occupancy} %)` : ''}`, whole(t.income.total), whole(t.costs.total), t.result === 'pending' ? '—' : whole(t.profit)])));
+  show(kind === 'loss' ? (es.value ? 'Salidas con pérdida (S/)' : 'Departures at a loss (S/)') : kind === 'gain' ? (es.value ? 'Salidas con ganancia (S/)' : 'Departures with profit (S/)') : (es.value ? 'Salidas (S/)' : 'Departures (S/)'),
+    [es.value ? 'Ruta' : 'Route', es.value ? 'Salida · bus' : 'Departure · bus', es.value ? 'Pasajes' : 'Tickets', es.value ? 'Ingresos' : 'Income', es.value ? 'Egresos' : 'Expenses', es.value ? 'Ganancia' : 'Profit'], rows);
+}
 // Stretches: a treemap of what each one brings in.
 const legsMap = computed(() => {
   const legs = data.value.legs || [];
@@ -273,10 +322,15 @@ const legsMap = computed(() => {
   const o = base('treemap');
   return {
     series: [{ data: legs.map(l => ({ x: l.leg, y: Math.round(l.income || 0) })) }],
-    options: { ...o, legend: { show: false }, colors: legs.map((_, i) => (i < POWERBI.length ? POWERBI[i] : GRAY)),
+    options: { ...o, chart: { ...o.chart, events: { dataPointSelection: (e, ctx, cfg) => { const l = legs[cfg.dataPointIndex]; if (l) openLegs(l.leg); } } },
+      states: { active: { filter: { type: 'none' } } }, legend: { show: false }, colors: legs.map((_, i) => (i < POWERBI.length ? POWERBI[i] : GRAY)),
       plotOptions: { treemap: { distributed: true, enableShades: false, borderRadius: 3 } }, stroke: { width: 2, colors: ['#ffffff'] },
-      dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 600 }, formatter: (text, op) => [text, `${Math.round((op.value / total) * 100)} %`] },
-      tooltip: { ...o.tooltip, y: { formatter: v => money(v) } } },
+      // 14 px or nothing (convention 2026-12-03): a small box keeps its data in the tooltip.
+      dataLabels: { enabled: true, style: { fontSize: '15px', fontWeight: 700 }, formatter: (text, op) => {
+        const pct = (op.value / total) * 100;
+        return pct < 14 ? [`${Math.round(pct)} %`, `S/ ${short(op.value)}`] : [text, `${Math.round(pct)} %`, `S/ ${short(op.value)}`];
+      } },
+      tooltip: { ...o.tooltip, y: { formatter: v => `S/ ${whole(v)} (${Math.round((v / total) * 100)} %) · ${es.value ? 'clic para el detalle' : 'click for the detail'}` } } },
   };
 });
 
@@ -322,7 +376,7 @@ const tripColumns = computed(() => [
 .neg { color: #b91c1c; }
 .pp-tabs :deep(.ant-tabs-nav) { margin-bottom: 2px; }
 .pp-tabs :deep(.ant-tabs-tab) { padding: 4px 2px; font-size: 12.5px; }
-.pp-hint { font-size: 11.5px; color: #8a94a6; margin-bottom: 2px; }
+.pp-hint { font-size: 12.5px; color: #8a94a6; margin-bottom: 2px; }
 .pp-trips { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .pp-trips th { font-weight: 600; color: #605e5c; padding: 3px 5px; border-bottom: 1px solid #e1e4e8; white-space: nowrap; text-align: left; }
 .pp-trips td { padding: 2px 5px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }
@@ -356,8 +410,17 @@ const tripColumns = computed(() => [
 .pp-route:hover td { background: #f0f5fc; }
 .pp-tg { display: inline-block; width: 14px; text-align: center; color: #118dff; font-weight: 700; }
 .pp-trip td.pp-first { padding-left: 22px; }
+.pp-live { cursor: pointer; border-radius: 4px; }
+.pp-live:hover { background: #eef4fb; }
+.pp-tm :deep(.apexcharts-treemap-rect) { cursor: pointer; }
+.lv-note { color: #667085; margin-bottom: 6px; }
+.lv-scroll { max-height: 60vh; overflow: auto; }
+.lv-t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.lv-t th { background: #d6e4f7; color: #0b3d80; text-align: left; padding: 4px 8px; position: sticky; top: 0; white-space: nowrap; }
+.lv-t td { padding: 3px 8px; border-bottom: 1px solid #eef1f5; white-space: nowrap; }
+.lv-t .r { text-align: right; }
 .pp-bars { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
-.pp-bar-l { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; }
+.pp-bar-l { display: flex; align-items: baseline; gap: 6px; font-size: 14px; }
 .pp-bar-l span { flex: 1; color: #475467; font-weight: 600; }
 .pp-bar-l b { font-variant-numeric: tabular-nums; }
 .pp-bar-l small { color: #8a94a6; min-width: 34px; text-align: right; }
@@ -365,5 +428,5 @@ const tripColumns = computed(() => [
 .pp-bar-t i { display: block; height: 100%; border-radius: 4px; }
 .pp-rb { border-top: 1px solid #eef1f5; padding-top: 6px; }
 .pp-rb:first-child { border-top: none; padding-top: 0; }
-.pp-rb-h { font-size: 12px; font-weight: 700; color: #12239e; margin-bottom: 4px; }
+.pp-rb-h { font-size: 14px; font-weight: 700; color: #12239e; margin-bottom: 4px; }
 </style>

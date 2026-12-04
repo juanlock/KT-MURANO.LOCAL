@@ -98,6 +98,16 @@ class TransportFuelBoard
             $gg = (float) $g->sum(fn ($t) => (float) $t['fuel_gal']);
             $yieldOf[$vid] = ['km' => (float) $g->sum(fn ($t) => (float) $t['km']), 'gal' => $gg, 'soles' => (float) $g->sum(fn ($t) => $t['costs']['fuel']), 'trips' => $g->count()];
         }
+        // Departures of each bus in the period by direction (user, 2026-12-03): down the line (Lima -> Chiclayo, origin's
+        // line_order lower) or up (Chiclayo -> Lima), by transport_locations.line_order.
+        $order = DB::table('transport_locations')->where('company_id', $cid)->pluck('line_order', 'id');
+        $dirOf = [];
+        foreach ($run as $t) {
+            $o = (int) ($order[$t['origin_id']] ?? 0);
+            $d = (int) ($order[$t['destination_id']] ?? 0);
+            $k = $o && $d ? ($o < $d ? 'down' : 'up') : 'other';
+            $dirOf[$t['vehicle_id']][$k] = ($dirOf[$t['vehicle_id']][$k] ?? 0) + 1;
+        }
         $anomalies = [];
         $rhythm = [];
         foreach ($buses as $b) {
@@ -137,7 +147,8 @@ class TransportFuelBoard
             $rhythm[] = ['vehicle_id' => (int) $b->id, 'bus' => $b->name, 'plate' => $b->plate_number, 'loads' => $dots, 'n' => count($dots),
                 'gallons' => round((float) $ls->sum('gallons')), 'amount' => round((float) $ls->sum('amount'), 2),
                 'gap' => $gaps ? round($gaps[intdiv(count($gaps), 2)], 1) : null, 'flags' => $flags, 'low_yield' => $low,
-                'status' => ! $dots ? 'none' : ($flags || $low ? 'anomaly' : 'normal')];
+                'status' => ! $dots ? 'none' : ($flags || $low ? 'anomaly' : 'normal'),
+                'trips_down' => $dirOf[$b->id]['down'] ?? 0, 'trips_up' => $dirOf[$b->id]['up'] ?? 0, 'trips_other' => $dirOf[$b->id]['other'] ?? 0];
         }
         usort($rhythm, fn ($a, $b) => (int) preg_replace('/\D/', '', $a['bus']) <=> (int) preg_replace('/\D/', '', $b['bus']));
         usort($anomalies, fn ($a, $b) => strcmp($b['at'], $a['at']));
