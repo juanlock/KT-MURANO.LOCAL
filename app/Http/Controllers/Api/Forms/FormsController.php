@@ -564,8 +564,29 @@ class FormsController extends Controller
             // The field holding the topic (2026-12-04): a submission's window proposes its topic's reply.
             'topic_field' => $s['topic_field'],
             'replies' => collect($s['topic_replies'])->map(fn ($r, $t) => ['topic' => (string) $t] + $r)->values()->all(),
+            // The legend under the text (2026-12-04, for a user who seldom uses a PC): what {name} / {number} become,
+            // shown with the latest real message of each topic.
+            'examples' => $this->topicExamples($f, $s),
             'can_approve' => HelpdeskAccess::can($user, 'forms_replies') || HelpdeskAccess::can($user, 'forms_manage'),
         ]);
+    }
+
+    /** [topic => {name, number}] from the latest submission of each topic (the last 300 looked at). */
+    private function topicExamples(object $f, array $s): array
+    {
+        $out = [];
+        if (! $s['topic_field']) {
+            return $out;
+        }
+        foreach (DB::table('form_submissions')->where('form_id', $f->id)->whereNull('deleted_at')->orderByDesc('id')->limit(300)->get(['number', 'data']) as $sub) {
+            $d = json_decode((string) $sub->data, true) ?: [];
+            $t = trim((string) ($d[$s['topic_field']] ?? ''));
+            if ($t !== '' && ! isset($out[$t])) {
+                $out[$t] = ['name' => trim((string) ($d['full_name'] ?? $d['name'] ?? '')), 'number' => $s['number_prefix'].$sub->number];
+            }
+        }
+
+        return $out;
     }
 
     /** PUT forms/{id}/topic-replies {topic, subject, message, active} -- only that topic's reply changes. */
@@ -584,6 +605,9 @@ class FormsController extends Controller
         $saved = json_decode((string) $f->settings, true) ?: [];
         $s = FormSchema::settings($saved);
         abort_unless(array_key_exists($v['topic'], $s['topic_replies']), 404, __('This topic has no automatic reply.'));
+        // A blank still to fill ("[número]") would reach the customer as is: such a text can be saved, never turned on.
+        abort_if($v['active'] && preg_match('/\[[^\]]+\]/u', $v['subject'].' '.$v['message']), 422,
+            __('The text still has blanks in brackets [ ] to fill in. Fill them in or remove them before turning the reply on.'));
         $saved['topic_replies'] = $s['topic_replies'];
         $saved['topic_replies'][$v['topic']] = ['subject' => mb_substr(trim(strip_tags($v['subject'])), 0, 190), 'message' => trim($v['message']), 'active' => (bool) $v['active']];
         // Only topic_replies is touched; every other saved setting stays exactly as it was.

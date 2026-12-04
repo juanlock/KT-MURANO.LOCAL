@@ -365,5 +365,6 @@
     "The file could not be read.": "No se pudo leer el archivo.",
     "A passenger has no portal access.": "Un pasajero no tiene acceso al portal.",
     "The \"Liquidación Detallada\" is not imported yet: upload the \"Liquidación General\" or the \"Reporte producción por bus\".": "La «Liquidación Detallada» todavía no se importa: suba la «Liquidación General» o el «Reporte producción por bus».",
-    "Another Jelaf import is running (:r since :t). Try again in a few minutes.": "Ya hay una importación de Jelaf corriendo (:r desde las :t). Intente en unos minutos."
+    "Another Jelaf import is running (:r since :t). Try again in a few minutes.": "Ya hay una importación de Jelaf corriendo (:r desde las :t). Intente en unos minutos.",
+    "The text still has blanks in brackets [ ] to fill in. Fill them in or remove them before turning the reply on.": "El texto todavía tiene espacios entre corchetes [ ] por completar. Complételos o bórrelos antes de activar la respuesta."
 }

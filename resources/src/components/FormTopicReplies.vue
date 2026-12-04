@@ -23,12 +23,22 @@
             <a-input v-model:value="edit.subject" :disabled="!canApprove" :maxlength="190" style="margin-bottom: 8px" />
             <div class="tr-muted">{{ es ? 'Texto que recibirá la persona' : 'Text the person will receive' }}</div>
             <a-textarea v-model:value="edit.message" :disabled="!canApprove" :auto-size="{ minRows: 8, maxRows: 16 }" :maxlength="5000" />
+            <!-- Legend (user, 2026-12-04, for someone who seldom uses a PC): each mark of the text with what it becomes. -->
+            <div class="tr-legend">
+              <div class="tr-lg-h">{{ es ? 'Lo que se pone solo al enviar' : 'What is filled in when it is sent' }}</div>
+              <div v-for="m in marks" :key="m.mark" class="tr-lg-row">
+                <code>{{ m.mark }}</code><span>→ {{ m.what }}</span><b v-if="m.example">{{ es ? 'ej.:' : 'e.g.:' }} {{ m.example }}</b>
+              </div>
+              <div v-if="blanks.length" class="tr-lg-warn">
+                {{ es ? 'Falta completar a mano (no se puede activar así):' : 'Still to fill in by hand (it cannot be turned on like this):' }} <b>{{ blanks.join(', ') }}</b>
+              </div>
+            </div>
             <div v-if="canApprove" style="margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
               <a-button v-if="edit.active" danger :loading="saving" @click="save(false)">{{ es ? 'Desactivar' : 'Turn off' }}</a-button>
               <a-button v-if="edit.active" type="primary" :loading="saving" @click="save(true)">{{ es ? 'Guardar texto' : 'Save text' }}</a-button>
               <template v-else>
                 <a-button :loading="saving" @click="save(false)">{{ es ? 'Guardar sin activar' : 'Save, keep off' }}</a-button>
-                <a-button type="primary" :loading="saving" @click="save(true)">{{ es ? 'Confirmar texto y activar' : 'Confirm text and turn on' }}</a-button>
+                <a-button type="primary" :loading="saving" :disabled="blanks.length > 0" @click="save(true)">{{ es ? 'Confirmar texto y activar' : 'Confirm text and turn on' }}</a-button>
               </template>
             </div>
             <div v-else class="tr-muted" style="margin-top: 10px">{{ es ? 'Su rol solo puede ver estas respuestas.' : 'Your role can only view these replies.' }}</div>
@@ -56,6 +66,21 @@ const list = ref([]);
 const topic = ref(null);
 const edit = ref(null);
 const canApprove = ref(false);
+const examples = ref({});
+// The marks the subject / text use, each with what it becomes and the latest real message of this topic as example.
+const marks = computed(() => {
+  const txt = `${edit.value?.subject || ''} ${edit.value?.message || ''}`;
+  const ex = examples.value[topic.value] || {};
+  const all = [
+    { mark: '{name}', what: es.value ? 'el nombre de quien escribió' : 'the name of who wrote', example: ex.name },
+    { mark: '{number}', what: es.value ? 'el número de su consulta' : 'their message number', example: ex.number },
+    { mark: '{form}', what: es.value ? 'el nombre del formulario' : 'the form name', example: props.form?.name },
+  ];
+  const used = all.filter(m => txt.includes(m.mark));
+  return used.length ? used : all.slice(0, 2);
+});
+// Blanks still to fill by hand, e.g. "[número]".
+const blanks = computed(() => [...new Set(`${edit.value?.subject || ''} ${edit.value?.message || ''}`.match(/\[[^\]]+\]/g) || [])]);
 
 function pick(t) {
   const r = list.value.find(x => x.topic === t) || list.value[0];
@@ -71,6 +96,7 @@ async function load() {
     const r = await http.get(`forms/${props.form.id}/topic-replies`);
     list.value = r.replies || [];
     canApprove.value = !!r.can_approve;
+    examples.value = r.examples || {};
     pick(props.initialTopic || (list.value.find(x => !x.active) || {}).topic);
   } catch (e) {
     message.error(es.value ? 'No se pudieron cargar las respuestas' : 'Could not load the replies');
@@ -105,4 +131,10 @@ watch(() => [props.open, props.form?.id], ([o]) => { if (o) load(); }, { immedia
 .tr-topic.on { background: #e6f4ff; }
 .tr-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-tag { margin: 0; }
+.tr-legend { margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #e6f4ff; color: #0958d9; font-size: 13px; }
+.tr-lg-h { font-weight: 700; margin-bottom: 2px; }
+.tr-lg-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.tr-lg-row code { font-weight: 700; }
+.tr-lg-row b { color: #003a8c; }
+.tr-lg-warn { margin-top: 4px; padding: 3px 8px; border-radius: 4px; background: #fff1f0; color: #cf1322; }
 </style>
