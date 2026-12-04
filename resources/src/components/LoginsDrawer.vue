@@ -29,31 +29,32 @@
     <a-alert v-if="limited" type="warning" show-icon class="note" :message="tx('Showing the first {n} customers: use the search to find the others.', 'Se muestran los primeros {n} clientes: usa la búsqueda para encontrar a los demás.').replace('{n}', limited)" />
     <a-alert type="info" show-icon class="note"
       :message="tx('Passwords are stored encrypted: only the standard password of each type can be shown. One changed by the user shows as Custom.', 'Las contraseñas se guardan cifradas: solo se puede mostrar la contraseña estándar de cada tipo. Si el usuario la cambió, aparece como Personalizada.')" />
-    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 1388 }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
+    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 1356 }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <div class="nm" :title="record.name || record.username">{{ record.name || record.username }}</div>
-          <div class="muted em" :title="record.email">{{ record.email }}</div>
+          <div class="oneline w-name" :title="(record.name || record.username) + (record.email ? ' · ' + record.email : '')">
+            <span class="nm">{{ record.name || record.username }}</span>
+            <span v-if="record.email" class="muted em">{{ record.email }}</span>
+          </div>
         </template>
         <!-- Sign in with the username (2026-11-22); the email too only where the IT Admin / SuperAdmin turned it on. -->
         <template v-else-if="column.key === 'username'">
-          <span class="pw"><code class="uname" :title="record.username">{{ record.username }}</code>
-            <a-button type="text" size="small" @click="copy(record.username)"><template #icon><CopyOutlined /></template></a-button>
+          <div class="oneline w-user">
+            <code class="uname" :title="record.username">{{ record.username }}</code>
+            <a-tooltip :title="tx('Copy username', 'Copiar usuario')"><a-button type="text" size="small" @click="copy(record.username)"><template #icon><CopyOutlined /></template></a-button></a-tooltip>
             <a-tooltip v-if="data.can_email_login && canSetPw(record)" :title="tx('Rename the username', 'Renombrar el usuario')">
               <a-button type="text" size="small" @click="unOpen(record)"><template #icon><EditOutlined /></template></a-button>
             </a-tooltip>
-          </span>
-          <div class="em-login">
-            <a-tooltip :title="!record.email_unique ? tx('This email is used by another login in Murano: username only.', 'Este correo lo usa otro login en Murano: solo con usuario.') : tx('Also signs in with the email', 'También entra con el correo')">
+            <a-tooltip :title="!record.email_unique ? tx('This email is used by another login in Murano: username only.', 'Este correo lo usa otro login en Murano: solo con usuario.') : tx('Signs in with the email too', 'También entra con el correo')">
               <a-switch size="small" :checked="record.email_login" :disabled="!data.can_email_login || (!record.email_unique && !record.email_login)" :loading="emBusy === record.id" @change="v => setEmailLogin(record, v)" />
             </a-tooltip>
-            <span class="muted small">{{ tx('with email', 'con correo') }}</span>
           </div>
         </template>
         <template v-else-if="column.key === 'type'">{{ typeLabel(record.type) }}</template>
         <template v-else-if="column.key === 'function'">
-          <div v-if="record.job" class="nm small-b">{{ record.job }}</div>
-          <a-tooltip :title="functionOf(record)"><div class="fn">{{ functionOf(record) }}</div></a-tooltip>
+          <a-tooltip :title="(record.job ? record.job + ' — ' : '') + functionOf(record)">
+            <div class="fn1"><b v-if="record.job">{{ record.job }}</b>{{ record.job ? ' · ' : '' }}{{ functionOf(record) }}</div>
+          </a-tooltip>
         </template>
         <template v-else-if="column.key === 'role'">
           <a-popover v-if="record.role" :title="roleName(record)" placement="left" trigger="click" overlay-class-name="logins-pop">
@@ -64,10 +65,9 @@
               </div>
               <div v-if="!accesses(record.role_id).length" class="muted">{{ tx('No permissions.', 'Sin permisos.') }}</div>
             </template>
-            <a-tag color="blue" class="role-tag">{{ roleName(record) }} <InfoCircleOutlined /></a-tag>
+            <a-tag color="blue" class="role-tag">{{ roleName(record) }} · {{ (perms[record.role_id] || []).length }} <InfoCircleOutlined /></a-tag>
           </a-popover>
           <span v-else class="muted">—</span>
-          <div class="muted small">{{ tx('{n} accesses', '{n} accesos').replace('{n}', (perms[record.role_id] || []).length) }}</div>
         </template>
         <template v-else-if="column.key === 'patients'">
           <a-tooltip v-if="record.patients && record.patients.length" :title="record.patients.join(', ')">
@@ -76,16 +76,18 @@
           <span v-else-if="record.patients" class="muted">0</span>
         </template>
         <template v-else-if="column.key === 'active'">
-          <a-tag :color="record.active ? 'green' : 'default'">{{ record.active ? tx('Active', 'Activo') : tx('Disabled', 'Desactivado') }}</a-tag>
-          <div v-if="record.portal !== null" class="muted small">{{ record.portal ? tx('Portal on', 'Portal activo') : tx('No portal', 'Sin portal') }}</div>
+          <a-tag :color="record.active ? 'green' : 'default'" style="margin-inline-end: 4px">{{ record.active ? tx('Active', 'Activo') : tx('Disabled', 'Desactivado') }}</a-tag>
+          <a-tooltip v-if="record.portal !== null" :title="record.portal ? tx('Portal on', 'Portal activo') : tx('No portal', 'Sin portal')">
+            <a-tag :color="record.portal ? 'cyan' : 'default'" style="margin-inline-end: 0">{{ record.portal ? tx('Portal', 'Portal') : tx('No portal', 'Sin portal') }}</a-tag>
+          </a-tooltip>
         </template>
         <template v-else-if="column.key === 'password'">
-          <span v-if="record.password" class="pw">
-            <code>{{ record.password }}</code>
-            <a-button type="text" size="small" @click="copy(record.password)"><template #icon><CopyOutlined /></template></a-button>
-          </span>
-          <span v-else class="muted">{{ tx('Custom (not visible)', 'Personalizada (no visible)') }}</span>
-          <a-button v-if="canSetPw(record)" type="link" size="small" @click="pwOpen(record)"><template #icon><KeyOutlined /></template>{{ tx('Change', 'Cambiar') }}</a-button>
+          <div class="oneline w-pass">
+            <code v-if="record.password" class="uname" :title="record.password">{{ record.password }}</code>
+            <a-tooltip v-if="record.password" :title="tx('Copy', 'Copiar')"><a-button type="text" size="small" @click="copy(record.password)"><template #icon><CopyOutlined /></template></a-button></a-tooltip>
+            <span v-else class="muted" :title="tx('Custom password (not visible)', 'Contraseña personalizada (no visible)')">{{ tx('Custom', 'Personalizada') }}</span>
+            <a-tooltip v-if="canSetPw(record)" :title="tx('Change password', 'Cambiar contraseña')"><a-button type="text" size="small" @click="pwOpen(record)"><template #icon><KeyOutlined /></template></a-button></a-tooltip>
+          </div>
         </template>
         <!-- Web link (2026-12-01): the app in any browser, as always -- the sign-in page with the username filled in, password asked. -->
         <template v-else-if="column.key === 'web'">
@@ -101,6 +103,7 @@
         <!-- Mobile / tablet links by WhatsApp (2026-11-12; several per login since 2026-12-04): no password, the device's key
              is saved, first device only (App\Support\LoginLinks); each column lists the login's links of that device kind
              with the device that opened it. A login can have more than one phone and a tablet. -->
+        <!-- Icon-only actions with tooltips, one line per link (user, 2026-12-04: "usa iconos con helpers", no ⋮ menu). -->
         <template v-else-if="column.key === 'phone' || column.key === 'tablet'">
           <span v-if="!record.link_allowed" class="muted">—</span>
           <div v-else class="lnk-col">
@@ -110,33 +113,29 @@
                   {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[l.state] }}
                 </a-tag>
               </a-tooltip>
-              <span v-if="l.state === 'bound' && l.device" class="dev" :title="l.device">{{ l.device }}</span>
-              <template v-if="l.url && l.state === 'pending'">
+              <!-- Sending the link only makes sense while it is still pending (a bound link already claimed its device). -->
+              <template v-if="l.url && l.state !== 'bound'">
                 <a-tooltip :title="tx('Send by WhatsApp', 'Enviar por WhatsApp')">
-                  <a-button size="small" class="wa" :href="waHref(record, l)" target="_blank" rel="noopener"><template #icon><WhatsAppOutlined /></template></a-button>
+                  <a-button size="small" type="text" class="wa" :href="waHref(record, l)" target="_blank" rel="noopener"><template #icon><WhatsAppOutlined /></template></a-button>
                 </a-tooltip>
                 <a-tooltip :title="tx('Copy link', 'Copiar link')">
-                  <a-button size="small" @click="copy(l.url)"><template #icon><CopyOutlined /></template></a-button>
+                  <a-button size="small" type="text" @click="copy(l.url)"><template #icon><CopyOutlined /></template></a-button>
+                </a-tooltip>
+                <a-tooltip :title="tx('Send by email', 'Enviar por correo')">
+                  <a-button size="small" type="text" @click="askEmail(record, l)"><template #icon><MailOutlined /></template></a-button>
                 </a-tooltip>
               </template>
-              <a-dropdown :trigger="['click']">
-                <a-button size="small" type="text"><template #icon><MoreOutlined /></template></a-button>
-                <template #overlay>
-                  <a-menu>
-                    <a-menu-item v-if="l.url" @click="copy(l.url)">{{ tx('Copy link', 'Copiar link') }}</a-menu-item>
-                    <a-menu-item v-if="l.url" @click="askEmail(record, l)">{{ tx('Send by email', 'Enviar por correo') }}</a-menu-item>
-                    <a-menu-item :disabled="!record.active" @click="makeLink(record, column.key)">{{ column.key === 'tablet' ? tx('Add another tablet', 'Agregar otra tablet') : tx('Add another phone', 'Agregar otro celular') }}</a-menu-item>
-                    <a-menu-item @click="makeLink(record, column.key, l.id)">{{ tx('New link (this device stops working)', 'Link nuevo (este equipo deja de funcionar)') }}</a-menu-item>
-                    <a-menu-item danger @click="removeLink(record, l)">{{ tx('Remove link', 'Quitar link') }}</a-menu-item>
-                  </a-menu>
-                </template>
-              </a-dropdown>
+              <a-tooltip :title="tx('Remove link', 'Quitar link')">
+                <a-button size="small" type="text" danger @click="removeLink(record, l)"><template #icon><DeleteOutlined /></template></a-button>
+              </a-tooltip>
             </div>
-            <!-- The create button shows only when there is no link yet: a single link stays on one line (user, 2026-12-04).
-                 With a link already there, "Add another" lives in its ⋮ menu. -->
-            <a-button v-if="!linksOf(record, column.key).length" size="small" type="dashed" :disabled="!record.active" :loading="linkBusy === record.id + ':' + column.key" @click="makeLink(record, column.key)">
-              <template #icon><LinkOutlined /></template>{{ column.key === 'tablet' ? tx('Tablet link', 'Link tablet') : tx('Create link', 'Crear link') }}
-            </a-button>
+            <a-tooltip :title="linksOf(record, column.key).length
+              ? (column.key === 'tablet' ? tx('Add another tablet', 'Agregar otra tablet') : tx('Add another phone', 'Agregar otro celular'))
+              : (column.key === 'tablet' ? tx('Create tablet link', 'Crear link de tablet') : tx('Create phone link', 'Crear link de celular'))">
+              <a-button size="small" :type="linksOf(record, column.key).length ? 'text' : 'dashed'" :disabled="!record.active" :loading="linkBusy === record.id + ':' + column.key" @click="makeLink(record, column.key)">
+                <template #icon><component :is="linksOf(record, column.key).length ? PlusOutlined : LinkOutlined" /></template>
+              </a-button>
+            </a-tooltip>
           </div>
         </template>
         <template v-else-if="column.key === 'open'">
@@ -182,7 +181,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
 import { message, Modal, Drawer } from 'ant-design-vue';
-import { ReloadOutlined, CopyOutlined, InfoCircleOutlined, LoginOutlined, KeyOutlined, LinkOutlined, WhatsAppOutlined, MoreOutlined, EditOutlined } from '@ant-design/icons-vue';
+import { ReloadOutlined, CopyOutlined, InfoCircleOutlined, LoginOutlined, KeyOutlined, LinkOutlined, WhatsAppOutlined, EditOutlined, MailOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useAuthStore } from '../stores/auth';
 import { sortByLabel } from '../lib/filterOptions';
@@ -254,21 +253,21 @@ const rows = computed(() => {
 const columns = computed(() => [
   // Fixed table layout (scroll.x = the total below): every column keeps its width and the whole table fits the screen, so
   // the Tablet column is always in view (user, 2026-12-04: "me borraste la columna tablet" -- it was only cut off the edge).
-  { title: tx('Login', 'Login'), key: 'name', width: 175 },
-  { title: tx('Username', 'Usuario'), key: 'username', width: 165 },
-  { title: tx('Type', 'Tipo'), key: 'type', width: 105 },
-  { title: tx('Function', 'Función'), key: 'function', width: 135 },
-  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 140 },
+  { title: tx('Login', 'Login'), key: 'name', width: 165 },
+  { title: tx('Username', 'Usuario'), key: 'username', width: 142 },
+  { title: tx('Type', 'Tipo'), key: 'type', width: 92 },
+  { title: tx('Function', 'Función'), key: 'function', width: 115 },
+  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 122 },
   // Hospital staff only: patients assigned today (roster + attending doctor).
-  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 95 }] : []),
-  { title: tx('Status', 'Estado'), key: 'active', width: 95 },
-  { title: tx('Password', 'Contraseña'), key: 'password', width: 140 },
-  { title: tx('Web link', 'Link web'), key: 'web', width: 48 },
+  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 88 }] : []),
+  { title: tx('Status', 'Estado'), key: 'active', width: 92 },
+  { title: tx('Password', 'Contraseña'), key: 'password', width: 128 },
+  { title: tx('Web link', 'Link web'), key: 'web', width: 46 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 165 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 165 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 200 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 200 },
   ] : []),
-  { title: '', key: 'open', width: 55 },
+  { title: '', key: 'open', width: 54 },
 ]);
 
 // "Enter" (switch + back): any active login of the company but my own.
@@ -520,10 +519,18 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 /* Many roles: the buttons wrap onto more lines instead of scrolling sideways. */
 .roles :deep(.ant-segmented) { max-width: 100%; }
 .roles :deep(.ant-segmented-group) { flex-wrap: wrap; }
-.nm { font-weight: 600; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Keep long text on one line so every column keeps its width and the whole table fits (user, 2026-12-04). */
-.em { display: block; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.uname { display: inline-block; max-width: 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+/* Every cell on a single line (user, 2026-12-04): secondary info stays inline, long text is cut with … + tooltip.
+   min-width:0 + overflow:hidden let the flex children shrink so the cell keeps its column width (table stays in view). */
+.oneline { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+.oneline .ant-btn { padding-inline: 3px; flex: none; }
+.nm { font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em { flex: 1 1 24px; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uname { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Explicit caps so the columns keep their width and the whole table stays in view (user, 2026-12-04). */
+.w-name { max-width: 156px; }
+.w-user { max-width: 132px; }
+.w-pass { max-width: 120px; }
+.fn1 { max-width: 106px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: 0.85; }
 .muted { opacity: 0.6; font-size: 12px; }
 .small { font-size: 11px; }
 .em-login { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
@@ -532,11 +539,13 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 .role-tag { cursor: pointer; }
 .acc { font-size: 12px; margin-bottom: 3px; max-width: 460px; }
 .small-b { font-size: 12.5px; }
-.lnk-col { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.lnk { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; max-width: 100%; }
-.lnk-tag { cursor: help; margin-inline-end: 0; }
+/* Links and the add (+) button flow on one row and wrap only when there are several (user, 2026-12-04): one link = one line. */
+.lnk-col { display: flex; flex-direction: row; flex-wrap: wrap; gap: 2px; align-items: center; }
+.lnk { display: inline-flex; align-items: center; gap: 1px; flex-wrap: nowrap; max-width: 100%; }
+.lnk .ant-btn { padding-inline: 3px; }
+.lnk-tag { cursor: help; margin-inline-end: 2px; }
 /* The device that opened the link, one line, cut with … (hover shows it full). */
-.dev { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8c8c8c; font-size: 12px; }
-.wa { color: #25d366; border-color: #25d366; }
+.dev { max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8c8c8c; font-size: 12px; margin-inline-end: 1px; }
+.wa { color: #25d366; }
 .fn { font-size: 12px; opacity: 0.75; max-width: 128px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
