@@ -442,6 +442,7 @@ Route::post('company-logins/{id}/password', [\App\Http\Controllers\CompanyLogins
 // Sign-in link by WhatsApp (2026-11-12): make a new one / remove it.
 Route::post('company-logins/{id}/link', [\App\Http\Controllers\CompanyLoginsController::class, 'makeLink'])->whereNumber('id')->middleware('throttle:30,1');
 Route::delete('company-logins/{id}/link', [\App\Http\Controllers\CompanyLoginsController::class, 'removeLink'])->whereNumber('id')->middleware('throttle:30,1');
+Route::post('company-logins/{id}/link-email', [\App\Http\Controllers\CompanyLoginsController::class, 'emailLink'])->whereNumber('id')->middleware('throttle:20,1');
 Route::post('company-logins/{id}/email-login', [\App\Http\Controllers\CompanyLoginsController::class, 'setEmailLogin'])->whereNumber('id')->middleware('throttle:30,1');
 Route::post('company-logins/{id}/username', [\App\Http\Controllers\CompanyLoginsController::class, 'setUsername'])->whereNumber('id')->middleware('throttle:30,1');
 Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class, 'whoami']);

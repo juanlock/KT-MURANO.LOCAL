@@ -245,6 +245,54 @@ class CompanyLoginsController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * POST company-logins/{id}/link-email {link_id, email} (user, 2026-12-04): Murano itself emails the sign-in link to
+     * that address (for a tablet that only has email). A convenience next to "copy link"; the scanner guard in
+     * App\Support\LoginLinks is what keeps the link from being burned, not the channel.
+     */
+    public function emailLink(Request $request, $id)
+    {
+        $user = $request->user('api');
+        abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
+        $target = $this->target($request, (int) $id, $user);
+        $email = trim((string) $request->input('email'));
+        abort_unless(filter_var($email, FILTER_VALIDATE_EMAIL), 422, __('Enter a valid email.'));
+        $linkId = (int) $request->input('link_id');
+        $link = DB::table('login_links')->where('id', $linkId)->where('user_id', $target->id)->whereNull('revoked_at')->first();
+        abort_unless($link, 404, __('That link no longer exists.'));
+        try {
+            $url = \App\Support\LoginLinks::url((int) $link->company_id, \Illuminate\Support\Facades\Crypt::decryptString($link->token_enc));
+        } catch (\Throwable $e) {
+            abort(422, __('This link cannot be sent; make a new one.'));
+        }
+        $cid = \App\Support\CompanyFiles::actingCompanyId($request);
+        $lang = (string) DB::table('settings')->where('company_id', $cid)->whereNull('deleted_at')->value('default_language');
+        $es = $lang === '' || str_starts_with($lang, 'es');
+        [$mailer, , $companyName] = \App\Support\CompanyMail::mailer($cid);
+        $name = trim((string) $target->firstname);
+        $isTablet = ($link->kind ?? 'phone') === 'tablet';
+        $dev = $es ? ($isTablet ? 'su tablet' : 'su celular') : ($isTablet ? 'your tablet' : 'your phone');
+        $hi = ($es ? 'Hola' : 'Hello').($name ? ' '.e($name) : '').',';
+        $line1 = $es ? 'Este es su enlace de acceso a Murano.' : 'This is your sign-in link to Murano.';
+        $line2 = $es ? 'Ábralo en '.$dev.'. Quedará registrado y no necesitará ingresar de nuevo; el enlace no funcionará en otro equipo.'
+                     : 'Open it on '.$dev.'. It will be registered and you will not need to sign in again; the link will not work on another device.';
+        $btn = $es ? 'Entrar a Murano' : 'Open Murano';
+        $alt = $es ? 'Si el botón no abre, copie y pegue este enlace:' : 'If the button does not open, copy and paste this link:';
+        $u = e($url);
+        $body = '<p>'.$hi.'</p><p>'.$line1.'</p><p>'.$line2.'</p>'
+            .'<p style="margin:22px 0"><a href="'.$u.'" style="background:#1677ff;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block;font-size:16px">'.$btn.'</a></p>'
+            .'<p style="font-size:13px;color:#666">'.$alt.'<br><a href="'.$u.'">'.$u.'</a></p>';
+        $mailer->to($email)->send(new \App\Mail\CustomEmail([
+            'subject' => ($es ? 'Su acceso a Murano' : 'Your access to Murano').' — '.$companyName,
+            'body' => $body,
+            'company_name' => $companyName,
+        ]));
+        \App\Support\LoginSecurity::event($target, $target->email, 'web', 'link_emailed', $request,
+            'to '.$email.' by '.trim($user->firstname.' '.$user->lastname).' (Company logins, '.($link->kind ?? 'phone').')');
+
+        return response()->json(['ok' => true]);
+    }
+
     /** A login of the acting company, never a SuperAdmin nor the admin's own. */
     private function target(Request $request, int $id, object $admin): object
     {

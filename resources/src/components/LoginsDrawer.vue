@@ -123,6 +123,8 @@
                 <a-button size="small" type="text"><template #icon><MoreOutlined /></template></a-button>
                 <template #overlay>
                   <a-menu>
+                    <a-menu-item v-if="l.url" @click="copy(l.url)">{{ tx('Copy link', 'Copiar link') }}</a-menu-item>
+                    <a-menu-item v-if="l.url" @click="askEmail(record, l)">{{ tx('Send by email', 'Enviar por correo') }}</a-menu-item>
                     <a-menu-item @click="makeLink(record, column.key, l.id)">{{ tx('New link (this device stops working)', 'Link nuevo (este equipo deja de funcionar)') }}</a-menu-item>
                     <a-menu-item danger @click="removeLink(record, l)">{{ tx('Remove link', 'Quitar link') }}</a-menu-item>
                   </a-menu>
@@ -163,6 +165,13 @@
       <div style="margin-top: 10px">
         <a-checkbox v-model:checked="pw.mustChange">{{ tx('Ask them to choose their own at the next sign-in', 'Pedirle que elija la suya al entrar') }}</a-checkbox>
       </div>
+    </a-modal>
+
+    <!-- Murano emails the sign-in link (2026-12-04) -->
+    <a-modal v-model:open="em.open" :title="tx('Send the link by email', 'Enviar el link por correo') + (em.row ? ' · ' + (em.row.name || em.row.email) : '')"
+             :ok-text="tx('Send', 'Enviar')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="em.busy" @ok="sendEmail">
+      <div class="muted" style="margin-bottom: 6px">{{ tx('Murano sends the link to this email. Copy link stays as a fallback.', 'Murano envía el link a este correo. «Copiar link» queda como respaldo.') }}</div>
+      <a-input v-model:value="em.value" type="email" :placeholder="tx('email@example.com', 'correo@ejemplo.com')" @pressEnter="sendEmail" />
     </a-modal>
   </component>
 </template>
@@ -411,6 +420,23 @@ async function pwSave() {
 }
 // Sign-in links by WhatsApp (2026-11-12): made here, sent by the admin, valid on the first device that opens them.
 const linkBusy = ref(null);
+// Murano emails the link itself (2026-12-04): for a tablet that only has email. "Copy link" stays as a fallback.
+const em = ref({ open: false, row: null, link: null, value: '', busy: false });
+function askEmail(r, l) { em.value = { open: true, row: r, link: l, value: r.email || '', busy: false }; }
+async function sendEmail() {
+  const e = em.value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((e.value || '').trim())) { message.error(tx('Enter a valid email', 'Escriba un correo válido')); return; }
+  e.busy = true;
+  try {
+    await http.post(`company-logins/${e.row.id}/link-email`, { link_id: e.link.id, email: e.value.trim() });
+    message.success(tx('Link sent by email', 'Link enviado por correo'));
+    em.value.open = false;
+  } catch (err) {
+    message.error(err?.data?.message || tx('Could not send it', 'No se pudo enviar'));
+  } finally {
+    e.busy = false;
+  }
+}
 const dt = v => (v ? new Date(String(v).replace(' ', 'T')).toLocaleString(ui.locale === 'es' ? 'es-PE' : 'en-US', { dateStyle: 'short', timeStyle: 'short' }) : '');
 function linkInfo(l) {
   if (l.state === 'bound') return tx(`Linked to ${l.device || 'a device'} on ${dt(l.claimed_at)}. Used ${l.uses} time(s), last ${dt(l.last_used_at)}. It works only on that device.`,
