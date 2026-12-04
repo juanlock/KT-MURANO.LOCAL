@@ -18,22 +18,40 @@ class LoginLinkController extends Controller
     public function enter(Request $request, string $code)
     {
         // A link nobody has claimed yet is claimed only by a POST (2026-11-14): WhatsApp's link preview on the iPhone opened
-        // the link before the person did (user agent "Safari on Mac") and took it. A GET then gets a page that posts by
-        // itself in a browser; previews don't run scripts.
+        // the link before the person did (user agent "Safari on Mac") and took it. A plain GET never claims; it shows a
+        // confirmation page and the device is registered only when the person taps "Aceptar" (the POST). So merely opening
+        // the link -- a preview, a tablet that first makes you set up its browser -- does NOT burn it (user, 2026-12-04).
         if ($request->isMethod('get')) {
-            $link = DB::table('login_links')->where('token_hash', hash('sha256', $code))->first(['company_id', 'device_hash', 'revoked_at']);
+            $link = DB::table('login_links')->where('token_hash', hash('sha256', $code))->first(['company_id', 'user_id', 'kind', 'device_hash', 'revoked_at']);
             if ($link && ! $link->device_hash && ! $link->revoked_at) {
                 $lang = (string) DB::table('settings')->where('company_id', $link->company_id)->whereNull('deleted_at')->value('default_language');
+                $first = (string) DB::table('users')->where('id', $link->user_id)->value('firstname');
 
-                return response()->view('auth.login_link_open', ['code' => $code, 'es' => $lang === '' || str_starts_with($lang, 'es')])
-                    ->header('Cache-Control', 'no-store');
+                return response()->view('auth.login_link_open', [
+                    'code' => $code,
+                    'es' => $lang === '' || str_starts_with($lang, 'es'),
+                    'name' => trim($first),
+                    'kind' => in_array($link->kind ?? 'phone', ['phone', 'tablet'], true) ? ($link->kind ?: 'phone') : 'phone',
+                ])->header('Cache-Control', 'no-store');
             }
         }
         [$user, $reason] = LoginLinks::check($code, $request);
         if ($reason === null) {
             LoginSecurity::event($user, $user->email, 'web', 'link_login', $request);
+            $done = WebLogin::complete($request, $user, true);
+            // Fresh registration from the confirmation page (the POST): on a phone / tablet, welcome the person and offer
+            // the home-screen icon before sending them in (user, 2026-12-04). The web session is already set by complete().
+            if ($request->isMethod('post')) {
+                $lang = (string) DB::table('settings')->where('company_id', $user->company_id)->whereNull('deleted_at')->value('default_language');
 
-            return WebLogin::complete($request, $user, true);
+                return response()->view('auth.login_link_welcome', [
+                    'es' => $lang === '' || str_starts_with($lang, 'es'),
+                    'name' => trim((string) $user->firstname),
+                    'home' => method_exists($done, 'getTargetUrl') ? $done->getTargetUrl() : \App\Providers\RouteServiceProvider::HOME,
+                ])->header('Cache-Control', 'no-store');
+            }
+
+            return $done;
         }
         if ($user) {
             LoginSecurity::event($user, $user->email, 'web', 'link_refused', $request, $reason);

@@ -13,8 +13,10 @@ use Illuminate\Support\Str;
  * hostesses). The company's admin makes a link in Company logins and sends it by WhatsApp; the person taps it and is in.
  *
  * Safety:
- *  - the link works on ONE device only: the first one that opens it claims it (its device key, the HttpOnly cookie
- *    LoginSecurity::DEVICE_COOKIE, is bound to the link); any other device is refused and the attempt is logged;
+ *  - the link works on ONE device only: the first device whose owner taps "Aceptar" on the confirmation page claims it
+ *    (its device key, the HttpOnly cookie LoginSecurity::DEVICE_COOKIE, is bound to the link); any other device is refused
+ *    and the attempt is logged. Merely opening the link (a preview, a tablet still setting up its browser) does NOT claim
+ *    it (2026-12-04): the bind happens on the POST from "Aceptar", so an unfinished open leaves the link valid;
  *  - a link nobody opened stops working after UNUSED_DAYS; the admin can make a new one (the old one dies) or remove it;
  *  - only staff logins (employee, sales agent, supplier), or an admin login whose role has ADMIN_PERMISSION (2026-12-01):
  *    never a SuperAdmin or a customer;
