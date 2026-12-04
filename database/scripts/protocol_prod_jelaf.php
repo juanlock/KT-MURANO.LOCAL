@@ -35,6 +35,22 @@ if (! $ok) {
     return;
 }
 
+// The Jelaf login (user's rule, 2026-12-04: "grábalo para que suba a las demás PCs"): production's
+// ~/murano_deploy/.env.jelaf is the only source; every PC takes its copy here (git-ignored, never printed, never in git or
+// the clouds). Change the password on the server and each PC has it after its next Wake-up.
+$jHome = rtrim(trim((string) $jx->exec('echo $HOME')), '/');
+$jProd = $jHome ? $jx->get($jHome.'/murano_deploy/.env.jelaf') : false;
+if (is_string($jProd) && str_contains($jProd, 'JELAF_PASSWORD')) {
+    $jLocal = base_path('.env.jelaf');
+    $jOld = is_file($jLocal) ? file_get_contents($jLocal) : null;
+    if ($jOld !== $jProd) {
+        file_put_contents($jLocal, $jProd);
+    }
+    echo 'Jelaf login (.env.jelaf from production): '.($jOld === null ? 'created' : ($jOld === $jProd ? 'already the same' : 'updated')), PHP_EOL;
+} else {
+    echo "Jelaf login: production has no murano_deploy/.env.jelaf -- skipped.\n";
+}
+
 $src = $root.'/storage/app/jelaf/archive';
 $list = (string) $jx->exec('[ -d '.escapeshellarg($src).' ] && cd '.escapeshellarg($src).' && find . -type f -printf "%P\t%s\n"');
 $dest = base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION');

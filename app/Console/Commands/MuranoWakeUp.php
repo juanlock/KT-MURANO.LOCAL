@@ -80,7 +80,7 @@ class MuranoWakeUp extends Command
             [$c, $o] = $this->artisan(['murano:from-prod'], 1500);
             $this->say('production copy'.($c === 0 ? '' : ' FAILED (dev untouched)').':', $this->pick($o, [
                 '/sent \d+ row/', '/dumped on the server/', '/^\s*\d+(\.\d+)? MB$/', '/imported \(/', '/new in production/',
-                '/Jelaf files/', '/Uploaded AuraSoft/', '/DONE$/i', '/Nothing to migrate/', '/Done in/', '/ERROR|FAILED|Exception/i',
+                '/Jelaf files/', '/Jelaf login/','/Uploaded AuraSoft/', '/DONE$/i', '/Nothing to migrate/', '/Done in/', '/ERROR|FAILED|Exception/i',
             ], 25));
             if ($c !== 0) {
                 return 1;
