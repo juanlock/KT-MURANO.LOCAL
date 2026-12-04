@@ -14,13 +14,33 @@
             <TransportChartBlock :chart="priceChart" />
 
             <!-- 2. Each bus's loading rhythm: one dot per load; red = anomaly -->
-            <div class="tf-box">
+            <div class="tf-box tf-rhythm">
               <div class="tf-head">
-                <span class="tf-title">{{ tr('Loading rhythm of the buses', 'Ritmo de carga de los buses') }}</span>
+                <span class="tf-title">{{ tr('Each bus: loading rhythm and km per gallon', 'Cada bus: ritmo de carga y km por galón') }}</span>
                 <a-tooltip :title="rhythmHelp"><InfoCircleOutlined class="tf-info" /></a-tooltip>
-                <a-segmented v-model:value="rhythmView" size="small" class="tf-seg" :options="[{ value: 'dots', label: tr('Rhythm', 'Ritmo') }, { value: 'list', label: tr(`Alerts (${data.anomalies.length})`, `Alertas (${data.anomalies.length})`) }]" />
+                <a-segmented v-model:value="rhythmView" size="small" class="tf-seg" :options="[{ value: 'bars', label: tr('Per bus', 'Por bus') }, { value: 'dots', label: tr('Timeline', 'Línea de tiempo') }, { value: 'list', label: tr(`Alerts (${data.anomalies.length})`, `Alertas (${data.anomalies.length})`) }]" />
               </div>
-              <div v-if="rhythmView === 'dots'" class="tf-rh" :style="{ maxHeight: half + 'px' }">
+              <!-- Per bus (2026-12-03, the client didn't understand the dots): one bar per bus = its gallons, blue OK and red
+                   to check, and in words how many loads and every how many days. A click opens the bus's loads. -->
+              <!-- The rhythm IS the axis (user, 2026-12-03): days between loads; dashed line = the usual (every 2 days). -->
+              <!-- A grid of squares (user, 2026-12-03: the bars were not readable): one per bus, its average days between
+                   loads in the dates picked. Red = it has loads to check. A click opens its loads. -->
+              <div v-if="rhythmView === 'bars'" class="tf-pb" :style="{ height: full + 'px' }">
+                <div class="tf-pb-key">{{ tr('Average days between loads', 'Promedio de días entre cargas') }}, {{ fmtDay(data.from) }} – {{ fmtDay(data.to) }}
+                  · <i class="bad" /> {{ tr('has loads to check', 'tiene cargas a revisar') }}</div>
+                <div class="tf-sq-grid" :style="{ gridTemplateColumns: `repeat(${sqCols}, minmax(0, 1fr))` }">
+                  <div v-for="b in busBars" :key="b.vehicle_id" class="tf-sq" :class="{ bad: b.badN }" :title="statusTip(b)" @click="openBus(b)">
+                    <div class="tf-sq-bus">Bus {{ busName(b.bus) }}</div>
+                    <div class="tf-sq-val"><template v-if="b.avg != null">{{ b.avg }} <small>{{ tr('days', 'días') }}</small></template><template v-else>—</template></div>
+                    <div class="tf-sq-k" :class="{ low: b.lowYield }">{{ b.kmGal != null ? b.kmGal.toFixed(1) + ' km/gal' : '— km/gal' }}</div>
+                    <div class="tf-sq-n">{{ b.n }} {{ tr('loads', 'cargas') }}</div>
+                    <div class="tf-sq-d" :title="tr('Departures Lima → Chiclayo', 'Salidas Lima → Chiclayo')">LIM-CHI <b>{{ b.trips_down || 0 }}</b></div>
+                    <div class="tf-sq-d" :title="tr('Departures Chiclayo → Lima', 'Salidas Chiclayo → Lima')">CHI-LIM <b>{{ b.trips_up || 0 }}</b></div>
+                    
+                  </div>
+                </div>
+              </div>
+              <div v-else-if="rhythmView === 'dots'" class="tf-rh" :style="{ maxHeight: full + 'px' }">
                 <div v-for="b in data.rhythm" :key="b.vehicle_id" class="tf-rh-row">
                   <span class="tf-rh-bus" :title="b.plate">{{ busName(b.bus) }}</span>
                   <div class="tf-rh-line">
@@ -33,7 +53,7 @@
                 </div>
                 <div class="tf-rh-axis"><span>{{ fmtDay(data.from) }}</span><span>{{ fmtDay(data.to) }}</span></div>
               </div>
-              <div v-else class="tf-list" :style="{ maxHeight: half + 'px' }">
+              <div v-else class="tf-list" :style="{ maxHeight: full + 'px' }">
                 <a-empty v-if="!data.anomalies.length" :description="tr('No anomalies in the period.', 'Sin anomalías en el período.')" />
                 <table v-else>
                   <thead><tr><th>Bus</th><th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Place', 'Lugar') }}</th><th class="r">Gal</th><th class="r">S/</th><th>{{ tr('Why', 'Motivo') }}</th></tr></thead>
@@ -85,12 +105,21 @@
               </div>
             </div>
 
-            <!-- 4. km per gallon of each bus -->
-            <TransportChartBlock :chart="yieldChart" />
           </div>
         </template>
       </a-spin>
     </a-card>
+    <!-- A bus's loads (live bar, always a modal). -->
+    <a-modal v-model:open="bus.open" :title="bus.title" :footer="null" width="min(820px, 96vw)">
+      <div class="tf-list" style="max-height: 60vh">
+        <table class="tf-mt">
+          <thead><tr><th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Place', 'Lugar') }}</th><th class="r">Gal</th><th class="r">S/</th><th>{{ tr('Status', 'Estado') }}</th></tr></thead>
+          <tbody><tr v-for="(l, i) in bus.loads" :key="i">
+            <td>{{ dateTime(l.at) }}</td><td>{{ l.city || '—' }}</td><td class="r">{{ l.gal }}</td><td class="r">{{ whole(l.amount) }}</td>
+            <td :class="l.why.length ? 'tf-why' : 'tf-okc'">{{ l.why.length ? l.why.map(w => whyName(w, l)).join(' · ') : tr('Normal', 'Normal') }}</td></tr></tbody>
+        </table>
+      </div>
+    </a-modal>
   </div>
 </template>
 
@@ -112,6 +141,8 @@ const { date: fmtDate } = useFormat();
 const root = ref(null);
 const { fit, measure } = useFitHeight(root);
 // Two rows of blocks under the strip.
+// The merged bus block takes both rows (2026-12-03).
+const full = computed(() => half.value * 2 + 8 + 34);
 const half = computed(() => (fit.value ? Math.max(220, Math.floor((fit.value - 16 - 70 - 16) / 2) - 34) : 300));
 
 const loading = ref(false);
@@ -193,7 +224,47 @@ const othersByCenter = computed(() => {
 });
 
 // ---- 2. rhythm
-const rhythmView = ref('dots');
+const rhythmView = ref('bars');
+// Per bus: gallons OK vs to check, scaled to the bus that loaded most.
+const busBars = computed(() => {
+  const rows = (data.value.rhythm || []).filter(b => b.n).map(b => {
+    const bad = (b.loads || []).filter(l => l.why.length);
+    const badGal = bad.reduce((n, l) => n + Number(l.gal || 0), 0);
+    const gal = (b.loads || []).reduce((n, l) => n + Number(l.gal || 0), 0);
+    // Average days between loads in the range: (last - first) / (loads - 1).
+    const ts = (b.loads || []).map(l => dayjs(l.at).valueOf()).sort((x, y) => x - y);
+    const avg = ts.length > 1 ? Math.round(((ts[ts.length - 1] - ts[0]) / 86400000 / (ts.length - 1)) * 10) / 10 : null;
+    // km per gallon of the bus (merged here, 2026-12-03) and whether it is under the fleet's by more than the limit.
+    const y = (data.value.yields || []).find(v => v.bus === b.bus || (b.plate && v.plate === b.plate));
+    const fleet = data.value.totals?.km_gal;
+    const kmGal = y?.km_gal != null ? Number(y.km_gal) : null;
+    return { ...b, gal, badGal, badN: bad.length, avg, kmGal, lowYield: kmGal != null && fleet ? kmGal < fleet * (1 - (lim.value.low_yield || 10) / 100) : false };
+  });
+  const max = Math.max(1, ...rows.map(r => r.gal));
+  return rows.map(r => ({ ...r, wOk: ((r.gal - r.badGal) / max) * 100, wBad: (r.badGal / max) * 100 }));
+});
+// Horizontal bars on a days axis: each bus every how many days it loads (median), red when it has loads to check.
+const gapChart = computed(() => {
+  const rows = busBars.value.filter(b => b.gap != null);
+  const o = base('bar');
+  return {
+    series: [{ name: tr('Days between loads', 'Días entre cargas'), data: rows.map(b => ({ x: busName(b.bus), y: b.gap, fillColor: b.badN || b.status === 'anomaly' ? '#d64550' : '#118dff' })) }],
+    options: { ...o, chart: { ...o.chart, events: { dataPointSelection: (e, c, cfg) => { const b = rows[cfg.dataPointIndex]; if (b) openBus(b); } } },
+      states: { active: { filter: { type: 'none' } } },
+      plotOptions: { bar: { horizontal: true, barHeight: '70%', borderRadius: 3, dataLabels: { position: 'top' } } },
+      dataLabels: { enabled: true, offsetX: 22, style: { fontSize: '14px', fontWeight: 700, colors: ['#252423'] }, formatter: v => `${v} d` },
+      xaxis: { title: { text: tr('Every how many days it loads', 'Cada cuántos días carga'), style: { fontSize: '14px', fontWeight: 600 } },
+        labels: { style: { fontSize: '14px' }, formatter: v => `${Math.round(v)}` }, min: 0 },
+      yaxis: { labels: { style: { fontSize: '14px', fontWeight: 700 } } },
+      annotations: { xaxis: [{ x: 2, borderColor: '#15803d', strokeDashArray: 5, label: { text: tr('usual: 2 days', 'lo normal: 2 días'), style: { fontSize: '14px', color: '#fff', background: '#15803d' } } }] },
+      grid: { ...(o.grid || {}), padding: { right: 30 } }, legend: { show: false },
+      tooltip: { ...o.tooltip, custom: ({ dataPointIndex: i }) => { const b = rows[i]; return b ? `<div style="padding:6px 8px;font-size:14px"><b>Bus ${busName(b.bus)}</b> ${b.plate || ''}<br>${tr('every', 'cada')} ${b.gap} ${tr('days', 'días')} · ${b.n} ${tr('loads', 'cargas')} · ${whole(b.gal)} gal${b.badN ? `<br><b style="color:#b91c1c">${b.badN} ${tr('to check', 'a revisar')}</b>` : ''}<br>${tr('click to see its loads', 'clic para ver sus cargas')}</div>` : ''; } } },
+  };
+});
+// As many columns as needed so every square gets at least 62 px of height (3 lines of 14 px) in the block: no cut text, no scroll.
+const sqCols = computed(() => { const rows = Math.max(1, Math.floor((full.value - 30) / 132)); return Math.max(3, Math.ceil(busBars.value.length / rows)); });
+const bus = ref({ open: false, title: '', loads: [] });
+const openBus = b => { bus.value = { open: true, title: `${tr('Loads of bus', 'Cargas del bus')} ${busName(b.bus)} ${b.plate ? '· ' + b.plate : ''} (${b.n} · ${whole(b.gal)} gal)`, loads: b.loads || [] }; };
 const span = computed(() => Math.max(1, dayjs(data.value.to).endOf('day').diff(dayjs(data.value.from).startOf('day'), 'minute')));
 const xOf = at => Math.max(0, Math.min(100, (dayjs(at).diff(dayjs(data.value.from).startOf('day'), 'minute') / span.value) * 100));
 const dotSize = l => Math.max(6, Math.min(12, Math.round(l.gal / 14)));
@@ -253,6 +324,34 @@ void L;
 .tf-st.anomaly { background: rgba(214, 69, 80, 0.14); color: #b91c1c; }
 .tf-st.none { background: rgba(128, 128, 128, 0.12); color: #6b7280; }
 .tf-rh-axis { display: flex; justify-content: space-between; margin: 2px 64px 0 40px; font-size: 10.5px; opacity: 0.6; }
+.tf-pb { overflow: hidden; font-size: 14px; display: flex; flex-direction: column; }
+.tf-pb-key { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #667085; margin-bottom: 4px; }
+.tf-pb-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 8px; }
+.tf-pb-row { display: grid; grid-template-columns: 44px minmax(80px, 1fr) auto; align-items: center; gap: 8px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
+.tf-pb-row:hover { background: #eef4fb; }
+.tf-pb-bus { font-weight: 700; font-variant-numeric: tabular-nums; }
+.tf-pb-track { display: flex; height: 16px; background: #f1f3f6; border-radius: 4px; overflow: hidden; }
+.tf-pb-txt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tf-pb-red { color: #b91c1c; }
+.tf-pb i.ok, .tf-pb-key i.ok { background: #118dff; }
+.tf-pb i.bad, .tf-pb-key i.bad { background: #d64550; }
+.tf-pb-track i { display: block; height: 100%; }
+.tf-mt { font-size: 14px !important; }
+.tf-sq-d { font-size: 14px; white-space: nowrap; }
+.tf-sq-k { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tf-sq-k.low { color: #b91c1c; text-decoration: underline; }
+@media (min-width: 900px) { .tf-rhythm { grid-column: 2; grid-row: 1 / span 2; } }
+.tf-sq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 4px; }
+.tf-sq-warn { position: absolute; top: 1px; right: 4px; font-size: 14px; font-weight: 700; }
+.tf-sq { position: relative; border-radius: 6px; padding: 2px 4px; min-width: 0; min-height: 128px; padding: 0 0 2px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; text-align: center; background: #e8f2ff; color: #0b3d80; cursor: pointer; }
+.tf-sq:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+.tf-sq.bad { background: #fde8ea; color: #b91c1c; }
+.tf-sq-bus { font-size: 14px; font-weight: 700; background: #118dff; color: #fff; border-radius: 6px 6px 0 0; padding: 1px 0; margin-bottom: 2px; }
+.tf-sq.bad .tf-sq-bus { background: #d64550; }
+.tf-sq-val { font-size: 18px; font-weight: 800; line-height: 22px; white-space: nowrap; }
+.tf-sq-val small { font-size: 14px; font-weight: 600; }
+.tf-sq-n { font-size: 14px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tf-okc { color: #15803d; }
 .tf-list { overflow: auto; }
 .tf-list table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .tf-list th { text-align: left; font-weight: 600; font-size: 11px; opacity: 0.75; padding: 2px 6px; white-space: nowrap; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }

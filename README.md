@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-03 (Optimum)
+
+- Tableros "vivos": en Gastos, Rentabilidad por ruta, Reclamos y Combustible cada parte de un gráfico (recuadro, barra, porción, tarjeta, "Otros") abre su detalle en una ventana; las facturas de proveedor también se ven en ventana.
+- Gastos: cada recuadro muestra su % y monto en S/; títulos con la moneda y nota bajo el gráfico cuando suma facturas en dólares convertidas a soles.
+- Reclamos: botón "Lista de reclamos", tabla de los reclamos del rango (sin atender primero, "Ver todos") y motivos / agencias / servicio como gráficos de pie.
+- Combustible: un cuadro por bus con días entre cargas, km por galón, cargas y salidas LIM-CHI / CHI-LIM del rango (reemplaza los puntos y las barras).
+- Convenciones de tableros: nunca scroll, texto de 14 px o más, moneda en el título, gráfico de barras como última opción.
+- Corregido en dev: el Wake-up había duplicado proveedores y facturas de Turismo al aplicar versiones dev de otras PCs (producción nunca los tuvo).
+
 ### 2026-12-02 (Optimum)
 
 - **Every table row on one line:** the standard table no longer wraps text into 2-3 lines; columns share the width and a
@@ -280,23 +289,6 @@ Setup: `php artisan migrate`, `npm run build`.
 - **Update forms** (Jelaf, AuraSoft, Combustible Repsol) only for IT Admin, Director, Manager and Operaciones.
 - Setup: `php artisan migrate` and `npm run build`.
 
-### 2026-11-30 (Optimum)
-
-- **Projects -> Preguntas (new tab, next to Objetivos):** every question of the project -- members' questions and meeting
-  points -- grouped by area (Operaciones, Administración, Dirección...), then by meeting or task; the question on the left,
-  the answer on the right (typed right there), pending ones shaded; collapse / expand per area and meeting; the same
-  "Solo pendientes" switch as Objetivos and Etapas.
-- **Projects -> Reuniones (new tab):** meetings held and to hold, by area, with summary cards.
-- **Task panel redesigned:** the task's information on top, the requirement on the left and the solution on the right,
-  questions paired with their answers; task numbers (#id) everywhere.
-- **Meeting agenda by file (Turismo, task #223 with Mayte):** a section per file (Producción por bus, Reporte del día
-  ventas, Combustible Repsol) with its figures as a table (Mayte / Murano / Diferencia / Por qué), how it affects the
-  company, and the three files (Mayte's, Murano's, the differences) to download from the section's title.
-- **"Ver en el Excel":** a click on a difference or on a question opens the cases, each one shown in Mayte's sheet and in
-  Murano's side by side, drawn like Excel, with the cell that does not match marked, and what to do.
-- **Turismo's admin works on the project as the SuperAdmin** and can save answers even without the Projects module.
-
-Setup: `npm run build`.
 ## Session protocols
 
 These are run from Claude Code. The definitions are in `.claude/commands/`.

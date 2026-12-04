@@ -157,7 +157,7 @@ class TransportClaims
         }
 
         return [
-            'enabled' => true, 'has_form' => true, 'forms' => $forms->pluck('name')->all(), 'from' => $from, 'to' => $to,
+            'enabled' => true, 'has_form' => true, 'forms' => $forms->pluck('name')->all(), 'form_ids' => $forms->pluck('id')->all(), 'from' => $from, 'to' => $to,
             'total' => $rows->count(), 'previous' => $previous, 'types' => $types,
             // Median: the field holds typing errors (555,555), which would swamp a sum or an average.
             'amount' => ['count' => count($amounts), 'median' => $amounts ? $amounts[(int) (count($amounts) / 2)] : null],
@@ -193,8 +193,9 @@ class TransportClaims
         return $q->orderByDesc('created_at')->limit($limit)->get(['id', 'form_id', 'data', 'created_at', 'is_read', 'attended_at'])
             ->map(function ($r) use ($keys) {
                 $x = self::read($r, $keys[$r->form_id]);
+                [$group] = self::group($x);
 
-                return ['id' => (int) $r->id, 'at' => $r->created_at, 'type' => $x['type'], 'agency' => $x['agency'], 'reason' => $x['reason'],
+                return ['id' => (int) $r->id, 'at' => $r->created_at, 'type' => $x['type'], 'agency' => $x['agency'], 'reason' => $x['reason'], 'group' => $group,
                     'product' => in_array($x['product'], self::UNSPECIFIED, true) ? '' : $x['product'], 'amount' => $x['amount'] ?: null, 'read' => (bool) $r->is_read, 'attended' => (bool) $r->attended_at,
                     'text' => \Illuminate\Support\Str::limit(preg_replace('/\s+/u', ' ', $x['text']), 220)];
             })->values()->all();

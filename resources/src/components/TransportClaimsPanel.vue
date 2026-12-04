@@ -7,9 +7,44 @@
         <a-empty v-if="!data.has_form" :description="tr('This company has no complaints-book form in Forms.', 'Esta compañía no tiene un formulario de libro de reclamos en Formularios.')" />
         <a-empty v-else-if="!data.total" :description="tr('No complaints on these dates. Pick a longer period above.', 'No hay reclamos en estas fechas. Elige un período mayor en el filtro de arriba.')" />
         <template v-else>
+          <!-- Button to the complaints list (user, 2026-12-03), in the board's tools line. -->
+          <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">
+            <a-button v-if="data.form_ids?.length" size="small" class="no-print" @click="goList"><UnorderedListOutlined /> {{ tr('Complaints list', 'Lista de reclamos') }}</a-button>
+          </Teleport>
           <TransportStrip v-model:as-table="asTables" :items="tiles" colored />
           <div class="tc-grid">
-            <TransportChartBlock v-for="c in charts" :key="c.key" :chart="c" :as-table="asTables" :class="`tc-${c.key}`" />
+            <TransportChartBlock v-for="c in charts.filter(x => x.key === 'trend')" :key="c.key" :chart="c" :as-table="asTables" :class="`tc-${c.key}`" />
+            <!-- Squares instead of bars (user, 2026-12-03: bars are the last option): one per item with its count and %,
+                 a click lists its complaints. -->
+            <div v-for="s in squares" :key="s.key" class="tc-sqbox" :class="`tc-${s.key}`" :style="{ height: (s.key === 'products' ? serviceHeight + BLOCK : tall + BLOCK) + 'px' }">
+              <div class="tc-h">{{ s.title }} <a-tooltip :title="s.help"><InfoCircleOutlined class="tc-i" /></a-tooltip></div>
+              <!-- A pie (user, 2026-12-03: "prefiero un gráfico tipo pie"): each slice its count and %, a click its complaints. -->
+              <apexchart type="donut" :height="(s.key === 'products' ? serviceHeight : tall) + BLOCK - 34" :options="pieOptions(s)" :series="s.items.map(i => i.n)" />
+            </div>
+          </div>
+          <!-- The complaints of the dates picked (user, 2026-12-03), live: a click on a row opens the complaint. -->
+          <div class="tc-box">
+            <div class="tc-h">{{ tr('Complaints of these dates', 'Reclamos de estas fechas') }} · {{ (data.list || []).length }}
+              <span class="tc-mut">{{ fmtDate(data.from) }} – {{ fmtDate(data.to) }} · {{ tr('not attended first; click a row to open it', 'sin atender primero; clic en una fila para abrirlo') }}</span>
+              <a v-if="(data.list || []).length > shownList.length" class="tc-all" @click="showList(tr('All the complaints', 'Todos los reclamos'), () => true, true)">{{ tr('See all', 'Ver todos') }} ({{ data.list.length }}) ›</a></div>
+            <div>
+              <table class="cl-t">
+                <thead><tr><th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Type', 'Tipo') }}</th><th>{{ tr('Agency', 'Agencia') }}</th><th>{{ tr('Reason', 'Motivo') }}</th>
+                  <th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Status', 'Estado') }}</th><th>{{ tr('What they wrote', 'Lo que escribió') }}</th><th /></tr></thead>
+                <tbody>
+                  <tr v-for="r in shownList" :key="r.id" :class="{ unread: !r.read }" @click="openRow(r)">
+                    <td class="nw">{{ dayjs(r.at).format('DD-MM-YY HH:mm') }}</td>
+                    <td class="nw">{{ TYPE[r.type] ? tr(...TYPE[r.type]) : '—' }}</td>
+                    <td class="nw">{{ r.agency || '—' }}</td>
+                    <td class="nw el" :title="r.reason">{{ r.reason || '—' }}</td>
+                    <td class="nw r">{{ r.amount ? money(r.amount) : '—' }}</td>
+                    <td class="nw"><a-tag :color="r.attended ? 'green' : 'orange'">{{ r.attended ? tr('Attended', 'Atendido') : tr('Not attended', 'Sin atender') }}</a-tag></td>
+                    <td class="cc" :title="r.text">{{ r.text }}</td>
+                    <td class="nw"><a-button size="small" type="primary" ghost @click.stop="openRow(r)"><EditOutlined /> {{ tr('Open', 'Abrir') }}</a-button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </template>
       </a-spin>
@@ -53,7 +88,9 @@ import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import { CLAIM_GROUPS, claimDetailName } from '../lib/transportClaimTopics';
 import { reactive } from 'vue';
-import { EditOutlined } from '@ant-design/icons-vue';
+import { EditOutlined, UnorderedListOutlined, InfoCircleOutlined } from '@ant-design/icons-vue';
+import { inject } from 'vue';
+import { useRouter } from 'vue-router';
 import FormSubmissionModal from './FormSubmissionModal.vue';
 
 // "Live" cards (2026-12-03): a click lists the complaints behind the figure; "Abrir" shows / edits the whole complaint.
@@ -67,6 +104,11 @@ function showList(title, keep, pendingFirst = false) {
   lst.open = true;
 }
 const openSub = r => subModal.value.show(r.id, lst.rows.map(x => x.id));
+const openRow = r => subModal.value.show(r.id, (data.value.list || []).map(x => x.id));
+const router = useRouter();
+const boardTab = inject('boardTab', null);
+const inBoard = computed(() => !!boardTab && boardTab.value === 'transport_claims');
+const goList = () => router.push(`/forms/${data.value.form_ids[0]}/submissions`);
 // Keep the list and the cards in step with what was done in the window (read / attended).
 function onChanged(s) {
   const r = (data.value.list || []).find(x => x.id === s.id);
@@ -89,8 +131,13 @@ const { fit, measure } = useFitHeight(root);
 const CHROME = 16 + 58;
 const BLOCK = 36;
 // Trend above service on the left; reasons and agencies the full height.
-const tall = computed(() => (fit.value ? fit.value - CHROME - BLOCK : 280));
-const serviceHeight = computed(() => (fit.value ? 110 : 150));
+// The charts take ~55 % and the complaints table the rest (user, 2026-12-03: a board never scrolls).
+const chartsH = computed(() => (fit.value ? Math.max(260, Math.round((fit.value - CHROME) * 0.55)) : 320));
+const tall = computed(() => chartsH.value - BLOCK);
+// Rows that fit in the table's room (26 px each, header + title ~64 px); the rest via 'Ver todos'.
+const tableRows = computed(() => (fit.value ? Math.max(3, Math.floor((fit.value - CHROME - chartsH.value - 8 - 64) / 26)) : 8));
+const shownList = computed(() => [...(data.value.list || [])].sort((a, b) => (a.attended - b.attended) || String(b.at).localeCompare(String(a.at))).slice(0, tableRows.value));
+const serviceHeight = computed(() => (fit.value ? 90 : 130));
 const trendHeight = computed(() => (fit.value ? tall.value - BLOCK - 8 - serviceHeight.value : 240));
 
 const asTables = ref(false);
@@ -168,6 +215,38 @@ function grouped(groups, height) {
   };
 }
 
+// The squares: shade by share (more complaints = deeper blue).
+const shade = p => `rgba(17, 141, 255, ${0.1 + Math.min(0.55, p / 100 * 1.6)})`;
+const squares = computed(() => {
+  const d = data.value;
+  const total = d.total || 1;
+  const mk = (n, name, keep, tip = '') => { const pct = Math.round((n / total) * 100); return { n, name, keep, tip: tip || `${name}: ${n} (${pct} %)`, pct, bg: shade(pct) }; };
+  const out = [];
+  if (d.products?.length) out.push({ key: 'products', title: tr('About which service', 'Sobre qué servicio'), help: tr('Tickets, parcels or not specified. Click a square for its complaints.', 'Pasajes, encomiendas o sin especificar. Clic en un cuadro para ver sus reclamos.'),
+    items: d.products.map(r => mk(r.n, named(r.name), x => (r.name === null ? true : (x.product || '') === r.name))) });
+  if (d.groups?.length) out.push({ key: 'reasons', title: tr('Why they complain', 'Por qué reclaman'), help: tr('The reasons in groups; hover for the detail, click for the complaints.', 'Los motivos agrupados; pasa el mouse para el detalle, clic para ver los reclamos.'),
+    items: d.groups.map(g => { const nm = GROUPS[g.key] ? tr(...GROUPS[g.key]) : g.key;
+      return mk(g.n, nm, x => x.group === g.key, `${nm}: ${g.details.map(x => `${detailName(x.name)} ${x.n}`).join(' · ')}`); }) });
+  else if (d.reasons?.length) out.push({ key: 'reasons', title: tr('Why they complain', 'Por qué reclaman'), help: tr('The reason the customer picked.', 'El motivo que eligió el cliente.'),
+    items: d.reasons.map(r => mk(r.n, named(r.name), x => (x.reason || '') === (r.name || ''))) });
+  if (d.agencies?.length) out.push({ key: 'agencies', title: tr('In which agency', 'En qué agencia'), help: tr('The agency the customer picked. Click for its complaints.', 'La agencia que eligió el cliente. Clic para ver sus reclamos.'),
+    items: d.agencies.map(r => mk(r.n, named(r.name), x => (r.name === null ? true : (x.agency || '') === (r.name || '')))) });
+  return out;
+});
+const PIE = ['#118DFF', '#12239E', '#E66C37', '#6B007B', '#E044A7', '#744EC2', '#D9B300', '#D64550', '#1AAB40', '#15C6F4', '#9aa0a6'];
+function pieOptions(s) {
+  const small = s.key === 'products';
+  return {
+    chart: { fontFamily: 'inherit', events: { dataPointSelection: (e, c, cfg) => { const it = s.items[cfg.dataPointIndex]; if (it) showList(`${s.title}: ${it.name}`, it.keep, true); } } },
+    labels: s.items.map(i => i.name), colors: PIE, states: { active: { filter: { type: 'none' } } },
+    legend: { show: true, position: small ? 'right' : 'bottom', fontSize: '14px', formatter: (n, o) => `${n}: ${o.w.globals.series[o.seriesIndex]}` },
+    // 14 px or nothing: a thin slice keeps its figures in the tooltip.
+    dataLabels: { enabled: true, style: { fontSize: '14px', fontWeight: 700 }, dropShadow: { enabled: false }, formatter: (v, o) => (v < 6 ? '' : [`${Math.round(v)} %`, `${o.w.globals.series[o.seriesIndex]}`]) },
+    plotOptions: { pie: { donut: { size: small ? '45%' : '50%', labels: { show: !small, total: { show: true, label: tr('Total', 'Total'), fontSize: '14px', formatter: () => data.value.total } } } } },
+    tooltip: { y: { formatter: v => `${v} (${Math.round((v / (data.value.total || 1)) * 100)} %) · ${tr('click for its complaints', 'clic para ver sus reclamos')}` } },
+    stroke: { width: 1 },
+  };
+}
 const charts = computed(() => {
   const d = data.value;
   const out = [];
@@ -213,6 +292,22 @@ const charts = computed(() => {
 
 <style scoped>
 .tc { margin-bottom: 0; }
+.tc-box { margin-top: 8px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; }
+.tc-h { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.tc-sqbox { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; overflow: hidden; min-width: 0; }
+.tc-i { opacity: 0.45; font-size: 13px; cursor: help; }
+.tc-sq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 5px; }
+.tc-sq-grid.row { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.tc-sq { border-radius: 6px; padding: 4px 6px; cursor: pointer; color: #0b2545; text-align: center; }
+.tc-sq:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.tc-sq-n { font-size: 20px; font-weight: 800; line-height: 24px; }
+.tc-sq-n small { font-size: 14px; font-weight: 600; opacity: 0.8; }
+.tc-sq-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-all { float: right; font-weight: 600; }
+.tc-box .cl-t td { height: 26px; white-space: nowrap; }
+.tc-mut { font-weight: 400; color: #667085; margin-left: 8px; }
+.tc-box .cl-t tbody tr { cursor: pointer; }
+.tc-box .cl-t tbody tr:hover td { background: #eef4fb; }
 .tc-grid { display: grid; gap: 8px; grid-template-columns: 1fr; }
 .cl-scroll { max-height: 66vh; overflow-y: auto; overflow-x: hidden; }
 .cl-t { width: 100%; border-collapse: collapse; font-size: 13px; }
