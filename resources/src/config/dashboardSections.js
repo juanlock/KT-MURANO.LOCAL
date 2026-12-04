@@ -37,6 +37,7 @@ export const DASHBOARD_SECTIONS = [
   { id: 'transport_profit', label: 'Profit of each route and trip' },
   { id: 'transport_parcels', label: 'Parcels: attended, pending, income by agency and route' },
   { id: 'transport_claims', label: 'Complaints: indicators from the complaints book' },
+  { id: 'transport_contacts', label: 'Contact us: the website\'s contact messages and automatic replies' },
   { id: 'transport_owner', label: 'Business summary (income, tickets, trips, fleet costs)' },
   { id: 'transport_board', label: 'Transport board (map, terminals, pilot hours)' },
 ];
@@ -49,6 +50,7 @@ export const DASHBOARD_BLOCKS = [
   { id: 'transport_profit', label: 'Profit by route', sections: ['transport_profit'] },
   { id: 'transport_parcels', label: 'Parcels', sections: ['transport_parcels'] },
   { id: 'transport_claims', label: 'Complaints', sections: ['transport_claims'] },
+  { id: 'transport_contacts', label: 'Contact us', sections: ['transport_contacts'] },
   { id: 'transport_owner', label: 'Business summary', sections: ['transport_owner'] },
   { id: 'transport', label: 'Transport board', sections: ['transport_board'] },
   { id: 'cards', label: 'Summary cards', sections: ['card_sales', 'card_purchases', 'card_sales_returns', 'card_purchase_returns', 'card_sales_due', 'card_purchase_due', 'card_invoices', 'card_profit', 'card_unpaid_invoices'] },

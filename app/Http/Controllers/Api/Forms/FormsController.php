@@ -561,6 +561,8 @@ class FormsController extends Controller
 
         return response()->json([
             'form' => ['id' => $f->id, 'name' => $f->name],
+            // The field holding the topic (2026-12-04): a submission's window proposes its topic's reply.
+            'topic_field' => $s['topic_field'],
             'replies' => collect($s['topic_replies'])->map(fn ($r, $t) => ['topic' => (string) $t] + $r)->values()->all(),
             'can_approve' => HelpdeskAccess::can($user, 'forms_replies') || HelpdeskAccess::can($user, 'forms_manage'),
         ]);

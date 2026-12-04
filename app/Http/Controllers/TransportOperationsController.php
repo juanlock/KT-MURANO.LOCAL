@@ -36,6 +36,7 @@ use Illuminate\Validation\ValidationException;
  *  GET  transport/indicators?from&to           TransportIndicators: profitability and risks, for charts
  *  GET  transport/departures?date&agency_id      TransportDepartures: the client's daily report, per agency
  *  GET  transport/claims?from&to               TransportClaims: the complaints book, counts only (needs Forms)
+ *  GET  transport/contacts?from&to             TransportContacts: the website's contact messages (Contáctenos board)
  */
 class TransportOperationsController extends Controller
 {
@@ -1215,5 +1216,20 @@ class TransportOperationsController extends Controller
         }
 
         return response()->json($out);
+    }
+
+    /**
+     * GET transport/contacts?from&to (2026-12-04): the Contáctenos board -- the website's contact form messages: what they
+     * ask most, waiting / attended, automatic replies by topic, and each message for the live cards.
+     */
+    public function contacts(Request $request)
+    {
+        $this->allow($request, 'forms_view', 'forms_manage');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        if ($cid === 999 || ! ModuleFlags::enabled($cid, 'forms')) {
+            return response()->json(['enabled' => false]);
+        }
+
+        return response()->json(['enabled' => true] + \App\Services\TransportContacts::compute($cid, $request->input('from') ?: null, $request->input('to') ?: null));
     }
 }

@@ -257,6 +257,10 @@
               <TransportClaimsPanel :range="period === 'all' ? null : rangeFields" />
               <ReportSourceBar board="transport_claims" :range="period === 'all' ? null : rangeFields" class="bt-source" />
             </a-tab-pane>
+            <a-tab-pane v-if="transportTabs.includes('transport_contacts')" key="transport_contacts" :tab="tabLabel('transport_contacts')">
+              <TransportContactsPanel :range="period === 'all' ? null : rangeFields" />
+              <ReportSourceBar board="transport_contacts" :range="period === 'all' ? null : rangeFields" class="bt-source" />
+            </a-tab-pane>
             <!-- Live: refreshes itself only while it is open. -->
             <a-tab-pane v-if="transportTabs.includes('transport_monitor')" key="transport_monitor" :tab="tabLabel('transport_monitor')" destroy-inactive-tab-pane>
               <TransportLiveBoard />
@@ -557,6 +561,7 @@ import { moduleKeyForPath } from '../config/modules';
 import ViewCurrencySelect from '../components/ViewCurrencySelect.vue';
 import TransportBoard from '../components/TransportBoard.vue';
 import TransportClaimsPanel from '../components/TransportClaimsPanel.vue';
+import TransportContactsPanel from '../components/TransportContactsPanel.vue';
 import TransportDeparturesPanel from '../components/TransportDeparturesPanel.vue';
 import TransportIndicatorsPanel from '../components/TransportIndicatorsPanel.vue';
 import TransportLiveBoard from '../components/TransportLiveBoard.vue';
@@ -613,6 +618,9 @@ const monitorPanel = computed(() => show('transport_monitor') && auth.moduleEnab
 const parcelsPanel = computed(() => show('transport_parcels') && auth.moduleEnabled('transport') && auth.can('transport_profit'));
 const claimsPanel = computed(() => show('transport_claims') && auth.moduleEnabled('transport') && auth.moduleEnabled('forms')
   && (auth.can('forms_view') || auth.can('forms_manage')));
+// Contáctenos (2026-12-04): the website's contact form messages; needs Forms, like Reclamos.
+const contactsPanel = computed(() => show('transport_contacts') && auth.moduleEnabled('transport') && auth.moduleEnabled('forms')
+  && (auth.can('forms_view') || auth.can('forms_manage')));
 const ownerPanel = computed(() => show('transport_owner') && auth.can('dashboard') && auth.moduleEnabled('transport')
   && (auth.can('transport_view') || auth.can('transport_manage')));
 const es = computed(() => useUiStore().locale === 'es');
@@ -629,7 +637,7 @@ const roleTabs = computed(() => (Array.isArray(auth.user?.dashboard_tabs) && aut
 const TAB_GROUPS = [
   { key: 'mgmt', en: 'Management', es: 'Gerencia', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
   { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
-  { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_production', 'transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_monitor'] },
+  { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_production', 'transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_contacts', 'transport_monitor'] },
 ];
 const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
@@ -638,7 +646,7 @@ const TAB_LABELS = {
   transport_customers: ['Passengers', 'Pasajeros'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'], transport_suppliers: ['Suppliers', 'Proveedores'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
   transport: ['Agencies', 'Agencias'], transport_aura_parcels: ['Parcels', 'Encomiendas'], transport_parcels: ['Parcels (Murano)', 'Encom. Murano'],
-  transport_claims: ['Complaints', 'Reclamos'],
+  transport_claims: ['Complaints', 'Reclamos'], transport_contacts: ['Contact us', 'Contáctenos'],
 };
 // The full name, shown when the mouse rests on a tab.
 const TAB_TITLES = {
@@ -771,7 +779,7 @@ const panelOn = {
   transport_outlook: () => outlookPanel.value, transport_monitor: () => monitorPanel.value, transport: () => transportBoard.value,
   transport_owner: () => ownerPanel.value, transport_profit: () => profitPanel.value, transport_expenses: () => profitPanel.value, transport_fuel: () => profitPanel.value,
   transport_indicators: () => profitPanel.value, transport_risks: () => profitPanel.value, transport_aura_parcels: () => profitPanel.value,
-  transport_parcels: () => parcelsPanel.value, transport_claims: () => claimsPanel.value,
+  transport_parcels: () => parcelsPanel.value, transport_claims: () => claimsPanel.value, transport_contacts: () => contactsPanel.value,
   // Personal (2026-12-02): the role's hr_board permission and the company's HRM module.
   transport_hr: () => show('transport_hr') && auth.moduleEnabled('hrm') && auth.can('hr_board'),
   transport_payables: () => show('transport_payables') && auth.can('transport_payables_board'),
@@ -887,7 +895,7 @@ watch(dayOnly, on => { if (on) toOneDay(); });
 // Each board opens on a period that shows something (the user, 2026-11-27: Reclamos opened on "Hoy" and showed nothing).
 // Applied when the board is opened (and by Reset); a filter the user picks afterwards stays while on that board.
 const BOARD_DATE_DEFAULT = {
-  transport_claims: 'all',
+  transport_claims: 'all', transport_contacts: 'all',
   transport_owner: 'month', transport_profit: 'month', transport_indicators: 'month', transport_risks: 'month',
   transport_expenses: 'month', transport_fuel: 'month', transport_production: 'month', transport_pointsales: 'month', transport_cashbook: 'month',
   transport_customers: 'month', transport: 'month', transport_outlook: 'week',

@@ -206,7 +206,10 @@ class PublicFormController extends Controller
             FormNotifier::submitted($f, $fields, $s, $sub);
         }
         // The reply for the visitor's topic (approved by the form's admin) replaces the plain receipt (2026-11-23).
-        if (! FormNotifier::topicReply($f, $fields, $s, $sub) && $s['confirm_email']) {
+        if (FormNotifier::topicReply($f, $fields, $s, $sub)) {
+            // Counted by the Contáctenos board (2026-12-04).
+            DB::table('form_submissions')->where('id', $sub->id)->update(['auto_reply_at' => now()]);
+        } elseif ($s['confirm_email']) {
             FormNotifier::confirmVisitor($f, $fields, $s, $sub);
         }
 

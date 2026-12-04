@@ -45,6 +45,11 @@
   <a-modal v-model:open="replyOpen" :title="L('Reply to the sender', 'Responder al remitente')" :ok-text="L('Send', 'Enviar')" :confirm-loading="busy" :width="620" @ok="sendReply">
     <a-form layout="vertical">
       <a-form-item :label="L('To', 'Para')"><a-input :value="sub && sub.reply_to" disabled /></a-form-item>
+      <!-- The reply written for the message's topic (2026-12-04, Contáctenos): one click fills subject and text. -->
+      <div v-if="topicReply" class="fsm-tr">
+        <a-button size="small" type="dashed" @click="useTopicReply"><ThunderboltOutlined /> {{ L('Use the reply of', 'Usar la respuesta de') }} «{{ topicReply.topic }}»</a-button>
+        <a-tag :color="topicReply.active ? 'green' : 'gold'">{{ topicReply.active ? L('Automatic: on', 'Automática: activa') : L('Suggested', 'Sugerida') }}</a-tag>
+      </div>
       <a-form-item :label="L('Subject', 'Asunto')" required><a-input v-model:value="subject" :maxlength="190" /></a-form-item>
       <a-form-item :label="L('Message', 'Mensaje')" required><a-textarea v-model:value="msg" :auto-size="{ minRows: 6, maxRows: 14 }" :maxlength="10000" /></a-form-item>
       <div class="mut">{{ L('Their original message is quoted below. The submission is marked attended.', 'Su mensaje original va citado debajo. El envío queda marcado como atendido.') }}</div>
@@ -55,7 +60,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import { LeftOutlined, RightOutlined, CheckOutlined, SendOutlined, FilePdfOutlined, PaperClipOutlined } from '@ant-design/icons-vue';
+import { LeftOutlined, RightOutlined, CheckOutlined, SendOutlined, FilePdfOutlined, PaperClipOutlined, ThunderboltOutlined } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
 import http from '../lib/http';
 import { useUiStore } from '../stores/ui';
@@ -89,6 +94,7 @@ async function load(id) {
   try {
     const r = await http.get(`forms/submissions/${id}`);
     sub.value = r.submission; fields.value = r.fields || []; layout.value = r.layout || []; formName.value = r.form?.name || '';
+    formId.value = r.form?.id || r.submission?.form_id || null;
     emit('changed', r.submission);
   } catch (e) { message.error(e?.data?.message || e.message); } finally { busy.value = false; }
 }
@@ -121,7 +127,25 @@ async function unread() {
 const replyOpen = ref(false);
 const subject = ref('');
 const msg = ref('');
-function openReply() { subject.value = `Re: ${formName.value} - ${sub.value.ref}`; msg.value = ''; replyOpen.value = true; }
+const formId = ref(null);
+const topicReply = ref(null);
+// The topic's reply, when the form has one for what this message picked (forms/{id}/topic-replies).
+async function loadTopicReply() {
+  topicReply.value = null;
+  if (!formId.value) return;
+  try {
+    const r = await http.get(`forms/${formId.value}/topic-replies`);
+    const t = r.topic_field ? String(sub.value?.data?.[r.topic_field] ?? '').trim() : '';
+    topicReply.value = (r.replies || []).find(x => x.topic === t && String(x.message || '').trim()) || null;
+  } catch (e) { topicReply.value = null; }
+}
+function useTopicReply() {
+  const name = String(sub.value?.data?.full_name ?? sub.value?.data?.name ?? '').trim();
+  const fill = s => String(s || '').replaceAll('{number}', sub.value.ref).replaceAll('{name}', name).replaceAll('{form}', formName.value);
+  subject.value = fill(topicReply.value.subject) || subject.value;
+  msg.value = fill(topicReply.value.message);
+}
+function openReply() { subject.value = `Re: ${formName.value} - ${sub.value.ref}`; msg.value = ''; replyOpen.value = true; loadTopicReply(); }
 async function sendReply() {
   if (!subject.value.trim() || !msg.value.trim()) return message.warning(L('Write the subject and the message.', 'Escribe el asunto y el mensaje.'));
   busy.value = true;
@@ -155,6 +179,7 @@ defineExpose({ show });
 .fsm-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; }
 .fsm-sec { grid-column: 1 / -1; font-weight: 600; font-size: 13px; margin-top: 6px; padding: 3px 8px; border-radius: 4px; background: #e6f4ff; color: #0958d9; }
 .fsm-cell { min-width: 0; }
+.fsm-tr { display: flex; align-items: center; gap: 8px; margin: -4px 0 10px; }
 .fsm-l { font-size: 12px; opacity: 0.65; }
 .fsm-v { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
 </style>
