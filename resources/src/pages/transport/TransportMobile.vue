@@ -150,11 +150,16 @@
             <span>{{ tr('Income − fuel − tolls', 'Ingreso − combustible − peaje') }}</span>
             <b>S/ {{ money(prod.totals.net) }}</b>
           </div>
-          <div class="mv-list">
-            <div v-for="b in busesSorted" :key="b.vehicle_id" class="mv-row">
-              <span>Bus {{ busNo(b.bus) }} <small class="mut">{{ b.trips }} {{ tr('dep.', 'sal.') }} · {{ b.occupancy ?? 0 }} %</small></span>
-              <b :class="b.net >= 0 ? 'pos' : 'neg'">{{ b.net >= 0 ? '' : '−' }}S/ {{ money(Math.abs(b.net)) }}</b>
+          <!-- Each bus, split by direction like the board (user, 2026-12-04): Lima → Chiclayo and Chiclayo → Lima apart. -->
+          <div v-for="side in ['lima', 'chiclayo']" :key="side" class="mv-list">
+            <div class="mv-head">{{ side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima' }}
+              <small>{{ busesBySide(side).length }} {{ tr('buses', 'buses') }} · S/ {{ money(prod.totals[side]) }}
+                <template v-if="prod.totals['occ_' + side] != null"> · {{ prod.totals['occ_' + side] }} %</template></small></div>
+            <div v-for="b in busesBySide(side)" :key="b.vehicle_id" class="mv-row">
+              <span>Bus {{ busNo(b.bus) }} <small class="mut">{{ b[side].trips }} {{ tr('dep.', 'sal.') }} · {{ b[side].occupancy ?? 0 }} %</small></span>
+              <b :class="b[side].net >= 0 ? 'pos' : 'neg'">{{ b[side].net >= 0 ? '' : '−' }}S/ {{ money(Math.abs(b[side].net)) }}</b>
             </div>
+            <div v-if="!busesBySide(side).length" class="mv-empty">{{ tr('No departures', 'Sin salidas') }}</div>
           </div>
         </template>
 
@@ -347,7 +352,8 @@ const subtitle = computed(() => {
   return PERIODS.find(p => p.key === period.value).label;
 });
 const result = computed(() => Number(prod.value?.totals?.income || 0) - Number(exp.value?.total || 0));
-const busesSorted = computed(() => [...(prod.value?.buses || [])].filter(b => b.trips).sort((a, b) => b.net - a.net));
+// Buses of one direction (lima / chiclayo), best first -- each bus carries its per-side figures (b.lima, b.chiclayo).
+const busesBySide = side => [...(prod.value?.buses || [])].filter(b => b[side]?.trips).sort((a, b) => (b[side].net || 0) - (a[side].net || 0));
 const coverDays = computed(() => {
   const r = coverRange();
   const last = dayjs(r.from).add(r.days - 1, 'day').format('YYYY-MM-DD');

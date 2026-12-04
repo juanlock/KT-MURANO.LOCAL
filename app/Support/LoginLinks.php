@@ -116,8 +116,36 @@ class LoginLinks
         return $out;
     }
 
+    /** Known mail-scanner / datacenter IP prefixes that detonate links (Microsoft Safe Links lives on 2a01:111::/32). */
+    private const SCANNER_IP_PREFIXES = ['2a01:111:'];
+
     /**
-     * Opening /acceso/{code}: [user, null] to sign in, or [null|user, reason] to refuse
+     * Does this request look like an email link scanner / bot rather than a real phone or computer? Such a request may
+     * open the link (a preview) but must never claim the device. Signals: no / bot-ish user agent, an operating system
+     * our parser cannot name (scanners use generic agents), or a known mail-scanner IP range.
+     */
+    private static function looksAutomated(Request $request): bool
+    {
+        $ua = trim((string) $request->userAgent());
+        if ($ua === '' || preg_match('/bot|crawl|spider|preview|scan|fetch|monitor|slurp|headless|phantom|python|curl|wget|go-http|okhttp|java\/|libwww|facebookexternalhit|whatsapp|telegram|skype|bing|google/i', $ua)) {
+            return true;
+        }
+        if (str_contains(NetworkAccess::deviceName($ua), 'unknown system')) {
+            return true;   // iPhone / iPad / Android / Windows / Mac / Linux are all named; "unknown" is bot-ish
+        }
+        $ip = (string) $request->ip();
+        foreach (self::SCANNER_IP_PREFIXES as $p) {
+            if (str_starts_with($ip, $p)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Opening /acceso/{code}: [user, null] to sign in, [user, 'preview'] when an email scanner opened it (do not claim,
+     * do not refuse -- the link stays pending), or [null|user, reason] to refuse
      * (unknown, revoked, expired, other_device, not_allowed, disabled, locked).
      */
     public static function check(string $code, Request $request): array
@@ -159,6 +187,13 @@ class LoginLinks
         // First opening: this device claims the link (only if nobody else did in between).
         if ($link->expires_at && now()->greaterThan($link->expires_at)) {
             return [$user, 'expired'];
+        }
+        // Email link scanners (Microsoft Safe Links / Outlook, Google, Proofpoint...) "detonate" the link from their own
+        // servers and would claim it before the person does (user, 2026-12-04: Hotmail opened the tablet link as
+        // "Browser on unknown system" from a Microsoft IP and burned it; the real tablet then got "no funciona aquí").
+        // A bot-looking request never binds the device: the link stays pending so the real phone / tablet can claim it.
+        if (self::looksAutomated($request)) {
+            return [$user, 'preview'];
         }
         if (strlen($key) < 40) {
             $key = Str::random(64);

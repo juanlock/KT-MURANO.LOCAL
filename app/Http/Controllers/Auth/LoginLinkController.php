@@ -53,6 +53,14 @@ class LoginLinkController extends Controller
 
             return $done;
         }
+        // An email scanner opened the link (not a real device): leave it pending and show a neutral page, so the person's
+        // own phone / tablet can still claim it (user, 2026-12-04). Never a 403, never signed in.
+        if ($reason === 'preview') {
+            $lang = (string) DB::table('settings')->where('company_id', $user->company_id)->whereNull('deleted_at')->value('default_language');
+
+            return response()->view('auth.login_link_preview', ['es' => $lang === '' || str_starts_with($lang, 'es')])
+                ->header('Cache-Control', 'no-store');
+        }
         if ($user) {
             LoginSecurity::event($user, $user->email, 'web', 'link_refused', $request, $reason);
         }
