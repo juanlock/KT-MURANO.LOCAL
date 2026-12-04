@@ -106,6 +106,14 @@
             </div>
 
           </div>
+          <!-- How we count the fuel (user, 2026-12-04): a footer so anyone reading the cost center / boards understands it. -->
+          <div class="tf-method">
+            <b>{{ tr('How we count the fuel', 'Cómo calculamos el combustible') }}:</b>
+            {{ tr(
+              `each departure = its route's km × the bus's cost per km. The cost per km comes from the bus's real Repsol loads (soles and gallons loaded ÷ the km it drove); a bus with little data of its own uses the fleet average. So the fuel is counted by the distance driven and carries over between trips — a bus may rest days and still only pays the km it runs. Nothing is doubled on a round trip: the outbound and the return each pay their own km.`,
+              `cada salida = los km de su ruta × el costo por km del bus. El costo por km sale de los tanqueos reales de Repsol del bus (soles y galones cargados ÷ los km que recorrió); un bus con pocos datos propios usa el promedio de la flota. Así el combustible se cuenta por el recorrido y se arrastra entre viajes — un bus puede descansar días y aun así solo paga los km que hace. No se duplica en un ida y vuelta: la ida y el regreso pagan cada uno sus propios km.`) }}
+            <template v-if="data.totals && data.totals.km_gal != null"> {{ tr('Fleet', 'Flota') }}: <b>{{ data.totals.km_gal.toFixed(1) }} km/gal</b> · <b>S/ {{ data.totals.per_km }} {{ tr('per km', 'por km') }}</b>.</template>
+          </div>
         </template>
       </a-spin>
     </a-card>
@@ -359,4 +367,7 @@ void L;
 .tf-list .r { text-align: right; }
 .tf-why { white-space: normal !important; color: #b91c1c; }
 .tf-others { margin-top: 6px; font-size: 11.5px; display: flex; flex-wrap: wrap; gap: 4px 12px; opacity: 0.85; }
+/* The method footer (user, 2026-12-04): a soft tint, no side line (convention). */
+.tf-method { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(75, 73, 172, 0.07); font-size: 11.5px; line-height: 1.45; color: #475467; }
+.tf-method b { color: var(--kt-primary); }
 </style>
