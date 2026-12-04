@@ -35,7 +35,7 @@
              underneath, same colours (Lima blue, Chiclayo purple); the board's cards stay on top as always. -->
         <div v-else-if="byOrigin">
           <div class="ds-grid">
-            <div v-for="s in originSections" :key="s.key" class="ds-half" :class="{ 'ds-wide': s.key === 'both' }">
+            <div v-for="s in originSections" :key="s.key" class="ds-half" :class="{ 'ds-wide': s.key === 'both' || s.wide }">
               <div class="ds-head" :class="'ds-' + s.key">{{ s.title }} <span>{{ s.rows.length }} buses · {{ s.totals.trips }} {{ tr('departures', 'salidas') }}<template v-if="s.key === 'both'"> · {{ tr('income', 'ingresos') }} {{ money(s.totals.total) }} · {{ tr('net', 'neto') }} {{ money(s.totals.net) }}</template></span></div>
               <a-empty v-if="!s.rows.length" :description="tr('No departures.', 'Sin salidas.')" />
               <table v-else class="ds-table">
@@ -179,6 +179,7 @@ import { useTransportCharts } from '../lib/transportCharts';
 import { useAuthStore } from '../stores/auth';
 import { getActingCompanyId } from '../lib/actingCompany';
 import TransportStrip from './TransportStrip.vue';
+import { boardDir } from '../lib/boardDirection';
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { money, tr } = useTransportCharts();
@@ -303,11 +304,13 @@ const originSections = computed(() => {
     const s = Object.fromEntries(NUM_KEYS.map(k => [k, Number(b.lima?.[k] || 0) + Number(b.chiclayo?.[k] || 0)]));
     return flat(b, { ...s, occupancy: b.occupancy });
   });
-  return [
+  const all = [
     { key: 'lima', title: tr('Lima → Chiclayo', 'Lima → Chiclayo'), rows: lima, totals: { ...addUp(lima), occupancy: tot.occ_lima } },
     { key: 'chiclayo', title: tr('Chiclayo → Lima', 'Chiclayo → Lima'), rows: cix, totals: { ...addUp(cix), occupancy: tot.occ_chiclayo } },
     { key: 'both', title: tr('Total Lima + Chiclayo', 'Total Lima + Chiclayo'), rows: both, totals: { ...addUp(both), occupancy: tot.occupancy } },
   ];
+  // The board's direction button (lib/boardDirection): one direction = only its section, full width, no Total.
+  return boardDir.value === 'all' ? all : all.filter(s => s.key === boardDir.value).map(s => ({ ...s, wide: true }));
 });
 
 // ---- one bus

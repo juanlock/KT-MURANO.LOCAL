@@ -39,11 +39,9 @@
         </a-popover>
       </div>
       <div class="pg-chips">
-        <span class="pg-chip c-hi" :title="L('Forecast at 90 % of the seats or more', 'Pronóstico de 90 % de los asientos o más')"><b>{{ s.reinforce }}</b> {{ L('reinforce', 'reforzar') }}</span>
-        <span class="pg-chip c-bad" :title="L('Departures that already left under the break-even occupancy', 'Salidas que ya partieron por debajo de la ocupación que cubre los egresos')"><b>{{ s.loss || 0 }}</b> {{ L('at a loss', 'en pérdida') }}</span>
-        <span class="pg-chip" :class="s.conflicts ? 'c-bad' : 'c-ok'"><b>{{ s.conflicts }}</b> {{ L('bus clashes', 'choques') }}</span>
-        <span class="pg-chip c-plain" :title="L('In the plan, nothing sold / not open in Jelaf yet', 'En el plan, sin ventas / aún no abierta en Jelaf')"><b>{{ s.plan_only }}</b> {{ L('plan only', 'solo plan') }}</span>
-        <span class="pg-chip c-plain" :title="L('Open in Jelaf, not in the plan', 'Abierta en Jelaf, no está en el plan')"><b>{{ s.jelaf_only }}</b> {{ L('Jelaf only', 'fuera de plan') }}</span>
+        <!-- Live chips (user, 2026-12-04): a click lists the departures behind the number; they follow the direction button. -->
+        <span v-for="c in CHIPS" :key="c.key" class="pg-chip live" :class="c.key === 'conflicts' ? (chipRows[c.key].length ? 'c-bad' : 'c-ok') : c.cls"
+          :title="L(...c.help)" @click="chip = c.key"><b>{{ chipRows[c.key].length }}</b> {{ L(...c.name) }}</span>
       </div>
       <div class="pg-tools">
         <span class="pg-at" :title="L('Seats sold ahead come from Jelaf each night at 22:00', 'Los pasajes vendidos por adelantado llegan de Jelaf cada noche a las 22:00')">
@@ -247,6 +245,26 @@
       </template>
     </a-drawer>
 
+    <!-- The departures behind a chip; a row opens the departure's panel. -->
+    <a-modal :open="!!chip" :width="720" :footer="null" :title="chipDef ? `${chipRows[chip].length} · ${L(...chipDef.name)}` : ''" @cancel="chip = null">
+      <template v-if="chipDef">
+        <p class="pg-chip-help">{{ L(...chipDef.help) }}</p>
+        <div v-if="!chipRows[chip].length" class="pg-chip-none">{{ L('None this week.', 'Ninguna esta semana.') }}</div>
+        <table v-else class="pg-chip-t">
+          <thead><tr><th>{{ L('Day', 'Día') }}</th><th>{{ L('Time', 'Hora') }}</th><th>{{ L('Direction', 'Sentido') }}</th><th>Bus</th><th class="r">{{ L('Sold', 'Vend.') }}</th><th>{{ L('Why', 'Por qué') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="r in chipRows[chip]" :key="r.d.date + r.x.key" @click="chip = null; open(r.x, r.d)">
+              <td>{{ r.d.label }}</td><td>{{ ampm(r.x.time) }}</td>
+              <td>{{ r.x.side === 'lima' ? 'LIM → CIX' : 'CIX → LIM' }}</td>
+              <td>{{ r.x.bus ? busNo(r.x.bus) : '—' }}<small v-if="r.x.tag"> {{ r.x.tag }}</small></td>
+              <td class="r">{{ r.x.sold }}<template v-if="!r.x.gone && r.x.forecast !== r.x.sold">→{{ r.x.forecast }}</template><small v-if="r.x.seats">/{{ r.x.seats }}</small></td>
+              <td class="why" :title="chipWhy(r.x)">{{ chipWhy(r.x) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+    </a-modal>
+
     <!-- A new departure (reinforcement) on a date and side. -->
     <a-modal :open="!!adding" :title="adding ? `${L('New departure', 'Nueva salida')} · ${adding.day.label} · ${L(sideName(adding.side).en, sideName(adding.side).es)}` : ''"
       :confirm-loading="saving" :ok-text="L('Add', 'Agregar')" @ok="saveAdd" @cancel="adding = null">
@@ -325,6 +343,38 @@ function cls(x) {
     lvl = lost ? 'st-red' : o === null ? 'st-blue' : o >= 1 ? 'st-full' : 'st-blue';
   }
   return x.alerts.length ? `${lvl} st-bad` : lvl;
+}
+// ---- the live chips: the same rules the server counts with (TransportProgramming::week summary), on the shown direction.
+const CHIPS = [
+  { key: 'reinforce', cls: 'c-hi', name: ['reinforce', 'reforzar'], help: ['Forecast at 90 % of the seats or more: add a bus.', 'Pronóstico de 90 % de los asientos o más: conviene agregar un bus.'] },
+  { key: 'loss', cls: 'c-bad', name: ['at a loss', 'en pérdida'], help: ['Departures that already left and did not cover their costs (income under costs, or under the break-even occupancy when the trip has no costs yet).', 'Salidas que ya partieron y no cubrieron sus egresos (ingresos menores que egresos, o por debajo de la ocupación de equilibrio si el viaje aún no tiene egresos).'] },
+  { key: 'conflicts', cls: '', name: ['double assignments', 'doble asignación'], help: ['The same bus on two departures it cannot make: it leaves twice from the same side within 20 h, or from the other end less than 10 h later (it cannot arrive in time). Change the bus of one of them.', 'El mismo bus en dos salidas que no puede cumplir: sale dos veces del mismo lado en menos de 20 h, o sale del otro extremo menos de 10 h después (no alcanza a llegar). Cambia el bus de una de las dos.'] },
+  { key: 'plan_only', cls: 'c-plain', name: ['plan only', 'solo plan'], help: ['In the plan, nothing sold / not open in Jelaf yet (days to come).', 'En el plan, sin ventas / aún no abierta en Jelaf (días por venir).'] },
+  { key: 'jelaf_only', cls: 'c-plain', name: ['Jelaf only', 'fuera de plan'], help: ['Open in Jelaf, not in the plan (days to come).', 'Abierta en Jelaf, no está en el plan (días por venir).'] },
+];
+const chip = ref(null);
+const chipDef = computed(() => CHIPS.find(c => c.key === chip.value) || null);
+const isLoss = x => x.gone && x.source !== 'plan' && (x.money ? x.money.profit < 0 : (x.seats && x.sold / x.seats < be.value));
+const chipRows = computed(() => {
+  const out = Object.fromEntries(CHIPS.map(c => [c.key, []]));
+  for (const d of data.value.days || []) {
+    for (const x of d.departures || []) {
+      if (x.removed || !showSide(x.side)) continue;
+      const r = { d, x };
+      if (x.suggest === 'reinforce') out.reinforce.push(r);
+      if (isLoss(x)) out.loss.push(r);
+      if (x.alerts?.length) out.conflicts.push(r);
+      if (!d.past && x.source === 'plan') out.plan_only.push(r);
+      if (!d.past && x.source === 'jelaf') out.jelaf_only.push(r);
+    }
+  }
+  return out;
+});
+function chipWhy(x) {
+  if (chip.value === 'conflicts') return x.alerts.join(' · ');
+  if (chip.value === 'loss') return x.money ? `${L('Result', 'Resultado')} − S/ ${money0(Math.abs(x.money.profit))}` : `${pct(x.sold, x.seats)} < ${Math.round(be.value * 100)} %`;
+  if (chip.value === 'reinforce') return `${L('Forecast', 'Pronóstico')} ${pct(x.forecast, x.seats)}`;
+  return chip.value === 'plan_only' ? L('Not open in Jelaf', 'Sin abrir en Jelaf') : L('Not in the plan', 'No está en el plan');
 }
 const bySold = d => d.past;
 const canAdd = d => data.value.can_edit && !d.past;
@@ -437,6 +487,18 @@ async function exportWeek() {
 .pg-chip.c-lo { background: #eaf0f7; color: #344e6f; }
 .pg-chip.c-bad { background: #fde8e8; color: #b42318; }
 .pg-chip.c-ok { background: #e8f6ee; color: #1f7a45; }
+.pg-chip.live { cursor: pointer; }
+.pg-chip.live:hover { filter: brightness(0.95); text-decoration: underline; }
+.pg-chip-help { font-size: 12px; color: #667085; margin: 0 0 8px; }
+.pg-chip-none { padding: 16px; text-align: center; color: #98a2b3; }
+.pg-chip-t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+.pg-chip-t th { text-align: left; font-weight: 600; color: #667085; border-bottom: 1px solid #eaecf0; padding: 4px 6px; }
+.pg-chip-t th:nth-child(1) { width: 70px; } .pg-chip-t th:nth-child(2) { width: 72px; } .pg-chip-t th:nth-child(3) { width: 82px; }
+.pg-chip-t th:nth-child(4) { width: 90px; } .pg-chip-t th:nth-child(5) { width: 70px; }
+.pg-chip-t td { padding: 4px 6px; border-bottom: 1px solid #f2f4f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-chip-t tbody tr { cursor: pointer; }
+.pg-chip-t tbody tr:hover { background: #f5f8ff; }
+.pg-chip-t .r { text-align: right; }
 .pg-tools { display: flex; align-items: center; gap: 8px; }
 .pg-at { font-size: 11.5px; color: #667085; }
 
