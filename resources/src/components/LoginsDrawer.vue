@@ -29,7 +29,7 @@
     <a-alert v-if="limited" type="warning" show-icon class="note" :message="tx('Showing the first {n} customers: use the search to find the others.', 'Se muestran los primeros {n} clientes: usa la búsqueda para encontrar a los demás.').replace('{n}', limited)" />
     <a-alert type="info" show-icon class="note"
       :message="tx('Passwords are stored encrypted: only the standard password of each type can be shown. One changed by the user shows as Custom.', 'Las contraseñas se guardan cifradas: solo se puede mostrar la contraseña estándar de cada tipo. Si el usuario la cambió, aparece como Personalizada.')" />
-    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 1356 }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
+    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 'max-content' }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
           <div class="oneline w-name" :title="(record.name || record.username) + (record.email ? ' · ' + record.email : '')">
@@ -253,21 +253,22 @@ const rows = computed(() => {
 const columns = computed(() => [
   // Fixed table layout (scroll.x = the total below): every column keeps its width and the whole table fits the screen, so
   // the Tablet column is always in view (user, 2026-12-04: "me borraste la columna tablet" -- it was only cut off the edge).
-  { title: tx('Login', 'Login'), key: 'name', width: 165 },
-  { title: tx('Username', 'Usuario'), key: 'username', width: 142 },
-  { title: tx('Type', 'Tipo'), key: 'type', width: 92 },
-  { title: tx('Function', 'Función'), key: 'function', width: 115 },
-  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 122 },
+  // Primary info (Login / Usuario / Función) is shown whole on the left; the table scrolls sideways for the rest.
+  { title: tx('Login', 'Login'), key: 'name', width: 190 },
+  { title: tx('Username', 'Usuario'), key: 'username', width: 160 },
+  { title: tx('Type', 'Tipo'), key: 'type', width: 110 },
+  { title: tx('Function', 'Función'), key: 'function', width: 240 },
+  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 150 },
   // Hospital staff only: patients assigned today (roster + attending doctor).
-  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 88 }] : []),
-  { title: tx('Status', 'Estado'), key: 'active', width: 92 },
-  { title: tx('Password', 'Contraseña'), key: 'password', width: 128 },
-  { title: tx('Web link', 'Link web'), key: 'web', width: 46 },
+  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 100 }] : []),
+  { title: tx('Status', 'Estado'), key: 'active', width: 110 },
+  { title: tx('Password', 'Contraseña'), key: 'password', width: 170 },
+  { title: tx('Web link', 'Link web'), key: 'web', width: 60 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 200 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 200 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 190 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 190 },
   ] : []),
-  { title: '', key: 'open', width: 54 },
+  { title: '', key: 'open', width: 80 },
 ]);
 
 // "Enter" (switch + back): any active login of the company but my own.
@@ -519,18 +520,14 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 /* Many roles: the buttons wrap onto more lines instead of scrolling sideways. */
 .roles :deep(.ant-segmented) { max-width: 100%; }
 .roles :deep(.ant-segmented-group) { flex-wrap: wrap; }
-/* Every cell on a single line (user, 2026-12-04): secondary info stays inline, long text is cut with … + tooltip.
-   min-width:0 + overflow:hidden let the flex children shrink so the cell keeps its column width (table stays in view). */
-.oneline { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+/* Every cell on a single line (user, 2026-12-04). The PRIMARY info (Login, Usuario, Función) is never cut: each column
+   is wide enough to show it whole and the table scrolls sideways for the rest. Only the secondary email may shorten. */
+.oneline { display: flex; align-items: center; gap: 2px; }
 .oneline .ant-btn { padding-inline: 3px; flex: none; }
-.nm { font-weight: 600; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.em { flex: 1 1 24px; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.uname { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Explicit caps so the columns keep their width and the whole table stays in view (user, 2026-12-04). */
-.w-name { max-width: 156px; }
-.w-user { max-width: 132px; }
-.w-pass { max-width: 120px; }
-.fn1 { max-width: 106px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: 0.85; }
+.nm { font-weight: 600; flex: 0 0 auto; white-space: nowrap; }
+.em { flex: 0 1 auto; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uname { flex: 0 0 auto; white-space: nowrap; }
+.fn1 { white-space: nowrap; font-size: 12px; opacity: 0.85; }
 .muted { opacity: 0.6; font-size: 12px; }
 .small { font-size: 11px; }
 .em-login { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
