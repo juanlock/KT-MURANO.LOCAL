@@ -63,7 +63,7 @@
         <a-select v-model:value="f.period" allow-clear size="small" style="width: 120px" :placeholder="tx('Period', 'Periodo')" :options="opt('periods')" @change="reload" />
         <a-select v-model:value="f.labor" allow-clear size="small" style="width: 130px" :placeholder="tx('Condition', 'Condición')" :options="opt('labor')" @change="reload" />
         <a-segmented v-model:value="f.contract_status" size="small" :options="statusOptions" @change="reload" />
-        <span class="flt-l">{{ tx('Joined', 'Ingreso') }}</span>
+        <span class="flt-l">{{ tx('Start', 'Inicio') }}</span>
         <PresetRangeFilter v-model:value="f.joined" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
       </template>
       <template #bodyCell="{ column, record }">
@@ -249,15 +249,17 @@ const today = new Date().toISOString().slice(0, 10);
 const payrollCols = computed(() => (crud.payload.value?.filter_options?.positions || []).length > 0 || (crud.rows.value || []).some(r => r.position_title));
 const dmy = v => (v ? String(v).slice(0, 10).split('-').reverse().join('-') : '');
 const columns = computed(() => (payrollCols.value ? [
-  { title: tx('Name', 'Nombre'), key: 'fullname', dataIndex: 'lastname', sorter: true, exportValue: r => `${r.lastname || ''} ${r.firstname || ''}`.trim() },
-  { title: 'DNI', dataIndex: 'dni', key: 'dni', sorter: true },
+  // 2026-12-03: the name gets the room (it was cut), the 8-digit DNI only what it needs.
+  { title: tx('Name', 'Nombre'), key: 'fullname', dataIndex: 'lastname', sorter: true, width: 320, exportValue: r => `${r.lastname || ''} ${r.firstname || ''}`.trim() },
+  { title: 'DNI', dataIndex: 'dni', key: 'dni', sorter: true, width: 95 },
   { title: tx('Contract type', 'Tipo de contrato'), dataIndex: 'contract_type', key: 'contract_type' },
   { title: tx('Position', 'Cargo'), dataIndex: 'position_title', key: 'position_title', sorter: true },
   { title: tx('Location', 'Sede'), dataIndex: 'sede', key: 'sede', sorter: true },
-  { title: tx('Joined', 'Ingreso de trabajo'), dataIndex: 'joining_date', key: 'joining_date', sorter: true, exportValue: r => dmy(r.joining_date) },
-  { title: tx('Contract renewal', 'Renovación de contrato'), dataIndex: 'contract_start', key: 'contract_start', exportValue: r => dmy(r.contract_start) },
-  { title: tx('Contract end', 'Término de contrato'), dataIndex: 'contract_end', key: 'contract_end', exportValue: r => dmy(r.contract_end) },
-  { title: tx('Contract period', 'Periodo contrato'), dataIndex: 'contract_period', key: 'contract_period' },
+  // Short headers (user, 2026-12-03): Inicio / Renovar en / Cese / Periodo.
+  { title: tx('Start', 'Inicio'), dataIndex: 'joining_date', key: 'joining_date', sorter: true, width: 100, exportValue: r => dmy(r.joining_date) },
+  { title: tx('Renew on', 'Renovar en'), dataIndex: 'contract_start', key: 'contract_start', width: 100, exportValue: r => dmy(r.contract_start) },
+  { title: tx('End', 'Cese'), dataIndex: 'contract_end', key: 'contract_end', width: 100, exportValue: r => dmy(r.contract_end) },
+  { title: tx('Period', 'Periodo'), dataIndex: 'contract_period', key: 'contract_period' },
   { title: tx('Labour condition', 'Condición laboral'), dataIndex: 'labor_condition', key: 'labor_condition' },
   { title: t('Action'), key: 'actions', width: 200, align: 'center' },
 ] : [
