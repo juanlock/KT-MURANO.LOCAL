@@ -29,7 +29,7 @@
     <a-alert v-if="limited" type="warning" show-icon class="note" :message="tx('Showing the first {n} customers: use the search to find the others.', 'Se muestran los primeros {n} clientes: usa la búsqueda para encontrar a los demás.').replace('{n}', limited)" />
     <a-alert type="info" show-icon class="note"
       :message="tx('Passwords are stored encrypted: only the standard password of each type can be shown. One changed by the user shows as Custom.', 'Las contraseñas se guardan cifradas: solo se puede mostrar la contraseña estándar de cada tipo. Si el usuario la cambió, aparece como Personalizada.')" />
-    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 'max-content' }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
+    <a-table class="logins-table" :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
           <div class="oneline w-name" :title="(record.name || record.username) + (record.email ? ' · ' + record.email : '')">
@@ -140,7 +140,7 @@
         </template>
         <template v-else-if="column.key === 'open'">
           <a-tooltip v-if="canOpen(record)" :title="tx('Work as this login (Back to admin in the header)', 'Entrar como este login (Volver a admin en el encabezado)')">
-            <a-button size="small" :loading="opening === record.id" @click="openAs(record)"><template #icon><LoginOutlined /></template>{{ tx('Enter', 'Entrar') }}</a-button>
+            <a-button size="small" :loading="opening === record.id" @click="openAs(record)"><template #icon><LoginOutlined /></template></a-button>
           </a-tooltip>
         </template>
       </template>
@@ -253,22 +253,23 @@ const rows = computed(() => {
 const columns = computed(() => [
   // Fixed table layout (scroll.x = the total below): every column keeps its width and the whole table fits the screen, so
   // the Tablet column is always in view (user, 2026-12-04: "me borraste la columna tablet" -- it was only cut off the edge).
-  // Primary info (Login / Usuario / Función) is shown whole on the left; the table scrolls sideways for the rest.
-  { title: tx('Login', 'Login'), key: 'name', width: 190 },
-  { title: tx('Username', 'Usuario'), key: 'username', width: 160 },
-  { title: tx('Type', 'Tipo'), key: 'type', width: 110 },
-  { title: tx('Function', 'Función'), key: 'function', width: 240 },
-  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 150 },
+  // No horizontal scrollbar (convention): the whole table fits. Login and Usuario get room to show whole; Función is the
+  // one that shortens with … (its full text is in the tooltip).
+  { title: tx('Login', 'Login'), key: 'name', width: 238 },
+  { title: tx('Username', 'Usuario'), key: 'username', width: 224 },
+  { title: tx('Type', 'Tipo'), key: 'type', width: 74 },
+  { title: tx('Function', 'Función'), key: 'function', width: 92 },
+  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 116 },
   // Hospital staff only: patients assigned today (roster + attending doctor).
-  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 100 }] : []),
-  { title: tx('Status', 'Estado'), key: 'active', width: 110 },
-  { title: tx('Password', 'Contraseña'), key: 'password', width: 170 },
-  { title: tx('Web link', 'Link web'), key: 'web', width: 60 },
+  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 80 }] : []),
+  { title: tx('Status', 'Estado'), key: 'active', width: 84 },
+  { title: tx('Password', 'Contraseña'), key: 'password', width: 110 },
+  { title: tx('Web', 'Web'), key: 'web', width: 48 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 190 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 190 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 156 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 156 },
   ] : []),
-  { title: '', key: 'open', width: 80 },
+  { title: '', key: 'open', width: 44 },
 ]);
 
 // "Enter" (switch + back): any active login of the company but my own.
@@ -520,14 +521,19 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 /* Many roles: the buttons wrap onto more lines instead of scrolling sideways. */
 .roles :deep(.ant-segmented) { max-width: 100%; }
 .roles :deep(.ant-segmented-group) { flex-wrap: wrap; }
-/* Every cell on a single line (user, 2026-12-04). The PRIMARY info (Login, Usuario, Función) is never cut: each column
-   is wide enough to show it whole and the table scrolls sideways for the rest. Only the secondary email may shorten. */
-.oneline { display: flex; align-items: center; gap: 2px; }
+/* No horizontal scrollbar, ever (convention): the table fills its width and columns keep their proportions, content cut
+   with … inside each cell. On a narrower laptop the columns shrink together instead of overflowing. */
+.logins-table :deep(table) { table-layout: fixed !important; width: 100%; }
+.logins-table :deep(.ant-table-tbody) > tr > td { overflow: hidden; }
+.logins-table :deep(.ant-table-cell) { white-space: nowrap; }
+/* One line per cell, and NO horizontal scrollbar (convention): the whole table fits. Login and Usuario are given enough
+   width to show whole; Función is the one that shortens with … + tooltip; the secondary email shortens too. */
+.oneline { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
 .oneline .ant-btn { padding-inline: 3px; flex: none; }
-.nm { font-weight: 600; flex: 0 0 auto; white-space: nowrap; }
-.em { flex: 0 1 auto; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.uname { flex: 0 0 auto; white-space: nowrap; }
-.fn1 { white-space: nowrap; font-size: 12px; opacity: 0.85; }
+.nm { font-weight: 600; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em { flex: 1 1 0; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uname { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn1 { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: 0.85; }
 .muted { opacity: 0.6; font-size: 12px; }
 .small { font-size: 11px; }
 .em-login { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
