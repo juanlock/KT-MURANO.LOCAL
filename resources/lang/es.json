@@ -366,5 +366,12 @@
     "A passenger has no portal access.": "Un pasajero no tiene acceso al portal.",
     "The \"Liquidación Detallada\" is not imported yet: upload the \"Liquidación General\" or the \"Reporte producción por bus\".": "La «Liquidación Detallada» todavía no se importa: suba la «Liquidación General» o el «Reporte producción por bus».",
     "Another Jelaf import is running (:r since :t). Try again in a few minutes.": "Ya hay una importación de Jelaf corriendo (:r desde las :t). Intente en unos minutos.",
-    "The text still has blanks in brackets [ ] to fill in. Fill them in or remove them before turning the reply on.": "El texto todavía tiene espacios entre corchetes [ ] por completar. Complételos o bórrelos antes de activar la respuesta."
+    "The text still has blanks in brackets [ ] to fill in. Fill them in or remove them before turning the reply on.": "El texto todavía tiene espacios entre corchetes [ ] por completar. Complételos o bórrelos antes de activar la respuesta.",
+    "Only a SuperAdmin can manage local servers.": "Solo un SuperAdmin puede administrar servidores locales.",
+    "This is a local server: satellites are managed in the central.": "Este es un servidor local: los servidores locales se administran en la central.",
+    "Save the local server data first.": "Primero guarde los datos del servidor local.",
+    "This local server was disabled by KcolTech. Contact support.": "KcolTech desactivó este servidor local. Comuníquese con soporte.",
+    "This local server has not synced with the central for too long. Connect it to the internet and run the sync.": "Este servidor local lleva demasiado tiempo sin sincronizar con la central. Conéctelo a internet y ejecute la sincronización.",
+    "This local server has no valid permit. Run the sync with internet.": "Este servidor local no tiene una licencia válida. Ejecute la sincronización con internet.",
+    "This company works on its local server: make the changes there. They reach this system with the hourly sync.": "Esta compañía trabaja en su servidor local: haga los cambios allí. Llegan a este sistema con la sincronización de cada hora."
 }

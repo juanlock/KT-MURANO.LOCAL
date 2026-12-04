@@ -72,6 +72,8 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\SetPdfLocale::class,
             // Business Modules switched off for the acting company -> 403 on that module's API.
             \App\Http\Middleware\EnforceModuleFlags::class,
+            // Satellites (2026-12-04): a local server's permit + journal user; the central refuses writes of a company that works on its satellite.
+            \App\Http\Middleware\SatelliteGuard::class,
         ],
     ];
 

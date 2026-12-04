@@ -48,6 +48,29 @@
   follow Hordex's compact way (user, 2026-11-20): the list on the left and the form on the right, one-line dense rows,
   hover highlight, zebra, amounts right-aligned with tabular digits, status as a coloured dot.
 
+### Local server / satellite (user's request, 2026-12-04, first for HORDEX)
+
+- **What:** a company's own Murano on its PC (Windows + MySQL; **the user sets up the web server and restores the DB by hand**),
+  working without internet; it **sends its changes to production every hour** (`sincronizar.bat` in the Windows Task Scheduler
+  -> `php artisan satellite:sync`). Production is the mirror; data only goes satellite -> central (v1).
+- **Where:** Companies -> Edit -> step **Servidor local** (SuperAdmin only, `components/CompanySatellite.vue`): its .env data
+  (DB host / port / name / user / password, local address), status **draft -> active -> revoked**, **Descargar instalador (.zip)**
+  (the code without its source + `.env` ready + signed permit + `instalar.bat` / `sincronizar.bat` / `LEEME.txt`), **Descargar
+  base de datos (.sql.gz)** (only that company's rows + shared catalogs; never other companies, the SuperAdmin's login, tokens,
+  logs, or the central's passwords / keys; encrypted values re-encrypted with the satellite's own APP_KEY), and the latest syncs.
+- **Active = the company writes only there:** `SatelliteGuard` answers 423 to its people's POST / PUT / DELETE in the central
+  (reading stays open; the SuperAdmin is never stopped). Activate FIRST, then download the database (nothing done in the
+  central is left out). A new database download restarts the satellite's journal and id map: restore it right away.
+- **How it syncs:** MySQL triggers on the synced tables (`Satellite::TABLES`: sales, purchases, products, clients, providers, the
+  B2B tables, `settings.b2b_settings` counters) write `sat_changes` (who = `@sat_user`, hash-chained). Rows born on the satellite
+  get ids from 1 000 000 000; the central gives them its own id (`satellite_id_map`) and translates the foreign keys. A failing
+  change stops the batch (retried next hour, nothing lost); every change is kept in `satellite_journal`, every run in `satellite_syncs`.
+- **Protection (the client's technician is Windows admin -- user's answer, 2026-12-04):** no `resources/src`, docs, scripts,
+  seeders, tests, KT-TOOLS or .git; PHP without comments; only the modules in `config('satellite.modules')` work
+  (`ModuleFlags`); an Ed25519 permit signed by the central (phpseclib, no extension) renewed by each sync, 7 days + 3 of grace,
+  revocable. It deters and leaves a trace; an admin of that PC can still read the PHP (no paid encoder, user's rule 2026-11-10).
+- Users are not synced (v1): create logins in the central and download a new database, or ask for a change.
+
 ### User manual (user's rule, 2026-10-07)
 
 - **In-app manual**: the header **book** icon (`manual` header-icon key)

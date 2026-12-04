@@ -157,6 +157,9 @@ Route::match(['get', 'post'], '/store/sslcommerz/return', [\App\Http\Controllers
 Route::match(['get', 'post'], '/store/sslcommerz/fail', [\App\Http\Controllers\Api\Store\CheckoutController::class, 'sslcommerzFail'])->name('store.sslcommerz.fail');
 Route::match(['get', 'post'], '/store/sslcommerz/cancel', [\App\Http\Controllers\Api\Store\CheckoutController::class, 'sslcommerzCancel'])->name('store.sslcommerz.cancel');
 
+// Satellites (2026-12-04): a company's local server sends its changes here, signed with its key.
+Route::post('/satellite/sync', [\App\Http\Controllers\SatelliteSyncController::class, 'sync'])->middleware('throttle:120,1');
+
 Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', 'project.actor'])->group(function () {
 
     Route::get('/admin/store/settings', [SettingsApiController::class, 'show']);
@@ -1167,6 +1170,12 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     Route::get('company/{id}/rename', "hrm\CompanyController@renamePreview")->whereNumber('id');
     Route::post('company/{id}/rename', "hrm\CompanyController@rename")->whereNumber('id');
     Route::post('company/{id}/website', "hrm\CompanyController@website");
+    // Company profile -> Local server (satellite), SuperAdmin only (2026-12-04)
+    Route::get('company/{id}/satellite', [\App\Http\Controllers\SatelliteController::class, 'show'])->whereNumber('id');
+    Route::post('company/{id}/satellite', [\App\Http\Controllers\SatelliteController::class, 'save'])->whereNumber('id');
+    Route::post('company/{id}/satellite/status', [\App\Http\Controllers\SatelliteController::class, 'status'])->whereNumber('id');
+    Route::get('company/{id}/satellite/package', [\App\Http\Controllers\SatelliteController::class, 'package'])->whereNumber('id');
+    Route::get('company/{id}/satellite/database', [\App\Http\Controllers\SatelliteController::class, 'database'])->whereNumber('id');
 
     // ------------------------------- departments --------------------------\\
     // --------------------------------------------------------------------\\

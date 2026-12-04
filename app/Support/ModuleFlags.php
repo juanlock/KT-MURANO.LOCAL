@@ -30,6 +30,10 @@ class ModuleFlags
 
     public static function enabled(?int $companyId, string $key): bool
     {
+        // A local server (satellite, 2026-12-04) carries only its modules, whatever the database says.
+        if (config('satellite.mode') && ! in_array($key, (array) config('satellite.modules'), true)) {
+            return false;
+        }
         if (! $companyId) {
             return ! in_array($key, self::DEFAULT_OFF, true);
         }

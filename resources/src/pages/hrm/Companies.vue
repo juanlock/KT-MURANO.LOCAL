@@ -170,6 +170,7 @@
               </a-form-item>
               <WebsiteChoice v-model:mode="form.website_mode" v-model:url="form.website_url" :current="form.current_website_mode" />
             </template>
+            <CompanySatellite v-if="st.key === 'satellite' && editTab === 'satellite'" :company-id="form.id" />
           </a-tab-pane>
         </a-tabs>
       </a-form>
@@ -349,6 +350,7 @@ import WebsiteChoice from '../../components/WebsiteChoice.vue';
 import CompanyProfileFields, { emptyProfile, profileRules, profilePayload, PROFILE_SECTIONS } from '../../components/CompanyProfileFields.vue';
 import StepFooter from '../../components/StepFooter.vue';
 import LogoCropper from '../../components/LogoCropper.vue';
+import CompanySatellite from '../../components/CompanySatellite.vue';
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
@@ -399,7 +401,10 @@ const STEP = {
   admin: { key: 'admin', title: tEs('tx_Admin_user_2825b', 'Admin user'), legend: 'The company\'s first login: it manages everything else (also created as an employee).' },
   website: { key: 'website', title: tEs('tx_Website_15bbb', 'Website'), legend: 'The company\'s own domain and website: import the existing site or use the default online store.' },
 };
-const editSteps = computed(() => [STEP.company, { ...STEP.helpdesk, legend: STEP.helpdesk.legend + '.' }, STEP.defaults, ...(isSuperAdmin.value ? [STEP.website] : [])]);
+const editSteps = computed(() => [STEP.company, { ...STEP.helpdesk, legend: STEP.helpdesk.legend + '.' }, STEP.defaults, ...(isSuperAdmin.value ? [STEP.website] : []),
+  // Local server (satellite, 2026-12-04): SuperAdmin only; saved and downloaded from its own buttons.
+  ...(isSuperAdmin.value && form.value.id && form.value.id !== 999 ? [{ key: 'satellite', title: L('Local server', 'Servidor local'),
+    legend: L('The company\'s own Murano on its PC: works without internet and sends its changes here every hour.', 'El Murano propio de la compañía en su PC: funciona sin internet y envía sus cambios aquí cada hora.') }] : [])]);
 const createSteps = computed(() => [
   STEP.company,
   STEP.modules,
