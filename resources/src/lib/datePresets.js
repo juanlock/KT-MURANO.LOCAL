@@ -21,6 +21,9 @@ export const DATE_PRESETS = [
   { value: 'month', labelKey: 'This_Month' },
   { value: 'week', labelKey: 'This_Week' },
   { value: 'today', labelKey: 'Today' },
+  // 7-day windows from today (user, 2026-12-04): back for reports, ahead for what's coming. Anchorable with the ★ like any preset.
+  { value: 'last7', labelKey: 'Last_7_Days' },
+  { value: 'next7', labelKey: 'Next_7_Days' },
   { value: 'last_week', labelKey: 'Last_Week' },
   { value: 'last_month', labelKey: 'Last_Month' },
   { value: 'last_year', labelKey: 'Last_Year' },
@@ -45,6 +48,11 @@ export function presetRange(preset, now = dayjs()) {
     }
     case 'today':
       return [now.startOf('day'), now.endOf('day')];
+    // 7 days back / ahead, both counting today (user, 2026-12-04).
+    case 'last7':
+      return [now.subtract(6, 'day').startOf('day'), now.endOf('day')];
+    case 'next7':
+      return [now.startOf('day'), now.add(6, 'day').endOf('day')];
     case 'last_week': {
       const m = mondayOf(now).subtract(7, 'day');
       return [m, m.add(6, 'day').endOf('day')];

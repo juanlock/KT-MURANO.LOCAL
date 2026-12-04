@@ -902,7 +902,7 @@ const BOARD_DATE_DEFAULT = {
 };
 // Cobertura looks ahead (user, 2026-12-01: "que no permita seleccionar lo pasado"): only today, this week, this month.
 const AHEAD_ONLY = ['transport_outlook'];
-const PAST_PRESETS = ['all', 'year', 'last_week', 'last_month', 'last_year'];
+const PAST_PRESETS = ['all', 'year', 'last7', 'last_week', 'last_month', 'last_year'];
 const pastBlocked = v => boardMode.value && AHEAD_ONLY.includes(transportTab.value) && PAST_PRESETS.includes(v);
 const isAhead = computed(() => boardMode.value && AHEAD_ONLY.includes(transportTab.value));
 // Cobertura's periods (2026-12-01), each a range from today on.

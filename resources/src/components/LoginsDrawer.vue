@@ -98,36 +98,40 @@
             </a-tooltip>
           </div>
         </template>
-        <!-- Mobile link by WhatsApp (2026-11-12): no password, the phone's key is saved, first device only (App\Support\LoginLinks);
-             it opens the role's phone module (Director: phone board, pilots: My trip). -->
-        <template v-else-if="column.key === 'link'">
+        <!-- Mobile / tablet links by WhatsApp (2026-11-12; several per login since 2026-12-04): no password, the device's key
+             is saved, first device only (App\Support\LoginLinks); each column lists the login's links of that device kind
+             with the device that opened it. A login can have more than one phone and a tablet. -->
+        <template v-else-if="column.key === 'phone' || column.key === 'tablet'">
           <span v-if="!record.link_allowed" class="muted">—</span>
-          <a-button v-else-if="!record.link" size="small" :disabled="!record.active" :loading="linkBusy === record.id" @click="makeLink(record)">
-            <template #icon><LinkOutlined /></template>{{ tx('Create link', 'Crear link') }}
-          </a-button>
-          <div v-else class="lnk">
-            <a-tooltip :title="linkInfo(record.link)">
-              <a-tag :color="{ bound: 'green', pending: 'gold', expired: 'red' }[record.link.state]" class="lnk-tag">
-                {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[record.link.state] }}
-              </a-tag>
-            </a-tooltip>
-            <template v-if="record.link.url && record.link.state === 'pending'">
-              <a-tooltip :title="tx('Send by WhatsApp', 'Enviar por WhatsApp')">
-                <a-button size="small" class="wa" :href="waHref(record)" target="_blank" rel="noopener"><template #icon><WhatsAppOutlined /></template></a-button>
+          <div v-else class="lnk-col">
+            <div v-for="l in linksOf(record, column.key)" :key="l.id" class="lnk">
+              <a-tooltip :title="linkInfo(l)">
+                <a-tag :color="{ bound: 'green', pending: 'gold', expired: 'red' }[l.state]" class="lnk-tag">
+                  {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[l.state] }}
+                </a-tag>
               </a-tooltip>
-              <a-tooltip :title="tx('Copy link', 'Copiar link')">
-                <a-button size="small" @click="copy(record.link.url)"><template #icon><CopyOutlined /></template></a-button>
-              </a-tooltip>
-            </template>
-            <a-dropdown :trigger="['click']">
-              <a-button size="small" type="text"><template #icon><MoreOutlined /></template></a-button>
-              <template #overlay>
-                <a-menu>
-                  <a-menu-item @click="makeLink(record, true)">{{ tx('New link (the current one stops working)', 'Link nuevo (el actual deja de funcionar)') }}</a-menu-item>
-                  <a-menu-item danger @click="removeLink(record)">{{ tx('Remove link', 'Quitar link') }}</a-menu-item>
-                </a-menu>
+              <span v-if="l.state === 'bound' && l.device" class="dev" :title="l.device">{{ l.device }}</span>
+              <template v-if="l.url && l.state === 'pending'">
+                <a-tooltip :title="tx('Send by WhatsApp', 'Enviar por WhatsApp')">
+                  <a-button size="small" class="wa" :href="waHref(record, l)" target="_blank" rel="noopener"><template #icon><WhatsAppOutlined /></template></a-button>
+                </a-tooltip>
+                <a-tooltip :title="tx('Copy link', 'Copiar link')">
+                  <a-button size="small" @click="copy(l.url)"><template #icon><CopyOutlined /></template></a-button>
+                </a-tooltip>
               </template>
-            </a-dropdown>
+              <a-dropdown :trigger="['click']">
+                <a-button size="small" type="text"><template #icon><MoreOutlined /></template></a-button>
+                <template #overlay>
+                  <a-menu>
+                    <a-menu-item @click="makeLink(record, column.key, l.id)">{{ tx('New link (this device stops working)', 'Link nuevo (este equipo deja de funcionar)') }}</a-menu-item>
+                    <a-menu-item danger @click="removeLink(record, l)">{{ tx('Remove link', 'Quitar link') }}</a-menu-item>
+                  </a-menu>
+                </template>
+              </a-dropdown>
+            </div>
+            <a-button size="small" type="dashed" :disabled="!record.active" :loading="linkBusy === record.id + ':' + column.key" @click="makeLink(record, column.key)">
+              <template #icon><LinkOutlined /></template>{{ linksOf(record, column.key).length ? tx('Add', 'Agregar') : (column.key === 'tablet' ? tx('Tablet link', 'Link tablet') : tx('Create link', 'Crear link')) }}
+            </a-button>
           </div>
         </template>
         <template v-else-if="column.key === 'open'">
@@ -246,7 +250,10 @@ const columns = computed(() => [
   { title: tx('Status', 'Estado'), key: 'active', width: 110 },
   { title: tx('Password', 'Contraseña'), key: 'password', width: 210 },
   { title: tx('Web link', 'Link web'), key: 'web', width: 95 },
-  ...(logins.value.some(l => l.link_allowed) ? [{ title: tx('Mobile link', 'Link móvil'), key: 'link', width: 175 }] : []),
+  ...(logins.value.some(l => l.link_allowed) ? [
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 200 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 200 },
+  ] : []),
   { title: '', key: 'open', width: 100 },
 ]);
 
@@ -423,19 +430,23 @@ function waWebHref(r) {
     `Hola ${first}, este es tu acceso a Murano desde cualquier navegador. Tu usuario: ${r.username}. Te pedirá tu contraseña.\n${r.web_url}`);
   return `https://wa.me/${waPhone(r)}?text=${encodeURIComponent(text)}`;
 }
-function waHref(r) {
+// A login's live links of one device kind (phone / tablet), 2026-12-04.
+const linksOf = (r, kind) => (r.links || []).filter(l => l.kind === kind);
+function waHref(r, l) {
   const first = (r.name || '').split(' ')[0];
-  const text = tx(`Hello ${first}, this is your access to Murano. Open it on YOUR phone: it will only work on the first device where you open it.\n${r.link.url}`,
-    `Hola ${first}, este es tu acceso a Murano. Ábrelo en TU celular: solo funcionará en el primer equipo donde lo abras.\n${r.link.url}`);
+  const url = l?.url || '';
+  const text = tx(`Hello ${first}, this is your access to Murano. Open it on YOUR device: it will only work on the first one where you open it.\n${url}`,
+    `Hola ${first}, este es tu acceso a Murano. Ábrelo en TU equipo: solo funcionará en el primero donde lo abras.\n${url}`);
   let phone = String(r.phone || '').replace(/\D/g, '');
   if (phone.length === 9 && phone.startsWith('9')) phone = '51' + phone;   // a Peruvian mobile without its country code
   return `https://wa.me/${phone.length >= 11 ? phone : ''}?text=${encodeURIComponent(text)}`;
 }
-async function makeLink(r, replace = false) {
+// Create a link of a kind (phone / tablet). replaceId = make a new one in place of that device's link.
+async function makeLink(r, kind = 'phone', replaceId = null) {
   const go = async () => {
-    linkBusy.value = r.id;
+    linkBusy.value = r.id + ':' + kind;
     try {
-      const res = await http.post(`company-logins/${r.id}/link`);
+      const res = await http.post(`company-logins/${r.id}/link`, { kind, ...(replaceId ? { replace_id: replaceId } : {}) });
       await load();
       message.success(tx('Link ready: send it by WhatsApp', 'Link listo: envíelo por WhatsApp'));
       if (res?.url) copy(res.url);
@@ -445,20 +456,20 @@ async function makeLink(r, replace = false) {
       linkBusy.value = null;
     }
   };
-  if (!replace) return go();
+  if (!replaceId) return go();
   Modal.confirm({
     title: tx('Make a new link?', '¿Crear un link nuevo?'),
     content: tx('The current link stops working, also on the device where it was opened.', 'El link actual deja de funcionar, también en el equipo donde se abrió.'),
     okText: tx('New link', 'Link nuevo'), cancelText: tx('Cancel', 'Cancelar'), onOk: go,
   });
 }
-function removeLink(r) {
+function removeLink(r, l) {
   Modal.confirm({
     title: tx('Remove the link?', '¿Quitar el link?'),
     content: tx('It stops working. The person can still sign in with the password.', 'Deja de funcionar. La persona aún puede entrar con su contraseña.'),
     okText: tx('Remove', 'Quitar'), okType: 'danger', cancelText: tx('Cancel', 'Cancelar'),
     onOk: async () => {
-      try { await http.delete(`company-logins/${r.id}/link`); await load(); } catch (e) { message.error(e?.data?.message || tx('Could not remove it', 'No se pudo quitar')); }
+      try { await http.delete(`company-logins/${r.id}/link`, { link_id: l.id }); await load(); } catch (e) { message.error(e?.data?.message || tx('Could not remove it', 'No se pudo quitar')); }
     },
   });
 }
@@ -487,8 +498,11 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 .role-tag { cursor: pointer; }
 .acc { font-size: 12px; margin-bottom: 3px; max-width: 460px; }
 .small-b { font-size: 12.5px; }
-.lnk { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.lnk-col { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.lnk { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; max-width: 100%; }
 .lnk-tag { cursor: help; margin-inline-end: 0; }
+/* The device that opened the link, one line, cut with … (hover shows it full). */
+.dev { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8c8c8c; font-size: 12px; }
 .wa { color: #25d366; border-color: #25d366; }
 .fn { font-size: 12px; opacity: 0.75; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>

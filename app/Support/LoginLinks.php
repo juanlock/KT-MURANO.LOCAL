@@ -45,14 +45,25 @@ class LoginLinks
             ->where('role_user.user_id', $user->id)->where('permissions.name', self::ADMIN_PERMISSION)->exists();
     }
 
-    /** A new link for this login (any previous one stops working). Returns the link's address. */
-    public static function create(object $user, ?object $by): string
+    /** The kinds of device a link can be for (2026-12-04): a phone or a tablet. */
+    public const KINDS = ['phone', 'tablet'];
+
+    /**
+     * A new link for this login (user, 2026-12-04: a person may have several phones / a tablet, so a login can hold more
+     * than one live link). $kind = phone | tablet. $replaceId revokes that one link first ("link nuevo" on a single row);
+     * without it the new link is added next to the others. Returns the link's address.
+     */
+    public static function create(object $user, ?object $by, string $kind = 'phone', ?int $replaceId = null): string
     {
+        $kind = in_array($kind, self::KINDS, true) ? $kind : 'phone';
         $code = Str::random(32);
-        DB::transaction(function () use ($user, $by, $code) {
-            DB::table('login_links')->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($user, $by, $code, $kind, $replaceId) {
+            if ($replaceId) {
+                DB::table('login_links')->where('id', $replaceId)->where('user_id', $user->id)->whereNull('revoked_at')
+                    ->update(['revoked_at' => now(), 'updated_at' => now()]);
+            }
             DB::table('login_links')->insert([
-                'company_id' => $user->company_id, 'user_id' => $user->id,
+                'company_id' => $user->company_id, 'user_id' => $user->id, 'kind' => $kind,
                 'token_hash' => hash('sha256', $code), 'token_enc' => Crypt::encryptString($code),
                 'expires_at' => now()->addDays(self::UNUSED_DAYS), 'created_by' => $by->id ?? null,
                 'created_at' => now(), 'updated_at' => now(),
@@ -62,9 +73,17 @@ class LoginLinks
         return self::url((int) $user->company_id, $code);
     }
 
+    /** Revoke every live link of a login (when it is disabled / removed). */
     public static function revoke(int $userId): int
     {
         return DB::table('login_links')->where('user_id', $userId)->whereNull('revoked_at')->update(['revoked_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Revoke ONE link of a login (the X on a single device row). */
+    public static function revokeLink(int $linkId, int $userId): int
+    {
+        return DB::table('login_links')->where('id', $linkId)->where('user_id', $userId)->whereNull('revoked_at')
+            ->update(['revoked_at' => now(), 'updated_at' => now()]);
     }
 
     public static function url(int $companyId, string $code): string
@@ -72,21 +91,22 @@ class LoginLinks
         return rtrim(PublicUrl::base($companyId), '/').'/acceso/'.$code;
     }
 
-    /** user id => the live link's state, for Company logins. */
+    /** user id => its live links (a LIST, 2026-12-04: several per login, each with its device), for Company logins. */
     public static function states(array $userIds): array
     {
+        $hasKind = \Illuminate\Support\Facades\Schema::hasColumn('login_links', 'kind');
         $out = [];
-        foreach (DB::table('login_links')->whereIn('user_id', $userIds ?: [0])->whereNull('revoked_at')->get() as $l) {
+        foreach (DB::table('login_links')->whereIn('user_id', $userIds ?: [0])->whereNull('revoked_at')->orderBy('id')->get() as $l) {
             try {
                 $url = self::url((int) $l->company_id, Crypt::decryptString($l->token_enc));
             } catch (\Throwable $e) {
                 $url = null;   // APP_KEY changed: the admin makes a new one
             }
             $expired = ! $l->device_hash && $l->expires_at && now()->greaterThan($l->expires_at);
-            $out[$l->user_id] = [
-                'url' => $url,
+            $out[$l->user_id][] = [
+                'id' => (int) $l->id, 'kind' => $hasKind ? ($l->kind ?: 'phone') : 'phone', 'url' => $url,
                 'state' => $l->device_hash ? 'bound' : ($expired ? 'expired' : 'pending'),
-                'device' => $l->device_name, 'claimed_at' => $l->claimed_at, 'last_used_at' => $l->last_used_at,
+                'device' => $l->device_name, 'claimed_ip' => $l->claimed_ip, 'claimed_at' => $l->claimed_at, 'last_used_at' => $l->last_used_at,
                 'uses' => (int) $l->uses, 'expires_at' => $l->expires_at, 'created_at' => $l->created_at,
             ];
         }

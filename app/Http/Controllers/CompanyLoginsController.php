@@ -100,7 +100,7 @@ class CompanyLoginsController extends Controller
                     'role_label' => $role->label ?? null, 'job' => $jobs[$u->id] ?? null,
                     'password' => $standard,
                     'standard_password' => reset($candidates) ?: null,
-                    'link' => $links[$u->id] ?? null,
+                    'links' => $links[$u->id] ?? [],
                     'link_allowed' => \App\Support\LoginLinks::allowedFor($u),
                     // The web link (2026-12-01): the normal sign-in page with the username filled in (password asked).
                     'web_url' => $webBase.rawurlencode((string) $u->username),
@@ -160,9 +160,12 @@ class CompanyLoginsController extends Controller
         $target = $this->target($request, (int) $id, $user);
         abort_unless(\App\Support\LoginLinks::allowedFor($target), 422, 'Only staff logins (employees, sales agents, suppliers) can have a link.');
         abort_unless((int) $target->statut === 1, 422, 'That login is disabled.');
-        $url = \App\Support\LoginLinks::create($target, $user);
+        // phone / tablet (2026-12-04); replace_id = make a new link in place of that one (its device stops working).
+        $kind = in_array($request->input('kind'), \App\Support\LoginLinks::KINDS, true) ? $request->input('kind') : 'phone';
+        $replaceId = $request->filled('replace_id') ? (int) $request->input('replace_id') : null;
+        $url = \App\Support\LoginLinks::create($target, $user, $kind, $replaceId);
         \App\Support\LoginSecurity::event($target, $target->email, 'web', 'link_created', $request,
-            'by '.trim($user->firstname.' '.$user->lastname).' (Company logins)');
+            'by '.trim($user->firstname.' '.$user->lastname).' (Company logins, '.$kind.')');
 
         return response()->json(['ok' => true, 'url' => $url]);
     }
@@ -226,13 +229,15 @@ class CompanyLoginsController extends Controller
             ->whereIn('r.name', array_merge([\App\Support\CompanyRoles::ADMIN], \App\Support\CompanyRoles::OLD_ADMIN_NAMES))->exists();
     }
 
-    /** DELETE company-logins/{id}/link: the login's link stops working. */
+    /** DELETE company-logins/{id}/link {link_id?}: one link stops working (link_id), or every link of the login (none). */
     public function removeLink(Request $request, $id)
     {
         $user = $request->user('api');
         abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
         $target = $this->target($request, (int) $id, $user);
-        if (\App\Support\LoginLinks::revoke((int) $target->id)) {
+        $linkId = $request->filled('link_id') ? (int) $request->input('link_id') : null;
+        $done = $linkId ? \App\Support\LoginLinks::revokeLink($linkId, (int) $target->id) : \App\Support\LoginLinks::revoke((int) $target->id);
+        if ($done) {
             \App\Support\LoginSecurity::event($target, $target->email, 'web', 'link_removed', $request,
                 'by '.trim($user->firstname.' '.$user->lastname).' (Company logins)');
         }

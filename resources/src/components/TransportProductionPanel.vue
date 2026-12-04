@@ -285,7 +285,8 @@ function totalOf(c) {
 
 // ---- "Por Origen" (user, 2026-11-29): departures from Lima, from Chiclayo, and the two together, each with its total.
 // Each departure keeps its own fuel and toll (a round trip's are shared half and half), so every side has its net.
-const byOrigin = ref(false);
+// Opens separated by direction (user, 2026-12-04: "sepáralos por lima-chi chic-lima"): one block per sentido, then both.
+const byOrigin = ref(true);
 const NUM_KEYS = ['trips', 'pax', 'seats', 'tickets', 'parcels', 'excess', 'total', 'fuel', 'fuel_val', 'toll', 'net', 'missing_fuel'];
 const flat = (b, s) => ({ vehicle_id: b.vehicle_id, bus: b.bus, plate: b.plate, category: b.category, unregistered: b.unregistered, ...s, egresos: Number(s.fuel || 0) + Number(s.toll || 0) });
 const addUp = rows => {
@@ -303,8 +304,8 @@ const originSections = computed(() => {
     return flat(b, { ...s, occupancy: b.occupancy });
   });
   return [
-    { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: lima, totals: { ...addUp(lima), occupancy: tot.occ_lima } },
-    { key: 'chiclayo', title: tr('Departures from Chiclayo', 'Salidas de Chiclayo'), rows: cix, totals: { ...addUp(cix), occupancy: tot.occ_chiclayo } },
+    { key: 'lima', title: tr('Lima → Chiclayo', 'Lima → Chiclayo'), rows: lima, totals: { ...addUp(lima), occupancy: tot.occ_lima } },
+    { key: 'chiclayo', title: tr('Chiclayo → Lima', 'Chiclayo → Lima'), rows: cix, totals: { ...addUp(cix), occupancy: tot.occ_chiclayo } },
     { key: 'both', title: tr('Total Lima + Chiclayo', 'Total Lima + Chiclayo'), rows: both, totals: { ...addUp(both), occupancy: tot.occupancy } },
   ];
 });
