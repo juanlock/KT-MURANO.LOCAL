@@ -10,4 +10,5 @@ export const boardDir = ref('all');
 export const showSide = side => boardDir.value === 'all' || boardDir.value === side;
 // The boards that have the two directions (the button shows only on them).
 // Producción added 2026-12-04 (its Lima -> Chiclayo / Chiclayo -> Lima split had no button).
-export const DIR_BOARDS = ['transport_daysales', 'transport_programming', 'transport_outlook', 'transport_production'];
+// Rentabilidad added 2026-12-04 (sections by direction, like Producción).
+export const DIR_BOARDS = ['transport_daysales', 'transport_programming', 'transport_outlook', 'transport_production', 'transport_profit'];

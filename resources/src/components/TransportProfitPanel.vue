@@ -10,16 +10,26 @@
       <!-- The standard money table (the user, 2026-11-27; lib/moneyColumns.js): Ingresos (Pasajes, Encomiendas, Excesos, Total),
            Egresos (Combustible, Peajes, Personal, Depreciación, Otros, Total), Ganancia. A route is one line; a click opens its
            departures below, one line each, same columns. No side scroll. -->
-      <div class="pp-wrap" :style="tableScroll ? { maxHeight: tableScroll.y + 40 + 'px' } : null">
+      <!-- By direction, like Producción (user, 2026-12-04): Lima → Chiclayo, Chiclayo → Lima, then the Total of both; the board's
+           direction button (lib/boardDirection) leaves only the picked one. Each section's band has its direction's colour. -->
+      <div class="pp-secs" :style="tableScroll ? { maxHeight: tableScroll.y + 40 + 'px' } : null">
+      <div v-for="sec in sections" :key="sec.key" class="pp-sec">
+      <div class="pp-sec-h" :class="'side-' + sec.key">{{ sec.title }}
+        <span>{{ sec.t.trips_run }} {{ es ? 'salidas' : 'departures' }} · {{ es ? 'ingresos' : 'income' }} {{ money(sec.t.income) }} · {{ es ? 'ganancia' : 'profit' }} {{ money(sec.t.profit) }}</span></div>
+      <div v-if="!sec.rows.length" class="pp-none">{{ es ? 'Sin salidas en este sentido.' : 'No departures this way.' }}</div>
+      <div v-else class="pp-wrap">
         <table class="pp-std">
+          <!-- Fixed widths (user, 2026-12-04: a table NEVER gets a horizontal bar): the route column a fixed share, the
+               figures share the rest, a long text is cut with "…" and its full value on hover. -->
+          <colgroup><col class="cg-first"><col v-for="n in INCOME_COLS.length + EXPENSE_COLS.length + 4" :key="n"><col class="cg-dot"></colgroup>
           <thead>
             <tr>
               <th rowspan="2" class="pp-first">{{ es ? 'Ruta / salida · bus' : 'Route / departure · bus' }}</th>
               <th rowspan="2" class="r">{{ es ? 'Pasajes' : 'Tickets' }}<br><small>{{ es ? 'ocup.' : 'occ.' }}</small></th>
               <th :colspan="INCOME_COLS.length + 1" class="c pp-gi">{{ es ? 'Ingresos' : 'Income' }}</th>
               <th :colspan="EXPENSE_COLS.length + 1" class="c pp-ge">{{ es ? 'Egresos' : 'Expenses' }}</th>
-              <th rowspan="2" class="r">{{ es ? 'Ganancia' : 'Profit' }}</th>
-              <th rowspan="2"></th>
+              <!-- Over the profit AND the result-dot column: one green cell, no white gap after it (user, 2026-12-04). -->
+              <th rowspan="2" colspan="2" class="c pp-gp">{{ es ? 'Ganancia' : 'Profit' }}</th>
             </tr>
             <tr>
               <th v-for="c in INCOME_COLS" :key="c.key" class="r pp-gi pp-sub" :title="es ? c.es : c.en">{{ es ? (c.short || c.es) : c.en }}</th>
@@ -33,9 +43,9 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="r in routeRows" :key="r.route_id">
+            <template v-for="r in sec.rows" :key="r.route_id">
               <tr class="pp-route" @click="toggle(r.route_id)">
-                <td class="pp-first"><span class="pp-tg">{{ open[r.route_id] ? '−' : '+' }}</span> <b>{{ r.route }}</b>
+                <td class="pp-first" :title="r.route"><span class="pp-tg">{{ open[r.route_id] ? '−' : '+' }}</span> <b>{{ r.route }}</b>
                   <span class="pp-muted"> · <span class="pos">{{ r.gain_trips }}</span>/<span class="neg">{{ r.loss_trips }}</span><template v-if="r.trips_pending"> · {{ r.trips_pending }} {{ es ? 'por salir' : 'to leave' }}</template></span></td>
                 <td class="r">{{ r.sold.toLocaleString() }} <span class="pp-muted">{{ r.occupancy != null ? r.occupancy + ' %' : '' }}</span></td>
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(incomeOf(r.m.income, c.key)) }}</td>
@@ -61,7 +71,67 @@
               </template>
             </template>
           </tbody>
+          <tfoot v-if="sec.rows.length > 1">
+            <tr>
+              <td class="pp-first"><b>{{ es ? 'Total' : 'Total' }} {{ sec.title }}</b></td>
+              <td class="r">{{ (sec.t.tickets || 0).toLocaleString() }} <span class="pp-muted">{{ sec.t.occupancy != null ? sec.t.occupancy + ' %' : '' }}</span></td>
+              <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(sec.t[c.key + '_income']) }}</td>
+              <td class="r pp-tot">{{ whole(sec.t.income) }}</td>
+              <td v-for="c in EXPENSE_COLS" :key="c.key" class="r">{{ whole(expenseOf(sec.t, c)) }}</td>
+              <td class="r pp-tot">{{ whole(sec.t.costs) }}</td>
+              <td class="r"><b :class="sec.t.profit >= 0 ? 'pos' : 'neg'">{{ whole(sec.t.profit) }}</b></td>
+              <td></td>
+            </tr>
+          </tfoot>
         </table>
+      </div>
+      </div>
+      <!-- Both directions together: one line per direction, the days with no trip (agencies / payroll that belong to no
+           direction), and the board's total -- the same figures as the cards. -->
+      <div v-if="bothSec" class="pp-sec">
+        <div class="pp-sec-h side-both">{{ es ? 'Total Lima + Chiclayo' : 'Total Lima + Chiclayo' }}
+          <span>{{ totals.trips_run || 0 }} {{ es ? 'salidas' : 'departures' }} · {{ es ? 'ingresos' : 'income' }} {{ money(totals.income) }} · {{ es ? 'ganancia' : 'profit' }} {{ money(totals.profit) }}</span></div>
+        <div class="pp-wrap">
+          <table class="pp-std">
+            <colgroup><col class="cg-first"><col v-for="n in INCOME_COLS.length + EXPENSE_COLS.length + 4" :key="n"><col class="cg-dot"></colgroup>
+            <thead>
+              <tr>
+                <th class="pp-first">{{ es ? 'Sentido' : 'Direction' }}</th>
+                <th class="r">{{ es ? 'Pasajes' : 'Tickets' }}</th>
+                <th v-for="c in INCOME_COLS" :key="c.key" class="r pp-gi">{{ es ? (c.short || c.es) : c.en }}</th>
+                <th class="r pp-gi">{{ es ? 'Ingresos' : 'Income' }}</th>
+                <th v-for="c in EXPENSE_COLS" :key="c.key" class="r pp-ge">{{ es ? (c.short || c.es) : c.en }}</th>
+                <th class="r pp-ge">{{ es ? 'Egresos' : 'Expenses' }}</th>
+                <th colspan="2" class="c pp-gp">{{ es ? 'Ganancia' : 'Profit' }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in bothSec.lines" :key="b.key">
+                <td class="pp-first"><i v-if="b.side" class="pp-sw" :class="'side-' + b.side" /> {{ b.title }}</td>
+                <td class="r">{{ b.t.tickets != null ? b.t.tickets.toLocaleString() : '' }} <span class="pp-muted">{{ b.t.occupancy != null ? b.t.occupancy + ' %' : '' }}</span></td>
+                <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(b.t[c.key + '_income']) }}</td>
+                <td class="r pp-tot">{{ whole(b.t.income) }}</td>
+                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r">{{ whole(expenseOf(b.t, c)) }}</td>
+                <td class="r pp-tot">{{ whole(b.t.costs) }}</td>
+                <td class="r"><b :class="b.t.profit >= 0 ? 'pos' : 'neg'">{{ whole(b.t.profit) }}</b></td>
+                <td></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="pp-first"><b>Total</b></td>
+                <td class="r">{{ (totals.tickets || 0).toLocaleString() }} <span class="pp-muted">{{ totals.occupancy != null ? totals.occupancy + ' %' : '' }}</span></td>
+                <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(totals[c.key + '_income']) }}</td>
+                <td class="r pp-tot">{{ whole(totals.income) }}</td>
+                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r">{{ whole(expenseOf(totals, c)) }}</td>
+                <td class="r pp-tot">{{ whole(totals.costs) }}</td>
+                <td class="r"><b :class="totals.profit >= 0 ? 'pos' : 'neg'">{{ whole(totals.profit) }}</b></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
       </div>
       <FuelLegend />
 
@@ -85,7 +155,7 @@
         </div>
         <div v-else-if="view === 'bubbles'" class="pp-bars">
           <div v-for="r in routeBars" :key="r.route" class="pp-rb pp-live" @click="openRoute(r.route)">
-            <div class="pp-rb-h">{{ r.route }}</div>
+            <div class="pp-rb-h" :class="routeSide(r.route)">{{ r.route }}</div>
             <div v-for="b in r.bars" :key="b.label" class="pp-bar-row">
               <div class="pp-bar-l"><span>{{ b.label }}</span><b :class="b.cls">{{ short(b.value) }}</b></div>
               <div class="pp-bar-t"><i :style="{ width: b.w + '%', background: b.color }" /></div>
@@ -100,10 +170,14 @@
   <!-- Live board (user, 2026-12-03): every bar, route, stretch and card opens its detail here, always a modal. -->
   <a-modal v-model:open="lv.open" :title="lv.title" :footer="null" width="min(900px, 96vw)">
     <div v-if="lv.note" class="lv-note">{{ lv.note }}</div>
-    <div class="lv-scroll"><table class="lv-t">
+    <!-- A text answer (user, 2026-12-04: "Faltan datos" is a text, not a table): one paragraph per point. -->
+    <div v-if="lv.text" class="lv-text">
+      <p v-for="(l, n) in lv.text" :key="n"><b>{{ l.head }}</b> {{ l.body }}</p>
+    </div>
+    <div v-else class="lv-scroll"><table class="lv-t">
       <thead><tr><th v-for="(h, i) in lv.cols" :key="i" :class="{ r: i > 0 }">{{ h }}</th></tr></thead>
       <tbody><tr v-for="(row, n) in lv.rows" :key="n" :class="{ 'pp-live': !!lv.onRow }" @click="lv.onRow && lv.onRow(n)">
-        <td v-for="(v, i) in row" :key="i" :class="{ r: i > 0 }">{{ v }}</td></tr></tbody>
+        <td v-for="(v, i) in row" :key="i" :class="{ r: i > 0 }" :title="String(v ?? '')">{{ v }}</td></tr></tbody>
       <tfoot v-if="lv.foot"><tr><td v-for="(v, i) in lv.foot" :key="i" :class="{ r: i > 0 }"><b>{{ v }}</b></td></tr></tfoot>
     </table></div>
   </a-modal>
@@ -111,12 +185,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import http from '../lib/http';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
-import { useFitHeight, useTransportCharts, BLUE, ORANGE, GOOD, BAD, GRAY, POWERBI } from '../lib/transportCharts';
+import { useFitHeight, useTransportCharts } from '../lib/transportCharts';
+import { METRIC_PALETTE as P } from '../lib/metricColors';
+import { boardDir, showSide } from '../lib/boardDirection';
 import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
 import { INCOME_COLS, EXPENSE_COLS, incomeOf, expenseOf, sumMoney } from '../lib/moneyColumns';
@@ -126,6 +202,13 @@ import { fuelCls, fuelSumCls, fuelTip, fuelSumTip, fuelLegend } from '../lib/fue
 // The dashboard's own date filter (2026-11-04): [from, to], null = its "All" before it has dates.
 const props = defineProps({ range: { type: Array, default: null } });
 const root = ref(null);
+// Turismo palette (theme.css / lib/metricColors, user's convention 2026-12-04): income green, expenses red, profit primary,
+// a loss red. The treemap's stretches take the rest of the list (never the two direction colours).
+// Toned down (user, 2026-12-04): income soft blue, expenses the palette's soft red, profit green (like its header).
+const BLUE = P.softblue, ORANGE = P.danger, GOOD = P.green, BAD = P.danger, GRAY = P.softblue;
+const POWERBI = [P.primary, P.softblue, P.info, P.teal, P.purple, P.cyan, P.violet];
+// A route's direction owns its colour: Lima → Chiclayo / Chiclayo → Lima (section header of each route).
+const routeSide = name => (/^\s*lima/i.test(name || '') ? 'side-lima' : /^\s*(chiclayo|cix)/i.test(name || '') ? 'side-chiclayo' : '');
 const { fit, measure } = useFitHeight(root);
 // One screen: what doesn't fit (a route opened to its trips) scrolls inside the table.
 const sideHeight = computed(() => (fit.value ? fit.value - 16 - 58 : null));
@@ -142,7 +225,48 @@ const fmt = d => (d ? dayjs(d).format('DD/MM HH:mm') : '');
 
 const loading = ref(false);
 const data = ref({ enabled: false, routes: [], totals: {}, missing: {} });
-const totals = computed(() => data.value.totals || {});
+// The board's direction (lib/boardDirection, the tab bar's button): 'all' = the server's totals (days with no trip included);
+// one direction = the totals of its routes, so the cards and the side charts follow the button.
+const totals = computed(() => (boardDir.value === 'all' ? (data.value.totals || {}) : (sideTotals.value[boardDir.value] || {})));
+const sideOf = name => (/^\s*lima/i.test(name || '') ? 'lima' : 'chiclayo');
+const SIDE_TITLE = { lima: 'Lima → Chiclayo', chiclayo: 'Chiclayo → Lima' };
+// A set of routes added up in the shape of the server's totals.
+function totalsOf(rows) {
+  const all = rows.flatMap(r => r.trips || []);
+  const run = all.filter(t => t.result !== 'pending');
+  const m = sumMoney(run);
+  const sum = f => run.reduce((n, t) => n + Number(f(t) || 0), 0);
+  const seat = sum(t => t.seat_km);
+  const c = k => Number(m.costs[k] || 0);
+  return {
+    income: m.income.total, tickets_income: m.income.tickets, parcels_income: m.income.parcels, excess_income: m.income.excess,
+    costs: c('total'), staff: c('staff'), payroll: c('payroll'), fuel: c('fuel'), maintenance: c('maintenance'), depreciation: c('depreciation'),
+    tolls: c('tolls'), agency: c('agency'), meals: c('meals'), fuel_validated: sum(t => (t.fuel_src === 'validated' ? t.costs?.fuel : 0)),
+    profit: sum(t => t.profit), trips_run: run.length, trips_pending: all.length - run.length,
+    gain_trips: run.filter(t => t.result === 'gain').length, loss_trips: run.filter(t => t.result === 'loss').length,
+    occupancy: seat ? Math.round((sum(t => t.pax_km) / seat) * 100) : null, tickets: sum(t => t.sold), vip: sum(t => t.vip),
+  };
+}
+const bySide = computed(() => {
+  const by = { lima: [], chiclayo: [] };
+  routeRows.value.forEach(r => by[sideOf(r.route)].push(r));
+  return by;
+});
+const sideTotals = computed(() => ({ lima: totalsOf(bySide.value.lima), chiclayo: totalsOf(bySide.value.chiclayo) }));
+const sections = computed(() => ['lima', 'chiclayo'].filter(showSide)
+  .map(k => ({ key: k, title: SIDE_TITLE[k], rows: bySide.value[k], t: sideTotals.value[k] })));
+// "Total Lima + Chiclayo" (only with both directions): a line per direction, the days with no trip, the board's total.
+const bothSec = computed(() => {
+  if (boardDir.value !== 'all' || !routeRows.value.length) return null;
+  const t = data.value.totals || {};
+  const lines = ['lima', 'chiclayo'].map(k => ({ key: k, side: k, title: SIDE_TITLE[k], t: sideTotals.value[k] }));
+  const agency = Number(t.agency_idle || 0), payroll = Number(t.payroll_idle || 0);
+  if (agency + payroll > 0) {
+    lines.push({ key: 'idle', title: es.value ? 'Días sin viaje (agencias, planilla)' : 'Days with no trip (agencies, payroll)',
+      t: { tickets: null, occupancy: null, income: 0, costs: agency + payroll, agency, payroll, profit: -(agency + payroll) } });
+  }
+  return { lines };
+});
 
 async function load() {
   loading.value = true;
@@ -180,7 +304,7 @@ const tiles = computed(() => {
     { onClick: () => show(es.value ? 'Ocupación por ruta' : 'Occupancy by route', [es.value ? 'Ruta' : 'Route', es.value ? 'Salidas' : 'Departures', es.value ? 'Pasajes' : 'Tickets', es.value ? 'Ocupación' : 'Occupancy'], ranRoutes().map(r => [r.route, r.trips_run, r.sold, r.occupancy != null ? r.occupancy + ' %' : '—']), { onRow: n => openRoute(ranRoutes()[n].route) }), label: es.value ? 'Ocupación' : 'Occupancy', value: t.occupancy != null ? `${t.occupancy} %` : '—', help: `${t.tickets || 0} ${es.value ? 'boletos' : 'tickets'} · ${t.vip || 0} VIP` },
   ];
   if (missingLines.value.length) {
-    out.push({ onClick: () => show(es.value ? 'Faltan datos' : 'Data missing', [es.value ? 'Qué falta' : 'What is missing'], missingLines.value.map(l => [l])), label: es.value ? 'Faltan datos' : 'Data missing', value: missingLines.value.length, level: 'warn', warn: true, help: missingLines.value.join(' · ') });
+    out.push({ onClick: showMissing, label: es.value ? 'Faltan datos' : 'Data missing', value: missingLines.value.length, level: 'warn', warn: true, help: missingLines.value.join(' · ') });
   }
   return out;
 });
@@ -192,8 +316,10 @@ const view = ref('waterfall');
 const viewOptions = computed(() => [
   { value: 'waterfall', label: es.value ? 'Resultado' : 'Result' },
   { value: 'bubbles', label: es.value ? 'Por ruta' : 'By route' },
-  ...(data.value.legs?.length ? [{ value: 'legs', label: es.value ? 'Tramos' : 'Stretches' }] : []),
+  // Stretches are counted over both directions: only with the two of them.
+  ...(data.value.legs?.length && boardDir.value === 'all' ? [{ value: 'legs', label: es.value ? 'Tramos' : 'Stretches' }] : []),
 ]);
+watch(boardDir, v => { if (v !== 'all' && view.value === 'legs') view.value = 'waterfall'; });
 const chartH = computed(() => (sideHeight.value ? Math.max(220, Math.min(380, sideHeight.value - 80)) : 300));
 const COST_KINDS = [['staff', 'Pay per trip', 'Pago por viaje'], ['payroll', 'Payroll', 'Planilla'], ['fuel', 'Fuel', 'Combustible'],
   ['maintenance', 'Maintenance', 'Mantenimiento'], ['depreciation', 'Depreciation', 'Depreciación'], ['tolls', 'Tolls', 'Peajes'],
@@ -256,7 +382,7 @@ const flowBars = computed(() => {
   return out;
 });
 const routeBars = computed(() => {
-  const rows = (data.value.routes || []).filter(r => r.trips_run);
+  const rows = (data.value.routes || []).filter(r => r.trips_run && showSide(sideOf(r.route)));
   const max = Math.max(1, ...rows.map(r => Number(r.income || 0)));
   return rows.map(r => ({ route: r.route, bars: [
     { label: es.value ? 'Ingresos' : 'Income', value: r.income, w: (r.income / max) * 100, color: BLUE },
@@ -278,8 +404,13 @@ const otherHelp = computed(() => (es.value ? 'Planilla, pago por viaje, mantenim
 const whole = v => Math.round(Number(v || 0)).toLocaleString('es-PE');
 // ---- Live board (user, 2026-12-03): every part opens its detail in a modal.
 const lv = ref({ open: false, title: '', note: '', cols: [], rows: [], foot: null, onRow: null });
-const show = (title, cols, rows, extra = {}) => { lv.value = { open: true, title, note: '', foot: null, onRow: null, cols, rows, ...extra }; };
-const ranRoutes = () => routeRows.value.filter(r => r.trips_run);
+const show = (title, cols, rows, extra = {}) => { lv.value = { open: true, title, note: '', foot: null, onRow: null, text: null, cols, rows, ...extra }; };
+// "Faltan datos" as text: each line "What is missing: A, B" -> the label in bold and the list after it.
+const showMissing = () => show(es.value ? 'Faltan datos' : 'Data missing', [], [], {
+  note: es.value ? 'Mientras falten, esos costos no se cuentan y la ganancia sale más alta de lo real.' : 'While they are missing those costs are not counted and the profit shows higher than it is.',
+  text: missingLines.value.map(l => { const i = l.indexOf(': '); return i < 0 ? { head: l, body: '' } : { head: l.slice(0, i + 1), body: l.slice(i + 2) }; }),
+});
+const ranRoutes = () => routeRows.value.filter(r => r.trips_run && showSide(sideOf(r.route)));
 // A line of "Resultado" (income, a cost, profit): its amount route by route.
 function openFlow(b) {
   const val = r => (b.key === 'income' ? r.m.income.total : b.key === 'profit' ? r.profit : expenseOf(r.m.costs, b.col));
@@ -372,8 +503,9 @@ const tripColumns = computed(() => [
 .pp-leg { display: flex; align-items: baseline; gap: 6px; border-top: 1px solid rgba(128, 128, 128, 0.15); padding: 2px 0; }
 .pp-leg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-muted { font-size: 11.5px; opacity: 0.68; font-weight: 400; }
-.pos { color: #15803d; }
-.neg { color: #b91c1c; }
+/* Figures: the palette's green / red darkened for text, readable and not loud. */
+.pos { color: color-mix(in srgb, var(--kt-success) 55%, #000); }
+.neg { color: color-mix(in srgb, var(--kt-danger) 70%, #000); }
 .pp-tabs :deep(.ant-tabs-nav) { margin-bottom: 2px; }
 .pp-tabs :deep(.ant-tabs-tab) { padding: 4px 2px; font-size: 12.5px; }
 .pp-hint { font-size: 12.5px; color: #8a94a6; margin-bottom: 2px; }
@@ -383,24 +515,56 @@ const tripColumns = computed(() => [
 .pp-trips .r { text-align: right; }
 .pp-trips .c { text-align: center; }
 .pp-trips .ell { overflow: hidden; text-overflow: ellipsis; }
-.pp-est { color: #d64550; font-style: italic; }
+.pp-est { color: var(--kt-danger); font-style: italic; }
 .pp-nowrap { white-space: nowrap; }
 .pp-main :deep(.ant-table-tbody > tr > td) { white-space: nowrap; }
 .pp-dot { cursor: help; border-bottom: 1px dotted #98a2b3; }
 .pp-res { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; }
-.pp-res.gain { background: #1aab40; }
-.pp-res.loss { background: #d64550; }
-.pp-res.pending { background: #118dff; }
+.pp-res.gain { background: var(--kt-success); }
+.pp-res.loss { background: var(--kt-danger); }
+.pp-res.pending { background: var(--kt-neutral); }
 @media (min-width: 900px) {
   .pp-grid { grid-template-columns: minmax(0, 3.6fr) minmax(0, 1fr); }
 }
-.pp-wrap { overflow: auto; border: 1px solid #e1e4e8; border-radius: 8px; }
+.pp-secs { overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.pp-sec { border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+/* A section's band: SOLID, white text, its direction's colour (palette, theme.css); the Total band is primary. */
+.pp-sec-h { padding: 6px 12px; font-weight: 700; font-size: 15.5px; color: var(--kt-on-color); background: var(--kt-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-sec-h span { font-weight: 500; opacity: 0.95; font-size: 14px; margin-left: 10px; }
+.pp-sec-h.side-both { background: color-mix(in srgb, var(--kt-primary) 14%, #fff); color: #2b2a5e; }
+.pp-res.gain { background: color-mix(in srgb, var(--kt-success) 75%, #000); }
+.pp-sec-h.side-lima, .pp-sw.side-lima { background: var(--kt-lima); }
+.pp-sec-h.side-chiclayo, .pp-sw.side-chiclayo { background: var(--kt-chiclayo); }
+.pp-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: middle; }
+.pp-none { padding: 8px 10px; color: #8a94a6; font-size: 12px; }
+.pp-wrap { overflow: hidden; }
+.pp-secs { overflow-x: hidden; }
+/* Never a horizontal bar: fixed layout, the cells cut with "…". */
+.pp-std { table-layout: fixed; }
+.pp-std .cg-first { width: 19%; }
+.pp-std .cg-dot { width: 18px; }
+.pp-std th, .pp-std td { overflow: hidden; text-overflow: ellipsis; }
+.lv-text p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.lv-scroll { overflow-x: hidden; }
+.lv-t { table-layout: fixed; }
+.lv-t th, .lv-t td { overflow: hidden; text-overflow: ellipsis; }
+.pp-std tfoot td { background: #f3f4f6; font-weight: 600; border-top: 1px solid #e1e4e8; border-bottom: none; }
 .pp-std { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: #252423; }
-.pp-std th { position: sticky; top: 0; background: #f3f4f6; font-weight: 700; font-size: 12px; padding: 4px 4px; white-space: nowrap; border-bottom: 1px solid #e1e4e8; z-index: 1; }
-.pp-std thead tr:nth-child(2) th { top: 26px; font-weight: 500; font-size: 11px; }
-.pp-std th small { font-weight: 400; color: #8a94a6; }
-.pp-std th.pp-gi { background: #eaf7ee; color: #1f7a45; }
-.pp-std th.pp-ge { background: #fdeee8; color: #a5401a; }
+/* Headers never smaller than the figures (12px; user, 2026-12-04). */
+.pp-std th { position: sticky; top: 0; background: #fff; font-weight: 700; font-size: 13px; padding: 4px 4px; white-space: nowrap; border-bottom: 1px solid #e1e4e8; z-index: 1; }
+.pp-std thead tr:nth-child(2) th { top: 28px; font-weight: 600; font-size: 12.5px; }
+/* Header (user's palette, 2026-12-04): the top row is a SOLID band with white text -- Ingresos green, Egresos red,
+   Ganancia and the rest primary; the second row (the columns of each group) stays plain. */
+/* Toned down (user, 2026-12-04: "no demasiado colores vivos"): the header is a light SOLID tint of the palette colour
+   (mixed with white, not transparent) with dark text; only the section bands carry the full colour. */
+/* "Ruta / salida · bus", "Pasajes": plain white (user, 2026-12-04: a tint behind them dimmed the text); only the money groups get one. */
+.pp-std thead tr:first-child th { background: #fff; color: #252423; }
+/* Ingresos soft blue, Egresos red, Ganancia GREEN (user, 2026-12-04: not the Total band's colour). */
+.pp-std thead tr:first-child th.pp-gi { background: color-mix(in srgb, var(--kt-primary-soft) 28%, #fff); color: #1d4e9e; }
+.pp-std thead tr:first-child th.pp-ge { background: color-mix(in srgb, var(--kt-danger) 16%, #fff); color: #8a2a2e; }
+.pp-std thead tr:first-child th.pp-gp { background: color-mix(in srgb, var(--kt-success) 14%, #fff); color: #1f5f1f; }
+.pp-std th small { font-weight: 400; font-size: 12px; color: #667085; }
+.pp-std thead tr:nth-child(2) th { background: #fff; color: #252423; border-bottom: 2px solid #e1e4e8; }
 .pp-std td { padding: 3px 4px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }
 .pp-std .r { text-align: right; }
 .pp-std .c { text-align: center; }
@@ -408,15 +572,15 @@ const tripColumns = computed(() => [
 .pp-std .pp-tot { font-weight: 600; }
 .pp-route { cursor: pointer; background: #fafbfc; }
 .pp-route:hover td { background: #f0f5fc; }
-.pp-tg { display: inline-block; width: 14px; text-align: center; color: #118dff; font-weight: 700; }
+.pp-tg { display: inline-block; width: 14px; text-align: center; color: var(--kt-primary); font-weight: 700; }
 .pp-trip td.pp-first { padding-left: 22px; }
 .pp-live { cursor: pointer; border-radius: 4px; }
 .pp-live:hover { background: #eef4fb; }
 .pp-tm :deep(.apexcharts-treemap-rect) { cursor: pointer; }
 .lv-note { color: #667085; margin-bottom: 6px; }
-.lv-scroll { max-height: 60vh; overflow: auto; }
+.lv-scroll { max-height: 60vh; overflow-y: auto; overflow-x: hidden; }
 .lv-t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.lv-t th { background: #d6e4f7; color: #0b3d80; text-align: left; padding: 4px 8px; position: sticky; top: 0; white-space: nowrap; }
+.lv-t th { background: color-mix(in srgb, var(--kt-primary) 12%, #fff); color: #2b2a5e; text-align: left; padding: 4px 8px; position: sticky; top: 0; white-space: nowrap; }
 .lv-t td { padding: 3px 8px; border-bottom: 1px solid #eef1f5; white-space: nowrap; }
 .lv-t .r { text-align: right; }
 .pp-bars { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
@@ -428,5 +592,8 @@ const tripColumns = computed(() => [
 .pp-bar-t i { display: block; height: 100%; border-radius: 4px; }
 .pp-rb { border-top: 1px solid #eef1f5; padding-top: 6px; }
 .pp-rb:first-child { border-top: none; padding-top: 0; }
-.pp-rb-h { font-size: 14px; font-weight: 700; color: #12239e; margin-bottom: 4px; }
+/* Each route's title: a solid band in its direction's colour (Lima → Chiclayo / Chiclayo → Lima), primary otherwise. */
+.pp-rb-h { font-size: 13.5px; font-weight: 700; color: var(--kt-primary); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-rb-h.side-lima { color: color-mix(in srgb, var(--kt-lima) 70%, #000); }
+.pp-rb-h.side-chiclayo { color: var(--kt-chiclayo); }
 </style>

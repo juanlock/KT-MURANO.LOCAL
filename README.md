@@ -203,6 +203,13 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-04 (Thundera)
+
+- **Programación:** los chips (reforzar, en pérdida, choques, solo plan, fuera de plan) se pueden abrir: listan las salidas con el motivo y siguen el botón de sentido. **Producción** muestra solo el sentido elegido, a todo el ancho.
+- **Rentabilidad:** botón de sentido y secciones Lima → Chiclayo / Chiclayo → Lima / Total, como Producción. Al elegir un sentido, las tarjetas y los gráficos lo siguen. La sección Total muestra aparte los costos de los días sin viaje.
+- **Rentabilidad con la paleta de Turismo, en tonos suaves:** bandas de sentido en su color; cabeceras Ingresos azul, Egresos rojo y Ganancia verde; tablas de ancho fijo sin barra horizontal; "Faltan datos" se abre como texto.
+- Thundera: instalado Git for Windows (git en el PATH).
+
 ### 2026-12-03 (Optimum)
 
 - Tableros "vivos": en Gastos, Rentabilidad por ruta, Reclamos y Combustible cada parte de un gráfico (recuadro, barra, porción, tarjeta, "Otros") abre su detalle en una ventana; las facturas de proveedor también se ven en ventana.
@@ -267,27 +274,6 @@ Setup: `php artisan migrate`, `npm run build`.
 - **KT-TOOLS pull** no longer waits forever when a folder differs only in upper / lower case.
 
 Setup: `php artisan migrate`, `npm run build`.
-### 2026-12-01 (Thundera)
-
-- **Tablero móvil (Turismo, Julio):** on a phone the dashboard opens six big buttons -- Resumen, Cobertura, Ventas,
-  Gastos, Producción, Reclamos -- compact and read only, with a period picker and a share button (image to WhatsApp).
-  "Ver el tablero completo" opens the full one.
-- **WhatsApp sign-in link for the Director:** an admin login whose role has the new permission "Entrar por link de
-  WhatsApp" (only Turismo's Director) can get the one-device link, like employees.
-- **Combustible Repsol:** the menu option opened the dashboard (broken link) and the uploaded files list opened empty;
-  both fixed. The loads open on all of them, newest first.
-- **The browser no longer translates Murano** (Chrome turned "Empleados" into "Empalados"): the pages declare their real
-  language and ask not to be translated.
-- **Protocolo Preparación** (before a meeting): checks the menu and the links in the code, then opens every menu option and
-  board as the presenting login and reports what is broken or empty.
-- **Flota -> Valor y depreciación de buses:** purchase date, value, residual and useful life per bus; the Gastos board
-  shows each bus's depreciation and no longer allows corrections (it is a command board). Turismo's 19 buses have
-  estimated values and purchase dates (marked "estimado").
-- **Boards:** Cobertura (ex Mando) with its own days ahead, Riesgos rebuilt (sales / operation / complaints), the red
-  "falta información de personal y mantenimiento" banner, Gastos -> Por rubro detail, one tools line per board with the
-  period's dates, direction (Ambos / LIM -> CIX / CIX -> LIM), one PDF (screen capture) and Excel exports one value per cell.
-- **Update forms** (Jelaf, AuraSoft, Combustible Repsol) only for IT Admin, Director, Manager and Operaciones.
-- Setup: `php artisan migrate` and `npm run build`.
 
 ## Session protocols
 
