@@ -7,7 +7,7 @@
     be read back (stored hashed) and shows as "custom".
   -->
   <!-- inline (2026-12-01): the same content inside the Settings page instead of a drawer. -->
-  <component :is="inline ? 'div' : Drawer" v-bind="inline ? { class: 'inline-logins' } : { open, width: 'min(1320px, 96vw)', title: tx('Company logins', 'Logins de la empresa') }" @close="$emit('close')">
+  <component :is="inline ? 'div' : Drawer" v-bind="inline ? { class: 'inline-logins' } : { open, width: 'min(1480px, 98vw)', title: tx('Company logins', 'Logins de la empresa') }" @close="$emit('close')">
     <!-- By group (user, 2026-11-21): opens on the logins that run the application; staff and customers load on demand. -->
     <a-tabs v-model:activeKey="group" size="small" class="groups" @change="onGroup">
       <a-tab-pane key="access" :tab="tx('Access and roles', 'Accesos y roles') + ' (' + (counts.access ?? '…') + ')'" />
@@ -29,15 +29,15 @@
     <a-alert v-if="limited" type="warning" show-icon class="note" :message="tx('Showing the first {n} customers: use the search to find the others.', 'Se muestran los primeros {n} clientes: usa la búsqueda para encontrar a los demás.').replace('{n}', limited)" />
     <a-alert type="info" show-icon class="note"
       :message="tx('Passwords are stored encrypted: only the standard password of each type can be shown. One changed by the user shows as Custom.', 'Las contraseñas se guardan cifradas: solo se puede mostrar la contraseña estándar de cada tipo. Si el usuario la cambió, aparece como Personalizada.')" />
-    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
+    <a-table :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :scroll="{ x: 1388 }" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <div class="nm">{{ record.name || record.username }}</div>
-          <div class="muted">{{ record.email }}</div>
+          <div class="nm" :title="record.name || record.username">{{ record.name || record.username }}</div>
+          <div class="muted em" :title="record.email">{{ record.email }}</div>
         </template>
         <!-- Sign in with the username (2026-11-22); the email too only where the IT Admin / SuperAdmin turned it on. -->
         <template v-else-if="column.key === 'username'">
-          <span class="pw"><code>{{ record.username }}</code>
+          <span class="pw"><code class="uname" :title="record.username">{{ record.username }}</code>
             <a-button type="text" size="small" @click="copy(record.username)"><template #icon><CopyOutlined /></template></a-button>
             <a-tooltip v-if="data.can_email_login && canSetPw(record)" :title="tx('Rename the username', 'Renombrar el usuario')">
               <a-button type="text" size="small" @click="unOpen(record)"><template #icon><EditOutlined /></template></a-button>
@@ -125,14 +125,17 @@
                   <a-menu>
                     <a-menu-item v-if="l.url" @click="copy(l.url)">{{ tx('Copy link', 'Copiar link') }}</a-menu-item>
                     <a-menu-item v-if="l.url" @click="askEmail(record, l)">{{ tx('Send by email', 'Enviar por correo') }}</a-menu-item>
+                    <a-menu-item :disabled="!record.active" @click="makeLink(record, column.key)">{{ column.key === 'tablet' ? tx('Add another tablet', 'Agregar otra tablet') : tx('Add another phone', 'Agregar otro celular') }}</a-menu-item>
                     <a-menu-item @click="makeLink(record, column.key, l.id)">{{ tx('New link (this device stops working)', 'Link nuevo (este equipo deja de funcionar)') }}</a-menu-item>
                     <a-menu-item danger @click="removeLink(record, l)">{{ tx('Remove link', 'Quitar link') }}</a-menu-item>
                   </a-menu>
                 </template>
               </a-dropdown>
             </div>
-            <a-button size="small" type="dashed" :disabled="!record.active" :loading="linkBusy === record.id + ':' + column.key" @click="makeLink(record, column.key)">
-              <template #icon><LinkOutlined /></template>{{ linksOf(record, column.key).length ? tx('Add', 'Agregar') : (column.key === 'tablet' ? tx('Tablet link', 'Link tablet') : tx('Create link', 'Crear link')) }}
+            <!-- The create button shows only when there is no link yet: a single link stays on one line (user, 2026-12-04).
+                 With a link already there, "Add another" lives in its ⋮ menu. -->
+            <a-button v-if="!linksOf(record, column.key).length" size="small" type="dashed" :disabled="!record.active" :loading="linkBusy === record.id + ':' + column.key" @click="makeLink(record, column.key)">
+              <template #icon><LinkOutlined /></template>{{ column.key === 'tablet' ? tx('Tablet link', 'Link tablet') : tx('Create link', 'Crear link') }}
             </a-button>
           </div>
         </template>
@@ -249,21 +252,23 @@ const rows = computed(() => {
     && (!q || [l.name, l.username, l.email, l.role, l.role_label].some(v => String(v || '').toLowerCase().includes(q))));
 });
 const columns = computed(() => [
-  { title: tx('Login', 'Login'), key: 'name' },
-  { title: tx('Username', 'Usuario'), key: 'username', width: 210 },
-  { title: tx('Type', 'Tipo'), key: 'type', width: 130 },
-  { title: tx('Function', 'Función'), key: 'function', width: 240 },
-  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 220 },
+  // Fixed table layout (scroll.x = the total below): every column keeps its width and the whole table fits the screen, so
+  // the Tablet column is always in view (user, 2026-12-04: "me borraste la columna tablet" -- it was only cut off the edge).
+  { title: tx('Login', 'Login'), key: 'name', width: 175 },
+  { title: tx('Username', 'Usuario'), key: 'username', width: 165 },
+  { title: tx('Type', 'Tipo'), key: 'type', width: 105 },
+  { title: tx('Function', 'Función'), key: 'function', width: 135 },
+  { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 140 },
   // Hospital staff only: patients assigned today (roster + attending doctor).
-  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 110 }] : []),
-  { title: tx('Status', 'Estado'), key: 'active', width: 110 },
-  { title: tx('Password', 'Contraseña'), key: 'password', width: 210 },
-  { title: tx('Web link', 'Link web'), key: 'web', width: 95 },
+  ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 95 }] : []),
+  { title: tx('Status', 'Estado'), key: 'active', width: 95 },
+  { title: tx('Password', 'Contraseña'), key: 'password', width: 140 },
+  { title: tx('Web link', 'Link web'), key: 'web', width: 48 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 200 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 200 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 165 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 165 },
   ] : []),
-  { title: '', key: 'open', width: 100 },
+  { title: '', key: 'open', width: 55 },
 ]);
 
 // "Enter" (switch + back): any active login of the company but my own.
@@ -515,7 +520,10 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 /* Many roles: the buttons wrap onto more lines instead of scrolling sideways. */
 .roles :deep(.ant-segmented) { max-width: 100%; }
 .roles :deep(.ant-segmented-group) { flex-wrap: wrap; }
-.nm { font-weight: 600; }
+.nm { font-weight: 600; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Keep long text on one line so every column keeps its width and the whole table fits (user, 2026-12-04). */
+.em { display: block; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uname { display: inline-block; max-width: 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .muted { opacity: 0.6; font-size: 12px; }
 .small { font-size: 11px; }
 .em-login { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
@@ -530,5 +538,5 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 /* The device that opened the link, one line, cut with … (hover shows it full). */
 .dev { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8c8c8c; font-size: 12px; }
 .wa { color: #25d366; border-color: #25d366; }
-.fn { font-size: 12px; opacity: 0.75; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fn { font-size: 12px; opacity: 0.75; max-width: 128px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
