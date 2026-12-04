@@ -2,6 +2,27 @@
  * Ant Design's theme algorithm (see App.vue) — never hard-code surface colors
  * here, or dark mode will show light patches through the layout gaps. */
 
+/* Turismo board palette (user's convention, 2026-12-04): one fixed list of colours for ALL the Turismo boards; don't use
+ * colours outside this list. Section headers get a SOLID background in one of these with white text (not semi-transparent,
+ * which looked washed out on laptops); a semi-transparent tint is only for a whole section's background.
+ * The two travel directions each own one colour, used nowhere else: Lima→Chiclayo and Chiclayo→Lima. */
+:root {
+  --kt-lima: #7DA0FA;        /* LIMA → CHICLAYO */
+  --kt-chiclayo: #7978E9;    /* CHICLAYO → LIMA */
+  --kt-primary: #4B49AC;     /* primary / management */
+  --kt-primary-soft: #98BDFF;
+  --kt-danger: #F3797E;      /* negative alerts */
+  --kt-success: #00CC00;     /* positive */
+  --kt-neutral: #0DCAF0;     /* neutral */
+  --kt-info: #17A2B8;        /* other info */
+  --kt-cyan: #4BCBEB;
+  --kt-purple: #A05AFF;
+  --kt-teal: #1BCFB4;
+  --kt-violet: #9E58FF;
+  /* Text that sits on a solid board header is white. */
+  --kt-on-color: #ffffff;
+}
+
 /* The window scrollbar is always present, so it can't pop in/out (and shift
    the whole layout) when a page's height changes between loading states.
    overflow-x lives HERE, not on body: hidden on one axis forces the other

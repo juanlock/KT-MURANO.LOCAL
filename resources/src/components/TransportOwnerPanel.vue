@@ -4,7 +4,7 @@
     <a-card v-if="data.enabled" class="op" :bordered="false" :loading="loading" :body-style="{ padding: '8px' }">
       <TransportStrip :items="cards" :toggle="false" />
       <div class="op-grid" :style="gridHeight ? { maxHeight: gridHeight + 'px' } : null">
-        <div class="op-box">
+        <div class="op-box box-agency">
           <div class="op-sub-title">{{ tf('Owner_By_Agency', 'By agency') }}</div>
           <div class="op-list">
             <table class="op-table">
@@ -29,7 +29,7 @@
           </div>
         </div>
 
-        <div class="op-box">
+        <div class="op-box box-routes">
           <div class="op-sub-title">{{ tf('Owner_Top_Routes', 'Best-selling routes') }}</div>
           <div class="op-list">
             <div v-for="r in data.routes" :key="r.route" class="op-route" :title="money(r.income)">
@@ -43,7 +43,7 @@
           </div>
         </div>
 
-        <div class="op-box">
+        <div class="op-box box-alerts">
           <div class="op-sub-title">
             {{ tf('Owner_Fleet_Alerts', 'Falling due on the buses') }}
             <a-tag v-if="data.alerts_total" :color="overdue ? 'error' : 'warning'" class="op-tag">{{ data.alerts_total }}</a-tag>
@@ -63,7 +63,7 @@
         </div>
       </div>
       <!-- How the business goes (user's request, 2026-11-11): the last 12 months, the current one so far. -->
-      <div v-if="data.months?.length" class="op-box op-trend">
+      <div v-if="data.months?.length" class="op-box op-trend box-trend">
         <div class="op-sub-title">
           {{ chartTitle }}
           <a-tooltip :title="L('Each month: income (tickets and parcels) and costs (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals) of the trips run; the line is the profit. Same figures as Profit by route. The current month counts up to today.', 'Cada mes: ingresos (pasajes y encomiendas) y gastos (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios) de los viajes realizados; la línea es la ganancia. Mismas cifras que Rentabilidad por ruta. El mes en curso cuenta hasta hoy.')">
@@ -335,9 +335,15 @@ const alertWhen = days => (days < 0
 <style scoped>
 .op { margin-bottom: 0; }
 .op-grid { display: grid; gap: 8px; grid-template-columns: 1fr; align-items: start; }
-.op-box { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; max-height: 100%; }
+.op-box { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; max-height: 100%; overflow: hidden; }
 .op-list { flex: 1; min-height: 0; overflow: auto; }
-.op-sub-title { font-weight: 600; font-size: 13px; line-height: 20px; margin-bottom: 2px; }
+/* Section header: a SOLID colour band with white text (user, 2026-12-04), spanning the top of the box. One palette colour per box. */
+.op-sub-title { font-weight: 600; font-size: 13px; line-height: 22px; margin: -6px -8px 6px; padding: 3px 10px; color: var(--kt-on-color); background: var(--kt-primary); border-radius: 7px 7px 0 0; }
+.op-sub-title .op-info, .op-sub-title .op-hint { color: var(--kt-on-color); opacity: 0.85; }
+.box-agency .op-sub-title { background: var(--kt-primary); }
+.box-routes .op-sub-title { background: var(--kt-info); }
+.box-alerts .op-sub-title { background: var(--kt-purple); }
+.box-trend .op-sub-title { background: var(--kt-neutral); }
 .op-tag { margin-left: 4px; line-height: 16px; }
 .op-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .op-table th { text-align: left; font-size: 11px; font-weight: 400; opacity: 0.7; padding: 2px 6px; white-space: nowrap; }
@@ -348,7 +354,7 @@ const alertWhen = days => (days < 0
 .op-route-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .op-route-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .op-bar { height: 4px; border-radius: 2px; background: rgba(128, 128, 128, 0.2); margin-top: 2px; overflow: hidden; }
-.op-bar span { display: block; height: 100%; background: #118DFF; border-radius: 2px; }
+.op-bar span { display: block; height: 100%; background: var(--kt-info); border-radius: 2px; }
 .op-alert { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-top: 1px solid rgba(128, 128, 128, 0.15); font-size: 11.5px; }
 .op-alert-body { display: flex; gap: 6px; min-width: 0; flex: 1; align-items: baseline; }
 .op-alert-name { font-weight: 600; white-space: nowrap; }
