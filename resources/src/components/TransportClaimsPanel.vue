@@ -239,9 +239,11 @@ function pieOptions(s) {
   return {
     chart: { fontFamily: 'inherit', events: { dataPointSelection: (e, c, cfg) => { const it = s.items[cfg.dataPointIndex]; if (it) showList(`${s.title}: ${it.name}`, it.keep, true); } } },
     labels: s.items.map(i => i.name), colors: PIE, states: { active: { filter: { type: 'none' } } },
-    legend: { show: true, position: small ? 'right' : 'bottom', fontSize: '14px', formatter: (n, o) => `${n}: ${o.w.globals.series[o.seriesIndex]}` },
-    // 14 px or nothing: a thin slice keeps its figures in the tooltip.
-    dataLabels: { enabled: true, style: { fontSize: '14px', fontWeight: 700 }, dropShadow: { enabled: false }, formatter: (v, o) => (v < 6 ? '' : [`${Math.round(v)} %`, `${o.w.globals.series[o.seriesIndex]}`]) },
+    // The figures go OUTSIDE the pie, in the legend (user, 2026-12-04: with a year's data the inside labels overlap and the
+    // chart is useless). Each legend line: name, count and its share. Nothing is written inside the slices.
+    legend: { show: true, position: 'right', fontSize: '13px', horizontalAlign: 'left', itemMargin: { vertical: 1 },
+      formatter: (n, o) => { const v = Number(o.w.globals.series[o.seriesIndex] || 0); const tot = o.w.globals.series.reduce((a, b) => a + Number(b || 0), 0) || 1; return `${n}: ${v} (${Math.round((v / tot) * 100)} %)`; } },
+    dataLabels: { enabled: false },
     plotOptions: { pie: { donut: { size: small ? '45%' : '50%', labels: { show: !small, total: { show: true, label: tr('Total', 'Total'), fontSize: '14px', formatter: () => data.value.total } } } } },
     tooltip: { y: { formatter: v => `${v} (${Math.round((v / (data.value.total || 1)) * 100)} %) · ${tr('click for its complaints', 'clic para ver sus reclamos')}` } },
     stroke: { width: 1 },
