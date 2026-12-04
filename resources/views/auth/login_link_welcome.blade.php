@@ -49,9 +49,12 @@
     <script>
         (function () {
             var ua = navigator.userAgent || '';
+            // iPadOS Safari reports itself as "Macintosh" (user, 2026-12-04: no se veía el icono en el iPad Pro); catch it
+            // by the touch points so an iPad still gets the Apple instructions.
+            var isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
             var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
             if (!standalone) {
-                if (/iPhone|iPad|iPod/.test(ua)) { document.getElementById('ios').style.display = 'block'; }
+                if (isIOS) { document.getElementById('ios').style.display = 'block'; }
                 else if (/Android/.test(ua)) { document.getElementById('android').style.display = 'block'; }
             }
             var deferred = null;

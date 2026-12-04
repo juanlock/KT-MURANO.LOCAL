@@ -3,7 +3,7 @@
        style (2026-11-23), its change vs the period before (▲▼, green when it goes the good way) and a small trend line. -->
   <div class="ts" :class="{ 'ts-colored': colored }">
     <!-- i.onClick (2026-12-03, Reclamos): the card opens its detail. -->
-    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :class="{ 'ts-click': i.onClick }" :style="colored ? tint(n) : null"
+    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :class="{ 'ts-click': i.onClick }" :style="colored ? tint(i) : null"
          :title="i.onClick ? (es ? 'Clic para ver el detalle' : 'Click to see the detail') : null" @click="i.onClick && i.onClick()">
       <component :is="LEVEL[i.level].icon" v-if="i.level" class="ts-level" :style="{ color: LEVEL[i.level].color }" />
       <div class="ts-text">
@@ -39,12 +39,13 @@ import { computed } from 'vue';
 import { BarChartOutlined, CheckCircleFilled, CloseCircleFilled, ExclamationCircleFilled, InfoCircleOutlined, TableOutlined, CaretUpFilled, CaretDownFilled, MinusOutlined } from '@ant-design/icons-vue';
 import { useUiStore } from '../stores/ui';
 import { BLUE, GOOD, BAD } from '../lib/transportCharts';
+import { metricColor } from '../lib/metricColors';
 
 defineProps({ items: { type: Array, required: true }, asTable: Boolean, toggle: { type: Boolean, default: true }, colored: { type: Boolean, default: true } });
 // Coloured cards are the standard (the user, 2026-11-26): each card its own soft colour, the figures centred, no left line.
-// Power BI's default theme (2026-11-27: navy and orange only on the tabs).
-const PALETTE = ['#118DFF', '#12239E', '#E66C37', '#6B007B', '#E044A7', '#744EC2', '#1AAB40', '#D9B300'];
-const tint = n => { const c = PALETTE[n % PALETTE.length]; return { '--ts-c': c, background: c + '14', borderColor: c + '33' }; };
+// The colour is fixed PER METRIC (user, 2026-12-04): the same card (Ventas, Ingresos, Ganancia...) is the same colour on
+// every board -- by its label, not its position. The card keeps the soft tint; `i.color` overrides when a card sets one.
+const tint = i => { const c = i.color || metricColor(i.label); return { '--ts-c': c, background: c + '14', borderColor: c + '33' }; };
 defineEmits(['update:asTable']);
 
 const ui = useUiStore();
