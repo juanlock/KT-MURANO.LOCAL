@@ -1,9 +1,103 @@
 <template>
-  <!-- Flota (the user, 2026-11-27, Operaciones): the buses table that was under Programación, with the fleet's key figures
-       on top. Same data as Programación (`transport/programming` -> buses: the last 30 days of Control de Embarque). -->
+  <!-- Flota (user, 2026-11-27 / 2026-12-04): fleet KPIs, then the analysis sections (alerts by date, buses without recent
+       maintenance, maintenance per bus, efficiency per bus), and the detailed buses table at the bottom. All from real data:
+       vehicle_maintenances + transport_fuel_loads + the departures run. -->
   <div class="fl">
     <a-spin :spinning="loading">
       <TransportStrip :items="tiles" :toggle="false" />
+
+      <!-- The two depots (user, 2026-12-04: the fleet is split in two locales). -->
+      <div v-if="fb.sedes?.length" class="fl-sedes">
+        <span class="fl-sede-l">{{ L('Depots', 'Sedes') }}:</span>
+        <span v-for="s in fb.sedes" :key="s.id || 0" class="fl-sede">{{ s.name || L('No depot', 'Sin sede') }} <b>{{ s.buses }}</b></span>
+      </div>
+
+      <div class="fl-grid2">
+        <!-- Alerts by date (user, 2026-12-04): loaded twice a day, a load that fed no departure, departures with no fuel. -->
+        <div class="fl-box">
+          <div class="fl-band"><span>{{ L('Alerts by date', 'Alertas por fecha') }}</span>
+            <a-tooltip :title="L('Fuel-record issues of the last 90 days. Click a row to open the bus.', 'Problemas en el registro de combustible de los últimos 90 días. Clic en una fila para abrir el bus.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          </div>
+          <div class="fl-scroll fl-mini">
+            <table class="fl-t">
+              <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(a, i) in fb.alerts || []" :key="i" class="fl-row" @click="openById(a.bus_id)">
+                  <td class="nw">{{ fmt.date(a.date) }}</td>
+                  <td class="nw"><b>{{ a.bus }}</b></td>
+                  <td><span class="fl-al" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'">{{ alertText(a) }}</span></td>
+                </tr>
+                <tr v-if="!(fb.alerts || []).length"><td colspan="3" class="fl-empty">{{ L('No alerts.', 'Sin alertas.') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Buses with no recent maintenance (overdue, or no service in the window). -->
+        <div class="fl-box">
+          <div class="fl-band"><span>{{ L('Buses without recent maintenance', 'Buses sin mantenimiento reciente') }}</span>
+            <a-tooltip :title="L('Buses overdue (a next service date already passed) or with no service in the last 90 days.', 'Buses vencidos (ya pasó su próxima fecha de servicio) o sin ningún servicio en los últimos 90 días.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          </div>
+          <div class="fl-scroll fl-mini">
+            <table class="fl-t">
+              <thead><tr><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th>{{ L('Last service', 'Último servicio') }}</th><th class="r">{{ L('Days', 'Días') }}</th><th>{{ L('Status', 'Estado') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="b in fb.no_maint || []" :key="b.id" class="fl-row" @click="openMaint(b)">
+                  <td class="nw"><b>{{ b.name }}</b></td>
+                  <td class="nw"><small>{{ b.sede || '—' }}</small></td>
+                  <td class="nw"><small>{{ b.last_service ? fmt.date(b.last_service) : L('none', 'ninguno') }}</small></td>
+                  <td class="r">{{ b.days_since ?? '—' }}</td>
+                  <td><span class="fl-al" :class="b.overdue ? 'bad' : 'warn'">{{ b.overdue ? L('overdue', 'vencido') : L('no recent service', 'sin servicio reciente') }}</span></td>
+                </tr>
+                <tr v-if="!(fb.no_maint || []).length"><td colspan="5" class="fl-ok-row">{{ L('All buses have recent maintenance.', 'Todos los buses tienen mantenimiento reciente.') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="fl-grid2">
+        <!-- Maintenance ranking (user, 2026-12-04: ranking table, no bar charts): who is serviced most / spends most. Click = its maintenance invoices. -->
+        <div class="fl-box">
+          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus') }}</span>
+            <a-tooltip :title="L('Services of each bus in the last 90 days (vehicle_maintenances), the one that spends most first. Click a row for its maintenance invoices.', 'Servicios de cada bus en los últimos 90 días (vehicle_maintenances), el que más gasta primero. Clic en una fila para ver sus facturas de mantenimiento.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          </div>
+          <div class="fl-scroll fl-mini">
+            <table class="fl-t fl-rank">
+              <tbody>
+                <tr v-for="(b, i) in maintRank" :key="b.id" class="fl-row" @click="openMaint(b)">
+                  <td class="fl-pos">{{ i + 1 }}</td>
+                  <td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(fb.money ? b.service_cost : b.services, maintMax) }" /></td>
+                  <td class="fl-rv r"><b>{{ fb.money ? 'S/ ' + money0(b.service_cost) : b.services }}</b><small v-if="fb.money"> · {{ b.services }} {{ L('svc', 'serv') }}</small></td>
+                </tr>
+                <tr v-if="!maintRank.length"><td colspan="3" class="fl-empty">{{ L('No maintenance in the period.', 'Sin mantenimiento en el período.') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Efficiency ranking: km per gallon on the routes it ran, the most efficient first. Click = its fuel loads. -->
+        <div class="fl-box">
+          <div class="fl-band"><span>{{ L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)') }}</span>
+            <a-tooltip :title="effHelp"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          </div>
+          <div class="fl-scroll fl-mini">
+            <table class="fl-t fl-rank">
+              <tbody>
+                <tr v-for="(b, i) in effRank" :key="b.id" class="fl-row" @click="openById(b.id)">
+                  <td class="fl-pos">{{ i + 1 }}</td>
+                  <td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(b.km_gal, effMax), background: effDot(i) }" /></td>
+                  <td class="fl-rv r"><b :style="{ color: effDot(i) }">{{ b.km_gal }}</b> <small>km/gal · {{ b.trips }} {{ L('dep.', 'sal.') }}</small></td>
+                </tr>
+                <tr v-if="!effRank.length"><td colspan="3" class="fl-empty">{{ L('Not enough validated fuel to measure efficiency.', 'No hay suficiente combustible validado para medir la eficiencia.') }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="fl-note">{{ effHelp }}</div>
+        </div>
+      </div>
+
+      <!-- The detailed buses table (user, 2026-12-04: keep it, but at the bottom; it is not the useful part). -->
       <div class="fl-box">
         <div class="fl-band"><span>{{ L('BUSES', 'BUSES') }}</span>
           <a-segmented v-model:value="busSort" size="small" :options="busSortOptions" class="fl-sort" />
@@ -45,8 +139,7 @@
       </div>
     </a-spin>
 
-    <!-- One bus's Repsol loads (the user, 2026-11-30): cards with its km, then every load -- where, who served it, QR or
-         card, odometer and who drove it. TransportFuelController::vehicle. -->
+    <!-- One bus's Repsol loads (the user, 2026-11-30): cards with its km, then every load. TransportFuelController::vehicle. -->
     <a-modal v-model:open="busOpen" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1400px' }"
       :title="busData ? `${busData.bus.name} · ${busData.bus.plate_number}${busData.bus.model ? ' · ' + busData.bus.model : ''} · ${L('fuel of the last 30 days', 'combustible de los últimos 30 días')}` : ''">
       <a-spin :spinning="busLoading">
@@ -84,6 +177,41 @@
         </template>
       </a-spin>
     </a-modal>
+
+    <!-- One bus's maintenance invoices (user, 2026-12-04): click on a bus in the maintenance ranking or the "no recent service" list. -->
+    <a-modal v-model:open="maintOpen" :footer="null" width="92vw" :style="{ top: '16px', maxWidth: '1150px' }"
+      :title="maintData ? `${maintData.bus.name} · ${maintData.bus.plate_number}${maintData.bus.model ? ' · ' + maintData.bus.model : ''} · ${L('maintenance', 'mantenimiento')}` : ''">
+      <a-spin :spinning="maintLoading">
+        <template v-if="maintData">
+          <TransportStrip :items="maintTiles" :toggle="false" />
+          <a-empty v-if="!maintData.rows.length" :description="L('No maintenance recorded for this bus.', 'Sin mantenimientos registrados para este bus.')" />
+          <div v-else class="fl-scroll fl-modal">
+            <table class="fl-t">
+              <thead>
+                <tr>
+                  <th>{{ L('Date', 'Fecha') }}</th><th>{{ L('What it was', 'En qué consistió') }}</th><th>{{ L('Vendor / workshop', 'Proveedor / taller') }}</th>
+                  <th class="r">{{ L('Odometer', 'Kilometraje') }}</th><th v-if="maintData.money" class="r">{{ L('Labor', 'Mano de obra') }}</th><th v-if="maintData.money" class="r">{{ L('Cost', 'Costo') }}</th>
+                  <th>{{ L('Next service', 'Próximo servicio') }}</th><th>{{ L('Status', 'Estado') }}</th><th>{{ L('Invoice / purchase', 'Factura / compra') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in maintData.rows" :key="r.id">
+                  <td class="nw">{{ fmt.date(r.service_date) }}</td>
+                  <td>{{ r.title || '—' }}<small v-if="r.notes"><br>{{ r.notes }}</small></td>
+                  <td class="nw">{{ r.vendor || '—' }}<small v-if="r.performed_by"> · {{ r.performed_by === 'workshop' ? L('workshop', 'taller') : r.performed_by }}</small></td>
+                  <td class="r">{{ r.odometer ? money0(r.odometer) : '—' }}</td>
+                  <td v-if="maintData.money" class="r">{{ r.labor_cost != null ? money0(r.labor_cost) : '—' }}</td>
+                  <td v-if="maintData.money" class="r"><b class="fuel-ok">{{ money0(r.cost) }}</b></td>
+                  <td class="nw"><small>{{ r.next_service_date ? fmt.date(r.next_service_date) : '—' }}</small></td>
+                  <td><span class="fl-tag">{{ r.status }}</span></td>
+                  <td><small>{{ r.purchase_id ? '#' + r.purchase_id : '—' }}</small></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </a-spin>
+    </a-modal>
   </div>
 </template>
 
@@ -91,6 +219,7 @@
 import { computed, onMounted, ref } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
+import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import TransportStrip from './TransportStrip.vue';
 import { useFormat } from '../composables/useFormat';
@@ -107,10 +236,18 @@ const money0 = n => Math.round(Number(n || 0)).toLocaleString('es-PE');
 const place = w => (w ? (w === 'LIMA' ? 'Lima' : w.charAt(0) + w.slice(1).toLowerCase()) : '—');
 
 const data = ref({ buses: [] });
+const fb = ref({ buses: [], sedes: [], alerts: [], no_maint: [] });
 const loading = ref(false);
 async function load() {
   loading.value = true;
-  try { data.value = await http.get('transport/programming', { start: dayjs().format('YYYY-MM-DD') }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); }
+  try {
+    const [prog, board] = await Promise.all([
+      http.get('transport/programming', { start: dayjs().format('YYYY-MM-DD') }),
+      http.get('transport/fuel/fleet-board', { days: 90 }),
+    ]);
+    data.value = prog;
+    fb.value = board;
+  } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); }
   loading.value = false;
 }
 onMounted(load);
@@ -124,6 +261,9 @@ onMounted(loadFuel);
 const fuelOf = b => fuel.value.buses?.[b.id] || { loads: 0, drivers: [], drivers_n: 0 };
 const DRIVERS_HELP = computed(() => L('The pilots of its departures. No data yet: AuraSoft does not send the pilot and Repsol\'s report brings the driver column empty (asked to Mayte in the project).',
   'Los pilotos de sus salidas. Aún sin dato: AuraSoft no envía el piloto y el reporte de Repsol trae vacía la columna conductor (preguntado a Mayte en el proyecto).'));
+const effHelp = computed(() => L('Efficiency = km of the departures run with validated Repsol fuel ÷ the gallons of those loads, over the last 90 days. The higher, the less it consumes per km. The fleet does about 11.5 km/gal.',
+  'Eficiencia = km de las salidas realizadas con combustible Repsol validado ÷ los galones de esas cargas, en los últimos 90 días. A mayor valor, menos consume por km. La flota hace unos 11.5 km/gal.'));
+
 const busOpen = ref(false);
 const busLoading = ref(false);
 const busData = ref(null);
@@ -134,8 +274,15 @@ async function openBus(b) {
   try { busData.value = await http.get(`transport/fuel/vehicle/${b.id}`, { days: 30 }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); busOpen.value = false; }
   busLoading.value = false;
 }
+const openById = id => id && openBus({ id });
 const titleCase = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
 const whyName = (w, r) => ({ close: L(`${r.hours} h after the one before`, `${r.hours} h después de la anterior`), big: L('over 170 gal', 'más de 170 gal'), idle: L('fed no departure', 'no alimentó ninguna salida') }[w] || w);
+const alertText = a => {
+  if (a.kind === 'twice') return L(`${a.n} loads the same day · ${a.gal} gal`, `${a.n} cargas el mismo día · ${a.gal} gal`);
+  if (a.kind === 'idle') return L(`A load that fed no departure · ${a.gal} gal`, `Carga que no alimentó ninguna salida · ${a.gal} gal`);
+  return L(`${a.n} departure(s) with no fuel recorded`, `${a.n} salida(s) sin combustible registrado`);
+};
+
 // The help cards above the loads: the km the bus ran and what its odometer says.
 const busTiles = computed(() => {
   const c = busData.value?.cards || {};
@@ -170,8 +317,40 @@ const buses = computed(() => {
   return list.sort(by[busSort.value]);
 });
 const occW = b => (b.occupancy !== null ? Math.min(100, Math.round(b.occupancy * 100)) + '%' : '0%');
-// Power BI colours: green full, blue fair, orange low.
 const occColor = b => (b.occupancy === null ? '#c8c6c4' : b.occupancy >= 0.8 ? '#1AAB40' : b.occupancy >= 0.55 ? '#118DFF' : '#E66C37');
+
+// ---- the two analysis rankings (user, 2026-12-04: ranking tables, NOT bar charts). A thin track hints the magnitude.
+const maintRank = computed(() => {
+  const useCost = fb.value.money;
+  return [...(fb.value.buses || [])].filter(b => (useCost ? b.service_cost : b.services))
+    .sort((a, b) => (useCost ? (b.service_cost || 0) - (a.service_cost || 0) : b.services - a.services));
+});
+const maintMax = computed(() => Math.max(1, ...maintRank.value.map(b => (fb.value.money ? b.service_cost || 0 : b.services))));
+const effRank = computed(() => [...(fb.value.buses || [])].filter(b => b.km_gal != null).sort((a, b) => b.km_gal - a.km_gal));
+const effMax = computed(() => Math.max(1, ...effRank.value.map(b => b.km_gal)));
+const trackW = (v, max) => Math.max(4, Math.round((Number(v || 0) / max) * 100)) + '%';
+// The most efficient (first) in green, the least (last) in danger, the rest in the theme colour.
+const effDot = i => (i === 0 ? '#1AAB40' : i === effRank.value.length - 1 ? '#D64550' : '#4B49AC');
+
+// ---- maintenance invoices of one bus (user, 2026-12-04): a separate modal from the fuel one.
+const maintOpen = ref(false);
+const maintLoading = ref(false);
+const maintData = ref(null);
+async function openMaint(b) {
+  maintOpen.value = true;
+  maintLoading.value = true;
+  maintData.value = null;
+  try { maintData.value = await http.get(`transport/fuel/vehicle/${b.id}/maintenances`, { days: 365 }); }
+  catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); maintOpen.value = false; }
+  maintLoading.value = false;
+}
+const maintTiles = computed(() => {
+  const d = maintData.value || {};
+  const t = [{ label: L('Services (12 mo)', 'Servicios (12 m)'), value: d.services ?? 0 },
+    { label: L('Last service', 'Último servicio'), value: d.last_service ? fmt.date(d.last_service) : L('none', 'ninguno') }];
+  if (d.money) t.push({ label: L('Total spent', 'Total gastado'), value: 'S/ ' + money0(d.total_cost) });
+  return t;
+});
 
 const tiles = computed(() => {
   const list = data.value.buses || [];
@@ -195,31 +374,51 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
+.fl-sedes { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font-size: 12.5px; }
+.fl-sede-l { color: var(--kt-primary); font-weight: 700; }
+.fl-sede { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); color: var(--kt-primary); }
+.fl-sede b { margin-left: 4px; }
+.fl-grid2 { display: grid; gap: 8px; grid-template-columns: 1fr; margin-top: 8px; }
+@media (min-width: 1000px) { .fl-grid2 { grid-template-columns: 1fr 1fr; } }
 .fl-box { margin-top: 8px; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; background: #fff; }
-.fl-band { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #f3f4f6; border-bottom: 1px solid #e1e4e8; }
-.fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: #12239e; }
+.fl-grid2 .fl-box { margin-top: 0; }
+.fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
+.fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--kt-primary); }
+.fl-i { opacity: 0.5; cursor: help; color: var(--kt-primary); }
 .fl-sort { margin-left: auto; }
 .fl-scroll { overflow: auto; max-height: calc(100vh - 360px); }
+.fl-mini { max-height: 300px; }
 .fl-t { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #252423; }
-.fl-t th { position: sticky; top: 0; background: #fafbfc; text-align: left; font-size: 11px; color: #605e5c; padding: 6px 10px; border-bottom: 1px solid #e1e4e8; font-weight: 600; white-space: nowrap; }
+.fl-t th { position: sticky; top: 0; background: color-mix(in srgb, var(--kt-primary) 8%, #fff); text-align: left; font-size: 11px; color: var(--kt-primary); padding: 6px 10px; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 24%, #fff); font-weight: 600; white-space: nowrap; }
 .fl-t td { padding: 4px 10px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fl-t td small { color: #98a2b3; }
 .fl-t .c { text-align: center; }
 .fl-t .r { text-align: right; }
+.fl-t .nw { white-space: nowrap; }
 .fl-t tr.bad td { background: rgba(214, 69, 80, 0.08); }
-.fl-t tbody tr:hover td { background: #f5f8fc; }
+.fl-t tbody tr:hover td { background: color-mix(in srgb, var(--kt-primary) 7%, #fff); }
 .fl-occ { display: flex; align-items: center; gap: 6px; max-width: 170px; }
 .fl-occ span { font-size: 11px; color: #605e5c; min-width: 34px; }
 .fl-bar { position: relative; flex: 1; height: 5px; background: #eef1f5; border-radius: 3px; overflow: hidden; }
 .fl-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
 .fl-ok { font-size: 11px; color: #1aab40; font-weight: 600; }
+.fl-ok-row { text-align: center; color: #1aab40; padding: 16px; }
 .fl-al { font-size: 10.5px; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
 .fl-al.bad { background: #fde8e8; color: #b42318; }
 .fl-al.warn { background: #fff1e0; color: #b45f06; }
 .fl-empty { text-align: center; color: #98a2b3; padding: 24px; }
+.fl-note { font-size: 11.5px; color: #667085; padding: 2px 12px 8px; }
+.fl-rank td { padding: 7px 10px; vertical-align: middle; }
+.fl-pos { width: 26px; color: var(--kt-primary); font-weight: 800; text-align: center; }
+.fl-rb { position: relative; width: 60%; }
+.fl-rb b { position: relative; z-index: 1; }
+.fl-track { position: absolute; left: 0; bottom: 3px; height: 4px; border-radius: 3px; background: color-mix(in srgb, var(--kt-primary) 55%, #fff); opacity: .5; }
+.fl-rv { white-space: nowrap; }
+.fl-rv b { font-size: 14px; }
 .fl-row { cursor: pointer; }
 .fl-h { cursor: help; border-bottom: 1px dotted #98a2b3; }
 .fl-modal { margin-top: 8px; max-height: calc(100vh - 280px); border: 1px solid #e1e4e8; border-radius: 8px; }
 .fl-tag { font-size: 10.5px; border-radius: 4px; padding: 0 5px; background: #eef1f5; color: #475467; }
 .fl-tag.qr { background: #e0f0ff; color: #0b6bcb; }
+.fuel-ok { color: #0b6bcb; }
 </style>

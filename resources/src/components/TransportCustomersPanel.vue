@@ -136,16 +136,17 @@ const weekOptions = computed(() => {
 .cu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .cu-box { border: 1px solid rgba(128, 128, 128, 0.14); border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07); padding: 6px 8px; min-width: 0;
   max-height: calc(50vh - 120px); min-height: 180px; overflow: auto; }
-.cu-h { font-weight: 600; font-size: 12.5px; margin-bottom: 4px; }
+/* Section header as a themed bar (board convention, user 2026-12-04): a soft --kt-primary wash across the box top. */
+.cu-h { font-weight: 700; font-size: 12.5px; margin: -6px -8px 6px; padding: 5px 10px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff); color: var(--kt-primary); border-radius: 4px 4px 0 0; }
 .cu-i { opacity: 0.55; margin-left: 4px; cursor: help; }
 .cu-mut { opacity: 0.55; font-size: 11px; font-weight: 400; }
 .cu-bar { display: grid; grid-template-columns: 90px 1fr 64px 44px; align-items: center; gap: 6px; font-size: 12px; margin: 6px 0; }
 .cu-track { height: 14px; background: rgba(128, 128, 128, 0.12); border-radius: 3px; overflow: hidden; }
-.cu-fill { display: block; height: 100%; background: #118DFF; border-radius: 0 3px 3px 0; }
+.cu-fill { display: block; height: 100%; background: var(--kt-primary); border-radius: 0 3px 3px 0; }
 .cu-v, .cu-p, .cu-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cu-p { opacity: 0.6; font-size: 11px; }
 .cu-t { width: 100%; border-collapse: collapse; font-size: 12px; }
-.cu-t th { font-weight: 500; opacity: 0.6; font-size: 11px; text-align: right; padding: 1px 4px; }
+.cu-t th { font-weight: 600; color: var(--kt-primary); font-size: 11px; text-align: right; padding: 2px 4px; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 30%, #fff); }
 .cu-t th:first-child { text-align: left; }
 .cu-t td { padding: 2px 4px; border-top: 1px solid rgba(128, 128, 128, 0.12); }
 .cu-name { max-width: 0; width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -18,6 +18,10 @@ class EncryptCookies extends Middleware
         // drop it, and SetLocale would never see the language the user picked.
         // A locale code is not sensitive.
         LocaleSyncController::COOKIE_NAME,
+        // Its companion (2026-12-04): the id of the user who picked that locale,
+        // read by SetLocale on 'web' so another admin on the same device isn't
+        // stuck with it. Written on an 'api' route too; not sensitive.
+        LocaleSyncController::UID_COOKIE,
         // Approved-computer key (Network security): read on both 'web' and
         // 'api' routes, so it can't be encrypted by one and read by the other.
         // It is a random key, HttpOnly; only its hash is stored.

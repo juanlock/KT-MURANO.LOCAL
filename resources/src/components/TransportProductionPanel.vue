@@ -19,10 +19,11 @@
         </div>
         <!-- Her own file, in her own layout (2026-11-24): the summary and one sheet per bus. -->
         <div class="pb-tools no-print">
-          <span class="pb-hint">{{ tr('Click a bus to see its round trips and type the fuel.', 'Clic en un bus para ver sus vueltas y escribir el combustible.') }}</span>
-          <!-- The buttons go to the Dashboard's tools line (user's rule, 2026-12-01); its PDF is the only one there. -->
+          <!-- The buttons go to the Dashboard's tools line (user's rule, 2026-12-01); its PDF is the only one there. The hint
+               rides there as an (i) tooltip, not a whole row (user, 2026-12-04). -->
           <Teleport to="#bt-tools-slot" defer :disabled="!inBoard">
             <span v-if="!boardTab || inBoard" class="pb-btns">
+              <a-tooltip :title="tr('Click a bus to see its round trips and type the fuel.', 'Clic en un bus para ver sus vueltas y escribir el combustible.')"><InfoCircleOutlined class="pb-i" /></a-tooltip>
               <a-button size="small" :loading="exporting === 'xlsx'" @click="exportFile('xlsx')"><FileExcelOutlined /> Excel</a-button>
               <a-button v-if="!boardTab" size="small" :loading="exporting === 'pdf'" @click="exportFile('pdf')"><FilePdfOutlined /> PDF</a-button>
               <!-- "Por Origen" (user, 2026-11-29): the same figures split into departures from Lima, from Chiclayo, and both. -->
@@ -173,7 +174,7 @@ import { fuelTip, fuelSumCls, fuelSumTip } from '../lib/fuelSource';
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
-import { FileExcelOutlined, FilePdfOutlined, SwapOutlined } from '@ant-design/icons-vue';
+import { FileExcelOutlined, FilePdfOutlined, SwapOutlined, InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useAuthStore } from '../stores/auth';
@@ -243,18 +244,52 @@ const busName = n => String(n).replace(/^Bus\s+/i, '');
 const get = (o, path) => (Array.isArray(path) ? path.reduce((x, k) => (x == null ? x : x[k]), o) : o[path]);
 const dt = d => dayjs(d).format('DD/MM hh:mm A');
 
+// The totals of one origin (Lima / Chiclayo), summed from the buses, with its occupancy.
+const originTotals = computed(() => {
+  const tot = data.value.totals || {};
+  const side = key => addUp(buses.value.filter(b => b[key]?.trips).map(b => flat(b, b[key])));
+  const lima = { ...side('lima'), occupancy: tot.occ_lima };
+  const chiclayo = { ...side('chiclayo'), occupancy: tot.occ_chiclayo };
+  return { lima, chiclayo };
+});
+// Cards with the Caja convention (user, 2026-12-04): Salidas joins its number and its money in one box; the Result box
+// carries the net on top and its deducted costs (fuel + toll) below. They follow the direction button (user, 2026-12-04:
+// "las tarjetas deben cambiar de acuerdo a por origen"): one direction -> that origin's figures; "all" -> the two together.
 const tiles = computed(() => {
   const t = data.value.totals || {};
+  const dir = boardDir.value;
+  const resultHelp = tr("Like the client's sheet; the other costs are in Profit by route.", 'Como la hoja del cliente; los demás costos están en Rentabilidad.');
+  if (dir === 'lima' || dir === 'chiclayo') {
+    const s = originTotals.value[dir];
+    const name = dir === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima';
+    return [
+      { label: tr('Departures', 'Salidas'), value: s.trips ?? 0, note: name, parts: [
+        { label: tr('Tickets', 'Pasajes'), value: money(s.tickets || 0) },
+        { label: tr('Parcels + excess', 'Encom. + exceso'), value: money((s.parcels || 0) + (s.excess || 0)) },
+      ] },
+      { label: tr('Passengers', 'Pasajeros'), value: Number(s.pax || 0).toLocaleString('en-US') },
+      { label: tr('Occupancy', 'Ocupación'), value: s.occupancy != null ? `${s.occupancy} %` : '—' },
+      { label: tr('Income', 'Ingresos'), value: money(s.total || 0), help: tr('Tickets + parcels + excess luggage.', 'Pasajes + encomiendas + exceso de equipaje.') },
+      { label: tr('Result = Income − (Fuel + Toll)', 'Resultado = Ingreso − (Combustible + Peaje)'), value: money(s.net || 0), help: resultHelp,
+        parts: [
+          { label: tr('Fuel', 'Combustible'), value: money(s.fuel || 0), help: fuelSumTip(s.fuel_val, s.fuel) },
+          { label: tr('Tolls', 'Peaje'), value: money(s.toll || 0) },
+        ] },
+    ];
+  }
   return [
-    { label: tr('Departures', 'Salidas'), value: t.trips ?? 0 },
+    { label: tr('Departures', 'Salidas'), value: t.trips ?? 0, parts: [
+      { label: tr('From Lima', 'Salidas Lima'), value: money(t.lima || 0) },
+      { label: tr('From Chiclayo', 'Salidas Chiclayo'), value: money(t.chiclayo || 0) },
+    ] },
     { label: tr('Passengers', 'Pasajeros'), value: Number(t.pax || 0).toLocaleString('en-US') },
     { label: tr('Occupancy', 'Ocupación'), value: t.occupancy != null ? `${t.occupancy} %` : '—' },
     { label: tr('Income', 'Ingresos'), value: money(t.income || 0), help: tr('Tickets + parcels + excess luggage.', 'Pasajes + encomiendas + exceso de equipaje.') },
-    { label: tr('From Lima', 'Salidas Lima'), value: money(t.lima || 0) },
-    { label: tr('From Chiclayo', 'Salidas Chiclayo'), value: money(t.chiclayo || 0) },
-    { label: tr('Fuel', 'Combustible'), value: money(t.fuel || 0), help: fuelSumTip(t.fuel_val, t.fuel) + (t.missing_fuel ? tr(`. ${t.missing_fuel} departures without fuel recorded.`, `. ${t.missing_fuel} salidas sin combustible registrado.`) : '') },
-    { label: tr('Tolls', 'Peaje'), value: money(t.toll || 0) },
-    { label: tr('Total = Income − (Fuel + Toll)', 'Total = Ingreso − (Combustible + Peaje)'), value: money(t.net || 0), help: tr("Like the client's sheet; the other costs are in Profit by route.", 'Como la hoja del cliente; los demás costos están en Rentabilidad.') },
+    { label: tr('Result = Income − (Fuel + Toll)', 'Resultado = Ingreso − (Combustible + Peaje)'), value: money(t.net || 0), help: resultHelp,
+      parts: [
+        { label: tr('Fuel', 'Combustible'), value: money(t.fuel || 0), help: fuelSumTip(t.fuel_val, t.fuel) + (t.missing_fuel ? tr(`. ${t.missing_fuel} departures without fuel recorded.`, `. ${t.missing_fuel} salidas sin combustible registrado.`) : '') },
+        { label: tr('Tolls', 'Peaje'), value: money(t.toll || 0) },
+      ] },
   ];
 });
 
@@ -380,8 +415,9 @@ function tripTotal(c) {
 .pb-svc-t span { font-weight: 400; opacity: 0.6; font-size: 11px; margin-left: 4px; }
 .pb-svc-v { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .pb-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0; }
-.pb-btns { display: inline-flex; gap: 6px; }
-.pb-hint { font-size: 11.5px; opacity: 0.65; margin-right: auto; }
+.pb-tools:empty { margin: 0; }
+.pb-btns { display: inline-flex; align-items: center; gap: 6px; }
+.pb-i { opacity: 0.5; cursor: help; }
 .pb-est { opacity: 0.5; cursor: help; }
 /* "Por Origen": the Ventas board's layout and colours (TransportDaySalesPanel). */
 .ds-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }

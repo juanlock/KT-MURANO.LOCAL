@@ -1648,10 +1648,14 @@ class SettingsController extends Controller
         $request->validate(['flags' => 'required|array']);
 
         // Keep only key => bool pairs so a malformed payload can't be stored.
+        $companyId = (int) $this->resolveActingCompanyId($request);
+        $type = \App\Support\BusinessTypes::of($companyId);
         $flags = [];
         foreach ($request->input('flags') as $key => $value) {
             if (is_string($key) && $key !== '') {
-                $flags[$key] = (bool) $value;
+                // Sector-locked module (transport/b2b): never on for another business type (absolute lock).
+                $locked = \App\Support\ModuleFlags::RUBRO_LOCKED[$key] ?? null;
+                $flags[$key] = $locked && ! in_array($type, $locked, true) ? false : (bool) $value;
             }
         }
 
@@ -1703,7 +1707,19 @@ class SettingsController extends Controller
         $copied = DB::transaction(function () use ($src, $dst, $from, $to, $modules, $menu) {
             $n = 0;
             if ($modules) {
-                $dst->module_flags = $src->module_flags;
+                // Don't carry a sector-locked module (transport/b2b) onto a company of another type (absolute lock).
+                $flags = json_decode((string) $src->module_flags, true);
+                if (is_array($flags)) {
+                    $type = \App\Support\BusinessTypes::of($to);
+                    foreach (\App\Support\ModuleFlags::RUBRO_LOCKED as $key => $types) {
+                        if (! in_array($type, $types, true)) {
+                            $flags[$key] = false;
+                        }
+                    }
+                    $dst->module_flags = json_encode($flags);
+                } else {
+                    $dst->module_flags = $src->module_flags;
+                }
             }
             if ($menu) {
                 $dst->sidebar_menu_order = $src->sidebar_menu_order;

@@ -21,7 +21,9 @@
           <a-segmented v-if="!boardTab" v-model:value="dir" size="small" :options="dirOptions" class="md-dir" />
         </div>
       </Teleport>
-      <!-- No cards (the user, 2026-11-27: "están de más"): the week boxes and the table say it all. -->
+      <!-- KPI cards (user, 2026-12-04): the shared TransportStrip, so they look identical to Resumen / Rentabilidad
+           (same soft per-metric tint and colour, by label). -->
+      <TransportStrip v-if="cards.length" :items="cards" :toggle="false" />
       <!-- The three weeks: today's, the next and the one after -- or, for an earlier date, its week and the two before it.
            Each one per direction; a click opens that week. -->
       <!-- The three weeks as ONE table, full words, beside the projection chart (user, 2026-12-01: "las 3 tablas de arriba
@@ -32,7 +34,7 @@
             <tr>
               <th rowspan="2">{{ L('Week', 'Semana') }}</th>
               <th rowspan="2">{{ L('Dates', 'Fechas') }}</th>
-              <th v-for="sd in shownSides" :key="sd.key" :colspan="data.money ? 3 : 2" class="c md-wk-side">{{ L(sd.en, sd.es) }}</th>
+              <th v-for="sd in shownSides" :key="sd.key" :colspan="data.money ? 3 : 2" class="c md-wk-side" :class="'side-' + sd.key">{{ L(sd.en, sd.es) }}</th>
               <th v-if="data.money" rowspan="2" class="r">{{ L('Total result', 'Resultado total') }}</th>
               <th rowspan="2" class="r">{{ L('Sold', 'Vendidos') }}</th>
             </tr>
@@ -133,7 +135,7 @@
               <!-- Each direction of the day with its own result (the user, 2026-11-27: Julio sees each route apart). -->
               <!-- Each direction apart: a space, then its shaded heading (user, 2026-12-01: "no es digerible en uno"). -->
               <tr v-if="dir === 'all' && sg.key !== g.sides[0].key" class="md-gap"><td :colspan="colCount" /></tr>
-              <tr v-if="dir === 'all'" class="md-side"><td :colspan="colCount - (data.money ? 1 : 0)">{{ L(sideOf(sg.key).en, sideOf(sg.key).es) }} <small>· {{ sg.rows.length }} {{ L('departures', 'salidas') }} · {{ sg.loss }} {{ L('at a loss', 'en pérdida') }}</small></td>
+              <tr v-if="dir === 'all'" class="md-side" :class="'side-' + sg.key"><td :colspan="colCount - (data.money ? 1 : 0)">{{ L(sideOf(sg.key).en, sideOf(sg.key).es) }} <small>· {{ sg.rows.length }} {{ L('departures', 'salidas') }} · {{ sg.loss }} {{ L('at a loss', 'en pérdida') }}</small></td>
                 <td v-if="data.money" class="r"><b :class="sg.result < 0 ? 'md-neg' : 'md-pos'">{{ signed(sg.result, false) }}</b></td></tr>
               <tr v-for="r in sg.rows" :key="g.date + r.time + r.side + r.route" :class="{ 'md-loss': r.result != null && r.result < 0 }">
                 <td class="md-time">{{ ampm(r.time) }}</td>
@@ -194,6 +196,7 @@ import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { LeftOutlined, RightOutlined, InfoCircleOutlined } from '@ant-design/icons-vue';
 import TransportChartBlock from './TransportChartBlock.vue';
+import TransportStrip from './TransportStrip.vue';
 import { BLUE, GRAY, useTransportCharts } from '../lib/transportCharts';
 import { noDataHelp } from '../lib/transportNoData';
 import { INCOME_COLS } from '../lib/moneyColumns';
@@ -295,6 +298,26 @@ const projChart = computed(() => {
   };
 });
 const signed = (v, cur = true) => `${Number(v || 0) < 0 ? '−' : '+'}${cur ? 'S/ ' : ''}${money0(Math.abs(Number(v || 0)))}`;
+
+// KPI cards of the period shown (user, 2026-12-04): all from the outlook data, in the board theme.
+const cards = computed(() => {
+  const sm = s.value || {};
+  const occ = sm.seats ? Math.round(((dayPast.value ? dayTot.value.sold : sm.forecast) / sm.seats) * 100) : null;
+  const lossN = rows.value.filter(r => r.result != null && r.result < 0).length;
+  const out = [
+    { label: L('Departures', 'Salidas'), value: rows.value.length },
+    { label: L('Sold so far', 'Vendidos a hoy'), value: sm.sold ?? 0 },
+    { label: dayPast.value ? L('Travelled', 'Viajaron') : L('Expected', 'Esperados'), value: (dayPast.value ? dayTot.value.sold : sm.forecast) ?? 0 },
+    { label: L('Expected occupancy', 'Ocupación esperada'), value: occ == null ? '—' : `${occ} %`, level: occ == null ? null : (occ < 60 ? 'warn' : 'ok') },
+  ];
+  if (data.value.money) {
+    out.push({ label: L('At a loss', 'En pérdida'), value: lossN, level: lossN ? 'bad' : 'ok', note: `${L('of', 'de')} ${rows.value.length}` });
+    out.push({ label: L('Projected result', 'Resultado proyectado'), value: signed(sm.result || 0), level: (sm.result || 0) < 0 ? 'bad' : 'ok' });
+  } else {
+    out.push({ label: L('To sell', 'Faltan vender'), value: sm.missing ?? 0 });
+  }
+  return out;
+});
 
 const rows = computed(() => (data.value.rows || []).filter(r => dir.value === 'all' || r.side === dir.value));
 const s = computed(() => (dir.value === 'all' ? data.value.summary : data.value.summary?.sides?.[dir.value]) || {});
@@ -466,4 +489,30 @@ const money0 = v => Number(v || 0).toLocaleString('es-PE', { maximumFractionDigi
 .md-t .md-hand { color: #d64550 !important; font-weight: 600; }
 .md-t th.md-hand { cursor: help; }
 .md-nodata { cursor: help; color: #98a2b3; border-bottom: 1px dotted #98a2b3; }
+
+/* KPI cards: now the shared TransportStrip (same look as Resumen / Rentabilidad); no local card styles. */
+
+/* Board theme palette for Cobertura (user, 2026-12-04): same --kt colours as Resumen / Rentabilidad / Indicadores.
+   Appended last so it overrides the earlier hard-coded blues without touching each one. */
+/* Same money-group palette as Rentabilidad (pp-std) (user, 2026-12-04): neutral header, Ingresos blue, Egresos red.
+   In Rentabilidad: Ingresos = --kt-primary-soft 28% / #1d4e9e, Egresos = --kt-danger 16% / #8a2a2e. */
+.md-t thead th { background: #fff !important; color: #252423 !important; }
+.md-t thead tr:nth-child(2) th { background: #fff !important; color: #252423 !important; border-bottom: 2px solid #e1e4e8 !important; }
+.md-t th.md-g-inc, .md-t thead tr:nth-child(2) th.md-g-inc { background: color-mix(in srgb, var(--kt-primary-soft) 28%, #fff) !important; color: #1d4e9e !important; }
+.md-t th.md-g-cost, .md-t thead tr:nth-child(2) th.md-g-cost { background: color-mix(in srgb, var(--kt-danger) 16%, #fff) !important; color: #8a2a2e !important; }
+/* "Pasajes vendidos por medio" (user, 2026-12-04): group header dark at 70%, its columns the same colour at 45%. */
+.md-t thead tr:first-child th.md-g-sold { background: color-mix(in srgb, var(--kt-primary) 70%, #fff) !important; color: #fff !important; }
+.md-t thead tr:nth-child(2) th.md-g-sold { background: color-mix(in srgb, var(--kt-primary) 45%, #fff) !important; color: color-mix(in srgb, var(--kt-primary) 82%, #000) !important; }
+.md-wk th { background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
+/* Each travel direction keeps its own theme colour (theme.css convention): Lima→Chiclayo and Chiclayo→Lima. */
+.md-wk th.md-wk-side.side-lima { background: color-mix(in srgb, var(--kt-lima) 39%, #fff) !important; color: color-mix(in srgb, var(--kt-lima) 72%, #000) !important; }
+.md-wk th.md-wk-side.side-chiclayo { background: color-mix(in srgb, var(--kt-chiclayo) 39%, #fff) !important; color: color-mix(in srgb, var(--kt-chiclayo) 72%, #000) !important; }
+.md-side.side-lima td { background: color-mix(in srgb, var(--kt-lima) 29%, #fff) !important; color: color-mix(in srgb, var(--kt-lima) 72%, #000) !important; }
+.md-side.side-chiclayo td { background: color-mix(in srgb, var(--kt-chiclayo) 29%, #fff) !important; color: color-mix(in srgb, var(--kt-chiclayo) 72%, #000) !important; }
+/* The "· N salidas · N en pérdida" note was too small to read (user, 2026-12-04). */
+.md-side td { font-size: 13px !important; }
+.md-side small { font-size: 12px !important; font-weight: 600 !important; color: inherit !important; opacity: 0.82; }
+.md-day td { background: color-mix(in srgb, var(--kt-primary) 7%, #fff) !important; color: var(--kt-primary) !important; }
+.md-days { background: color-mix(in srgb, var(--kt-primary) 7%, #fff) !important; }
+.md-dtab.on { color: var(--kt-primary) !important; box-shadow: inset 0 -3px 0 var(--kt-primary) !important; background: #fff !important; }
 </style>

@@ -79,8 +79,13 @@ export const TOGGLEABLE_MODULES = [
     { key: 'bookings', label: 'Booking Management', description: 'Bookings, calendar and trays.', pathPrefixes: ['bookings'] },
     { key: 'service', label: 'Service & Maintenance', description: 'Service jobs, technicians and checklists.', pathPrefixes: ['service'] },
     { key: 'fleet', label: 'Fleet Management', description: 'Vehicles, maintenance, fuel logs, assignments and fleet reports.', pathPrefixes: ['fleet'] },
-    { key: 'transport', label: 'Transport', description: 'Passenger transport: locations, routes, trips (vehicle, 2 pilots, 1-2 hostesses), active staff and pay per trip. Off by default.', pathPrefixes: ['transport'], defaultOff: true },
-    { key: 'b2b', label: 'B2B distribution', description: 'Selling to retail chains and wholesalers: remission guides (carrier, plate, reason of transfer, delivery address), invoicing one or several guides, collections in lines (bank deposit, detracción, the chain\'s deductions), payment terms and the B2B board. Off by default.', pathPrefixes: ['b2b'], defaultOff: true },
+    // restrictToTypes (2026-12-04): a module built for one sector -- ABSOLUTE lock,
+    // only companies of these business types (BusinessTypes keys) ever see / enable it,
+    // SuperAdmin included on a picked company (AdminSystem / nothing picked still shows all).
+    // Keep in sync with App\Support\ModuleFlags::RUBRO_LOCKED. Its boards / forms follow
+    // the module (path prefix), so they are locked with it.
+    { key: 'transport', label: 'Transport', description: 'Passenger transport: locations, routes, trips (vehicle, 2 pilots, 1-2 hostesses), active staff and pay per trip. Off by default.', pathPrefixes: ['transport'], defaultOff: true, restrictToTypes: ['tourism'] },
+    { key: 'b2b', label: 'B2B distribution', description: 'Selling to retail chains and wholesalers: remission guides (carrier, plate, reason of transfer, delivery address), invoicing one or several guides, collections in lines (bank deposit, detracción, the chain\'s deductions), payment terms and the B2B board. Off by default.', pathPrefixes: ['b2b'], defaultOff: true, restrictToTypes: ['factory'] },
     { key: 'itadmin', label: 'IT Admin', description: 'For companies that run their own network: locations, IP networks with their IP list and the network scan (an office PC scans and uploads; reviewed before it changes anything), IT assets by category with MACs and IPs, the IP history. Off by default.', pathPrefixes: ['itadmin'], defaultOff: true },
     { key: 'callcenter', label: 'Call center', description: 'Campaigns built from the leads (age, sex, location...), the agents\' calling screen (each lead to one agent), call log, lead import, shifts, floor indicators, quality, billing per campaign and the telephone exchange. Off by default.', pathPrefixes: ['callcenter'], defaultOff: true },
     { key: 'hospital', label: 'Hospital Management', description: 'Patients, doctors, appointments, visits, admissions, wards, lab and billing.', pathPrefixes: ['hospital'] },
@@ -106,15 +111,41 @@ for (const m of TOGGLEABLE_MODULES) {
 // App\Support\ModuleFlags::DEFAULT_OFF.
 const DEFAULT_OFF = new Set(TOGGLEABLE_MODULES.filter(m => m.defaultOff).map(m => m.key));
 
+// module key -> business types that may use it (restrictToTypes). Absolute lock.
+const RESTRICT_TO_TYPES = {};
+for (const m of TOGGLEABLE_MODULES) {
+    if (Array.isArray(m.restrictToTypes) && m.restrictToTypes.length) RESTRICT_TO_TYPES[m.key] = m.restrictToTypes;
+}
+
+// Business types allowed to use a module, or null when it is not sector-locked.
+export function moduleRestrictedTypes(key) {
+    return RESTRICT_TO_TYPES[key] || null;
+}
+
+// A sector-locked module is allowed only for its types. businessType '*' (the
+// SuperAdmin at AdminSystem / nothing picked) sees every module.
+function allowedForType(key, businessType) {
+    const types = RESTRICT_TO_TYPES[key];
+    if (!types) return true;
+    if (businessType === '*') return true;
+    return !!businessType && types.includes(businessType);
+}
+
 // Every module on: what the SuperAdmin's menu / router use (user's rule,
 // 2026-10-19: the SuperAdmin sees and opens every module of every company;
 // the company's own switches still apply to its users).
 export const ALL_MODULES_ON = Object.fromEntries(TOGGLEABLE_MODULES.map(m => [m.key, true]));
 
-/** True when `key` is enabled under the given flags map (null map / missing key = on, except DEFAULT_OFF modules). */
-export function isModuleEnabled(flags, key) {
+/**
+ * True when `key` is enabled under the given flags map (null map / missing key
+ * = on, except DEFAULT_OFF modules). A sector-locked module (restrictToTypes)
+ * is OFF for any other business type, whatever the flag says -- pass the acting
+ * company's businessType ('*' = SuperAdmin at AdminSystem sees all).
+ */
+export function isModuleEnabled(flags, key, businessType) {
     key = MENU_KEY_TO_MODULE[key] || key;
     if (!MODULE_KEYS.has(key)) return true; // not toggleable -> always on
+    if (!allowedForType(key, businessType)) return false; // absolute sector lock
     const value = flags && typeof flags === 'object' ? flags[key] : undefined;
     if (DEFAULT_OFF.has(key)) return value === true;
     return value !== false;
@@ -126,12 +157,12 @@ export function isModuleEnabled(flags, key) {
  * item kept under Reports, or moved into another group in Manage Menu, still
  * follows its module's switch. pathOf maps a menu 	o to the SPA path.
  */
-export function isEntryEnabled(flags, entry, pathOf) {
-    if (!isModuleEnabled(flags, entry.key)) return false;
+export function isEntryEnabled(flags, entry, pathOf, businessType) {
+    if (!isModuleEnabled(flags, entry.key, businessType)) return false;
     // Links outside the SPA (href: '/portal') follow their module too.
     const path = entry.to && pathOf ? pathOf(entry.to) : (typeof entry.href === 'string' && entry.href.startsWith('/') ? entry.href : null);
     const mod = path ? moduleKeyForPath(path) : null;
-    return !mod || isModuleEnabled(flags, mod);
+    return !mod || isModuleEnabled(flags, mod, businessType);
 }
 
 /**

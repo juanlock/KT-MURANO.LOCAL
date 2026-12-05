@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-04 (Optimum)
+
+- **Tableros de Turismo con la paleta de Turismo:** Cobertura, Ventas, Punto de venta, Pasajeros, Clientes, Gastos, Combustible, Personal, Producción y Flota quedaron con las bandas, cabeceras y resaltados en los colores del tema (azul por sede/dato, rojo egresos, verde ingresos), conservando los colores de alerta (rojo/verde/naranja).
+- **Convención de "caja":** cuando un total tiene subpartes (Ingresos con Lima/Chiclayo, Egresos con sus rubros, Salidas con su dinero) va en un solo recuadro, el total arriba y las subdivisiones debajo.
+- **Ventas:** quitados peaje y combustible (son costos, no ventas) de tarjetas y tablas; se agregó un gráfico de tendencia; la tabla del período se separó en dos, una por sentido; tarjeta de Ingresos más grande y legible.
+- **Punto de venta:** separación entre Agencias y Online (Web) en la tabla; "Pasajes vendidos por" partido en 2 grupos (Agencias vs Online = Web + RedBus + Kupos).
+- **Producción:** las tarjetas cambian según el sentido elegido; el aviso "Clic en un bus…" pasó a ser un ícono de ayuda.
+- **Flota:** se confirma que la flota está en 2 sedes (Agencia Lima y Agencia Chiclayo). Secciones nuevas: alertas por fecha (cargó dos veces el mismo día, carga que no alimentó ninguna salida, salidas sin combustible), buses sin mantenimiento reciente, ranking de gasto de mantenimiento por bus y ranking del bus más eficiente (km por galón) con una ayuda que explica el cálculo. La tabla de buses bajó al final. Clic en un bus de mantenimiento abre sus facturas de servicio; clic en eficiencia o alertas abre sus cargas de combustible.
+
 ### 2026-12-04 (Thundera)
 
 - **Programación:** los chips (reforzar, en pérdida, choques, solo plan, fuera de plan) se pueden abrir: listan las salidas con el motivo y siguen el botón de sentido. **Producción** muestra solo el sentido elegido, a todo el ancho.

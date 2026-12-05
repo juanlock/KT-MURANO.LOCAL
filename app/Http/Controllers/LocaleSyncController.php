@@ -19,6 +19,23 @@ class LocaleSyncController extends Controller
 {
     public const COOKIE_NAME = 'app_locale';
 
+    // Who set app_locale (2026-12-04): a deliberate pick by a signed-in user is
+    // stamped with their id, so SetLocale honors it only for THAT user and never
+    // leaks to another admin on the same device (a Spanish company's admin must
+    // not inherit the English a SuperAdmin picked here first). Empty = a device
+    // pick (login page) that still applies to anyone on this device.
+    public const UID_COOKIE = 'app_locale_uid';
+
+    private function localeCookies(string $appLocale, ?int $uid): array
+    {
+        $years = 60 * 24 * 365; // 1 year in minutes
+
+        return [
+            cookie(self::COOKIE_NAME, $appLocale, $years, '/', null, false, false, false, 'lax'),
+            cookie(self::UID_COOKIE, (string) ($uid ?? ''), $years, '/', null, false, false, false, 'lax'),
+        ];
+    }
+
     public function sync(Request $request)
     {
         $locale = $request->input('locale', $request->header('X-Locale'));
@@ -33,19 +50,12 @@ class LocaleSyncController extends Controller
         $locale = strtolower(substr($locale, 0, 5));
         $appLocale = isset(SetLocale::SUPPORTED[$locale]) ? $locale : 'en';
 
-        $cookie = cookie(
-            self::COOKIE_NAME,
-            $appLocale,
-            60 * 24 * 365, // 1 year in minutes
-            '/',
-            null,
-            false, // secure
-            false, // httpOnly - allow JS read if needed
-            false,
-            'lax'
-        );
+        $response = response()->json(['ok' => true, 'locale' => $appLocale]);
+        foreach ($this->localeCookies($appLocale, optional($request->user('api'))->id) as $cookie) {
+            $response->cookie($cookie);
+        }
 
-        return response()->json(['ok' => true, 'locale' => $appLocale])->cookie($cookie);
+        return $response;
     }
 
     /**
@@ -62,18 +72,6 @@ class LocaleSyncController extends Controller
         $locale = strtolower(substr((string) $request->query('locale', ''), 0, 5));
         $appLocale = isset(SetLocale::SUPPORTED[$locale]) ? $locale : 'en';
 
-        $cookie = cookie(
-            self::COOKIE_NAME,
-            $appLocale,
-            60 * 24 * 365, // 1 year in minutes
-            '/',
-            null,
-            false, // secure
-            false, // httpOnly - allow JS read if needed
-            false,
-            'lax'
-        );
-
         // Only ever redirect back to a same-site path -- never follow an
         // absolute/external `redirect` value (open-redirect guard).
         $redirect = $request->query('redirect', '/login');
@@ -81,6 +79,12 @@ class LocaleSyncController extends Controller
             $redirect = '/login';
         }
 
-        return redirect($redirect)->cookie($cookie);
+        // A guest pick: no owner, so it applies to anyone on this device.
+        $response = redirect($redirect);
+        foreach ($this->localeCookies($appLocale, null) as $cookie) {
+            $response->cookie($cookie);
+        }
+
+        return $response;
     }
 }

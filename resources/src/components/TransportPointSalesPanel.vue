@@ -16,7 +16,7 @@
         </div>
         <a-empty v-if="!rows.length" :description="emptyText" />
         <a-table v-else class="ps-table" :columns="columns" :data-source="rows" size="small" :pagination="false" bordered
-          :scroll="{ x: 'max-content', y: 'calc(100vh - 330px)' }" :default-expanded-row-keys="expandedDefault" :row-class-name="r => 'ps-' + r.level">
+          :scroll="{ x: 'max-content', y: 'calc(100vh - 330px)' }" :default-expanded-row-keys="expandedDefault" :row-class-name="rowClass">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'name'">
               <span :class="'ps-n' + record.level">{{ record.name }}</span>
@@ -77,6 +77,9 @@ const rows = computed(() => (data.value.branches || []).map((b, i) => ({
     children: p.cashiers.length > 1 || (p.cashiers[0] && p.cashiers[0].name !== p.name) ? p.cashiers.map((c, k) => ({ ...c, key: `b${i}p${j}c${k}`, level: 'cashier' })) : undefined })),
 })));
 const expandedDefault = computed(() => rows.value.filter(r => !r.online).map(r => r.key));
+// A horizontal rule before the first Online branch (user, 2026-12-04): it separates the agencies from Online (Web).
+const firstOnlineKey = computed(() => rows.value.find(r => r.online)?.key);
+const rowClass = r => 'ps-' + r.level + (r.key === firstOnlineKey.value ? ' ps-online-first' : '');
 
 const columns = computed(() => [
   { title: tr('Branch / point of sale / cashier', 'Sucursal / punto de venta / cajero'), key: 'name', dataIndex: 'name', width: 270, fixed: 'left' },
@@ -107,14 +110,17 @@ const tiles = computed(() => {
   ];
 });
 
-const COLORS = { agencies: '#3A4FC4', Web: '#0F9D8A', RedBus: '#D64545', Kupos: '#B08F00' };
+// Two groups only (user, 2026-12-04): Agencias vs Online (Web + RedBus + Kupos are all online sales).
 const shareItems = computed(() => {
   const s = data.value.share || {};
-  const total = Object.values(s).reduce((a, v) => a + Number(v || 0), 0);
+  const agencies = Number(s.agencies || 0);
+  const online = Object.entries(s).reduce((a, [k, v]) => a + (k === 'agencies' ? 0 : Number(v || 0)), 0);
+  const total = agencies + online;
   if (!total) return [];
-  return Object.entries(s).filter(([, v]) => v > 0).map(([k, v]) => ({
-    key: k, label: k === 'agencies' ? tr('Agencies', 'Agencias') : k, value: v, pct: Math.round((v / total) * 1000) / 10, color: COLORS[k] || '#888',
-  }));
+  return [
+    { key: 'agencies', label: tr('Agencies', 'Agencias'), value: agencies, color: '#4B49AC' },
+    { key: 'online', label: tr('Online (Web + RedBus + Kupos)', 'Online (Web + RedBus + Kupos)'), value: online, color: '#1BCFB4' },
+  ].filter(x => x.value > 0).map(x => ({ ...x, pct: Math.round((x.value / total) * 1000) / 10 }));
 });
 </script>
 
@@ -125,9 +131,13 @@ const shareItems = computed(() => {
 .ps-seg { color: #fff; font-size: 11px; line-height: 20px; text-align: center; white-space: nowrap; overflow: hidden; border-right: 2px solid var(--ant-color-bg-container, #fff); }
 .ps-table :deep(.ant-table-thead > tr > th) { padding: 3px 5px !important; font-size: 11.5px; line-height: 1.25; text-align: center; }
 .ps-table :deep(.ant-table-tbody > tr > td), .ps-table :deep(.ant-table-summary td) { padding: 2px 5px !important; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ps-table :deep(tr.ps-branch > td) { background: rgba(42, 120, 214, 0.08); font-weight: 600; }
+/* Theme palette (user, 2026-12-04): header and totals in --kt-primary, branch rows a soft wash. */
+.ps-table :deep(.ant-table-thead > tr > th) { background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
+.ps-table :deep(tr.ps-branch > td) { background: color-mix(in srgb, var(--kt-primary) 8%, #fff); font-weight: 600; color: var(--kt-primary); }
 .ps-table :deep(tr.ps-cashier > td) { font-size: 12px; }
-.ps-table :deep(.ps-total td) { background: rgba(42, 120, 214, 0.14) !important; }
+.ps-table :deep(.ps-total td) { background: color-mix(in srgb, var(--kt-primary) 16%, #fff) !important; color: var(--kt-primary); }
+/* The line between the agencies and Online (Web). */
+.ps-table :deep(tr.ps-online-first > td) { border-top: 2px solid var(--kt-primary) !important; }
 .ps-ncashier { opacity: 0.85; }
 .ps-mut { opacity: 0.55; font-size: 11px; }
 .ps-note { font-size: 11.5px; opacity: 0.65; margin-top: 6px; }

@@ -923,7 +923,9 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::post('/allocate', 'allocate');
         Route::get('/board', 'board')->middleware('dashtab:transport_fuel');
         Route::get('/fleet', 'fleet');
+        Route::get('/fleet-board', 'fleetBoard');
         Route::get('/vehicle/{id}', 'vehicle')->whereNumber('id');
+        Route::get('/vehicle/{id}/maintenances', 'vehicleMaintenances')->whereNumber('id');
         Route::get('/{id}/file', 'file')->whereNumber('id');
         Route::delete('/{id}', 'destroy')->whereNumber('id');
     });

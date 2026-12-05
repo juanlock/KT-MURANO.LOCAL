@@ -3,7 +3,7 @@
        style (2026-11-23), its change vs the period before (▲▼, green when it goes the good way) and a small trend line. -->
   <div class="ts" :class="{ 'ts-colored': colored }">
     <!-- i.onClick (2026-12-03, Reclamos): the card opens its detail. -->
-    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :class="{ 'ts-click': i.onClick }" :style="colored ? tint(i) : null"
+    <div v-for="(i, n) in items" :key="i.label" class="ts-item" :class="{ 'ts-click': i.onClick, 'ts-grouped': i.parts && i.parts.length }" :style="colored ? tint(i) : null"
          :title="i.onClick ? (es ? 'Clic para ver el detalle' : 'Click to see the detail') : null" @click="i.onClick && i.onClick()">
       <component :is="LEVEL[i.level].icon" v-if="i.level" class="ts-level" :style="{ color: LEVEL[i.level].color }" />
       <div class="ts-text">
@@ -19,6 +19,13 @@
             <span class="ts-delta-lbl">{{ i.deltaLabel || (es ? 'vs anterior' : 'vs before') }}</span>
           </div>
         </a-tooltip>
+        <!-- A total with its parts (Caja convention, user 2026-12-04): the total on top, its subdivisions in boxes below. -->
+        <div v-if="i.parts && i.parts.length" class="ts-parts">
+          <div v-for="p in i.parts" :key="p.label" class="ts-part" :style="partTint(p)" :title="p.help || null">
+            <span class="ts-p-l">{{ p.label }}</span>
+            <span class="ts-p-v">{{ p.value }}</span>
+          </div>
+        </div>
       </div>
       <svg v-if="i.spark && i.spark.length > 1" class="ts-spark" viewBox="0 0 80 28" preserveAspectRatio="none" aria-hidden="true">
         <path :d="sparkArea(i.spark)" :fill="i.sparkColor || BLUE" fill-opacity="0.16" />
@@ -46,6 +53,8 @@ defineProps({ items: { type: Array, required: true }, asTable: Boolean, toggle: 
 // The colour is fixed PER METRIC (user, 2026-12-04): the same card (Ventas, Ingresos, Ganancia...) is the same colour on
 // every board -- by its label, not its position. The card keeps the soft tint; `i.color` overrides when a card sets one.
 const tint = i => { const c = i.color || metricColor(i.label); return { '--ts-c': c, background: c + '14', borderColor: c + '33' }; };
+// A subdivision box inside a grouped card: the same soft tint, its own metric colour (by label).
+const partTint = p => { const c = p.color || metricColor(p.label); return { '--ts-c': c, background: c + '1f', color: c }; };
 defineEmits(['update:asTable']);
 
 const ui = useUiStore();
@@ -90,4 +99,11 @@ const sparkArea = v => `${sparkLine(v)} L80,28 L0,28 Z`;
 .ts-colored .ts-label { justify-content: center; }
 .ts-colored .ts-name { opacity: 0.85; font-weight: 600; color: var(--ts-c); }
 .ts-colored .ts-value { font-size: 20px; color: var(--ts-c); }
+/* Grouped card (Caja convention): a wider card, the total centred on top, its parts in a row below. */
+.ts-grouped { flex: 2.4 1 300px; flex-direction: column; align-items: stretch; }
+.ts-grouped .ts-text { width: 100%; }
+.ts-parts { display: flex; gap: 6px; margin-top: 6px; }
+.ts-part { flex: 1 1 0; min-width: 0; border-radius: 6px; padding: 4px 7px; text-align: center; line-height: 1.2; }
+.ts-p-l { display: block; font-size: 10.5px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-p-v { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; }
 </style>

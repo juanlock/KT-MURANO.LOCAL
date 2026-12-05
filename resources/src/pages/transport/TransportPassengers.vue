@@ -145,8 +145,9 @@ onMounted(() => crud.fetchRows());
 </script>
 
 <style scoped>
-.held { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; padding: 6px 10px; margin-bottom: 10px; border-radius: 4px;
-  background: rgba(var(--app-primary-rgb, 0, 120, 212), 0.08); }
+.held { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; padding: 6px 10px; margin-bottom: 10px; border-radius: 6px;
+  background: color-mix(in srgb, var(--kt-primary) 8%, #fff); color: color-mix(in srgb, var(--kt-primary) 85%, #000); }
+.held b { color: var(--kt-primary); }
 .tag { font-size: 10px; padding: 0 4px; border-radius: 3px; }
 .tag.ruc { background: rgba(58, 79, 196, 0.14); color: #3A4FC4; }
 .tag.dni { background: rgba(128, 128, 128, 0.16); }
@@ -165,4 +166,12 @@ onMounted(() => crud.fetchRows());
 /* Every row on ONE line (the user's convention, 2026-12-02): DNI, phone, names... never wrap; a long text ends in "…" and
    shows whole on hover (the column's ellipsis title). */
 :deep(.ant-table-tbody > tr > td), :deep(.ant-table-thead > tr > th) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Board theme (user, 2026-12-04): header in the --kt-primary wash, totals/summary too. */
+.tpx :deep(.ant-table-thead > tr > th) { background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
+.tpx :deep(.ant-table-summary td) { background: color-mix(in srgb, var(--kt-primary) 14%, #fff) !important; color: var(--kt-primary) !important; }
+/* The body too (user, 2026-12-04): zebra rows and hover in the same --kt-primary wash. */
+.tpx :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: color-mix(in srgb, var(--kt-primary) 4%, #fff); }
+.tpx :deep(.ant-table-tbody > tr:hover > td), .tpx :deep(.ant-table-tbody > tr.ant-table-row-hover > td) { background: color-mix(in srgb, var(--kt-primary) 9%, #fff) !important; }
+/* The sub-table (expanded "to verify" rows) in a slightly deeper wash so it reads as nested. */
+.tpx :deep(.sub .ant-table-thead > tr > th) { background: color-mix(in srgb, var(--kt-primary) 9%, #fff) !important; }
 </style>

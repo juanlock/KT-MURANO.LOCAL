@@ -7,12 +7,16 @@
       <div class="rk-gauges">
         <div v-for="g in gauges" :key="g.key" class="rk-g" :class="'lv-' + g.level">
           <TransportChartBlock :chart="g.chart" />
+          <!-- What the 0-100 number means (user, 2026-12-04): low = risk, high = no risk. -->
+          <div class="rk-scale"><i class="s1" /><i class="s2" /><i class="s3" /></div>
+          <div class="rk-scl"><span>{{ tr('0–50 risk', '0–50 riesgo') }}</span><span>{{ tr('51–100 no risk', '51–100 sin riesgo') }}</span></div>
+          <div v-if="g.tag" class="rk-gtag">{{ g.tag }}</div>
         </div>
       </div>
       <div class="rk-cols">
         <!-- VENTAS -->
         <section class="rk-sec">
-          <h3><span class="dot" :class="'lv-' + lv(data.sections?.sales)" />{{ tr('Sales risk', 'Riesgo por ventas') }}</h3>
+          <h3 :class="'lv-' + lv(data.sections?.sales)"><span class="dot" :class="'lv-' + lv(data.sections?.sales)" />{{ tr('Sales risk', 'Riesgo por ventas') }}</h3>
           <div class="rk-kpis">
             <div v-for="k in salesKpis" :key="k.key" class="rk-k" :class="'lv-' + k.level">
               <span class="rk-kl">{{ k.label }}</span><b>{{ k.value }}</b><small v-if="k.note">{{ k.note }}</small>
@@ -28,7 +32,7 @@
         </section>
         <!-- OPERACIÓN -->
         <section class="rk-sec">
-          <h3><span class="dot" :class="'lv-' + lv(data.sections?.operation)" />{{ tr('Operation risk', 'Riesgo por operación') }}</h3>
+          <h3 :class="'lv-' + lv(data.sections?.operation)"><span class="dot" :class="'lv-' + lv(data.sections?.operation)" />{{ tr('Operation risk', 'Riesgo por operación') }}</h3>
           <div class="rk-kpis">
             <div v-for="k in opKpis" :key="k.key" class="rk-k" :class="'lv-' + k.level">
               <span class="rk-kl">{{ k.label }}</span><b>{{ k.value }}</b><small v-if="k.note">{{ k.note }}</small>
@@ -36,8 +40,8 @@
           </div>
           <TransportChartBlock :chart="qualityChart" />
           <div v-if="data.operation?.fuel?.items?.length" class="rk-list">
-            <div class="rk-list-h">{{ tr('Fuel loads to check (Repsol)', 'Cargas de combustible a revisar (Repsol)') }}</div>
-            <div v-for="(x, i) in data.operation.fuel.items" :key="i" class="rk-li">
+            <div class="rk-list-h">{{ tr('Fuel loads to check (Repsol)', 'Cargas de combustible a revisar (Repsol)') }}<span v-if="rangeLabel" class="mut rk-per">{{ rangeLabel }}</span></div>
+            <div v-for="(x, i) in data.operation.fuel.items" :key="i" class="rk-li rk-li-live" :title="tr('Open in Fuel (Repsol)', 'Abrir en Combustible (Repsol)')" @click="openFuel(x)">
               <span>{{ x.bus }}</span><span class="mut">{{ dt(x.at) }}</span><span>{{ x.gal }} gal</span><b class="neg">S/ {{ money0(x.amount) }}</b>
               <span class="mut">{{ (x.why || []).map(whyName).join(', ') }}</span>
             </div>
@@ -45,7 +49,7 @@
         </section>
         <!-- RECLAMOS -->
         <section class="rk-sec">
-          <h3><span class="dot" :class="'lv-' + lv(data.sections?.claims)" />{{ tr('Complaints risk', 'Riesgo por reclamos') }}</h3>
+          <h3 :class="'lv-' + lv(data.sections?.claims)"><span class="dot" :class="'lv-' + lv(data.sections?.claims)" />{{ tr('Complaints risk', 'Riesgo por reclamos') }}</h3>
           <template v-if="data.claims?.has_form">
             <div class="rk-kpis">
               <div v-for="k in claimKpis" :key="k.key" class="rk-k" :class="'lv-' + k.level">
@@ -59,11 +63,20 @@
         </section>
       </div>
     </a-spin>
+    <!-- The real departures behind a cell of the loss map. -->
+    <a-drawer v-model:open="drawer.open" :title="drawer.title" placement="right" :width="420">
+      <div v-for="(t, i) in drawer.rows" :key="i" class="rk-dr">
+        <span>{{ d2(t.d) }}</span><span class="mut">{{ t.route }}</span>
+        <b v-if="t.loss != null" class="neg">S/ {{ money0(t.loss) }}</b>
+      </div>
+      <a-empty v-if="!drawer.rows.length" :description="tr('No departures', 'Sin salidas')" />
+    </a-drawer>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import dayjs from 'dayjs';
 import http from '../lib/http';
 import TransportChartBlock from './TransportChartBlock.vue';
@@ -71,8 +84,26 @@ import { useTransportCharts } from '../lib/transportCharts';
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { tr, base, small } = useTransportCharts();
+const router = useRouter();
 const loading = ref(false);
 const data = ref({});
+
+// Drill-down drawer: the real departures behind a cell of the loss map (user, 2026-12-04, "que sea vivo").
+const drawer = reactive({ open: false, title: '', rows: [] });
+const d2 = v => (v ? dayjs(v).format('DD/MM/YY') : '');
+function openHeatCell({ seriesIndex, dataPointIndex, w }) {
+  const c = w.config.series[seriesIndex]?.data?.[dataPointIndex];
+  if (!c || !(c.trips || []).length) return;
+  drawer.title = `${w.config.series[seriesIndex].name} · ${c.x} — ${c.loss} ${tr('departures at a loss', 'salidas en pérdida')}`;
+  drawer.rows = c.trips;
+  drawer.open = true;
+}
+// A fuel anomaly row opens the live Repsol fuel board.
+function openFuel(x) {
+  router.push({ path: '/transport/fuel', query: x?.id ? { load: x.id } : undefined });
+}
+// Period the fuel anomalies cover (the board's date filter).
+const rangeLabel = computed(() => (props.range?.[0] && props.range?.[1] ? `${d2(props.range[0])} – ${d2(props.range[1])}` : ''));
 async function load() {
   loading.value = true;
   try { data.value = await http.get('transport/risks', { from: props.range?.[0], to: props.range?.[1] }); } catch (e) { data.value = {}; } finally { loading.value = false; }
@@ -99,13 +130,43 @@ const gauge = (key, title, value, help, big = false) => {
       dataLabels: { name: { show: false }, value: { offsetY: -2, fontSize: big ? '26px' : '22px', fontWeight: 700, color: colorOf(value), formatter: v => `${Math.round(v)}` } } } },
     stroke: { lineCap: 'round' }, labels: [title] } } };
 };
+// The four headline risks (user, 2026-12-04), each a 0-100 index (100 = no risk);
+// the help spells out, in real numbers, what moved it.
+const pct = v => (v == null ? '' : `${v > 0 ? '+' : ''}${v} %`);
 const gauges = computed(() => {
   const d = data.value;
+  const rk = d.risks || {};
+  const occ = rk.occupancy || {};
+  const tnd = rk.trend || {};
+  const fu = rk.fuel || {};
+  const pc = rk.parcels || {};
+  const PERIOD = tr('of the period', 'del período');
+  const RECENT = tr('last 14 days', 'últimos 14 días');
+  const MIXED = tr('period + next 7 days', 'período + próximos 7 días');
   return [
-    gauge('all', tr('Risk index', 'Índice de riesgo'), d.score, tr('0 to 100: 100 = no risk. The average of the three sections. Green 75 or more, amber 50-74, red under 50.', 'De 0 a 100: 100 = sin riesgo. Promedio de las tres secciones. Verde desde 75, ámbar 50-74, rojo debajo de 50.'), true),
-    gauge('sales', tr('Sales', 'Ventas'), d.sections?.sales, tr('Margin, departures at a loss, tickets over break-even, income concentration, costs not recorded and the next 7 days.', 'Margen, salidas en pérdida, pasajes sobre el punto de equilibrio, concentración del ingreso, costos sin registrar y los próximos 7 días.')),
-    gauge('operation', tr('Operation', 'Operación'), d.sections?.operation, tr('Fleet maintenance, Repsol fuel anomalies, departures with costs not recorded and departures with their pilot.', 'Mantenimiento de la flota, anomalías de combustible Repsol, salidas con costos sin registrar y salidas con su piloto.')),
-    gauge('claims', tr('Complaints', 'Reclamos'), d.sections?.claims, tr('Complaints per 1,000 passengers and complaints still unread.', 'Reclamos por cada 1,000 pasajeros y reclamos sin leer.')),
+    { ...gauge('all', tr('Risk index', 'Índice de riesgo'), d.score, tr('0 to 100: 100 = no risk. The average of the four risks. Green 75 or more, amber 50-74, red under 50.', 'De 0 a 100: 100 = sin riesgo. Promedio de los cuatro riesgos. Verde desde 75, ámbar 50-74, rojo debajo de 50.'), true), tag: tr('average', 'promedio') },
+    { ...gauge('occupancy', tr('Low occupancy', 'Poca ocupación'),
+      occ.score,
+      tr(`Loss from empty seats: tickets sold against break-even${occ.coverage != null ? ` (${occ.coverage} %)` : ''}, departures at a loss${occ.loss_trips != null ? ` (${occ.loss_trips} %)` : ''} and the next 7 days.`,
+        `Pérdida por asientos vacíos: pasajes vendidos frente al punto de equilibrio${occ.coverage != null ? ` (${occ.coverage} %)` : ''}, salidas en pérdida${occ.loss_trips != null ? ` (${occ.loss_trips} %)` : ''} y los próximos 7 días.`)), tag: MIXED },
+    { ...gauge('trend', tr('Downward trend', 'Tendencia a la baja'),
+      tnd.score,
+      tnd.change == null
+        ? tr('Forward momentum: income of the last 14 days against the 14 before (up to today, not the date filter). Not enough history yet.', 'Momentum: ingreso de los últimos 14 días contra los 14 previos (hasta hoy, no el filtro de fecha). Aún no hay historia suficiente.')
+        : tr(`Forward momentum: income of the last 14 days is ${pct(tnd.change)} against the 14 before (up to today, not the date filter). Falling = risk.`,
+          `Momentum: el ingreso de los últimos 14 días va ${pct(tnd.change)} contra los 14 previos (hasta hoy, no el filtro de fecha). A la baja = riesgo.`)), tag: RECENT },
+    { ...gauge('fuel', tr('Fuel going up', 'Alza de gasolina'),
+      fu.score,
+      fu.change == null
+        ? tr('Repsol price per gallon, late against early in the period. No fuel loads to compare.', 'Precio por galón de Repsol, final contra inicio del período. Sin cargas que comparar.')
+        : tr(`Repsol price per gallon: ${pct(fu.change)} (S/ ${fu.early} → S/ ${fu.late}). Rising = risk.`,
+          `Precio por galón de Repsol: ${pct(fu.change)} (S/ ${fu.early} → S/ ${fu.late}). Al alza = riesgo.`)), tag: PERIOD },
+    { ...gauge('parcels', tr('Parcels falling', 'Caída de encomiendas'),
+      pc.score,
+      pc.change == null
+        ? tr('Parcel income against the previous period of the same length. No earlier income to compare.', 'Ingreso por encomiendas frente al período anterior de igual duración. Sin ingreso anterior que comparar.')
+        : tr(`Parcel income ${pct(pc.change)} vs the previous period (S/ ${money0(pc.prev)} → S/ ${money0(pc.cur)}). Falling = risk.`,
+          `Ingreso por encomiendas ${pct(pc.change)} vs el período anterior (S/ ${money0(pc.prev)} → S/ ${money0(pc.cur)}). A la baja = riesgo.`)), tag: PERIOD },
   ];
 });
 
@@ -161,12 +222,18 @@ const heatChart = computed(() => {
   const h = data.value.sales?.heat || [];
   const o = base('heatmap');
   return { title: tr('Where the losses are', 'Dónde están las pérdidas'),
-    help: tr('% of departures at a loss by weekday and direction. Green 0 %, red 50 % or more.', '% de salidas en pérdida por día de la semana y dirección. Verde 0 %, rojo desde 50 %.'),
-    type: 'heatmap', height: 105, series: h.map(r => ({ name: r.name, data: r.data.map(c => ({ x: c.x, y: c.y ?? 0, n: c.n })) })),
-    options: { ...o, dataLabels: { enabled: true, style: { fontSize: '11px', colors: ['#1b2430'] }, formatter: v => `${v}%` },
+    help: tr('The number of departures that lost money by weekday and direction. The colour is the % of that day\'s departures. Click a cell to see those departures.', 'El número de salidas que perdieron plata por día de la semana y dirección. El color es el % de salidas de ese día. Haz clic en una celda para ver esas salidas.'),
+    type: 'heatmap', height: 105, series: h.map(r => ({ name: r.name, data: r.data.map(c => ({ x: c.x, y: c.y ?? 0, n: c.n, loss: c.loss ?? 0, trips: c.trips || [] })) })),
+    options: { ...o, chart: { ...o.chart, events: { dataPointSelection: (e, ctx, cfg) => openHeatCell(cfg) } },
+      dataLabels: { enabled: true, style: { fontSize: '11px', colors: ['#1b2430'] },
+        formatter: (v, { seriesIndex, dataPointIndex, w }) => { const c = w.config.series[seriesIndex]?.data?.[dataPointIndex]; return c && c.n && c.loss ? String(c.loss) : ''; } },
       plotOptions: { heatmap: { radius: 3, enableShades: false, colorScale: { ranges: [
         { from: 0, to: 0, color: '#d4efdc' }, { from: 1, to: 24, color: '#fff1c2' }, { from: 25, to: 49, color: '#fbc9a2' }, { from: 50, to: 100, color: '#f19a9a' }] } } },
-      xaxis: { labels: { style: small } }, yaxis: { labels: { style: small } }, legend: { show: false }, stroke: { width: 2, colors: ['#fff'] } },
+      tooltip: { ...o.tooltip, custom: ({ seriesIndex, dataPointIndex, w }) => {
+        const c = w.config.series[seriesIndex]?.data?.[dataPointIndex];
+        if (!c || !c.n) return `<div class="rk-tt">${tr('No departures', 'Sin salidas')}</div>`;
+        return `<div class="rk-tt"><b>${w.config.series[seriesIndex].name} · ${c.x}</b><br>${c.loss} ${tr('of', 'de')} ${c.n} ${tr('departures at a loss', 'salidas en pérdida')} (${c.y} %)<br><small>${tr('click to see them', 'clic para verlas')}</small></div>`; } },
+      xaxis: { labels: { style: small } }, yaxis: { labels: { style: small } }, legend: { show: false }, stroke: { width: 2, colors: ['#fff'] }, states: { active: { filter: { type: 'none' } } } },
     table: { cols: [tr('Direction', 'Dirección'), ...(h[0]?.data || []).map(c => c.x)], rows: h.map(r => [r.name, ...r.data.map(c => (c.y == null ? '—' : `${c.y}%`))]) } };
 });
 // Data quality rings: how much of what the board shows is real.
@@ -202,13 +269,23 @@ const claimsTrend = computed(() => {
 </script>
 
 <style scoped>
-.rk-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.rk-gauges { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .rk-g :deep(.ant-card-body), .rk-g :deep(> div) { padding-top: 0 !important; padding-bottom: 0 !important; }
-.rk-g { border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; padding: 0 6px; }
+.rk-g { border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; padding: 0 6px 5px; }
+/* What each gauge is based on (user, 2026-12-04): period / recent / mixed. */
+.rk-gtag { text-align: center; font-size: 10px; color: #6b7280; margin-top: 2px; text-transform: lowercase; }
+/* 0-100 scale legend under each gauge: red (risk) -> amber -> green (no risk). */
+.rk-scale { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin: 2px 6px 0; }
+.rk-scale i { display: block; height: 100%; }
+.rk-scale .s1 { flex: 50; background: #c62828; } .rk-scale .s2 { flex: 24; background: #d48806; } .rk-scale .s3 { flex: 26; background: #12873a; }
+.rk-scl { display: flex; justify-content: space-between; font-size: 9px; color: #6b7280; margin: 1px 6px 0; }
 .rk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 1100px) { .rk-cols, .rk-gauges { grid-template-columns: 1fr; } }
-.rk-sec { border: 1px solid #e3e8ef; border-radius: 10px; padding: 8px 10px; background: #fff; min-width: 0; }
-.rk-sec h3 { font-size: 14px; font-weight: 700; color: #0b3d80; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.rk-sec { border: 1px solid #e3e8ef; border-radius: 10px; padding: 8px 10px; background: #fff; min-width: 0; overflow: hidden; }
+/* Solid themed header, same as Resumen / Rentabilidad / Indicadores (user, 2026-12-04):
+   the Turismo board palette, white text; the risk level stays in the dot. */
+.rk-sec h3 { margin: -8px -10px 8px; padding: 7px 10px; font-size: 14px; font-weight: 700; color: var(--kt-on-color); background: var(--kt-primary); display: flex; align-items: center; gap: 6px; }
+.rk-sec h3 .dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot.lv-ok { background: #12873a; } .dot.lv-warn { background: #d48806; } .dot.lv-bad { background: #c62828; }
 .rk-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px; }
@@ -225,4 +302,10 @@ const claimsTrend = computed(() => {
 .rk-list { margin-top: 4px; font-size: 12px; }
 .rk-list-h { font-weight: 700; color: #0b3d80; margin-bottom: 2px; }
 .rk-li { display: grid; grid-template-columns: 70px 90px 70px 80px 1fr; gap: 4px; padding: 2px 0; border-bottom: 1px solid #f0f2f5; }
+.rk-li-live { cursor: pointer; border-radius: 4px; }
+.rk-li-live:hover { background: #eef4ff; }
+.rk-per { margin-left: 8px; font-weight: 400; font-size: 11px; }
+/* Loss-map drill-down drawer rows. */
+.rk-dr { display: grid; grid-template-columns: 80px 1fr auto; gap: 8px; align-items: center; padding: 5px 2px; border-bottom: 1px solid #f0f2f5; font-size: 13px; }
+:deep(.rk-tt) { padding: 6px 9px; font-size: 12px; line-height: 1.35; }
 </style>

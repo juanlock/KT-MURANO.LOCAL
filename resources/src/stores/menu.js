@@ -74,6 +74,9 @@ export const useMenuStore = defineStore('menu', {
             // The SuperAdmin with a company picked: that company's modules, as its admin
             // sees them (2026-11-02); with AdminSystem / nothing picked, every module.
             const flags = auth.user && (auth.superSeesAllModules ? ALL_MODULES_ON : auth.user.module_flags);
+            // Sector lock (transport/b2b): '*' lets the SuperAdmin at AdminSystem see all;
+            // otherwise the acting company's business type decides.
+            const bt = auth.superSeesAllModules ? '*' : (auth.user && auth.user.business_type);
             // A company whose type has its own dashboard (hospital, school, real
             // estate -- 2026-10-20): no general Dashboard item.
             const ownDashboard = !!(auth.user && auth.user.own_dashboard);
@@ -82,7 +85,7 @@ export const useMenuStore = defineStore('menu', {
             const dropDisabled = entries => entries
                 .filter(entry => !(ownDashboard && (entry.key === 'dashboard' || entry.to === '/app/dashboard')))
                 .filter(entry => !(clinic && entry.to && NOT_IN_CLINIC.includes(spaPathOf(entry.to))))
-                .filter(entry => isEntryEnabled(flags, entry, spaPathOf))
+                .filter(entry => isEntryEnabled(flags, entry, spaPathOf, bt))
                 .filter(entry => !entry.requiresSetting || auth[entry.requiresSetting] !== false)
                 .map(entry => (entry.children
                     ? { ...entry, children: dropDisabled(entry.children) }

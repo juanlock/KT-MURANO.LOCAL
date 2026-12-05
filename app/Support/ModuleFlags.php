@@ -26,12 +26,28 @@ class ModuleFlags
         // IT Admin (2026-11-28, from HTD-IT): locations, IP networks + scans, IT assets... for companies that run their own network.
         'itadmin'];
 
+    /**
+     * Sector-locked modules (2026-12-04): built for one business type, ABSOLUTE
+     * lock -- only companies of these types ever have them on, whatever the flag
+     * says, SuperAdmin included. Their boards / forms follow the module (path
+     * prefix). Keep in sync with resources/src/config/modules.js (restrictToTypes).
+     */
+    public const RUBRO_LOCKED = [
+        'transport' => ['tourism'],
+        'b2b' => ['factory'],
+    ];
+
     private static array $memo = [];
 
     public static function enabled(?int $companyId, string $key): bool
     {
         // A local server (satellite, 2026-12-04) carries only its modules, whatever the database says.
         if (config('satellite.mode') && ! in_array($key, (array) config('satellite.modules'), true)) {
+            return false;
+        }
+        // Sector lock: off for any company of another business type (no company = install-wide / AdminSystem = allowed).
+        if (isset(self::RUBRO_LOCKED[$key]) && $companyId
+            && ! in_array(\App\Support\BusinessTypes::of($companyId), self::RUBRO_LOCKED[$key], true)) {
             return false;
         }
         if (! $companyId) {
@@ -77,6 +93,13 @@ class ModuleFlags
     public static function abortUnlessEnabled(?int $companyId, string $key, int $status = 403): void
     {
         if (optional(auth('api')->user() ?? auth()->user())->type === 'SuperAdmin') {
+            // The SuperAdmin opens any module -- except a sector-locked one on a real company of
+            // another business type (absolute lock, 2026-12-04); AdminSystem (999) is exempt.
+            if (isset(self::RUBRO_LOCKED[$key]) && $companyId && (int) $companyId !== 999
+                && ! in_array(\App\Support\BusinessTypes::of($companyId), self::RUBRO_LOCKED[$key], true)) {
+                abort($status, "The {$key} module is not available for this company's business type.");
+            }
+
             return;
         }
         abort_unless(self::enabled($companyId, $key), $status, "The {$key} module is turned off for this company.");

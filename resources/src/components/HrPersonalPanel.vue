@@ -208,9 +208,13 @@ function openCreate(people, only = ['necesidades_mercado', 'renovacion']) { crea
 .alerts :deep(.ant-card-body) { max-height: calc(100vh - 330px); min-height: 240px; overflow: auto; }
 .side { display: flex; flex-direction: column; gap: 10px; }
 .t { width: 100%; border-collapse: collapse; font-size: 12px; }
-.t th { text-align: left; font-size: 11.5px; opacity: 0.75; padding: 4px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); position: sticky; top: 0; background: var(--ant-color-bg-container, #fff); z-index: 1; }
+/* Theme (user, 2026-12-04): header and section titles in --kt-primary; semantic card/tag colours kept. */
+.t th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--kt-primary); padding: 4px 6px; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 30%, #fff); position: sticky; top: 0; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); z-index: 1; }
 .t td { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); }
-.t tbody tr:nth-child(even) { background: rgba(128, 128, 128, 0.04); }
+.t tbody tr:nth-child(even) { background: color-mix(in srgb, var(--kt-primary) 4%, #fff); }
+.t tbody tr:hover > td { background: color-mix(in srgb, var(--kt-primary) 9%, #fff); }
+.hp :deep(.ant-card-head) { background: color-mix(in srgb, var(--kt-primary) 8%, #fff); min-height: 34px; }
+.hp :deep(.ant-card-head-title) { color: var(--kt-primary); font-weight: 700; }
 .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nm { white-space: nowrap; font-weight: 600; }
 .det { font-size: 11.5px; }
@@ -247,7 +251,7 @@ function openCreate(people, only = ['necesidades_mercado', 'renovacion']) { crea
 .cl { font-size: 10.5px; opacity: 0.7; margin-top: 3px; white-space: nowrap; }
 .exp-top { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 .exp-top .ant-btn { margin-left: auto; }
-tr.on td { background: rgba(37, 99, 235, 0.08); }
+tr.on td { background: color-mix(in srgb, var(--kt-primary) 12%, #fff); }
 @media (max-width: 1100px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .cards { grid-template-columns: 1fr 1fr; } }
 </style>

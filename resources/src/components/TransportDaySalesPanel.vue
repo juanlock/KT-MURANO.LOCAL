@@ -36,45 +36,53 @@
         <template v-if="periodMode">
           <div class="ds-tiles" :class="{ single: periodSides.length === 1 }">
             <div v-for="s in periodSides" :key="s" class="ds-tside">
-              <div class="ds-tside-h">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
+              <div class="ds-tside-h" :class="'side-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
               <TransportStrip :items="periodTiles(period.totals?.[s])" :toggle="false" />
             </div>
           </div>
-          <div class="ds-pscroll">
-            <table class="ds-table ds-period">
-              <thead>
-                <tr><th rowspan="2">{{ tr('Day', 'Día') }}</th>
-                  <th v-for="s in periodSides" :key="s" :colspan="6" class="c" :class="'ds-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</th></tr>
-                <tr><template v-for="s in periodSides" :key="s + 'h'">
-                  <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
-                  <th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Parcels+exc.', 'Encom.+exc.') }}</th><th class="r">{{ tr('Fuel', 'Comb.') }}</th>
-                </template></tr>
-              </thead>
-              <tbody>
-                <tr v-for="(d, i) in period.days || []" :key="d.date" class="ds-prow" :class="{ tint: i % 2 === 0 }" @click="go(d.date)">
-                  <td class="nw"><b>{{ shortDay(d.date) }}</b></td>
-                  <template v-for="s in periodSides" :key="s + d.date">
-                    <td class="r">{{ d[s].departures }}</td><td class="r">{{ d[s].pax }}</td><td class="r">{{ pct(d[s].pax, d[s].seats) }}</td>
-                    <td class="r">{{ plain(d[s].tickets) }}</td><td class="r">{{ plain(d[s].parcels) }}</td><td class="r">{{ plain(d[s].fuel) }}</td>
-                  </template>
-                </tr>
-                <tr v-if="!(period.days || []).length"><td :colspan="1 + periodSides.length * 6" class="mut">{{ tr('No departures in this period.', 'Sin salidas en este período.') }}</td></tr>
-              </tbody>
-              <tfoot v-if="(period.days || []).length">
-                <tr><td><b>Total</b></td>
-                  <template v-for="s in periodSides" :key="s + 't'">
-                    <td class="r"><b>{{ period.totals[s].departures }}</b></td><td class="r"><b>{{ period.totals[s].pax }}</b></td><td class="r"><b>{{ pct(period.totals[s].pax, period.totals[s].seats) }}</b></td>
-                    <td class="r"><b>{{ plain(period.totals[s].tickets) }}</b></td><td class="r"><b>{{ plain(period.totals[s].parcels) }}</b></td><td class="r"><b>{{ plain(period.totals[s].fuel) }}</b></td>
-                  </template></tr>
-              </tfoot>
-            </table>
+          <!-- Sales trend (user, 2026-12-04): the period's income day by day. -->
+          <div v-if="trend" class="ds-trend">
+            <div class="ds-trend-h">{{ tr('Sales trend', 'Tendencia de ventas') }}</div>
+            <apexchart type="area" height="190" :options="trend.options" :series="trend.series" />
+          </div>
+          <!-- Two tables, one per direction (convention, user 2026-12-04): same as the day view, not one wide table. -->
+          <div class="ds-grid" :class="{ single: periodSides.length === 1 }">
+            <div v-for="s in periodSides" :key="s" class="ds-half">
+              <div class="ds-head" :class="'ds-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}
+                <span>{{ (period.days || []).length }} {{ tr('days', 'días') }}</span></div>
+              <div class="ds-pscroll">
+                <table class="ds-table ds-period" :class="'side-' + s">
+                  <thead>
+                    <tr>
+                      <th>{{ tr('Day', 'Día') }}</th>
+                      <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
+                      <th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Parcels+exc.', 'Encom.+exc.') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(d, i) in period.days || []" :key="d.date" class="ds-prow" :class="{ tint: i % 2 === 0 }" @click="go(d.date)">
+                      <td class="nw"><b>{{ shortDay(d.date) }}</b></td>
+                      <td class="r">{{ d[s].departures }}</td><td class="r">{{ d[s].pax }}</td><td class="r">{{ pct(d[s].pax, d[s].seats) }}</td>
+                      <td class="r">{{ plain(d[s].tickets) }}</td><td class="r">{{ plain(d[s].parcels) }}</td>
+                    </tr>
+                    <tr v-if="!(period.days || []).length"><td colspan="6" class="mut">{{ tr('No departures in this period.', 'Sin salidas en este período.') }}</td></tr>
+                  </tbody>
+                  <tfoot v-if="(period.days || []).length">
+                    <tr><td><b>Total</b></td>
+                      <td class="r"><b>{{ period.totals[s].departures }}</b></td><td class="r"><b>{{ period.totals[s].pax }}</b></td><td class="r"><b>{{ pct(period.totals[s].pax, period.totals[s].seats) }}</b></td>
+                      <td class="r"><b>{{ plain(period.totals[s].tickets) }}</b></td><td class="r"><b>{{ plain(period.totals[s].parcels) }}</b></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
           </div>
         </template>
         <template v-else>
         <!-- The day's figures split by direction, side by side with a vertical line between them (the user, 2026-11-27). -->
         <div class="ds-tiles" :class="{ single: halves.length === 1 }">
           <div v-for="h in halves" :key="h.key" class="ds-tside">
-            <div class="ds-tside-h">{{ h.key === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
+            <div class="ds-tside-h" :class="'side-' + h.key">{{ h.key === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}</div>
             <TransportStrip :items="halfTiles(h)" :toggle="false" />
           </div>
         </div>
@@ -82,13 +90,12 @@
           <div v-for="h in halves" :key="h.key" class="ds-half">
             <div class="ds-head" :class="'ds-' + h.key">{{ h.title }} <span>{{ h.rows.length }} {{ tr('departures', 'salidas') }}</span></div>
             <a-empty v-if="!h.rows.length" :description="tr('No departures.', 'Sin salidas.')" />
-            <table v-else class="ds-table">
+            <table v-else class="ds-table" :class="'side-' + h.key">
               <colgroup><col v-for="(w, k) in colWidths(h)" :key="k" :style="{ width: w + '%' }" /></colgroup>
               <thead>
                 <tr>
                   <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r wrap" :title="tr('Passengers / seats of the bus', 'Pasajeros / asientos del bus')">{{ tr('Passengers/Seats', 'Pasajeros/Asientos') }}</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
                   <th class="r">{{ tr('Amount', 'Monto') }}</th><th class="r">{{ tr('Parcels', 'Encom.') }}</th><th class="r">{{ tr('Excess', 'Exc.') }}</th>
-                  <th v-if="h.costs" class="r">{{ tr('Toll', 'Peaje') }}</th><th v-if="h.costs" class="r"><a-tooltip :title="fuelLegend()"><span class="fuel-h">{{ tr('Fuel', 'Comb.') }}</span></a-tooltip></th>
                 </tr>
               </thead>
               <tbody>
@@ -102,8 +109,6 @@
                   <td class="r"><b :class="{ low: r.amount < lowAmount }">{{ plain(r.amount) }}</b></td>
                   <td class="r">{{ r.parcels ? plain(r.parcels) : '—' }}</td>
                   <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
-                  <td v-if="h.costs" class="r" :class="{ est: r.toll_est }" :title="r.toll_est ? tr('The route\'s toll', 'El peaje de la ruta') : ''">{{ r.toll != null ? plain(r.toll) : '—' }}</td>
-                  <td v-if="h.costs" class="r" :class="fuelCls(r.fuel_src)" :title="fuelTip(r.fuel_src)">{{ r.fuel == null ? '—' : (r.fuel_est ? Math.round(r.fuel).toLocaleString('es-PE') : plain(r.fuel)) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -113,7 +118,7 @@
             </div>
             <!-- The totals at the bottom of both halves, on the same line (user, 2026-11-23). -->
             <div class="ds-fill" />
-            <table v-if="h.rows.length" class="ds-table ds-foot">
+            <table v-if="h.rows.length" class="ds-table ds-foot" :class="'side-' + h.key">
               <colgroup><col v-for="(w, k) in colWidths(h)" :key="k" :style="{ width: w + '%' }" /></colgroup>
               <tfoot>
                 <tr>
@@ -121,12 +126,9 @@
                   <td class="r"><b>{{ sum(h.rows, 'pax') }}</b></td><td class="r"><b>{{ sum(h.rows, 'free') }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'amount')) }}</b></td><td class="r"><b>{{ plain(sum(h.rows, 'parcels')) }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'excess')) }}</b></td>
-                  <td v-if="h.costs" class="r"><b>{{ plain(sum(h.rows, 'toll')) }}</b></td><td v-if="h.costs" class="r" :class="fuelSumCls(fuelVal(h.rows), sum(h.rows, 'fuel'))" :title="fuelSumTip(fuelVal(h.rows), sum(h.rows, 'fuel'))"><b>{{ plain(sum(h.rows, 'fuel')) }}</b></td>
                 </tr>
               </tfoot>
             </table>
-            <FuelLegend v-if="h.costs" />
-
           </div>
         </div>
         <!-- "Por verificar" (2026-12-03, Mayte: 7 buses, not 10): departures NOT counted above, shown apart so nobody takes
@@ -250,16 +252,13 @@ import { screenPdf } from '../lib/screenPdf';
 import { message } from 'ant-design-vue';
 import http from '../lib/http';
 import { getActingCompanyId } from '../lib/actingCompany';
-import { useTransportCharts } from '../lib/transportCharts';
+import { useTransportCharts, BLUE } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
-import FuelLegend from './FuelLegend.vue';
-import { fuelCls, fuelTip, fuelSumCls, fuelSumTip, fuelLegend } from '../lib/fuelSource';
-// The validated (Repsol) part of some departures' fuel.
-const fuelVal = rows => rows.reduce((s, r) => s + (r.fuel_src === 'validated' ? Number(r.fuel || 0) : 0), 0);
+import { fuelTip } from '../lib/fuelSource';
 
 const props = defineProps({ range: { type: Array, default: null } });
-const { money, tr, ui } = useTransportCharts();
+const { money, tr, ui, base, short, small } = useTransportCharts();
 const { date: fmtDate } = useFormat();
 const lowAmount = 2000; // as Reporte de salidas (TransportDepartures::LOW_AMOUNT)
 
@@ -298,12 +297,36 @@ const periodTiles = t => (!t ? [] : [
   { label: tr('Departures', 'Salidas'), value: t.departures },
   { label: tr('Passengers', 'Pasajeros'), value: t.pax },
   { label: tr('Occupancy', 'Ocupación'), value: pct(t.pax, t.seats) },
-  { label: tr('Tickets', 'Pasajes'), value: soles(t.tickets) },
-  { label: tr('Parcels + excess', 'Encom. + exceso'), value: soles(t.parcels) },
-  { label: tr('Income', 'Ingresos'), value: soles(t.tickets + t.parcels) },
-  { label: tr('Tolls', 'Peaje'), value: soles(t.toll) },
-  { label: tr('Fuel', 'Combustible'), value: soles(t.fuel) },
+  // One box: Income on top, its parts (tickets + parcels/excess) below (Caja convention).
+  { label: tr('Income', 'Ingresos'), value: soles(t.tickets + t.parcels), parts: [
+    { label: tr('Tickets', 'Pasajes'), value: soles(t.tickets) },
+    { label: tr('Parcels + excess', 'Encom. + exceso'), value: soles(t.parcels) },
+  ] },
 ]);
+
+// Sales trend over the period (user, 2026-12-04): the day-by-day income as an area line.
+const trend = computed(() => {
+  const days = period.value.days || [];
+  if (days.length < 2) return null;
+  const cats = days.map(d => shortDay(d.date));
+  const incOf = (d, k) => Number(d[k]?.tickets || 0) + Number(d[k]?.parcels || 0);
+  const sides = periodSides.value;
+  const series = [{ name: tr('Income', 'Ingresos'), data: days.map(d => sides.reduce((s, k) => s + incOf(d, k), 0)) }];
+  const o = base('area');
+  return {
+    series,
+    options: {
+      ...o,
+      colors: [BLUE],
+      stroke: { curve: 'smooth', width: 2.4 },
+      fill: { type: 'gradient', gradient: { shadeIntensity: 0.3, opacityFrom: 0.35, opacityTo: 0.05 } },
+      markers: { size: 0, hover: { size: 4 } },
+      xaxis: { categories: cats, labels: { style: small, rotate: 0, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
+      yaxis: { labels: { style: small, formatter: v => short(v) } },
+      legend: { ...o.legend, show: false },
+    },
+  };
+});
 
 // ---- complete the report: the round trips' fuel (2026-11-24, for Mayte). AuraSoft's files are uploaded in Integración.
 const auth = useAuthStore();
@@ -399,46 +422,47 @@ const checkWhy = c => (c.reason === 'jelaf'
     `Estaba en un archivo anterior de AuraSoft${c.file_at ? ' (' + dayjs(c.file_at).format('DD-MM HH:mm') + ')' : ''}; el último archivo ya no la trae (reprogramada)`));
 
 // The same column widths for the rows and the totals table below them.
-const colWidths = h => (h.costs ? [9, 25, 12, 5, 11, 10, 9, 9, 10] : [11, 30, 14, 6, 14, 12, 13]);
+// Ventas has no cost columns (user, 2026-12-04: tolls / fuel belong in Profit, not Sales).
+const colWidths = () => [11, 30, 14, 6, 14, 12, 13];
 const chans = k => Object.entries(data.value.channels?.[k] || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 const halves = computed(() => [
   { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: data.value.lima || [], channels: chans('lima') },
   { key: 'chiclayo', title: tr('Departures from Chiclayo', 'Salidas de Chiclayo'), rows: data.value.chiclayo || [], channels: chans('chiclayo') },
-].map(h => ({ ...h, costs: h.rows.some(r => r.toll != null || r.fuel != null) })).filter(h => showSide(h.key)));
-
-// Fuel: typed by hand (Mayte's Excel / Completar); a red figure is the system's estimate until she types it (2026-11-27).
-const FUEL_EST_HELP = tr('Fuel: blue = validated with Repsol\'s fleet card loads (Integración -> Combustible Repsol); red = typed by hand or an estimate (the bus\'s cost per km × the route\'s km).',
-  'Combustible: azul = validado con las cargas de la tarjeta Repsol (Integración -> Combustible Repsol); rojo = digitado a mano o estimado (costo por km del bus × km de la ruta).');// One set of cards per direction (2026-11-27).
+].filter(h => showSide(h.key)));
+// One set of cards per direction (2026-11-27).
 const soles = v => `S/ ${Math.round(Number(v || 0)).toLocaleString('es-PE')}`;
 const halfTiles = h => {
   const r = h.rows;
   const seats = sum(r, 'seats');
+  const tickets = sum(r, 'amount');
+  const extra = sum(r, 'parcels') + sum(r, 'excess');
   return [
     { label: tr('Departures', 'Salidas'), value: r.length },
     { label: tr('Passengers', 'Pasajeros'), value: sum(r, 'pax') },
     { label: tr('Occupancy', 'Ocupación'), value: seats ? `${Math.round((sum(r, 'pax') / seats) * 100)} %` : '—' },
-    { label: tr('Tickets', 'Pasajes'), value: soles(sum(r, 'amount')) },
-    { label: tr('Parcels + excess', 'Encom. + exceso'), value: soles(sum(r, 'parcels') + sum(r, 'excess')) },
-    { label: tr("Day's income", 'Ingreso del día'), value: soles(sum(r, 'amount') + sum(r, 'parcels') + sum(r, 'excess')) },
-    { label: tr('Tolls', 'Peaje'), value: soles(sum(r, 'toll')) },
-    { label: r.some(x => x.fuel_est) ? tr('Fuel ≈', 'Combustible ≈') : tr('Fuel', 'Combustible'), value: soles(sum(r, 'fuel')),
-      help: fuelSumTip(fuelVal(r), sum(r, 'fuel')) },
+    // One box: the day's income on top, its parts (tickets + parcels/excess) below (Caja convention).
+    { label: tr("Day's income", 'Ingreso del día'), value: soles(tickets + extra), parts: [
+      { label: tr('Tickets', 'Pasajes'), value: soles(tickets) },
+      { label: tr('Parcels + excess', 'Encom. + exceso'), value: soles(extra) },
+    ] },
   ];
 };
 const tiles = computed(() => {
   const all = [...(data.value.lima || []), ...(data.value.chiclayo || [])];
-  const income = sum(all, 'amount') + sum(all, 'parcels') + sum(all, 'excess');
+  const lima = sum(data.value.lima || [], 'amount');
+  const chi = sum(data.value.chiclayo || [], 'amount');
+  const extra = sum(all, 'parcels') + sum(all, 'excess');
   const seats = sum(all, 'seats');
   return [
     { label: tr('Departures', 'Salidas'), value: all.length },
     { label: tr('Passengers', 'Pasajeros'), value: sum(all, 'pax') },
     { label: tr('Occupancy', 'Ocupación'), value: seats ? `${Math.round((sum(all, 'pax') / seats) * 100)} %` : '—' },
-    { label: tr('Lima', 'Lima'), value: money(sum(data.value.lima || [], 'amount')) },
-    { label: tr('Chiclayo', 'Chiclayo'), value: money(sum(data.value.chiclayo || [], 'amount')) },
-    { label: tr('Parcels + excess', 'Encom. + exceso'), value: money(sum(all, 'parcels') + sum(all, 'excess')) },
-    { label: tr("Day's income", 'Ingreso del día'), value: money(income) },
-    { label: tr('Tolls', 'Peaje'), value: money(sum(all, 'toll')) },
-    { label: tr('Fuel', 'Combustible'), value: money(sum(all, 'fuel')), help: fuelSumTip(fuelVal(all), sum(all, 'fuel')) },
+    // One box: the day's income on top, its parts (Lima + Chiclayo + parcels/excess) below (Caja convention).
+    { label: tr("Day's income", 'Ingreso del día'), value: money(lima + chi + extra), parts: [
+      { label: tr('Lima', 'Lima'), value: money(lima) },
+      { label: tr('Chiclayo', 'Chiclayo'), value: money(chi) },
+      { label: tr('Parcels + excess', 'Encom. + exceso'), value: money(extra) },
+    ] },
   ];
 });
 </script>
@@ -477,14 +501,25 @@ const tiles = computed(() => {
 .ds-table td, .ds-table th { overflow: hidden; text-overflow: ellipsis; }
 .ds-head { padding: 5px 10px; font-weight: 600; font-size: 13px; }
 .ds-head span { font-weight: 400; opacity: 0.75; font-size: 12px; margin-left: 6px; }
-.ds-lima { background: #e6f4ff; color: #0958d9; }
-.ds-chiclayo { background: #f9f0ff; color: #531dab; }
+/* Each direction its own theme colour (theme.css convention): Lima→Chiclayo = --kt-lima, Chiclayo→Lima = --kt-chiclayo. */
+.ds-lima { background: color-mix(in srgb, var(--kt-lima) 24%, #fff); color: color-mix(in srgb, var(--kt-lima) 72%, #000); }
+.ds-chiclayo { background: color-mix(in srgb, var(--kt-chiclayo) 24%, #fff); color: color-mix(in srgb, var(--kt-chiclayo) 72%, #000); }
 .ds-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .ds-table th { font-size: 11.5px; font-weight: 600; padding: 3px 5px; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, 0.25); white-space: nowrap; }
+/* Each direction's table carries its own theme colour on its header (Producción convention + theme.css). */
+.ds-table.side-lima thead th { background: color-mix(in srgb, var(--kt-lima) 16%, #fff); color: color-mix(in srgb, var(--kt-lima) 72%, #000); border-bottom-color: color-mix(in srgb, var(--kt-lima) 38%, #fff); }
+.ds-table.side-chiclayo thead th { background: color-mix(in srgb, var(--kt-chiclayo) 16%, #fff); color: color-mix(in srgb, var(--kt-chiclayo) 72%, #000); border-bottom-color: color-mix(in srgb, var(--kt-chiclayo) 38%, #fff); }
+.ds-table.side-lima tr.tint td { background: color-mix(in srgb, var(--kt-lima) 7%, #fff); }
+.ds-table.side-chiclayo tr.tint td { background: color-mix(in srgb, var(--kt-chiclayo) 7%, #fff); }
+.ds-table.side-lima.ds-foot tfoot td { background: color-mix(in srgb, var(--kt-lima) 18%, #fff); }
+.ds-table.side-chiclayo.ds-foot tfoot td { background: color-mix(in srgb, var(--kt-chiclayo) 18%, #fff); }
+/* Period tables (one per direction): the totals row tinted with the direction colour. */
+.ds-period.side-lima tfoot td { background: color-mix(in srgb, var(--kt-lima) 18%, #fff) !important; }
+.ds-period.side-chiclayo tfoot td { background: color-mix(in srgb, var(--kt-chiclayo) 18%, #fff) !important; }
 .ds-table td { padding: 2px 5px; vertical-align: top; white-space: nowrap; border-bottom: 1px solid rgba(128, 128, 128, 0.1); }
 .ds-table .r { text-align: right; }
-.ds-table tr.tint td { background: rgba(42, 120, 214, 0.06); }
-.ds-table tfoot td { background: rgba(42, 120, 214, 0.12); border-top: 1px solid rgba(128, 128, 128, 0.3); border-bottom: none; }
+.ds-table tr.tint td { background: color-mix(in srgb, var(--kt-primary) 6%, #fff); }
+.ds-table tfoot td { background: color-mix(in srgb, var(--kt-primary) 12%, #fff); border-top: 1px solid rgba(128, 128, 128, 0.3); border-bottom: none; }
 .ds-table .ln + .ln { border-top: 1px dashed rgba(128, 128, 128, 0.25); }
 .mut { opacity: 0.55; font-size: 11px; }
 .low { color: #d03b3b; }
@@ -508,7 +543,7 @@ const tiles = computed(() => {
 .ds-period thead th { position: sticky; top: 0; z-index: 1; background: var(--ant-color-bg-container, #fff); }
 .ds-period thead tr:nth-child(2) th { top: 22px; }
 .ds-prow { cursor: pointer; }
-.ds-prow:hover td { background: rgba(37, 99, 235, 0.08); }
+.ds-prow:hover td { background: color-mix(in srgb, var(--kt-primary) 9%, #fff); }
 .ds-period tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.35); }
 .nw { white-space: nowrap; }
 .pax-link { color: inherit; cursor: pointer; border-bottom: 1px dotted #1677ff; }
@@ -522,8 +557,19 @@ const tiles = computed(() => {
 .ds-check-h { padding: 5px 10px; font-weight: 600; font-size: 13px; background: rgba(217, 119, 6, 0.1); color: #b45309; }
 .ds-check-h span { font-weight: 400; opacity: 0.8; font-size: 12px; margin-left: 6px; }
 .ds-check .why { font-size: 11.5px; opacity: 0.8; max-width: 520px; }
-.ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: #12239e; text-align: center; margin-bottom: 4px; }
+.ds-tside-h { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--kt-primary); text-align: center; margin-bottom: 4px; }
+.ds-tside-h.side-lima { color: color-mix(in srgb, var(--kt-lima) 72%, #000); }
+.ds-tside-h.side-chiclayo { color: color-mix(in srgb, var(--kt-chiclayo) 72%, #000); }
+/* Sales trend chart (user, 2026-12-04). */
+.ds-trend { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px 2px; margin-bottom: 10px; }
+.ds-trend-h { font-size: 12.5px; font-weight: 700; color: var(--kt-primary); margin-bottom: 2px; }
 .ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
-.ds-tside :deep(.ts-item) { flex: 1 1 calc(25% - 6px); padding: 4px 6px; }
-.ds-tside :deep(.ts-value) { font-size: 17px; }
+/* The stat cards (Salidas, Pasajeros, Ocupación) are small; the Income card takes the rest and is the headline
+   (user, 2026-12-04). Numbers as big as the other tabs, labels readable (no 25%-wide crush). */
+.ds-tside :deep(.ts-item) { padding: 6px 8px; }
+.ds-tside :deep(.ts-item:not(.ts-grouped)) { flex: 1 1 62px; }
+.ds-tside :deep(.ts-grouped) { flex: 4 1 230px; }
+.ds-tside :deep(.ts-name) { font-size: 11.5px; }
+.ds-tside :deep(.ts-value) { font-size: 19px; }
+.ds-tside :deep(.ts-grouped .ts-value) { font-size: 26px; }
 </style>

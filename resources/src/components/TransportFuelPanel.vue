@@ -256,7 +256,7 @@ const gapChart = computed(() => {
   const rows = busBars.value.filter(b => b.gap != null);
   const o = base('bar');
   return {
-    series: [{ name: tr('Days between loads', 'Días entre cargas'), data: rows.map(b => ({ x: busName(b.bus), y: b.gap, fillColor: b.badN || b.status === 'anomaly' ? '#d64550' : '#118dff' })) }],
+    series: [{ name: tr('Days between loads', 'Días entre cargas'), data: rows.map(b => ({ x: busName(b.bus), y: b.gap, fillColor: b.badN || b.status === 'anomaly' ? '#d64550' : '#4B49AC' })) }],
     options: { ...o, chart: { ...o.chart, events: { dataPointSelection: (e, c, cfg) => { const b = rows[cfg.dataPointIndex]; if (b) openBus(b); } } },
       states: { active: { filter: { type: 'none' } } },
       plotOptions: { bar: { horizontal: true, barHeight: '70%', borderRadius: 3, dataLabels: { position: 'top' } } },
@@ -315,8 +315,9 @@ void L;
 .tf-grid { display: grid; gap: 8px; grid-template-columns: 1fr; margin-top: 8px; }
 @media (min-width: 900px) { .tf-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .tf-box { border: 1px solid rgba(128, 128, 128, 0.14); border-radius: 4px; padding: 6px 10px 4px; min-width: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07); }
-.tf-head { display: flex; align-items: center; gap: 6px; line-height: 22px; margin-bottom: 4px; }
-.tf-title { font-weight: 600; font-size: 13px; }
+/* Section header as a themed bar (board convention, user 2026-12-04). */
+.tf-head { display: flex; align-items: center; gap: 6px; line-height: 22px; margin: -6px -10px 6px; padding: 4px 10px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-radius: 4px 4px 0 0; }
+.tf-title { font-weight: 700; font-size: 13px; color: var(--kt-primary); }
 .tf-info { opacity: 0.45; font-size: 12px; cursor: help; }
 .tf-seg { margin-left: auto; }
 .tf-mut { opacity: 0.6; }
@@ -324,7 +325,7 @@ void L;
 .tf-rh-row { display: grid; grid-template-columns: 34px 1fr 62px 58px; align-items: center; gap: 6px; height: 16px; }
 .tf-rh-bus { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tf-rh-line { position: relative; height: 12px; border-bottom: 1px dashed rgba(128, 128, 128, 0.25); }
-.tf-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: #118dff; opacity: 0.85; border: 1px solid #fff; }
+.tf-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--kt-primary); opacity: 0.85; border: 1px solid #fff; }
 .tf-dot.bad { background: #d64550; opacity: 1; z-index: 1; }
 .tf-rh-n { text-align: right; opacity: 0.7; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tf-st { font-size: 10.5px; padding: 0 6px; border-radius: 8px; text-align: center; cursor: help; white-space: nowrap; }
@@ -336,12 +337,12 @@ void L;
 .tf-pb-key { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #667085; margin-bottom: 4px; }
 .tf-pb-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 8px; }
 .tf-pb-row { display: grid; grid-template-columns: 44px minmax(80px, 1fr) auto; align-items: center; gap: 8px; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
-.tf-pb-row:hover { background: #eef4fb; }
+.tf-pb-row:hover { background: color-mix(in srgb, var(--kt-primary) 9%, #fff); }
 .tf-pb-bus { font-weight: 700; font-variant-numeric: tabular-nums; }
 .tf-pb-track { display: flex; height: 16px; background: #f1f3f6; border-radius: 4px; overflow: hidden; }
 .tf-pb-txt { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tf-pb-red { color: #b91c1c; }
-.tf-pb i.ok, .tf-pb-key i.ok { background: #118dff; }
+.tf-pb i.ok, .tf-pb-key i.ok { background: var(--kt-primary); }
 .tf-pb i.bad, .tf-pb-key i.bad { background: #d64550; }
 .tf-pb-track i { display: block; height: 100%; }
 .tf-mt { font-size: 14px !important; }
@@ -351,10 +352,10 @@ void L;
 @media (min-width: 900px) { .tf-rhythm { grid-column: 2; grid-row: 1 / span 2; } }
 .tf-sq-grid { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: 4px; }
 .tf-sq-warn { position: absolute; top: 1px; right: 4px; font-size: 14px; font-weight: 700; }
-.tf-sq { position: relative; border-radius: 6px; padding: 2px 4px; min-width: 0; min-height: 128px; padding: 0 0 2px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; text-align: center; background: #e8f2ff; color: #0b3d80; cursor: pointer; }
+.tf-sq { position: relative; border-radius: 6px; padding: 2px 4px; min-width: 0; min-height: 128px; padding: 0 0 2px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; text-align: center; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); color: var(--kt-primary); cursor: pointer; }
 .tf-sq:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
 .tf-sq.bad { background: #fde8ea; color: #b91c1c; }
-.tf-sq-bus { font-size: 14px; font-weight: 700; background: #118dff; color: #fff; border-radius: 6px 6px 0 0; padding: 1px 0; margin-bottom: 2px; }
+.tf-sq-bus { font-size: 14px; font-weight: 700; background: var(--kt-primary); color: #fff; border-radius: 6px 6px 0 0; padding: 1px 0; margin-bottom: 2px; }
 .tf-sq.bad .tf-sq-bus { background: #d64550; }
 .tf-sq-val { font-size: 18px; font-weight: 800; line-height: 22px; white-space: nowrap; }
 .tf-sq-val small { font-size: 14px; font-weight: 600; }
@@ -362,7 +363,7 @@ void L;
 .tf-okc { color: #15803d; }
 .tf-list { overflow: auto; }
 .tf-list table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.tf-list th { text-align: left; font-weight: 600; font-size: 11px; opacity: 0.75; padding: 2px 6px; white-space: nowrap; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+.tf-list th { text-align: left; font-weight: 600; color: var(--kt-primary); font-size: 11px; padding: 3px 6px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 30%, #fff); }
 .tf-list td { padding: 3px 6px; border-bottom: 1px solid rgba(128, 128, 128, 0.12); white-space: nowrap; }
 .tf-list .r { text-align: right; }
 .tf-why { white-space: normal !important; color: #b91c1c; }

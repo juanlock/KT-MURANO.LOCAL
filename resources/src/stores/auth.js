@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import http from '../lib/http';
-import { isModuleEnabled } from '../config/modules';
+import { isModuleEnabled, ALL_MODULES_ON } from '../config/modules';
 import { getActingCompanyId } from '../lib/actingCompany';
 import { loadLocale, setProductLabels, browserLocale } from '../i18n';
 import { useUiStore } from './ui';
@@ -84,7 +84,11 @@ export const useAuthStore = defineStore('auth', {
         superSeesAllModules: s => !!(s.user && s.user.type === 'SuperAdmin')
             && [null, undefined, '', 999, '999'].includes(getActingCompanyId()),
         moduleEnabled(s) {
-            return key => this.superSeesAllModules || isModuleEnabled(s.user && s.user.module_flags, key);
+            // Sector-locked modules (transport/b2b) stay locked even for the SuperAdmin on a
+            // picked company: '*' only at AdminSystem / nothing picked (superSeesAllModules).
+            return key => this.superSeesAllModules
+                ? isModuleEnabled(ALL_MODULES_ON, key, '*')
+                : isModuleEnabled(s.user && s.user.module_flags, key, s.user && s.user.business_type);
         },
         // System Settings → Defaults → Customers. Missing flag = on, so older
         // cached payloads keep showing everything.

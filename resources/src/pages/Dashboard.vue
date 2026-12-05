@@ -68,9 +68,9 @@
           <ViewCurrencySelect class="wh-select" />
         </div>
         <div class="df-actions">
-          <a-button type="primary" :loading="loading" :title="$t('Refresh')" @click="load()">
+          <a-button v-if="!boardMode" type="primary" :loading="loading" :title="$t('Refresh')" @click="load()">
             <template #icon><ReloadOutlined /></template>
-            <template v-if="!boardMode">{{ $t('Refresh') }}</template>
+            {{ $t('Refresh') }}
           </a-button>
           <!-- Reset = the user's own defaults (★), else today and every location. -->
           <a-button :disabled="loading" :title="es ? 'Volver a los filtros por defecto' : 'Back to the default filters'" @click="resetFilters">
@@ -126,6 +126,11 @@
           <span v-if="boardUsesDates" class="bt-period"><CalendarOutlined /> <b>{{ periodFull.replace(/ \(.*$/, '') }}</b><span v-if="periodFull.includes('(')" class="bt-rng">{{ periodFull.slice(periodFull.indexOf('(')) }}</span></span>
           <!-- Ventas shows it beside its own period text (2026-12-02), so not twice. -->
           <span v-if="boardUsesDates && slowNote && transportTab !== 'transport_daysales'" class="bt-slow">{{ slowNote }}</span>
+          <span class="grow" />
+          <!-- "Actualizar" on every board's tools line (user, 2026-12-04): reloads the open board (load() remounts its panel). -->
+          <a-button size="small" type="primary" class="bt-refresh" :loading="loading" :title="es ? 'Actualizar este tablero' : 'Refresh this board'" @click="load()">
+            <ReloadOutlined /> {{ es ? 'Actualizar' : 'Refresh' }}
+          </a-button>
           <span class="grow" />
           <span id="bt-tools-slot" class="bt-slot" />
           <!-- Which direction the boards show (2026-12-01): both (default), Lima -> Chiclayo or Chiclayo -> Lima. -->
@@ -704,8 +709,8 @@ function lagNote(k) {
       : `the menu ${t('Transport_Integration')}, option ${t('Transport_JelafSync')} ("Import now" button)`)
     : (kind === 'liquidation' || kind === 'detail')
       // Name the file (user, 2026-12-03: "¿por qué dice actualizado hasta el 24-11?" -- it did not say WHICH report was behind)
-      ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_AuraSoft')} (subir ${kind === 'detail' ? 'la «Liquidación Detallada» de AuraSoft' : 'la «Liquidación» de AuraSoft'})`
-        : `the menu ${t('Transport_Integration')}, option ${t('Transport_AuraSoft')} (upload AuraSoft's ${kind === 'detail' ? '"Detailed settlement"' : '"Settlement"'})`)
+      ? (es.value ? `el menú ${t('Transport_Integration')}, opción ${t('Transport_AuraSoft')} (subir ${kind === 'detail' ? 'la «Liquidación Detallada» de AuraSoft' : 'la «Liquidación General» de AuraSoft'})`
+        : `the menu ${t('Transport_Integration')}, option ${t('Transport_AuraSoft')} (upload AuraSoft's ${kind === 'detail' ? '"Detailed settlement"' : '"General settlement"'})`)
       : '';
   return es.value
     ? `Actualizado hasta el ${until}.` + (where ? ` Si desea obtener la información más reciente use ${where}.` : '')

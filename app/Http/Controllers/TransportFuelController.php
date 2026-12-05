@@ -255,6 +255,124 @@ class TransportFuelController extends Controller
         ]);
     }
 
+    /**
+     * One bus's maintenance records (Flota -> click on a bus in the maintenance ranking / the "no recent service" list):
+     * every service with its vendor, what it was, cost and the odometer — the maintenance invoices of that bus.
+     * GET transport/fuel/vehicle/{id}/maintenances?days=90
+     */
+    public function vehicleMaintenances(Request $request, int $id)
+    {
+        [$cid, $money] = $this->fleetCompany($request);
+        $bus = DB::table('vehicles')->where('company_id', $cid)->where('id', $id)->first(['id', 'name', 'plate_number', 'model', 'seats']);
+        abort_unless($bus, 404);
+        $days = max(7, min(1096, (int) $request->input('days', 365)));
+        $since = now()->subDays($days)->startOfDay();
+        $rows = DB::table('vehicle_maintenances')->where('vehicle_id', $id)->whereNull('deleted_at')
+            ->where('service_date', '>=', $since->toDateString())->orderByDesc('service_date')
+            ->get(['id', 'type', 'title', 'service_date', 'odometer', 'cost', 'labor_cost', 'vendor', 'performed_by', 'status',
+                'next_service_date', 'next_service_odometer', 'notes', 'purchase_id']);
+        $out = $rows->map(fn ($r) => [
+            'id' => $r->id, 'type' => $r->type, 'title' => $r->title, 'service_date' => $r->service_date,
+            'odometer' => $r->odometer !== null ? (float) $r->odometer : null, 'vendor' => $r->vendor, 'performed_by' => $r->performed_by,
+            'status' => $r->status, 'next_service_date' => $r->next_service_date, 'next_service_odometer' => $r->next_service_odometer,
+            'notes' => $r->notes, 'purchase_id' => $r->purchase_id,
+            'cost' => $money ? round((float) $r->cost, 2) : null, 'labor_cost' => $money && $r->labor_cost !== null ? round((float) $r->labor_cost, 2) : null,
+        ]);
+
+        return response()->json([
+            'bus' => $bus, 'since' => $since->toDateString(), 'money' => $money, 'rows' => $out,
+            'total_cost' => $money ? round((float) $rows->sum('cost'), 2) : null, 'services' => $rows->count(),
+            'last_service' => $rows->max('service_date'),
+        ]);
+    }
+
+    /**
+     * Flota's analysis sections (user, 2026-12-04) — all from real data: the two depots (warehouses), each bus's maintenance
+     * (count, last service, days since, cost, overdue) and efficiency (km/gal, S//km) over the window, the fuel-record alerts
+     * by date (loaded twice a day, a load that fed no departure, departures with no fuel), and the buses with no recent service.
+     * GET transport/fuel/fleet-board?days=90
+     */
+    public function fleetBoard(Request $request)
+    {
+        [$cid, $money] = $this->fleetCompany($request);
+        $days = max(7, min(366, (int) $request->input('days', 90)));
+        $since = now()->subDays($days)->startOfDay();
+        $today = now()->toDateString();
+
+        $buses = DB::table('vehicles as v')->leftJoin('warehouses as w', 'w.id', '=', 'v.warehouse_id')
+            ->where('v.company_id', $cid)->whereNull('v.deleted_at')
+            ->get(['v.id', 'v.name', 'v.plate_number', 'v.seats', 'v.warehouse_id', 'w.name as sede'])->keyBy('id');
+        $ids = $buses->keys()->all();
+
+        $sedes = [];
+        foreach ($buses as $b) {
+            $k = (int) ($b->warehouse_id ?: 0);
+            $sedes[$k] ??= ['id' => $b->warehouse_id, 'name' => $b->sede, 'buses' => 0];
+            $sedes[$k]['buses']++;
+        }
+
+        $mByBus = DB::table('vehicle_maintenances')->whereIn('vehicle_id', $ids ?: [0])->whereNull('deleted_at')
+            ->get(['vehicle_id', 'type', 'service_date', 'cost', 'next_service_date'])->groupBy('vehicle_id');
+
+        $trips = DB::table('transport_trips as t')->leftJoin('transport_routes as r', 'r.id', '=', 't.route_id')
+            ->where('t.company_id', $cid)->whereNull('t.deleted_at')->where('t.status', '<>', 'cancelled')
+            ->where('t.departure_at', '>=', $since)->whereNotNull('t.vehicle_id')
+            ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_validated', 't.fuel_validated_gal', 'r.distance_km'])->groupBy('vehicle_id');
+
+        $lByBus = DB::table('transport_fuel_loads')->where('company_id', $cid)->whereNotNull('vehicle_id')
+            ->where('loaded_at', '>=', $since)->orderBy('loaded_at')
+            ->get(['id', 'vehicle_id', 'loaded_at', 'gallons', 'trips'])->groupBy('vehicle_id');
+
+        $out = [];
+        $alerts = [];
+        foreach ($buses as $id => $b) {
+            $ms = $mByBus->get($id, collect());
+            $msWin = $ms->filter(fn ($m) => $m->service_date >= $since->toDateString());
+            $last = $ms->max('service_date');
+            $nextDue = $ms->filter(fn ($m) => $m->next_service_date)->max('next_service_date');
+            $daysSince = $last ? (int) floor((strtotime($today) - strtotime($last)) / 86400) : null;
+
+            $bt = $trips->get($id, collect());
+            $val = $bt->filter(fn ($t) => $t->fuel_validated_gal !== null && (float) $t->fuel_validated_gal > 0);
+            $galVal = (float) $val->sum('fuel_validated_gal');
+            $kmVal = (float) $val->sum(fn ($t) => (float) $t->distance_km);
+
+            $out[] = [
+                'id' => $id, 'name' => $b->name, 'plate' => $b->plate_number, 'seats' => $b->seats,
+                'sede' => $b->sede, 'warehouse_id' => $b->warehouse_id,
+                'services' => $msWin->count(), 'service_cost' => $money ? round((float) $msWin->sum('cost'), 2) : null,
+                'last_service' => $last, 'days_since' => $daysSince, 'next_service' => $nextDue, 'overdue' => $nextDue && $nextDue < $today,
+                'trips' => $bt->count(), 'km' => round($kmVal), 'gallons' => round($galVal, 1),
+                'km_gal' => $galVal > 0 ? round($kmVal / $galVal, 2) : null,
+                'per_km' => $money && $kmVal > 0 ? round((float) $val->sum('fuel_validated') / $kmVal, 2) : null,
+            ];
+
+            foreach ($lByBus->get($id, collect())->groupBy(fn ($l) => substr($l->loaded_at, 0, 10)) as $day => $g) {
+                if ($g->count() >= 2) {
+                    $alerts[] = ['date' => $day, 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'twice', 'n' => $g->count(), 'gal' => round((float) $g->sum('gallons'), 1)];
+                }
+            }
+            foreach ($lByBus->get($id, collect()) as $l) {
+                if ($l->trips !== null && (int) $l->trips === 0 && strtotime($l->loaded_at) < time() - 2 * 86400) {
+                    $alerts[] = ['date' => substr($l->loaded_at, 0, 10), 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'idle', 'gal' => round((float) $l->gallons, 1)];
+                }
+            }
+            foreach ($bt->filter(fn ($t) => $t->fuel_validated_gal === null || (float) $t->fuel_validated_gal == 0.0)
+                ->groupBy(fn ($t) => substr($t->departure_at, 0, 10)) as $day => $g) {
+                $alerts[] = ['date' => $day, 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'no_fuel', 'n' => $g->count()];
+            }
+        }
+
+        usort($alerts, fn ($a, $c) => strcmp($c['date'], $a['date']));
+        $noMaint = collect($out)->filter(fn ($b) => $b['overdue'] || $b['days_since'] === null || $b['days_since'] > $days)
+            ->sortByDesc(fn ($b) => $b['days_since'] ?? 999999)->values()->all();
+
+        return response()->json([
+            'days' => $days, 'since' => $since->toDateString(), 'money' => $money,
+            'sedes' => array_values($sedes), 'buses' => $out, 'alerts' => array_slice($alerts, 0, 200), 'no_maint' => $noMaint,
+        ]);
+    }
+
     public function board(Request $request)
     {
         abort_unless(HelpdeskAccess::can($request->user('api'), 'transport_profit'), 403, __('You do not have permission for this.'));

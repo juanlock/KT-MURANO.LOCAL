@@ -181,17 +181,23 @@ const PALETTE = ['#118DFF', '#3A4FC4', '#E66C37', '#8E2C9E', '#E044A7', '#744EC2
 // Never a repeated hue: past the 8th kind, gray (it is in "Otros" on the chart anyway).
 const colorOf = (key) => { const i = Math.max(0, (data.value.kinds || []).findIndex(k => k.key === key)); return i < PALETTE.length ? PALETTE[i] : '#9aa0a6'; };
 
+// The cards of a board made to spot the main expenses (user, 2026-12-04): the total with its 3 largest kinds inside
+// (Caja convention), which kind is the biggest, and how much of the income the expenses eat. No "per trip" (little use here).
 const tiles = computed(() => {
   const d = data.value;
   // Only against a comparable period (with 'All' the days before hold almost nothing).
   const change = d.previous >= d.total * 0.2 ? Math.round((d.total - d.previous) / d.previous * 100) : null;
-  const top = (d.kinds || [])[0];
+  const ks = d.kinds || [];
+  const top = ks[0];
+  const top3 = ks.slice(0, 3);
+  const openAll = () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: ks }; };
   return [
-    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Expenses', 'Egresos'), value: money(d.total), note: change === null ? '' : `${change > 0 ? '+' : ''}${change} % ${tr('vs before', 'vs anterior')}`,
-      help: tr('The trips run (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals) , the services paid in Accounting -> Expenses and the supplier invoices not counted yet (premises, services, insurance...; fuel and bus repairs are already in the trips). Compared with the same number of days just before.', 'Los viajes realizados (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios), los servicios pagados en Contabilidad -> Gastos y las facturas de proveedores que no estaban contadas (locales, servicios, seguros...; el combustible y las reparaciones de buses ya están en los viajes). Comparado con los mismos días justo antes.') },
-    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Of the income', 'De los ingresos'), value: d.of_income === null ? '—' : `${d.of_income} %`, note: money(d.income) },
-    { onClick: () => { others.value = { open: true, title: tr('Every kind of the period', 'Todos los rubros del período'), kinds: d.kinds || [] }; },  label: tr('Per trip', 'Por viaje'), value: d.per_trip === null ? '—' : money(d.per_trip), note: `${d.trips} ${tr('trips', 'viajes')}` },
-    { onClick: top ? () => openDetail(top.key, top.name) : null, label: tr('Largest', 'Mayor rubro'), value: top ? top.name : '—', note: top ? `${top.share} %` : '' },
+    { onClick: openAll, label: tr('Expenses', 'Egresos'), value: money(d.total), note: change === null ? '' : `${change > 0 ? '+' : ''}${change} % ${tr('vs before', 'vs anterior')}`,
+      help: tr('The trips run (crew, payroll, fuel, maintenance, depreciation, tolls, agencies, meals), the services paid in Accounting -> Expenses and the supplier invoices not counted yet (premises, services, insurance...; fuel and bus repairs are already in the trips). The three boxes are the largest kinds; click to see them all.', 'Los viajes realizados (tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencias, refrigerios), los servicios pagados en Contabilidad -> Gastos y las facturas de proveedores que no estaban contadas (locales, servicios, seguros...; el combustible y las reparaciones de buses ya están en los viajes). Los tres cuadros son los mayores rubros; clic para verlos todos.'),
+      parts: top3.map(k => ({ label: k.name, value: money(k.amount) })) },
+    { onClick: top ? () => openDetail(top.key, top.name) : null, label: tr('Largest kind', 'Mayor rubro'), value: top ? top.name : '—', note: top ? `${top.share} % · ${money(top.amount)}` : '' },
+    { onClick: openAll, label: tr('Of the income', 'De los ingresos'), value: d.of_income === null ? '—' : `${d.of_income} %`, note: money(d.income),
+      help: tr('What share of the income the expenses eat in the period.', 'Qué parte de los ingresos se llevan los egresos en el período.') },
   ];
 });
 
@@ -273,10 +279,11 @@ const trendChart = computed(() => {
 .te { margin-bottom: 0; }
 .te-grid { display: grid; gap: 8px; grid-template-columns: 1fr; margin-top: 8px; }
 .te-box { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; min-width: 0; }
-.te-title { font-weight: 600; font-size: 13px; line-height: 20px; margin-bottom: 4px; }
+/* Section title as a themed bar (board convention, user 2026-12-04). */
+.te-title { font-weight: 700; font-size: 13px; line-height: 20px; margin: -6px -8px 6px; padding: 5px 10px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff); color: var(--kt-primary); border-radius: 8px 8px 0 0; }
 .te-wrap { overflow: auto; }
 .te-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.te-table th { text-align: left; font-weight: 400; opacity: 0.7; font-size: 11px; padding: 2px 6px; white-space: nowrap; }
+.te-table th { text-align: left; font-weight: 600; color: var(--kt-primary); font-size: 11px; padding: 3px 6px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 30%, #fff); }
 .te-table td { padding: 3px 5px; border-top: 1px solid rgba(128, 128, 128, 0.15); white-space: nowrap; }
 .te-table td:first-child { white-space: normal; }
 .te-table .num { text-align: right; }
@@ -294,12 +301,12 @@ const trendChart = computed(() => {
 .te-fx { font-size: 12.5px; color: #8a5a00; background: #fff8e1; border-radius: 6px; padding: 3px 8px; margin-top: 4px; }
 .te-donut :deep(.apexcharts-treemap-rect) { cursor: pointer; }
 .te-donut :deep(.apexcharts-treemap-rect:hover) { filter: brightness(1.08); }
-.te-click:hover td { background: #eef4fb; }
+.te-click:hover td { background: color-mix(in srgb, var(--kt-primary) 9%, #fff); }
 .te-link { text-decoration: underline dotted; }
 .td-total { font-size: 14px; margin-bottom: 8px; }
-.td-h { font-weight: 700; color: #0b3d80; margin: 8px 0 4px; }
+.td-h { font-weight: 700; color: var(--kt-primary); margin: 8px 0 4px; }
 .td-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.td-t th { background: #d6e4f7; color: #0b3d80; text-align: left; padding: 4px 6px; }
+.td-t th { background: color-mix(in srgb, var(--kt-primary) 12%, #fff); color: var(--kt-primary); text-align: left; padding: 4px 6px; }
 .td-t td { padding: 3px 6px; border-bottom: 1px solid #eef1f5; }
 .td-t .num { text-align: right; }
 .td-scroll { max-height: 260px; overflow: auto; }

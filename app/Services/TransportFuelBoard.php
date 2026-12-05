@@ -135,7 +135,7 @@ class TransportFuelBoard
                 $flags += $why ? 1 : 0;
                 $dots[] = ['at' => $l->loaded_at, 'gal' => round((float) $l->gallons, 1), 'amount' => round((float) $l->amount, 2), 'city' => $l->city, 'why' => $why];
                 if ($why) {
-                    $anomalies[] = ['bus' => $b->name, 'plate' => $b->plate_number, 'at' => $l->loaded_at, 'city' => $l->city, 'station' => $l->station,
+                    $anomalies[] = ['id' => (int) $l->id, 'bus' => $b->name, 'plate' => $b->plate_number, 'at' => $l->loaded_at, 'city' => $l->city, 'station' => $l->station,
                         'gal' => round((float) $l->gallons, 1), 'amount' => round((float) $l->amount, 2), 'why' => $why,
                         'hours' => $hours !== null ? round($hours, 1) : null];
                 }

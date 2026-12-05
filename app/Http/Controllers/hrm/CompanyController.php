@@ -163,10 +163,13 @@ class CompanyController extends Controller
             $cid = (int) $r['company']->id;
             CompanyProfile::save($cid, array_intersect_key($data, CompanyProfile::rules()));
             // Its modules (replaces the template's flags cloned with the settings row).
+            // A sector-locked module (transport/b2b) never turns on for another business type.
+            $cType = \App\Support\BusinessTypes::of($cid);
             $flags = [];
             foreach ($data['module_flags'] as $key => $on) {
                 if (is_string($key) && preg_match('/^[A-Za-z_]{1,60}$/', $key)) {
-                    $flags[$key] = (bool) $on;
+                    $locked = \App\Support\ModuleFlags::RUBRO_LOCKED[$key] ?? null;
+                    $flags[$key] = $locked && ! in_array($cType, $locked, true) ? false : (bool) $on;
                 }
             }
             DB::table('settings')->where('company_id', $cid)->whereNull('deleted_at')

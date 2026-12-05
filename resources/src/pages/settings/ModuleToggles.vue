@@ -74,7 +74,7 @@ import { message, Modal } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
 import { SaveOutlined, UndoOutlined, AppstoreOutlined, CopyOutlined } from '@ant-design/icons-vue';
 import { useCompanyStore } from '../../stores/company';
-import { TOGGLEABLE_MODULES, isModuleEnabled } from '../../config/modules';
+import { TOGGLEABLE_MODULES, isModuleEnabled, moduleRestrictedTypes } from '../../config/modules';
 import { MENU } from '../../config/menu';
 import { MENU_ICONS } from '../../config/menuIcons';
 import { useAuthStore } from '../../stores/auth';
@@ -93,7 +93,16 @@ const iconByKey = {};
     if (e.children) walk(e.children);
   }
 })(MENU);
-const modules = sortByLabel(TOGGLEABLE_MODULES.map(m => ({ ...m, iconCmp: iconByKey[m.key] })));
+// The acting company's business type (from GET module_flags): sector-locked
+// modules (transport/b2b) are hidden for any other type -- the SuperAdmin can't
+// even see or assign them (absolute lock, 2026-12-04).
+const businessType = ref('');
+const modules = computed(() => sortByLabel(TOGGLEABLE_MODULES
+  .filter(m => {
+    const types = moduleRestrictedTypes(m.key);
+    return !types || types.includes(businessType.value);
+  })
+  .map(m => ({ ...m, iconCmp: iconByKey[m.key] }))));
 
 const loading = ref(true);
 const saving = ref(false);
@@ -223,6 +232,7 @@ onMounted(async () => {
   companyStore.load();
   try {
     const data = await http.get('module_flags');
+    businessType.value = data?.business_type || '';
     applyFlags(data?.module_flags || null);
     typeModules.value = data?.type_modules || [];
     typeLabel.value = data?.business_type_label || '';

@@ -36,11 +36,28 @@ class SetLocale
         // 4. Settings -> default_language — the company default, when the
         //    browser's language is not one we have.
         // 5. config('app.locale')
+        // The app_locale cookie: for a guest (the login page) it's the device
+        // pick. For a signed-in user it counts ONLY when it is THEIR own pick
+        // (uid matches) -- a pick another admin made on this device, or any
+        // owner-less cookie left from before 2026-12-04, is ignored, so the user
+        // falls through to their own company default instead of inheriting
+        // someone else's language (e.g. the English a SuperAdmin picked here).
+        $cookieLocale = $request->cookie(LocaleSyncController::COOKIE_NAME);
+        $cookieUid = (string) $request->cookie(LocaleSyncController::UID_COOKIE, '');
+        if ($cookieLocale && Auth::check() && (string) Auth::id() !== $cookieUid) {
+            $cookieLocale = null;
+        }
+
+        // Signed in: the user's own company default (user's rule 2026-10-19,
+        // "Spanish company -> its admin sees Spanish") outranks the computer's
+        // browser language -- that device rule is for the logged-out /login page.
+        // A guest keeps browser-first.
+        $signedIn = Auth::check();
         $locale = Session::get('locale')
-            ?: $request->cookie(LocaleSyncController::COOKIE_NAME)
+            ?: $cookieLocale
             ?: $request->cookie('locale')
-            ?: self::browserLocale($request)
-            ?: self::settingsLocale()
+            ?: ($signedIn ? (self::settingsLocale() ?: self::browserLocale($request))
+                          : (self::browserLocale($request) ?: self::settingsLocale()))
             ?: config('app.locale');
 
         if (! isset(self::SUPPORTED[$locale])) {
