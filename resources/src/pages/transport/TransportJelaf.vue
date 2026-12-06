@@ -66,12 +66,15 @@
             <span class="night"><ClockCircleOutlined /> {{ L('every night', 'cada noche') }} {{ info.night_at }}</span>
           </div>
           <!-- Where it comes from in Jelaf (user, 2026-12-05): link, screen (form) and the variables Murano sends. -->
+          <!-- Two sections (user, 2026-12-05: "compacto, en 2 secciones, que el historial suba"): where | what it sends. -->
           <div v-if="r.source" class="src">
-            <div><span class="src-l">{{ L('Link', 'Link') }}</span><a v-if="r.site" :href="r.site" target="_blank" rel="noopener">{{ r.site }}</a><span v-else class="muted">{{ L('not set on this server', 'no configurado en este servidor') }}</span></div>
-            <div><span class="src-l">{{ L('Form', 'Formulario') }}</span>{{ r.source.screen }}</div>
-            <div><span class="src-l">API</span><code>{{ r.source.api }}</code></div>
-            <div class="src-vars"><span class="src-l">{{ L('Variables', 'Variables') }}</span>
-              <span v-for="(v, k) in r.source.vars" :key="k" class="src-v"><code>{{ k }}</code> = {{ v }}</span>
+            <div class="src-c">
+              <div><span class="src-l">{{ L('Link', 'Link') }}</span><a v-if="r.site" :href="r.site" target="_blank" rel="noopener">{{ r.site }}</a><span v-else class="muted">{{ L('not set on this server', 'no configurado en este servidor') }}</span></div>
+              <div><span class="src-l">{{ L('Form', 'Formulario') }}</span>{{ r.source.screen }}</div>
+              <div class="src-api"><span class="src-l">API</span><code :title="r.source.api">{{ r.source.api }}</code></div>
+            </div>
+            <div class="src-c src-vars"><span class="src-l">{{ L('Variables', 'Variables') }}</span>
+              <span v-for="(v, k) in r.source.vars" :key="k" class="src-v"><code>{{ k }}</code> {{ v }}</span>
             </div>
           </div>
           <div class="rep-row">
@@ -263,11 +266,15 @@ onMounted(() => { load(); crud.fetchRows(); });
 .mt { margin-top: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
 .rep-h { display: flex; justify-content: space-between; align-items: baseline; }
-.src { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--kt-primary) 6%, #fff); font-size: 12px; line-height: 1.7; }
-.src-l { display: inline-block; min-width: 82px; font-weight: 700; color: var(--kt-primary); }
-.src-vars { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
+.src { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 16px; margin: 4px 0 6px; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--kt-primary) 6%, #fff); font-size: 11.5px; line-height: 1.5; }
+@media (max-width: 900px) { .src { grid-template-columns: 1fr; } }
+.src-c { min-width: 0; }
+.src-c > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.src-l { display: inline-block; min-width: 70px; font-weight: 700; color: var(--kt-primary); }
+.src-vars { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.src-vars .src-l { min-width: 0; margin-right: 2px; }
 .src-v { white-space: nowrap; }
-.src code { font-size: 11.5px; }
+.src code { font-size: 11px; }
 .res-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .res-t th { text-align: left; font-size: 11px; color: var(--kt-primary); padding: 4px 8px; border-bottom: 1px solid #e1e4e8; }
 .res-t td { padding: 4px 8px; border-bottom: 1px solid #f0f1f3; }
