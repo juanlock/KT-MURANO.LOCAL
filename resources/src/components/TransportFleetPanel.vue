@@ -569,7 +569,7 @@ const spendStyle = c => (c ? cellStyle(c.v, spendMax.value, spendAvg.value) : nu
 const spendClick = (b, k) => (b.cells[k]?.maint ? openMaint(b, k) : openById(b.id));
 const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
-const GRID_ROW_H = 31;
+const GRID_ROW_H = 36;
 const GRID_SHOWN = computed(() => Math.max(1, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
@@ -812,9 +812,9 @@ const tiles = computed(() => {
 .fl-hm th:first-child, .fl-hm td:first-child { width: 72px; }
 .fl-hm th { padding: 4px 2px; text-align: center; }
 .fl-hm td { padding: 2px; }
-.fl-hm-c { border: 1px solid #fff; height: 31px; line-height: 1.05; }
-.hm-n { font-size: 12.5px; font-weight: 700; }
-.hm-t { font-size: 9px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-hm-c { border: 1px solid #fff; height: 36px; line-height: 1.1; }
+.hm-n { font-size: 14.5px; font-weight: 700; }
+.hm-t { font-size: 11px; font-weight: 600; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-red { color: #D64550; }
 .hm-leg { margin-left: 10px; font-size: 10.5px; color: #667085; letter-spacing: 0; font-weight: normal; }
 /* Row 1: alerts 30 % | maintenances per month 70 %; row 2: the two rankings half and half (user, 2026-12-05). */
