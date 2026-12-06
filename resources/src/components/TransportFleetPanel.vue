@@ -111,8 +111,8 @@
         <div class="fl-band"><span>{{ L('BUSES', 'BUSES') }}</span>
           <a-segmented v-model:value="busSort" size="small" :options="busSortOptions" class="fl-sort" />
         </div>
-        <div class="fl-scroll">
-          <table class="fl-t">
+        <div class="fl-fit">
+          <table class="fl-t fl-buses">
             <thead>
               <tr>
                 <th>Bus</th><th class="c">{{ L('Seats', 'Asientos') }}</th><th>{{ L('Where it is', 'Dónde está') }}</th><th>{{ L('Last trip', 'Último viaje') }}</th>
@@ -124,7 +124,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="b in buses" :key="b.id" :class="{ bad: !b.ok }" class="fl-row" @click="openBus(b)">
+              <tr v-for="b in buses.slice(0, BUSES_SHOWN)" :key="b.id" :class="{ bad: !b.ok }" class="fl-row" @click="openBus(b)">
                 <td><b>{{ b.name }}</b> <small>{{ b.plate }}</small></td>
                 <td class="c">{{ b.seats || '—' }}</td>
                 <td>{{ place(b.where) }}<small v-if="b.idle_days !== null"> · {{ b.idle_days === 0 ? L('today', 'hoy') : L(`${b.idle_days} d ago`, `hace ${b.idle_days} d`) }}</small></td>
@@ -144,6 +144,7 @@
               <tr v-if="!buses.length"><td :colspan="money ? 12 : 11" class="fl-empty">{{ L('No buses.', 'No hay buses.') }}</td></tr>
             </tbody>
           </table>
+          <a v-if="buses.length > BUSES_SHOWN" class="fl-all" @click="busesAll = true">{{ L(`See all (${buses.length})`, `Ver todos (${buses.length})`) }}</a>
         </div>
       </div>
     </a-spin>
@@ -177,6 +178,44 @@
             </template>
           </tbody>
         </table>
+      </div>
+    </a-modal>
+
+    <!-- Ver todos of the Buses tab (the tab shows the rows that fit the screen). -->
+    <a-modal v-model:open="busesAll" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1400px' }" :title="L(`All buses (${buses.length})`, `Todos los buses (${buses.length})`)">
+      <div class="fl-scroll fl-modal">
+          <table class="fl-t">
+            <thead>
+              <tr>
+                <th>Bus</th><th class="c">{{ L('Seats', 'Asientos') }}</th><th>{{ L('Where it is', 'Dónde está') }}</th><th>{{ L('Last trip', 'Último viaje') }}</th>
+                <th class="c">{{ L('Trips 30 d', 'Viajes 30 d') }}</th><th class="c">{{ L('Passengers 30 d', 'Pasajeros 30 d') }}</th><th>{{ L('Occupancy 30 d', 'Ocupación 30 d') }}</th>
+                <th v-if="money" class="r">{{ L('Tickets 30 d', 'Pasajes 30 d') }}</th>
+                <th class="r"><a-tooltip :title="L('Repsol fleet card loads of the last 30 days (Integración -> Combustible Repsol). Click a bus for its loads.', 'Cargas de la tarjeta Repsol de los últimos 30 días (Integración -> Combustible Repsol). Clic en un bus para ver sus cargas.')"><span class="fl-h">{{ L('Fuel 30 d', 'Combustible 30 d') }}</span></a-tooltip></th>
+                <th><a-tooltip :title="DRIVERS_HELP"><span class="fl-h">{{ L('Drivers', 'Conductores') }}</span></a-tooltip></th>
+                <th class="c">{{ L('This week', 'Esta semana') }}</th><th>{{ L('Status', 'Estado') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="b in buses" @click.capture="busesAll = false" :key="b.id" :class="{ bad: !b.ok }" class="fl-row" @click="openBus(b)">
+                <td><b>{{ b.name }}</b> <small>{{ b.plate }}</small></td>
+                <td class="c">{{ b.seats || '—' }}</td>
+                <td>{{ place(b.where) }}<small v-if="b.idle_days !== null"> · {{ b.idle_days === 0 ? L('today', 'hoy') : L(`${b.idle_days} d ago`, `hace ${b.idle_days} d`) }}</small></td>
+                <td><small>{{ b.last ? fmt.dateTime(b.last) : '—' }} {{ b.last_route || '' }}</small></td>
+                <td class="c">{{ b.trips }}</td>
+                <td class="c">{{ b.pax }}</td>
+                <td><div class="fl-occ"><div class="fl-bar"><i :style="{ width: occW(b), background: occColor(b) }" /></div><span>{{ b.occupancy !== null ? Math.round(b.occupancy * 100) + ' %' : '—' }}</span></div></td>
+                <td v-if="money" class="r">{{ b.amount ? 'S/ ' + money0(b.amount) : '—' }}</td>
+                <td class="r"><template v-if="fuelOf(b).loads"><b class="fuel-ok">{{ fuel.money ? 'S/ ' + money0(fuelOf(b).amount) : money0(fuelOf(b).gallons) + ' gal' }}</b> <small>{{ fuelOf(b).loads }} {{ L('loads', 'cargas') }}</small></template><small v-else>—</small></td>
+                <td><a-tooltip v-if="fuelOf(b).drivers_n" :title="fuelOf(b).drivers.join(', ')"><span>{{ fuelOf(b).drivers_n }} · {{ fuelOf(b).drivers[0] }}<template v-if="fuelOf(b).drivers_n > 1">…</template></span></a-tooltip><small v-else :title="DRIVERS_HELP">{{ L('no data', 'sin dato') }}</small></td>
+                <td class="c">{{ b.week_sure }}<small v-if="b.week_usual" :title="L('in the base timetable', 'en el horario base')"> +{{ b.week_usual }}</small></td>
+                <td>
+                  <span v-if="!b.alerts.length" class="fl-ok">{{ L('Available', 'Disponible') }}</span>
+                  <span v-for="(a, i) in b.alerts" :key="i" class="fl-al" :class="a[0]">{{ a[1] }}</span>
+                </td>
+              </tr>
+              <tr v-if="!buses.length"><td :colspan="money ? 12 : 11" class="fl-empty">{{ L('No buses.', 'No hay buses.') }}</td></tr>
+            </tbody>
+          </table>
       </div>
     </a-modal>
 
@@ -412,6 +451,8 @@ const onResize = () => { winH.value = window.innerHeight; };
 onMounted(() => window.addEventListener('resize', onResize));
 onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 const ROW_H = 27;
+const BUSES_SHOWN = computed(() => Math.max(5, Math.floor((winH.value - 300 - 80) / ROW_H)));
+const busesAll = ref(false);
 const ALERTS_SHOWN = computed(() => Math.max(3, Math.floor(((winH.value - 300) / 2 - 78) / ROW_H)));
 const shortDate = d => dayjs(d).format('DD-MM');
 const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
@@ -572,6 +613,9 @@ const tiles = computed(() => {
 .fl-empty { text-align: center; color: #98a2b3; padding: 24px; }
 .fl-note { font-size: 11.5px; color: #667085; padding: 2px 12px 8px; }
 .fl-rank td { padding: 4px 10px; height: 27px; vertical-align: middle; }
+.fl-fit { overflow: hidden; }
+.fl-buses { table-layout: fixed; }
+.fl-buses th, .fl-buses td { overflow: hidden; text-overflow: ellipsis; height: 27px; padding-top: 2px; padding-bottom: 2px; }
 .fl-grid4 .fl-t td { height: 27px; padding-top: 2px; padding-bottom: 2px; }
 .fl-pos { width: 26px; color: var(--kt-primary); font-weight: 800; text-align: center; }
 .fl-rb { position: relative; width: 60%; }
