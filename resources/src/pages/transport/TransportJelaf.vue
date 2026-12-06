@@ -77,29 +77,34 @@
               <span v-for="(v, k) in r.source.vars" :key="k" class="src-v"><code>{{ k }}</code> {{ v }}</span>
             </div>
           </div>
-          <div class="rep-row">
-            <div class="last">
-              <template v-if="r.last">
-                <span class="lbl">{{ L('Last run', 'Última corrida') }}:</span>
-                <span :class="['st', 'st-' + r.last.status]">{{ statusLabel(r.last.status) }}</span>
-                {{ dateTime(r.last.started_at) }} · {{ r.last.trigger === 'manual' ? L('by hand', 'a mano') : L('night', 'noche') }}
-                · {{ date(r.last.date_from) }} – {{ date(r.last.date_to) }} · <b>{{ num(r.last.rows) }}</b> {{ L('rows', 'filas') }}
-                <div v-if="r.last.status === 'failed'" class="err">{{ r.last.message }}</div>
-              </template>
-              <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
-            </div>
-            <div class="run">
-              <a-date-picker v-model:value="form[r.key].from" value-format="YYYY-MM-DD" :placeholder="L('From', 'Desde')" style="width: 122px" />
-              <a-date-picker v-model:value="form[r.key].to" value-format="YYYY-MM-DD" :placeholder="L('To', 'Hasta')" style="width: 122px" />
-              <a-button type="primary" :loading="busy === r.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== r.key)" @click="runNow(r)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
-              <a-tooltip :title="L(`Up to ${r.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${r.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)"><InfoCircleOutlined class="i" /></a-tooltip>
-            </div>
-          </div>
         </div>
       </a-tab-pane>
     </a-tabs>
 
-    <a-card size="small" class="mt" :title="L('History', 'Historial') + (curName ? ' — ' + curName : '')">
+    <!-- History header (user, 2026-12-05): title + the report's last run beside it, its dates and Import now at the far right. -->
+    <a-card size="small" class="mt hist">
+      <template #title>
+        <div class="hist-h">
+          <span class="hist-t">{{ L('History', 'Historial') + (curName ? ' — ' + curName : '') }}</span>
+          <span v-if="cur" class="last">
+            <template v-if="cur.last">
+              <span class="lbl">{{ L('Last run', 'Última corrida') }}:</span>
+              <span :class="['st', 'st-' + cur.last.status]">{{ statusLabel(cur.last.status) }}</span>
+              {{ dateTime(cur.last.started_at) }} · {{ cur.last.trigger === 'manual' ? L('by hand', 'a mano') : L('night', 'noche') }}
+              · {{ date(cur.last.date_from) }} – {{ date(cur.last.date_to) }} · <b>{{ num(cur.last.rows) }}</b> {{ L('rows', 'filas') }}
+              <a-tooltip v-if="cur.last.status === 'failed'" :title="cur.last.message"><span class="err"> · {{ L('see error', 'ver error') }}</span></a-tooltip>
+            </template>
+            <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
+          </span>
+          <span v-if="cur && form[cur.key]" class="run">
+            <a-date-picker v-model:value="form[cur.key].from" value-format="YYYY-MM-DD" size="small" :placeholder="L('From', 'Desde')" style="width: 118px" />
+            <a-date-picker v-model:value="form[cur.key].to" value-format="YYYY-MM-DD" size="small" :placeholder="L('To', 'Hasta')" style="width: 118px" />
+            <a-tooltip :title="L(`Up to ${cur.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${cur.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)">
+              <a-button type="primary" size="small" :loading="busy === cur.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== cur.key)" @click="runNow(cur)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
+            </a-tooltip>
+          </span>
+        </div>
+      </template>
       <DataTable :crud="crud" :columns="columns" compact-toolbar table-key="jelaf-runs">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'started_at'">{{ dateTime(record.started_at) }}</template>
@@ -167,7 +172,8 @@ const detail = r => {
 // The tab = the report whose import and history are shown (remembered in this browser).
 const TAB_KEY = 'jelaf_tab';
 const tab = ref((() => { try { return localStorage.getItem(TAB_KEY) || 'production'; } catch (e) { return 'production'; } })());
-const curName = computed(() => (info.value?.reports || []).find(r => r.key === tab.value)?.name || '');
+const cur = computed(() => (info.value?.reports || []).find(r => r.key === tab.value) || null);
+const curName = computed(() => cur.value?.name || '');
 function onTab(k) {
   try { localStorage.setItem(TAB_KEY, k); } catch (e) { /* storage off */ }
   crud.reload();
@@ -266,6 +272,10 @@ onMounted(() => { load(); crud.fetchRows(); });
 .mt { margin-top: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
 .rep-h { display: flex; justify-content: space-between; align-items: baseline; }
+.hist-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-weight: normal; }
+.hist-t { font-weight: 600; }
+.hist-h .last { font-size: 12px; color: #475467; white-space: normal; }
+.hist-h .run { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .src { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 16px; margin: 4px 0 6px; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--kt-primary) 6%, #fff); font-size: 11.5px; line-height: 1.5; }
 @media (max-width: 900px) { .src { grid-template-columns: 1fr; } }
 .src-c { min-width: 0; }
