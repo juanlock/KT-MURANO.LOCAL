@@ -45,24 +45,24 @@
         <!-- Maintenances per bus and month (user, 2026-12-05): buses down, the last 12 months across, the count in each
              cell (darker = more); every cell is live: a click opens that bus's maintenances of that month. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ L('Maintenances per month', 'Mantenimientos por mes') }}</span>
+          <div class="fl-band"><span>{{ L('Maintenances per month', 'Mantenimientos por mes') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }}</small>
             <a-tooltip :title="L('How many maintenances each bus had in each of the last 12 months (vehicle_maintenances). Click a cell for those invoices; click the bus for all of them.', 'Cuántos mantenimientos tuvo cada bus en cada uno de los últimos 12 meses. Clic en una celda para ver esas facturas; clic en el bus para verlas todas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
             <table class="fl-t fl-hm">
               <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
               <tbody>
-                <tr v-for="b in maintGrid.slice(0, ALERTS_SHOWN)" :key="b.id">
+                <tr v-for="b in maintGrid.slice(0, GRID_SHOWN)" :key="b.id">
                   <td class="fl-row" @click="openMaint(b)"><b>{{ b.name }}</b></td>
                   <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="hmStyle(b.months?.[k]?.n)"
                     :class="{ 'fl-row': b.months?.[k]?.n }" @click="b.months?.[k]?.n && openMaint(b, k)">
-                    <a-tooltip v-if="b.months?.[k]?.n" :title="hmTip(b, k)"><span>{{ b.months[k].n }}</span></a-tooltip>
+                    <a-tooltip v-if="b.months?.[k]?.n" :title="hmTip(b, k)"><div class="hm-n">{{ b.months[k].n }}</div><div class="hm-t">{{ hmTypes(b, k) }}</div></a-tooltip>
                   </td>
                   <td class="c"><b>{{ b.total12 || '' }}</b></td>
                 </tr>
               </tbody>
             </table>
-            <a v-if="maintGrid.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'grid'">{{ L(`See all (${maintGrid.length})`, `Ver todos (${maintGrid.length})`) }}</a>
+            <a v-if="maintGrid.length > GRID_SHOWN" class="fl-all" @click="listAll = 'grid'">{{ L(`See all (${maintGrid.length})`, `Ver todos (${maintGrid.length})`) }}</a>
           </div>
         </div>
 
@@ -159,7 +159,7 @@
             <tr v-for="b in maintGrid" :key="b.id">
               <td class="fl-row" @click="listAll = null; openMaint(b)"><b>{{ b.name }}</b></td>
               <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="hmStyle(b.months?.[k]?.n)" :class="{ 'fl-row': b.months?.[k]?.n }"
-                @click="b.months?.[k]?.n && (listAll = null, openMaint(b, k))"><span v-if="b.months?.[k]?.n" :title="hmTip(b, k)">{{ b.months[k].n }}</span></td>
+                @click="b.months?.[k]?.n && (listAll = null, openMaint(b, k))"><template v-if="b.months?.[k]?.n"><div class="hm-n" :title="hmTip(b, k)">{{ b.months[k].n }}</div><div class="hm-t">{{ hmTypes(b, k) }}</div></template></td>
               <td class="c"><b>{{ b.total12 || '' }}</b></td>
             </tr>
           </tbody>
@@ -507,6 +507,12 @@ const maintGrid = computed(() => (fb.value.buses || []).map(b => ({ ...b, total1
   .sort((a, b) => b.total12 - a.total12));
 const hmMax = computed(() => Math.max(1, ...maintGrid.value.flatMap(b => Object.values(b.months || {}).map(m => m.n))));
 const hmStyle = n => (n ? { background: `color-mix(in srgb, var(--kt-primary) ${Math.round(15 + (n / hmMax.value) * 65)}%, #fff)`, color: n / hmMax.value > 0.55 ? '#fff' : '#252423' } : null);
+// Under the total, what kind they were (user, 2026-12-05): "2R 1P".
+const TYPE_ABBR = { service: ['P', 'P'], repair: ['R', 'R'], tyres: ['T', 'Ll'], insurance: ['I', 'S'] };
+const hmTypes = (b, k) => Object.entries(b.months[k].types).sort((x, y) => y[1] - x[1])
+  .map(([t, n]) => `${n}${TYPE_ABBR[t] ? L(...TYPE_ABBR[t]) : t.charAt(0).toUpperCase()}`).join(' ');
+const GRID_ROW_H = 38;
+const GRID_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
   grid: L('Maintenances per month', 'Mantenimientos por mes'),
@@ -687,7 +693,17 @@ const tiles = computed(() => {
 .fl-hm th:first-child, .fl-hm td:first-child { width: 72px; }
 .fl-hm th { padding: 4px 2px; text-align: center; }
 .fl-hm td { padding: 2px; }
-.fl-hm-c { border: 1px solid #fff; font-weight: 600; }
+.fl-hm-c { border: 1px solid #fff; height: 38px; line-height: 1.15; }
+.hm-n { font-size: 13px; font-weight: 700; }
+.hm-t { font-size: 9.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-leg { margin-left: 10px; font-size: 10.5px; color: #667085; letter-spacing: 0; font-weight: normal; }
+/* Row 1: alerts 30 % | maintenances per month 70 %; row 2: the two rankings half and half (user, 2026-12-05). */
+@media (min-width: 900px) {
+  .fl-grid4 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .fl-grid4 > .fl-box:nth-child(1) { grid-column: span 3; }
+  .fl-grid4 > .fl-box:nth-child(2) { grid-column: span 7; }
+  .fl-grid4 > .fl-box:nth-child(3), .fl-grid4 > .fl-box:nth-child(4) { grid-column: span 5; }
+}
 .fl-al-t { table-layout: fixed; }
 .fl-al-t td { overflow: hidden; text-overflow: ellipsis; }
 .fl-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
