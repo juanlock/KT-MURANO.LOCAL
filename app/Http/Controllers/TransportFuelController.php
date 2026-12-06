@@ -351,7 +351,7 @@ class TransportFuelController extends Controller
                 'services' => $msWin->count(), 'service_cost' => $money ? round((float) $msWin->sum('cost'), 2) : null,
                 // Maintenances per month of the last 12 months (user, 2026-12-05: buses x 12 months grid), by type.
                 'months' => $ms->filter(fn ($m) => $m->service_date >= $monthsFrom)->groupBy(fn ($m) => substr($m->service_date, 0, 7))
-                    ->map(fn ($g) => ['n' => $g->count(), 'types' => $g->countBy('type')->all()])->all(),
+                    ->map(fn ($g) => ['n' => $g->count(), 'types' => $g->countBy('type')->all(), 'cost' => $money ? round((float) $g->sum('cost')) : null])->all(),
                 'last_service' => $last, 'days_since' => $daysSince, 'next_service' => $nextDue, 'overdue' => $nextDue && $nextDue < $today,
                 'trips' => $bt->count(), 'km' => round($kmVal), 'gallons' => round($galVal, 1),
                 'km_gal' => $galVal > 0 ? round($kmVal / $galVal, 2) : null,

@@ -66,26 +66,6 @@
           </div>
         </div>
 
-        <!-- Maintenance ranking (user, 2026-12-04: ranking table, no bar charts): who is serviced most / spends most. Click = its maintenance invoices. -->
-        <div class="fl-box">
-          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus') }}</span>
-            <a-tooltip :title="L('Services of each bus in the last 90 days (vehicle_maintenances), the one that spends most first. Click a row for its maintenance invoices.', 'Servicios de cada bus en los últimos 90 días (vehicle_maintenances), el que más gasta primero. Clic en una fila para ver sus facturas de mantenimiento.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
-          </div>
-          <div>
-            <table class="fl-t fl-rank">
-              <tbody>
-                <tr v-for="(b, i) in maintRank.slice(0, ALERTS_SHOWN)" :key="b.id" class="fl-row" @click="openMaint(b)">
-                  <td class="fl-pos">{{ i + 1 }}</td>
-                  <td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(fb.money ? b.service_cost : b.services, maintMax) }" /></td>
-                  <td class="fl-rv r"><b>{{ fb.money ? 'S/ ' + money0(b.service_cost) : b.services }}</b><small v-if="fb.money"> · {{ b.services }} {{ L('svc', 'serv') }}</small></td>
-                </tr>
-                <tr v-if="!maintRank.length"><td colspan="3" class="fl-empty">{{ L('No maintenance in the period.', 'Sin mantenimiento en el período.') }}</td></tr>
-              </tbody>
-            </table>
-            <a v-if="maintRank.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'maint'">{{ L(`See all (${maintRank.length})`, `Ver todos (${maintRank.length})`) }}</a>
-          </div>
-        </div>
-
         <!-- Efficiency ranking: km per gallon on the routes it ran, the most efficient first. Click = its fuel loads. -->
         <div class="fl-box">
           <div class="fl-band"><span>{{ L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)') }}</span>
@@ -103,6 +83,29 @@
               </tbody>
             </table>
             <a v-if="effRank.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'eff'">{{ L(`See all (${effRank.length})`, `Ver todos (${effRank.length})`) }}</a>
+          </div>
+        </div>
+        <!-- Maintenance spend per bus and month (user, 2026-12-05: bigger, "por mes" like the grid above): S/ in each cell,
+             the services below; live cells open that month's invoices. -->
+        <div class="fl-box">
+          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per month (S/)', 'Gasto de mantenimiento por mes (S/)') : L('Maintenances per month', 'Mantenimientos por mes') }}</span>
+            <a-tooltip :title="L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          </div>
+          <div>
+            <table class="fl-t fl-hm">
+              <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
+              <tbody>
+                <tr v-for="b in spendGrid.slice(0, GRID_SHOWN)" :key="b.id">
+                  <td class="fl-row" @click="openMaint(b)"><b>{{ b.name }}</b></td>
+                  <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.months?.[k])" :class="{ 'fl-row': b.months?.[k]?.n }"
+                    @click="b.months?.[k]?.n && openMaint(b, k)">
+                    <template v-if="b.months?.[k]?.n"><div class="hm-n">{{ fb.money ? kS(b.months[k].cost) : b.months[k].n }}</div><div class="hm-t">{{ b.months[k].n }} {{ L('svc', 'serv') }}</div></template>
+                  </td>
+                  <td class="c"><b>{{ fb.money ? kS(b.cost12) : b.total12 }}</b></td>
+                </tr>
+              </tbody>
+            </table>
+            <a v-if="spendGrid.length > GRID_SHOWN" class="fl-all" @click="listAll = 'spend'">{{ L(`See all (${spendGrid.length})`, `Ver todos (${spendGrid.length})`) }}</a>
           </div>
         </div>
       </div>
@@ -153,7 +156,20 @@
     <!-- "Ver todos" of the other three boxes (the board shows the first 10, no scroll). -->
     <a-modal :open="!!listAll" :footer="null" width="760px" :title="listTitle" @cancel="listAll = null">
       <div class="fl-scroll fl-modal">
-        <table v-if="listAll === 'grid'" class="fl-t fl-hm">
+        <table v-if="listAll === 'spend'" class="fl-t fl-hm">
+          <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
+          <tbody>
+            <tr v-for="b in spendGrid" :key="b.id">
+              <td class="fl-row" @click="listAll = null; openMaint(b)"><b>{{ b.name }}</b></td>
+              <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.months?.[k])" :class="{ 'fl-row': b.months?.[k]?.n }"
+                @click="b.months?.[k]?.n && (listAll = null, openMaint(b, k))">
+                <template v-if="b.months?.[k]?.n"><div class="hm-n">{{ fb.money ? kS(b.months[k].cost) : b.months[k].n }}</div><div class="hm-t">{{ b.months[k].n }} {{ L('svc', 'serv') }}</div></template>
+              </td>
+              <td class="c"><b>{{ fb.money ? kS(b.cost12) : b.total12 }}</b></td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else-if="listAll === 'grid'" class="fl-t fl-hm">
           <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
           <tbody>
             <tr v-for="b in maintGrid" :key="b.id">
@@ -511,11 +527,22 @@ const hmStyle = n => (n ? { background: `color-mix(in srgb, var(--kt-primary) ${
 const TYPE_ABBR = { service: ['P', 'P'], repair: ['R', 'R'], tyres: ['T', 'Ll'], insurance: ['I', 'S'] };
 const hmTypes = (b, k) => Object.entries(b.months[k].types).sort((x, y) => y[1] - x[1])
   .map(([t, n]) => `${n}${TYPE_ABBR[t] ? L(...TYPE_ABBR[t]) : t.charAt(0).toUpperCase()}`).join(' ');
+// Spend grid (user, 2026-12-05): S/ per bus and month, the one that spends most first.
+const spendGrid = computed(() => maintGrid.value.map(b => ({ ...b, cost12: Object.values(b.months || {}).reduce((n, m) => n + (m.cost || 0), 0) }))
+  .sort((a, b) => (fb.value.money ? b.cost12 - a.cost12 : b.total12 - a.total12)));
+const spendMax = computed(() => Math.max(1, ...spendGrid.value.flatMap(b => Object.values(b.months || {}).map(m => (fb.value.money ? m.cost || 0 : m.n)))));
+const spendStyle = m => {
+  if (!m?.n) return null;
+  const r = (fb.value.money ? m.cost || 0 : m.n) / spendMax.value;
+  return { background: `color-mix(in srgb, #E66C37 ${Math.round(12 + r * 70)}%, #fff)`, color: r > 0.55 ? '#fff' : '#252423' };
+};
+const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
 const GRID_ROW_H = 38;
 const GRID_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
   grid: L('Maintenances per month', 'Mantenimientos por mes'),
+  spend: L('Maintenance spend per month (S/)', 'Gasto de mantenimiento por mes (S/)'),
   no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
   eff: L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)'),
@@ -702,7 +729,8 @@ const tiles = computed(() => {
   .fl-grid4 { grid-template-columns: repeat(10, minmax(0, 1fr)); }
   .fl-grid4 > .fl-box:nth-child(1) { grid-column: span 3; }
   .fl-grid4 > .fl-box:nth-child(2) { grid-column: span 7; }
-  .fl-grid4 > .fl-box:nth-child(3), .fl-grid4 > .fl-box:nth-child(4) { grid-column: span 5; }
+  .fl-grid4 > .fl-box:nth-child(3) { grid-column: span 3; }
+  .fl-grid4 > .fl-box:nth-child(4) { grid-column: span 7; }
 }
 .fl-al-t { table-layout: fixed; }
 .fl-al-t td { overflow: hidden; text-overflow: ellipsis; }
