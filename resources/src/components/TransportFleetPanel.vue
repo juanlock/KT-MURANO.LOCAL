@@ -156,7 +156,17 @@
     <!-- "Ver todos" of the other three boxes (the board shows the first 10, no scroll). -->
     <a-modal :open="!!listAll" :footer="null" width="760px" :title="listTitle" @cancel="listAll = null">
       <div class="fl-scroll fl-modal">
-        <table v-if="listAll === 'spend'" class="fl-t fl-hm">
+        <!-- Usage list (user, 2026-12-05): every bus by km run in 90 days, the most used first; a row opens its fuel. -->
+        <table v-if="listAll === 'usage'" class="fl-t">
+          <thead><tr><th class="c">#</th><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th class="r">Km</th><th class="r">{{ L('Gallons', 'Galones') }}</th><th class="r">km/gal</th><th class="r">{{ L('Departures', 'Salidas') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="(b, i) in usageList" :key="b.id" class="fl-row" @click="listAll = null; openById(b.id)">
+              <td class="c">{{ i + 1 }}</td><td><b>{{ b.name }}</b> <small>{{ b.plate }}</small></td><td>{{ b.sede || '—' }}</td>
+              <td class="r"><b>{{ money0(b.km) }}</b></td><td class="r">{{ money0(b.gallons) }}</td><td class="r">{{ b.km_gal ?? '—' }}</td><td class="r">{{ b.trips }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else-if="listAll === 'spend'" class="fl-t fl-hm">
           <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
           <tbody>
             <tr v-for="b in spendGrid" :key="b.id">
@@ -536,6 +546,7 @@ const spendStyle = m => {
   const r = (fb.value.money ? m.cost || 0 : m.n) / spendMax.value;
   return { background: `color-mix(in srgb, #E66C37 ${Math.round(12 + r * 70)}%, #fff)`, color: r > 0.55 ? '#fff' : '#252423' };
 };
+const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
 const GRID_ROW_H = 38;
 const GRID_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
@@ -543,6 +554,7 @@ const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Obj
 const listTitle = computed(() => ({
   grid: L('Maintenances per month', 'Mantenimientos por mes'),
   spend: L('Maintenance spend per month (S/)', 'Gasto de mantenimiento por mes (S/)'),
+  usage: L('Use per bus — km run in 90 days', 'Uso por bus — km recorridos en 90 días'),
   no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
   eff: L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)'),
@@ -691,7 +703,7 @@ const tiles = computed(() => {
       parts: (fb.value.sedes || []).map(s => ({ label: s.name || L('No depot', 'Sin sede'), value: s.buses })) },
     { label: L('Bus that ran most (90 d)', 'Bus que más recorrió (90 d)'), value: top?.km ? top.name : '—',
       parts: top?.km ? [{ label: 'km', value: money0(top.km) }, { label: L('gal', 'gal'), value: money0(top.gallons) }, { label: L('dep.', 'salidas'), value: top.trips }] : [],
-      onClick: top?.km ? () => openById(top.id) : null },
+      onClick: top?.km ? () => { listAll.value = 'usage'; } : null },
     { label: L('Fleet gallons and km (90 d)', 'Galones y km de la flota (90 d)'), value: `${money0(km)} km`,
       parts: [{ label: L('gallons', 'galones'), value: money0(gal) }, { label: 'km/gal', value: gal ? (km / gal).toFixed(1) : '—' }] },
     { label: L('Idle 3+ days', 'Parados 3+ días'), value: idleList.value.length,
