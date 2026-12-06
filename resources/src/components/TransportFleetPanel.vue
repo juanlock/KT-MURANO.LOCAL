@@ -352,6 +352,7 @@
           <a-empty v-if="!maintRows.length" :description="L('No maintenance recorded for this bus.', 'Sin mantenimientos registrados para este bus.')" />
           <div v-else class="fl-scroll fl-modal">
             <table class="fl-t">
+              <colgroup><col style="width: 92px"><col style="width: 96px"><col><col style="width: 200px"><col style="width: 96px"><col v-if="maintData.money" style="width: 96px"><col v-if="maintData.money" style="width: 90px"><col style="width: 104px"><col style="width: 86px"><col style="width: 92px"></colgroup>
               <thead>
                 <tr>
                   <th>{{ L('Date', 'Fecha') }}</th><th>{{ L('Type', 'Tipo') }}</th><th>{{ L('What it was', 'En qué consistió') }}</th><th>{{ L('Vendor / workshop', 'Proveedor / taller') }}</th>
@@ -363,7 +364,7 @@
                 <tr v-for="r in maintRows" :key="r.id">
                   <td class="nw">{{ fmt.date(r.service_date) }}</td>
                   <td><span class="fl-tag">{{ typeName(r.type) }}</span></td>
-                  <td>{{ r.title || '—' }}<small v-if="r.notes"> · {{ r.notes }}</small></td>
+                  <td :title="(r.title || '') + (r.notes ? ' · ' + r.notes : '')">{{ r.title || '—' }}<small v-if="r.notes"> · {{ r.notes }}</small></td>
                   <td class="nw">{{ r.vendor || '—' }}<small v-if="r.performed_by"> · {{ r.performed_by === 'workshop' ? L('workshop', 'taller') : r.performed_by }}</small></td>
                   <td class="r">{{ r.odometer ? money0(r.odometer) : '—' }}</td>
                   <td v-if="maintData.money" class="r">{{ r.labor_cost != null ? money0(r.labor_cost) : '—' }}</td>
@@ -807,8 +808,12 @@ const tiles = computed(() => {
 .fl-rv b { font-size: 14px; }
 .fl-row { cursor: pointer; }
 .fl-h { cursor: help; border-bottom: 1px dotted #98a2b3; }
-.fl-modal { margin-top: 8px; max-height: calc(100vh - 280px); border: 1px solid #e1e4e8; border-radius: 8px; }
+.fl-modal { overflow-x: hidden; margin-top: 8px; max-height: calc(100vh - 280px); border: 1px solid #e1e4e8; border-radius: 8px; }
 .fl-tag { font-size: 10.5px; border-radius: 4px; padding: 0 5px; background: #eef1f5; color: #475467; }
+/* Modal tables fit the modal: no horizontal bar (frontend.md); long text ends in … with the whole on hover. */
+.fl-modal .fl-t { table-layout: fixed; }
+.fl-modal .fl-t th, .fl-modal .fl-t td { overflow: hidden; text-overflow: ellipsis; }
+.fl-modal .fl-t th { white-space: nowrap; }
 .fl-tag.qr { background: #e0f0ff; color: #0b6bcb; }
 .fuel-ok { color: #0b6bcb; }
 </style>
