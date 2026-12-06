@@ -4,14 +4,11 @@
        vehicle_maintenances + transport_fuel_loads + the departures run. -->
   <div class="fl">
     <a-spin :spinning="loading">
-      <TransportStrip :items="tiles" :toggle="false" />
-
-
-      <!-- Two tabs (user, 2026-12-05): the 4 analysis boxes in one row, and the buses table in its own tab. -->
-      <a-tabs v-model:activeKey="flTab" size="small" class="fl-tabs">
-        <a-tab-pane key="summary" :tab="L('Summary', 'Resumen')" />
-        <a-tab-pane key="buses" :tab="L('Buses', 'Buses')" />
-      </a-tabs>
+      <!-- Summary / Buses switch on the cards' line and one-line cards (user, 2026-12-05: more buses on the screen). -->
+      <div class="fl-top">
+        <a-segmented v-model:value="flTab" class="fl-switch" :options="[{ value: 'summary', label: L('Summary', 'Resumen') }, { value: 'buses', label: L('Buses', 'Buses') }]" />
+        <TransportStrip :items="tiles" :toggle="false" class="fl-strip" />
+      </div>
 
       <div v-show="flTab === 'summary'" ref="gridEl" class="fl-grid4">
         <!-- Pending alerts (user, 2026-12-05): not by date -- an alert stays until someone attends it. Loaded twice the same
@@ -555,7 +552,7 @@ const spendAvg = computed(() => avgOf(spendGrid.value.flatMap(b => Object.values
 const spendStyle = m => (m?.n ? cellStyle(spendVal(m), spendMax.value, spendAvg.value) : null);
 const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
-const GRID_ROW_H = 38;
+const GRID_ROW_H = 31;
 const GRID_SHOWN = computed(() => Math.max(1, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
@@ -578,18 +575,29 @@ const gridEl = ref(null);
 const busesEl = ref(null);
 // Everything below the boxes (the board's help text, the source bar, paddings) is measured too, not guessed
 // (2026-12-05: a fixed 64 px left the page 94 px too tall at 1366x768).
-function measure(round = 0) {
-  nextTick(() => {
-    const el = flTab.value === 'buses' ? busesEl.value : gridEl.value;
-    if (!el || !el.offsetParent) return;
-    const doc = document.scrollingElement || document.documentElement;
-    const r = el.getBoundingClientRect();
-    const below = Math.max(0, doc.scrollHeight - (r.bottom + window.scrollY));
-    const next = Math.floor(window.innerHeight - (r.top + window.scrollY) - below - 12);
-    if (Math.abs(next - avail.value) > 2) avail.value = next;
-    // A second pass once the new row count is drawn (the boxes' own heights change).
-    if (round < 2) setTimeout(() => measure(round + 1), 60);
-  });
+// Fill the page with rows until just before a vertical bar appears (user, 2026-12-05: "pon más buses hasta que cubran
+// toda la página"). The footer sits at the bottom of a min-height page, so the empty space above it cannot be measured
+// as "below": instead grow while the page does not scroll, and step back once it does.
+const overflowPx = () => { const d = document.scrollingElement || document.documentElement; return d.scrollHeight - window.innerHeight; };
+let measuring = false;
+let again = false;
+async function measure() {
+  const el = flTab.value === 'buses' ? busesEl.value : gridEl.value;
+  // Only with the data drawn: empty boxes never overflow and the loop would grow for nothing.
+  if (!el || !el.offsetParent || loading.value || !(fb.value.buses || []).length) return;
+  if (measuring) { again = true; return; }
+  measuring = true;
+  const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  avail.value = 200;                       // start small, then grow
+  await nextTick(); await frame();
+  for (let i = 0; i < 40; i++) {
+    const before = avail.value;
+    avail.value += ROW_H;
+    await nextTick(); await frame();
+    if (overflowPx() > 0) { avail.value = before; await nextTick(); break; }
+  }
+  measuring = false;
+  if (again) { again = false; measure(); }
 }
 // The Flota tab may mount hidden (another dashboard tab open): measure again when it becomes visible.
 let io = null;
@@ -743,6 +751,13 @@ const tiles = computed(() => {
 .fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 4px; }
 .fl-tabs :deep(.ant-tabs-tab) { padding: 3px 0; }
 /* Compact cards so the board fits 1366x768 (frontend.md): lower padding, smaller figures and parts. */
+.fl-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.fl-switch { flex: none; writing-mode: horizontal-tb; }
+.fl-strip { flex: 1; min-width: 0; margin: 0; }
+/* One-line cards: name + figure + parts side by side. */
+.fl-strip :deep(.ts-grouped) { flex-direction: row; align-items: center; gap: 8px; }
+.fl-strip :deep(.ts-grouped .ts-text) { width: auto; flex: none; }
+.fl-strip :deep(.ts-parts) { margin-top: 0; flex: 1; }
 .fl :deep(.ts-item) { padding: 4px 8px; }
 .fl :deep(.ts-part) { display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 2px 6px; }
 .fl :deep(.ts-value) { font-size: 17px; line-height: 1.2; }
@@ -761,9 +776,9 @@ const tiles = computed(() => {
 .fl-hm th:first-child, .fl-hm td:first-child { width: 72px; }
 .fl-hm th { padding: 4px 2px; text-align: center; }
 .fl-hm td { padding: 2px; }
-.fl-hm-c { border: 1px solid #fff; height: 38px; line-height: 1.15; }
-.hm-n { font-size: 13px; font-weight: 700; }
-.hm-t { font-size: 9.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-hm-c { border: 1px solid #fff; height: 31px; line-height: 1.05; }
+.hm-n { font-size: 12.5px; font-weight: 700; }
+.hm-t { font-size: 9px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-red { color: #D64550; }
 .hm-leg { margin-left: 10px; font-size: 10.5px; color: #667085; letter-spacing: 0; font-weight: normal; }
 /* Row 1: alerts 30 % | maintenances per month 70 %; row 2: the two rankings half and half (user, 2026-12-05). */
