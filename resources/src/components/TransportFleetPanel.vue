@@ -344,7 +344,11 @@
       :title="maintData ? `${maintData.bus.name} · ${maintData.bus.plate_number}${maintData.bus.model ? ' · ' + maintData.bus.model : ''} · ${L('maintenance', 'mantenimiento')}${maintMonth ? ' · ' + monthLabel(maintMonth) + ' ' + maintMonth.slice(0, 4) : ''}` : ''">
       <a-spin :spinning="maintLoading">
         <template v-if="maintData">
-          <TransportStrip :items="maintTiles" :toggle="false" />
+          <div class="fl-mx">
+            <TransportStrip :items="maintTiles" :toggle="false" class="fl-strip" />
+            <!-- Excel of the rows shown (user, 2026-12-05): one value per cell. -->
+            <a-button :disabled="!maintRows.length" @click="exportMaint"><FileExcelOutlined /> Excel</a-button>
+          </div>
           <div v-if="maintMonth" class="fl-focus"><b>{{ L(`Only ${monthLabel(maintMonth)} ${maintMonth.slice(0, 4)}`, `Solo ${monthLabel(maintMonth)} ${maintMonth.slice(0, 4)}`) }}</b> · {{ maintRows.length }}<a-button size="small" class="fl-focus-b" @click="maintMonth = null">{{ L(`See all (${maintData.rows.length})`, `Ver todo (${maintData.rows.length})`) }}</a-button></div>
           <a-empty v-if="!maintRows.length" :description="L('No maintenance recorded for this bus.', 'Sin mantenimientos registrados para este bus.')" />
           <div v-else class="fl-scroll fl-modal">
@@ -383,7 +387,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
-import { InfoCircleOutlined, CheckOutlined } from '@ant-design/icons-vue';
+import { InfoCircleOutlined, CheckOutlined, FileExcelOutlined } from '@ant-design/icons-vue';
+import { exportExcel } from '../lib/exporters';
 import http from '../lib/http';
 import TransportStrip from './TransportStrip.vue';
 import PresetRangeFilter from './PresetRangeFilter.vue';
@@ -703,6 +708,24 @@ async function openMaint(b, month = null) {
   catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); maintOpen.value = false; }
   maintLoading.value = false;
 }
+// Excel of the maintenance rows shown (the month filter included), one value per cell.
+function exportMaint() {
+  const d = maintData.value;
+  if (!d) return;
+  const cols = [
+    { title: L('Date', 'Fecha'), key: 'service_date', exportValue: r => fmt.date(r.service_date) },
+    { title: L('Type', 'Tipo'), key: 'type', exportValue: r => typeName(r.type) },
+    { title: L('What it was', 'En qué consistió'), key: 'title' },
+    { title: L('Notes', 'Notas'), key: 'notes' },
+    { title: L('Vendor / workshop', 'Proveedor / taller'), key: 'vendor' },
+    { title: L('Odometer', 'Kilometraje'), key: 'odometer' },
+  ];
+  if (d.money) cols.push({ title: L('Labor (S/)', 'Mano de obra (S/)'), key: 'labor_cost' }, { title: L('Cost (S/)', 'Costo (S/)'), key: 'cost' });
+  cols.push({ title: L('Next service', 'Próximo servicio'), key: 'next_service_date', exportValue: r => (r.next_service_date ? fmt.date(r.next_service_date) : '') },
+    { title: L('Status', 'Estado'), key: 'status' }, { title: L('Purchase', 'Compra'), key: 'purchase_id' });
+  const name = `${L('Maintenance', 'Mantenimiento')} ${d.bus.name}${maintMonth.value ? ' ' + maintMonth.value : ''}`;
+  exportExcel(name, cols, maintRows.value);
+}
 const maintTiles = computed(() => {
   const d = maintData.value || {};
   const t = [{ label: L('Services (12 mo)', 'Servicios (12 m)'), value: d.services ?? 0 },
@@ -751,6 +774,7 @@ const tiles = computed(() => {
 .fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 4px; }
 .fl-tabs :deep(.ant-tabs-tab) { padding: 3px 0; }
 /* Compact cards so the board fits 1366x768 (frontend.md): lower padding, smaller figures and parts. */
+.fl-mx { display: flex; align-items: center; gap: 8px; }
 .fl-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .fl-switch { flex: none; writing-mode: horizontal-tb; }
 .fl-strip { flex: 1; min-width: 0; margin: 0; }
