@@ -13,7 +13,7 @@
         <a-tab-pane key="buses" :tab="L('Buses', 'Buses')" />
       </a-tabs>
 
-      <div v-show="flTab === 'summary'" class="fl-grid4">
+      <div v-show="flTab === 'summary'" ref="gridEl" class="fl-grid4">
         <!-- Pending alerts (user, 2026-12-05): not by date -- an alert stays until someone attends it. Loaded twice the same
              day, a bus that left with no fuel, a load that fed no departure. -->
         <div class="fl-box">
@@ -107,7 +107,7 @@
       </div>
 
       <!-- The detailed buses table, in its own tab (user, 2026-12-05). -->
-      <div v-show="flTab === 'buses'" class="fl-box">
+      <div v-show="flTab === 'buses'" ref="busesEl" class="fl-box">
         <div class="fl-band"><span>{{ L('BUSES', 'BUSES') }}</span>
           <a-segmented v-model:value="busSort" size="small" :options="busSortOptions" class="fl-sort" />
         </div>
@@ -336,7 +336,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { InfoCircleOutlined, CheckOutlined } from '@ant-design/icons-vue';
@@ -446,14 +446,36 @@ const listTitle = computed(() => ({
 }[listAll.value] || ''));
 // A board fits one screen, no vertical bar (frontend.md, 1440x900 / 1366x768): each of the 2 rows of boxes gets half of
 // the height left under the top bar, the cards and the tabs, and shows the rows that fit (the rest in "Ver todos").
-const winH = ref(window.innerHeight);
-const onResize = () => { winH.value = window.innerHeight; };
-onMounted(() => window.addEventListener('resize', onResize));
-onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+// Measured, not guessed (user, 2026-12-05: "sigue mostrando barra"): the space from where the boxes start to the bottom
+// of the window, minus the source bar under the board, the page padding and the boxes' own header / footer.
 const ROW_H = 27;
-const BUSES_SHOWN = computed(() => Math.max(5, Math.floor((winH.value - 300 - 80) / ROW_H)));
+const BOTTOM = 64;          // ReportSourceBar under the board + the page's bottom padding
+const BOX_CHROME = 92;      // band + table header + "Ver todos" + borders
+const avail = ref(500);
+const gridEl = ref(null);
+const busesEl = ref(null);
+function measure() {
+  nextTick(() => {
+    const el = flTab.value === 'buses' ? busesEl.value : gridEl.value;
+    if (!el || !el.offsetParent) return;
+    avail.value = window.innerHeight - el.getBoundingClientRect().top - BOTTOM;
+  });
+}
+// The Flota tab may mount hidden (another dashboard tab open): measure again when it becomes visible.
+let io = null;
+onMounted(() => {
+  window.addEventListener('resize', measure);
+  measure();
+  if (window.IntersectionObserver) {
+    io = new IntersectionObserver(es => es.some(e => e.isIntersecting) && measure());
+    [gridEl.value, busesEl.value].forEach(el => el && io.observe(el));
+  }
+});
+onBeforeUnmount(() => { window.removeEventListener('resize', measure); io?.disconnect(); });
+watch([flTab, loading], measure);
+const BUSES_SHOWN = computed(() => Math.max(3, Math.floor((avail.value - BOX_CHROME) / ROW_H)));
 const busesAll = ref(false);
-const ALERTS_SHOWN = computed(() => Math.max(3, Math.floor(((winH.value - 300) / 2 - 78) / ROW_H)));
+const ALERTS_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / ROW_H)));
 const shortDate = d => dayjs(d).format('DD-MM');
 const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
   : a.kind === 'idle' ? L(`Load fed no departure · ${a.gal} gal`, `Carga sin salida · ${a.gal} gal`)
