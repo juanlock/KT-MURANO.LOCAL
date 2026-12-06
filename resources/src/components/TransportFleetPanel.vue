@@ -26,24 +26,25 @@
             <a-tooltip :title="L('Fuel-record issues still not attended (last 90 days). Click a row to open the bus; ✓ marks it attended and it stops showing.', 'Problemas del registro de combustible aún no atendidos (últimos 90 días). Clic en una fila para abrir el bus; ✓ la marca como atendida y deja de mostrarse.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
             <b class="fl-count">{{ (fb.alerts || []).length }}</b>
           </div>
-          <div class="fl-scroll fl-mini">
-            <table class="fl-t">
-              <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th><th /></tr></thead>
-              <tbody>
-                <tr v-for="a in fb.alerts || []" :key="a.bus_id + a.kind + a.date" class="fl-row" @click="openById(a.bus_id)">
-                  <td class="nw">{{ fmt.date(a.date) }}</td>
-                  <td class="nw"><b>{{ a.bus }}</b></td>
-                  <td><span class="fl-al" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'">{{ alertText(a) }}</span></td>
-                  <td class="r" @click.stop>
-                    <a-popconfirm :title="L('Mark this alert as attended?', '¿Marcar esta alerta como atendida?')" :ok-text="L('Yes', 'Sí')" :cancel-text="L('No', 'No')" @confirm="attend(a)">
-                      <a-tooltip :title="L('Attended', 'Atendida')"><a-button size="small" type="text" class="fl-ack"><CheckOutlined /></a-button></a-tooltip>
-                    </a-popconfirm>
-                  </td>
-                </tr>
-                <tr v-if="!(fb.alerts || []).length"><td colspan="4" class="fl-ok-row">{{ L('No pending alerts.', 'Sin alertas pendientes.') }}</td></tr>
-              </tbody>
-            </table>
-          </div>
+          <!-- Table convention (frontend.md): one line per row, no scroll on a board; what does not fit goes to "Ver todos". -->
+          <table class="fl-t fl-al-t">
+            <colgroup><col style="width: 62px"><col style="width: 64px"><col><col style="width: 30px"></colgroup>
+            <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th><th /></tr></thead>
+            <tbody>
+              <tr v-for="a in (fb.alerts || []).slice(0, ALERTS_SHOWN)" :key="a.bus_id + a.kind + a.date" class="fl-row" @click="openAlert(a)">
+                <td>{{ shortDate(a.date) }}</td>
+                <td><b>{{ a.bus }}</b></td>
+                <td class="fl-ell"><a-tooltip :title="alertText(a)"><span class="fl-dot" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'" />{{ alertShort(a) }}</a-tooltip></td>
+                <td class="r" @click.stop>
+                  <a-popconfirm :title="L('Mark this alert as attended?', '¿Marcar esta alerta como atendida?')" :ok-text="L('Yes', 'Sí')" :cancel-text="L('No', 'No')" @confirm="attend(a)">
+                    <a-tooltip :title="L('Attended', 'Atendida')"><a-button size="small" type="text" class="fl-ack"><CheckOutlined /></a-button></a-tooltip>
+                  </a-popconfirm>
+                </td>
+              </tr>
+              <tr v-if="!(fb.alerts || []).length"><td colspan="4" class="fl-ok-row">{{ L('No pending alerts.', 'Sin alertas pendientes.') }}</td></tr>
+            </tbody>
+          </table>
+          <a v-if="(fb.alerts || []).length > ALERTS_SHOWN" class="fl-all" @click="alertsAll = true">{{ L(`See all (${fb.alerts.length})`, `Ver todos (${fb.alerts.length})`) }}</a>
         </div>
 
         <!-- Buses with no recent maintenance (overdue, or no service in the window). -->
@@ -150,13 +151,40 @@
       </div>
     </a-spin>
 
-    <!-- One bus's Repsol loads (the user, 2026-11-30): cards with its km, then every load. TransportFuelController::vehicle. -->
-    <a-modal v-model:open="busOpen" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1400px' }"
-      :title="busData ? `${busData.bus.name} · ${busData.bus.plate_number}${busData.bus.model ? ' · ' + busData.bus.model : ''} · ${L('fuel of the last 30 days', 'combustible de los últimos 30 días')}` : ''">
+    <!-- Every pending alert (the board shows the ones that fit). -->
+    <a-modal v-model:open="alertsAll" :footer="null" width="760px" :title="L(`Pending alerts (${(fb.alerts || []).length})`, `Alertas pendientes (${(fb.alerts || []).length})`)">
+      <div class="fl-scroll fl-modal">
+        <table class="fl-t">
+          <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="a in fb.alerts || []" :key="a.bus_id + a.kind + a.date" class="fl-row" @click="openAlert(a)">
+              <td>{{ fmt.date(a.date) }}</td>
+              <td><b>{{ a.bus }}</b></td>
+              <td><span class="fl-dot" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'" />{{ alertText(a) }}</td>
+              <td class="r" @click.stop>
+                <a-popconfirm :title="L('Mark this alert as attended?', '¿Marcar esta alerta como atendida?')" :ok-text="L('Yes', 'Sí')" :cancel-text="L('No', 'No')" @confirm="attend(a)">
+                  <a-button size="small" type="text" class="fl-ack"><CheckOutlined /></a-button>
+                </a-popconfirm>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </a-modal>
+
+    <!-- One bus's Repsol loads (the user, 2026-11-30): cards with its km, then every load. TransportFuelController::vehicle.
+         Opened from an alert (user, 2026-12-05) it shows only that alert's loads; "Ver todo" shows the whole period. -->
+    <a-modal v-model:open="busOpen" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1400px' }" :title="busTitle">
       <a-spin :spinning="busLoading">
         <template v-if="busData">
           <TransportStrip :items="busTiles" :toggle="false" />
-          <a-empty v-if="!busData.rows.length" :description="L('No Repsol loads for this bus in the last 30 days.', 'Sin cargas de Repsol para este bus en los últimos 30 días.')" />
+          <div v-if="focus" class="fl-focus">
+            <span class="fl-dot" :class="focus.kind === 'no_fuel' ? 'bad' : 'warn'" />
+            <b>{{ alertText(focus) }}</b> · {{ fmt.date(focus.date) }}
+            <span class="muted">— {{ showAll ? L('showing the whole period', 'mostrando todo el período') : focusHelp }}</span>
+            <a-button size="small" class="fl-focus-b" @click="showAll = !showAll">{{ showAll ? L('Only this alert', 'Solo esta alerta') : L(`See all (${busData.rows.length})`, `Ver todo (${busData.rows.length})`) }}</a-button>
+          </div>
+          <a-empty v-if="!busRows.length" :description="focus && !showAll ? L('No Repsol load in those days: that is the alert.', 'Ninguna carga Repsol en esos días: esa es la alerta.') : L('No Repsol loads for this bus in the period.', 'Sin cargas de Repsol para este bus en el período.')" />
           <div v-else class="fl-scroll fl-modal">
             <table class="fl-t">
               <thead>
@@ -168,7 +196,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="r in busData.rows" :key="r.id" :class="{ bad: r.why.length }">
+                <tr v-for="r in busRows" :key="r.id" :class="{ bad: r.why.length }">
                   <td>{{ fmt.dateTime(r.at) }}<small v-if="r.hours != null"> · {{ L(`${r.hours} h after`, `${r.hours} h después`) }}</small></td>
                   <td>{{ r.city }} <small>· {{ r.station }}</small></td>
                   <td class="r">{{ Number(r.gallons).toFixed(1) }}</td>
@@ -288,14 +316,52 @@ const effHelp = computed(() => L('Efficiency = km of the departures run with val
 const busOpen = ref(false);
 const busLoading = ref(false);
 const busData = ref(null);
-async function openBus(b) {
+const busDays = ref(30);
+const focus = ref(null);     // the alert the modal was opened from (null = the plain bus view)
+const showAll = ref(false);
+async function openBus(b, alert = null) {
+  focus.value = alert;
+  showAll.value = false;
+  // An alert can be up to 90 days old: ask for enough days to include it and the days before it.
+  busDays.value = alert ? Math.min(120, Math.max(30, dayjs().diff(dayjs(alert.date), 'day') + 7)) : 30;
   busOpen.value = true;
   busLoading.value = true;
   busData.value = null;
-  try { busData.value = await http.get(`transport/fuel/vehicle/${b.id}`, { days: 30 }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); busOpen.value = false; }
+  try { busData.value = await http.get(`transport/fuel/vehicle/${b.id}`, { days: busDays.value }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); busOpen.value = false; }
   busLoading.value = false;
 }
 const openById = id => id && openBus({ id });
+const openAlert = a => { alertsAll.value = false; openBus({ id: a.bus_id }, a); };
+// The days an alert is about: "cargó 2 veces" = that day and the day before (the two loads < 20 h apart);
+// "salió sin combustible" = the 5 days before the departure and its day (where a load should have been).
+const focusRange = computed(() => {
+  const a = focus.value;
+  if (!a) return null;
+  const d = dayjs(a.date);
+  return a.kind === 'twice' ? [d.subtract(1, 'day'), d.endOf('day')] : a.kind === 'idle' ? [d.startOf('day'), d.endOf('day')] : [d.subtract(5, 'day'), d.endOf('day')];
+});
+const focusHelp = computed(() => (focus.value?.kind === 'no_fuel'
+  ? L('loads of the 5 days before the departure', 'cargas de los 5 días antes de la salida')
+  : focus.value?.kind === 'twice' ? L('the loads of that day and the day before', 'las cargas de ese día y el anterior') : L('the loads of that day', 'las cargas de ese día')));
+const busRows = computed(() => {
+  const rows = busData.value?.rows || [];
+  if (!focusRange.value || showAll.value) return rows;
+  const [from, to] = focusRange.value;
+  return rows.filter(r => !dayjs(r.at).isBefore(from.startOf('day')) && !dayjs(r.at).isAfter(to));
+});
+const busTitle = computed(() => {
+  const b = busData.value?.bus;
+  if (!b) return '';
+  const head = `${b.name} · ${b.plate_number}${b.model ? ' · ' + b.model : ''}`;
+  if (focus.value && !showAll.value) return `${head} · ${L('alert of', 'alerta del')} ${fmt.date(focus.value.date)}`;
+  return `${head} · ${L(`fuel of the last ${busDays.value} days`, `combustible de los últimos ${busDays.value} días`)}`;
+});
+const alertsAll = ref(false);
+const ALERTS_SHOWN = 10;
+const shortDate = d => dayjs(d).format('DD-MM');
+const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
+  : a.kind === 'idle' ? L(`Load fed no departure · ${a.gal} gal`, `Carga sin salida · ${a.gal} gal`)
+    : L(`Left without fuel · ${a.n} dep.`, `Salió sin combustible · ${a.n} sal.`));
 const titleCase = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
 const whyName = (w, r) => ({ close: L(`${r.hours} h after the one before`, `${r.hours} h después de la anterior`), big: L('over 170 gal', 'más de 170 gal'), idle: L('fed no departure', 'no alimentó ninguna salida') }[w] || w);
 const alertText = a => {
@@ -411,6 +477,16 @@ const tiles = computed(() => {
 .fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
 .fl-grid4 .fl-mini { max-height: calc(100vh - 330px); min-height: 260px; }
 .fl-count { margin-left: auto; font-size: 12px; color: #b42318; }
+.fl-al-t { table-layout: fixed; }
+.fl-al-t td { overflow: hidden; text-overflow: ellipsis; }
+.fl-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.fl-dot.bad { background: #d64550; }
+.fl-dot.warn { background: #e8a33d; }
+.fl-all { display: block; text-align: right; font-size: 12px; padding: 4px 12px 6px; }
+.fl-focus { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #fff7ec; font-size: 12.5px; }
+.fl-focus .muted { color: #667085; }
+.fl-focus-b { margin-left: auto; }
 .fl-ack { color: #1aab40; }
 .fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
 .fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--kt-primary); }
