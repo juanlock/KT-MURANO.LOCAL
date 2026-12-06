@@ -556,7 +556,7 @@ const spendStyle = m => (m?.n ? cellStyle(spendVal(m), spendMax.value, spendAvg.
 const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
 const GRID_ROW_H = 38;
-const GRID_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
+const GRID_SHOWN = computed(() => Math.max(1, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
   grid: L('Maintenances', 'Mantenimientos'),
@@ -576,11 +576,19 @@ const BOX_CHROME = 92;      // band + table header + "Ver todos" + borders
 const avail = ref(500);
 const gridEl = ref(null);
 const busesEl = ref(null);
-function measure() {
+// Everything below the boxes (the board's help text, the source bar, paddings) is measured too, not guessed
+// (2026-12-05: a fixed 64 px left the page 94 px too tall at 1366x768).
+function measure(round = 0) {
   nextTick(() => {
     const el = flTab.value === 'buses' ? busesEl.value : gridEl.value;
     if (!el || !el.offsetParent) return;
-    avail.value = window.innerHeight - el.getBoundingClientRect().top - BOTTOM;
+    const doc = document.scrollingElement || document.documentElement;
+    const r = el.getBoundingClientRect();
+    const below = Math.max(0, doc.scrollHeight - (r.bottom + window.scrollY));
+    const next = Math.floor(window.innerHeight - (r.top + window.scrollY) - below - 12);
+    if (Math.abs(next - avail.value) > 2) avail.value = next;
+    // A second pass once the new row count is drawn (the boxes' own heights change).
+    if (round < 2) setTimeout(() => measure(round + 1), 60);
   });
 }
 // The Flota tab may mount hidden (another dashboard tab open): measure again when it becomes visible.
@@ -597,7 +605,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', measure); io?.disco
 watch([flTab, loading], measure);
 const BUSES_SHOWN = computed(() => Math.max(3, Math.floor((avail.value - BOX_CHROME) / ROW_H)));
 const busesAll = ref(false);
-const ALERTS_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / ROW_H)));
+const ALERTS_SHOWN = computed(() => Math.max(1, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / ROW_H)));
 const shortDate = d => dayjs(d).format('DD-MM');
 const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
   : a.kind === 'idle' ? L(`Load fed no departure · ${a.gal} gal`, `Carga sin salida · ${a.gal} gal`)
@@ -731,8 +739,20 @@ const tiles = computed(() => {
 @media (min-width: 1000px) { .fl-grid2 { grid-template-columns: 1fr 1fr; } }
 .fl-box { margin-top: 8px; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; background: #fff; }
 .fl-grid2 .fl-box { margin-top: 0; }
-.fl-tabs { margin-top: 4px; }
-.fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 6px; }
+.fl-tabs { margin-top: 2px; }
+.fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 4px; }
+.fl-tabs :deep(.ant-tabs-tab) { padding: 3px 0; }
+/* Compact cards so the board fits 1366x768 (frontend.md): lower padding, smaller figures and parts. */
+.fl :deep(.ts-item) { padding: 4px 8px; }
+.fl :deep(.ts-part) { display: flex; align-items: baseline; justify-content: center; gap: 5px; padding: 2px 6px; }
+.fl :deep(.ts-value) { font-size: 17px; line-height: 1.2; }
+.fl :deep(.ts-name) { font-size: 11px; }
+.fl :deep(.ts-p-v) { font-size: 13px; }
+.fl :deep(.ts-p-l) { font-size: 10px; }
+@media (max-height: 800px) {
+  .fl :deep(.ts-parts) { margin-top: 2px; }
+  .fl :deep(.ts-part) { padding: 1px 6px; }
+}
 .fl-grid4 { display: grid; gap: 8px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .fl-grid4 { grid-template-columns: 1fr 1fr; } }
 .fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
