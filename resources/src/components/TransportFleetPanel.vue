@@ -45,7 +45,7 @@
         <!-- Maintenances per bus and month (user, 2026-12-05): buses down, the last 12 months across, the count in each
              cell (darker = more); every cell is live: a click opens that bus's maintenances of that month. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }}</small>
+          <div class="fl-band"><span>{{ L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }} · <b class="hm-red">{{ L(`red = over the average (${hmAvg.toFixed(1)})`, `rojo = sobre el promedio (${hmAvg.toFixed(1)})`) }}</b></small>
             <a-tooltip :title="L('How many maintenances each bus had in each of the last 12 months (vehicle_maintenances). Click a cell for those invoices; click the bus for all of them.', 'Cuántos mantenimientos tuvo cada bus en cada uno de los últimos 12 meses. Clic en una celda para ver esas facturas; clic en el bus para verlas todas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
@@ -88,7 +88,7 @@
         <!-- Maintenance spend per bus and month (user, 2026-12-05: bigger, "por mes" like the grid above): S/ in each cell,
              the services below; live cells open that month's invoices. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Maintenances', 'Mantenimientos') }}</span>
+          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg"><b class="hm-red">{{ L(`red = over the average (${fb.money ? 'S/ ' + money0(spendAvg) : spendAvg.toFixed(1)})`, `rojo = sobre el promedio (${fb.money ? 'S/ ' + money0(spendAvg) : spendAvg.toFixed(1)})`) }}</b></small>
             <a-tooltip :title="L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
@@ -532,7 +532,15 @@ const typeName = t => (MAINT_TYPES[t] ? L(...MAINT_TYPES[t]) : t);
 const maintGrid = computed(() => (fb.value.buses || []).map(b => ({ ...b, total12: Object.values(b.months || {}).reduce((n, m) => n + m.n, 0) }))
   .sort((a, b) => b.total12 - a.total12));
 const hmMax = computed(() => Math.max(1, ...maintGrid.value.flatMap(b => Object.values(b.months || {}).map(m => m.n))));
-const hmStyle = n => (n ? { background: `color-mix(in srgb, var(--kt-primary) ${Math.round(15 + (n / hmMax.value) * 65)}%, #fff)`, color: n / hmMax.value > 0.55 ? '#fff' : '#252423' } : null);
+// Above the average (of the cells with maintenance) = red (user, 2026-12-05); the rest in the theme colour.
+const avgOf = vals => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0);
+const hmAvg = computed(() => avgOf(maintGrid.value.flatMap(b => Object.values(b.months || {}).map(m => m.n)).filter(Boolean)));
+const cellStyle = (v, max, avg) => {
+  const r = v / max;
+  const base = v > avg ? '#D64550' : 'var(--kt-primary)';
+  return { background: `color-mix(in srgb, ${base} ${Math.round(15 + r * 65)}%, #fff)`, color: r > 0.55 ? '#fff' : '#252423', fontWeight: v > avg ? 700 : null };
+};
+const hmStyle = n => (n ? cellStyle(n, hmMax.value, hmAvg.value) : null);
 // Under the total, what kind they were (user, 2026-12-05): "2R 1P".
 const TYPE_ABBR = { service: ['P', 'P'], repair: ['R', 'R'], tyres: ['T', 'Ll'], insurance: ['I', 'S'] };
 const hmTypes = (b, k) => Object.entries(b.months[k].types).sort((x, y) => y[1] - x[1])
@@ -541,11 +549,9 @@ const hmTypes = (b, k) => Object.entries(b.months[k].types).sort((x, y) => y[1] 
 const spendGrid = computed(() => maintGrid.value.map(b => ({ ...b, cost12: Object.values(b.months || {}).reduce((n, m) => n + (m.cost || 0), 0) }))
   .sort((a, b) => (fb.value.money ? b.cost12 - a.cost12 : b.total12 - a.total12)));
 const spendMax = computed(() => Math.max(1, ...spendGrid.value.flatMap(b => Object.values(b.months || {}).map(m => (fb.value.money ? m.cost || 0 : m.n)))));
-const spendStyle = m => {
-  if (!m?.n) return null;
-  const r = (fb.value.money ? m.cost || 0 : m.n) / spendMax.value;
-  return { background: `color-mix(in srgb, #E66C37 ${Math.round(12 + r * 70)}%, #fff)`, color: r > 0.55 ? '#fff' : '#252423' };
-};
+const spendVal = m => (fb.value.money ? m.cost || 0 : m.n);
+const spendAvg = computed(() => avgOf(spendGrid.value.flatMap(b => Object.values(b.months || {}).filter(m => m.n).map(spendVal))));
+const spendStyle = m => (m?.n ? cellStyle(spendVal(m), spendMax.value, spendAvg.value) : null);
 const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
 const GRID_ROW_H = 38;
@@ -737,6 +743,7 @@ const tiles = computed(() => {
 .fl-hm-c { border: 1px solid #fff; height: 38px; line-height: 1.15; }
 .hm-n { font-size: 13px; font-weight: 700; }
 .hm-t { font-size: 9.5px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-red { color: #D64550; }
 .hm-leg { margin-left: 10px; font-size: 10.5px; color: #667085; letter-spacing: 0; font-weight: normal; }
 /* Row 1: alerts 30 % | maintenances per month 70 %; row 2: the two rankings half and half (user, 2026-12-05). */
 @media (min-width: 900px) {
