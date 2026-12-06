@@ -258,15 +258,20 @@
     <a-modal v-model:open="busOpen" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1400px' }" :title="busTitle">
       <a-spin :spinning="busLoading">
         <template v-if="busData">
+          <!-- The modal shows a date range, so it has the date filter (user, 2026-12-05). -->
+          <div class="fl-range">
+            <span class="fl-range-l">{{ L('Dates', 'Fechas') }}</span>
+            <PresetRangeFilter v-model:value="busRange" compact :apply-default="false" @change="onBusRange" />
+            <a-button v-if="focus" size="small" @click="setAlertRange">{{ L('Alert days', 'Días de la alerta') }}</a-button>
+            <a-button size="small" @click="setLast30">{{ L('Last 30 days', 'Últimos 30 días') }}</a-button>
+          </div>
           <TransportStrip :items="busTiles" :toggle="false" />
           <div v-if="focus" class="fl-focus">
             <span class="fl-dot" :class="focus.kind === 'no_fuel' ? 'bad' : 'warn'" />
             <b>{{ alertText(focus) }}</b> · {{ fmt.date(focus.date) }}
-            <span class="muted">— {{ showAll ? L('showing the whole period', 'mostrando todo el período') : focusHelp }}</span>
             <span v-if="focusWhy" class="fl-why">{{ focusWhy }}</span>
-            <a-button size="small" class="fl-focus-b" @click="showAll = !showAll">{{ showAll ? L('Only this alert', 'Solo esta alerta') : L(`See all (${busData.rows.length})`, `Ver todo (${busData.rows.length})`) }}</a-button>
           </div>
-          <a-empty v-if="!busRows.length" :description="focus && !showAll ? L('No Repsol load in those days: that is the alert.', 'Ninguna carga Repsol en esos días: esa es la alerta.') : L('No Repsol loads for this bus in the period.', 'Sin cargas de Repsol para este bus en el período.')" />
+          <a-empty v-if="!busRows.length" :description="focus && isAlertRange ? L('No Repsol load in those days: that is the alert.', 'Ninguna carga Repsol en esos días: esa es la alerta.') : L('No Repsol loads for this bus in the period.', 'Sin cargas de Repsol para este bus en el período.')" />
           <div v-else class="fl-scroll fl-modal">
             <table class="fl-t">
               <thead>
@@ -343,6 +348,7 @@ import { message } from 'ant-design-vue';
 import { InfoCircleOutlined, CheckOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import TransportStrip from './TransportStrip.vue';
+import PresetRangeFilter from './PresetRangeFilter.vue';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
 import { useAuthStore } from '../stores/auth';
@@ -400,18 +406,36 @@ const busLoading = ref(false);
 const busData = ref(null);
 const busDays = ref(30);
 const focus = ref(null);     // the alert the modal was opened from (null = the plain bus view)
-const showAll = ref(false);
-async function openBus(b, alert = null) {
-  focus.value = alert;
-  showAll.value = false;
-  // An alert can be up to 90 days old: ask for enough days to include it and the days before it.
-  busDays.value = alert ? Math.min(120, Math.max(30, dayjs().diff(dayjs(alert.date), 'day') + 7)) : 30;
-  busOpen.value = true;
+const busId = ref(null);
+const busRange = ref(null);  // ['YYYY-MM-DD', 'YYYY-MM-DD'] -- what the modal shows
+const D = d => d.format('YYYY-MM-DD');
+// The server answers "the last N days up to today": ask for enough days to reach the range's start.
+async function fetchBus() {
+  const start = busRange.value?.[0] ? dayjs(busRange.value[0]) : dayjs().subtract(30, 'day');
+  busDays.value = Math.min(366, Math.max(1, dayjs().diff(start, 'day') + 1));
   busLoading.value = true;
-  busData.value = null;
-  try { busData.value = await http.get(`transport/fuel/vehicle/${b.id}`, { days: busDays.value }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); busOpen.value = false; }
+  try { busData.value = await http.get(`transport/fuel/vehicle/${busId.value}`, { days: busDays.value }); } catch (e) { message.error(e?.data?.message || L('Could not load.', 'No se pudo cargar.')); busOpen.value = false; }
   busLoading.value = false;
 }
+async function openBus(b, alert = null) {
+  focus.value = alert;
+  busId.value = b.id;
+  busData.value = null;
+  busOpen.value = true;
+  if (alert) setAlertRange(false); else busRange.value = [D(dayjs().subtract(29, 'day')), D(dayjs())];
+  await fetchBus();
+}
+function setAlertRange(reload = true) {
+  const r = focusRange.value;
+  if (!r) return;
+  busRange.value = [D(r[0]), D(r[1])];
+  if (reload) fetchBus();
+}
+function setLast30() { busRange.value = [D(dayjs().subtract(29, 'day')), D(dayjs())]; fetchBus(); }
+function onBusRange() { if (busRange.value?.[0]) fetchBus(); else setLast30(); }
+const isAlertRange = computed(() => !!focusRange.value && busRange.value?.[0] === D(focusRange.value[0]) && busRange.value?.[1] === D(focusRange.value[1]));
+// The server's cards cover "the last N days up to today"; any other range adds the rows shown instead.
+const rangeIsServer = computed(() => !busRange.value || busRange.value[1] === D(dayjs()));
 const openById = id => id && openBus({ id });
 const openAlert = a => { alertsAll.value = false; openBus({ id: a.bus_id }, a); };
 // The days an alert is about: "cargó 2 veces" = that day and the day before (the two loads < 20 h apart);
@@ -429,29 +453,32 @@ const focusHelp = computed(() => (focus.value?.kind === 'no_fuel'
 const focusWhy = computed(() => {
   const a = focus.value;
   if (!a) return '';
+  // Short and direct (user, 2026-12-05: "el vehículo ocupa 100 galones y con esta carga se supone que cargó 130, más que su capacidad").
   if (a.kind === 'twice' && a.gal2 != null) {
-    const spent = L(`Between the two loads it ran ${money0(a.km_between)} km ≈ ${a.used_gal} gal used (at ${a.km_gal} km/gal), but the second load put in ${a.gal2} gal`,
-      `Entre las dos cargas recorrió ${money0(a.km_between)} km ≈ ${a.used_gal} gal gastados (a ${a.km_gal} km/gal), pero la segunda carga puso ${a.gal2} gal`);
-    const extra = a.gal2 - a.used_gal;
-    const tank = a.tank_gal ? L(`; its tank holds about ${a.tank_gal} gal and both loads add ${a.gal} gal`, `; su tanque es de unos ${a.tank_gal} gal y las dos cargas suman ${a.gal} gal`) : '';
-    return `${spent}${extra > 5 ? L(` (${extra.toFixed(0)} gal more than it could take)`, ` (${extra.toFixed(0)} gal más de lo que le cabía)`) : ''}${tank}.`;
+    if (a.tank_gal && a.gal > a.tank_gal) {
+      return L(`The bus holds about ${a.tank_gal} gal and in ${a.hours} h it loaded ${a.gal} gal (${a.gal1} + ${a.gal2}): more than its tank.`,
+        `El bus tiene un tanque de unos ${a.tank_gal} gal y en ${a.hours} h cargó ${a.gal} gal (${a.gal1} + ${a.gal2}): más que su capacidad.`);
+    }
+    return L(`Between both loads the bus ran ${money0(a.km_between)} km, about ${a.used_gal} gal, but the second load was ${a.gal2} gal: ${Math.max(0, a.gal2 - a.used_gal).toFixed(0)} gal more than it spent.`,
+      `Entre las dos cargas el bus recorrió ${money0(a.km_between)} km, unos ${a.used_gal} gal, pero en la segunda cargó ${a.gal2} gal: ${Math.max(0, a.gal2 - a.used_gal).toFixed(0)} gal más de lo que gastó.`);
   }
-  if (a.kind === 'no_fuel') return L('With the loads before it, the bus did not have range enough (gallons × its km/gal) for the route of this departure.', 'Con las cargas anteriores, al bus no le alcanzaba la autonomía (galones × sus km/gal) para la ruta de esta salida.');
+  if (a.kind === 'no_fuel') return L(`The bus left with no fuel enough for its route: no Repsol load covered ${a.n} departure(s) of that day.`, `El bus salió sin combustible suficiente para su ruta: ninguna carga Repsol cubre ${a.n} salida(s) de ese día.`);
   if (a.kind === 'idle') return L('This load was not followed by any departure of the bus.', 'A esta carga no le siguió ninguna salida del bus.');
   return '';
 });
 const busRows = computed(() => {
   const rows = busData.value?.rows || [];
-  if (!focusRange.value || showAll.value) return rows;
-  const [from, to] = focusRange.value;
-  return rows.filter(r => !dayjs(r.at).isBefore(from.startOf('day')) && !dayjs(r.at).isAfter(to));
+  if (!busRange.value?.[0]) return rows;
+  const from = dayjs(busRange.value[0]).startOf('day');
+  const to = dayjs(busRange.value[1]).endOf('day');
+  return rows.filter(r => !dayjs(r.at).isBefore(from) && !dayjs(r.at).isAfter(to));
 });
 const busTitle = computed(() => {
   const b = busData.value?.bus;
   if (!b) return '';
   const head = `${b.name} · ${b.plate_number}${b.model ? ' · ' + b.model : ''}`;
-  if (focus.value && !showAll.value) return `${head} · ${L('alert of', 'alerta del')} ${fmt.date(focus.value.date)}`;
-  return `${head} · ${L(`fuel of the last ${busDays.value} days`, `combustible de los últimos ${busDays.value} días`)}`;
+  const per = busRange.value?.[0] ? `${fmt.date(busRange.value[0])} – ${fmt.date(busRange.value[1])}` : '';
+  return focus.value ? `${head} · ${L('alert of', 'alerta del')} ${fmt.date(focus.value.date)} · ${per}` : `${head} · ${L('fuel', 'combustible')} ${per}`;
 });
 const alertsAll = ref(false);
 const listAll = ref(null);   // 'no_maint' | 'maint' | 'eff'
@@ -509,19 +536,18 @@ const busTiles = computed(() => {
   const c = busData.value?.cards || {};
   const m = busData.value?.money;
   // Opened from an alert (user, 2026-12-05: "16 cargas de qué, desde cuándo"): the cards add only the loads shown.
-  if (focus.value && !showAll.value) {
+  if (!rangeIsServer.value || isAlertRange.value) {
     const rows = busRows.value;
     const g = rows.reduce((n, r) => n + Number(r.gallons || 0), 0);
-    const per = focusRange.value ? `${fmt.date(focusRange.value[0].format('YYYY-MM-DD'))} – ${fmt.date(focusRange.value[1].format('YYYY-MM-DD'))}` : '';
     const t = [
-      { label: L('Loads in these days', 'Cargas en estos días'), value: rows.length, help: per },
-      { label: L('Gallons loaded', 'Galones cargados'), value: g.toFixed(1), help: per },
+      { label: L('Loads', 'Cargas'), value: rows.length },
+      { label: L('Gallons loaded', 'Galones cargados'), value: g.toFixed(1) },
     ];
-    if (m) t.push({ label: L('Fuel', 'Combustible'), value: 'S/ ' + money0(rows.reduce((n, r) => n + Number(r.amount || 0), 0)), help: per });
-    if (focus.value.tank_gal) t.push({ label: L('Tank (approx.)', 'Tanque (aprox.)'), value: `${focus.value.tank_gal} gal`, help: L('vehicles.tank_capacity in litres ÷ 3.785', 'Capacidad del tanque del bus en litros ÷ 3.785') });
+    if (m) t.push({ label: L('Fuel', 'Combustible'), value: 'S/ ' + money0(rows.reduce((n, r) => n + Number(r.amount || 0), 0)) });
+    if (focus.value?.tank_gal) t.push({ label: L('Tank (approx.)', 'Tanque (aprox.)'), value: `${focus.value.tank_gal} gal`, help: L('The bus\'s tank capacity in litres ÷ 3.785', 'Capacidad del tanque del bus en litros ÷ 3.785') });
     return t;
   }
-  const P = ` (${busDays.value} d)`;
+  const P = '';
   const t = [
     { label: L('Loads', 'Cargas') + P, value: c.loads ?? 0, help: L(`${c.qr || 0} by QR, ${(c.loads || 0) - (c.qr || 0)} with the physical card; ${c.manual || 0} recorded by hand at the station.`, `${c.qr || 0} con QR, ${(c.loads || 0) - (c.qr || 0)} con tarjeta física; ${c.manual || 0} registradas a mano en el grifo.`) },
     { label: L('Gallons', 'Galones') + P, value: money0(c.gallons) },
@@ -638,6 +664,8 @@ const tiles = computed(() => {
 .fl-focus .muted { color: #667085; }
 .fl-focus-b { margin-left: auto; order: 9; }
 .fl-focus { flex-wrap: wrap; }
+.fl-range { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.fl-range-l { font-weight: 700; color: var(--kt-primary); font-size: 12px; }
 .fl-why { flex-basis: 100%; color: #b45f06; font-weight: 600; }
 .fl-ack { color: #1aab40; }
 .fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
