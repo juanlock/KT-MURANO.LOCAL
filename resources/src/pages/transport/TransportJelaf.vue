@@ -8,6 +8,22 @@
       <span v-if="allRun" class="all-st">{{ L(`Running ${allRun.n} of ${allRun.total}: ${allRun.name}…`, `Corriendo ${allRun.n} de ${allRun.total}: ${allRun.name}…`) }}</span>
       <span v-else class="muted">{{ L('Runs the reports below one after the other, each with its dates.', 'Corre los reportes de abajo uno detrás de otro, cada uno con sus fechas.') }}</span>
     </div>
+    <!-- The result of "Actualizar todo" (user, 2026-12-05): one row per report, not a single "OK". -->
+    <a-card v-if="allResults.length" size="small" class="mb all-res" :title="L('Update all — result', 'Actualizar todo — resultado')">
+      <template #extra><a-button size="small" type="text" @click="allResults = []">{{ L('Close', 'Cerrar') }}</a-button></template>
+      <table class="res-t">
+        <thead><tr><th>{{ L('Report', 'Reporte') }}</th><th>{{ L('Dates', 'Fechas') }}</th><th>{{ L('Status', 'Estado') }}</th><th class="r">{{ L('Rows', 'Filas') }}</th><th>{{ L('What it brought', 'Qué trajo') }}</th></tr></thead>
+        <tbody>
+          <tr v-for="x in allResults" :key="x.key">
+            <td><b>{{ x.name }}</b></td>
+            <td class="nowrap">{{ date(x.from) }} – {{ date(x.to) }}</td>
+            <td><span :class="['st', 'st-' + x.status]">{{ statusLabel(x.status) }}</span></td>
+            <td class="r">{{ x.status === 'pending' ? '' : num(x.rows) }}</td>
+            <td>{{ x.status === 'pending' ? L('waiting…', 'esperando…') : x.detail }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </a-card>
     <!-- Jelaf's allowed IPs (2026-12-01, SuperAdmin only): Jelaf accepts only the registered IPs; murano:ip-watch emails a change. -->
     <a-card v-if="info?.ips" size="small" class="mb ips">
       <div class="ips-h">
@@ -48,6 +64,15 @@
           <div class="rep-h">
             <span class="what">{{ r.what }}</span>
             <span class="night"><ClockCircleOutlined /> {{ L('every night', 'cada noche') }} {{ info.night_at }}</span>
+          </div>
+          <!-- Where it comes from in Jelaf (user, 2026-12-05): link, screen (form) and the variables Murano sends. -->
+          <div v-if="r.source" class="src">
+            <div><span class="src-l">{{ L('Link', 'Link') }}</span><a v-if="r.site" :href="r.site" target="_blank" rel="noopener">{{ r.site }}</a><span v-else class="muted">{{ L('not set on this server', 'no configurado en este servidor') }}</span></div>
+            <div><span class="src-l">{{ L('Form', 'Formulario') }}</span>{{ r.source.screen }}</div>
+            <div><span class="src-l">API</span><code>{{ r.source.api }}</code></div>
+            <div class="src-vars"><span class="src-l">{{ L('Variables', 'Variables') }}</span>
+              <span v-for="(v, k) in r.source.vars" :key="k" class="src-v"><code>{{ k }}</code> = {{ v }}</span>
+            </div>
           </div>
           <div class="rep-row">
             <div class="last">
@@ -124,9 +149,9 @@ const form = reactive({ production: { from: dayjs().subtract(2, 'day').format('Y
   ahead: { from: today, to: dayjs().add(13, 'day').format('YYYY-MM-DD') },   // two weeks, today included
   passengers: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: dayjs().add(14, 'day').format('YYYY-MM-DD') } });
 
-const statusLabel = s => ({ ok: L('OK', 'Correcto'), nodata: L('No data', 'Sin datos'), failed: L('Failed', 'Falló'), running: L('Running', 'Corriendo') }[s] || s);
+const statusLabel = s => ({ ok: L('OK', 'Correcto'), nodata: L('No data', 'Sin datos'), failed: L('Failed', 'Falló'), running: L('Running', 'Corriendo'), pending: L('Pending', 'Pendiente') }[s] || s);
 const detail = r => {
-  const s = r.summary || {};
+  const s = (typeof r.summary === 'string' ? (() => { try { return JSON.parse(r.summary); } catch (e) { return {}; } })() : r.summary) || {};
   if (r.status === 'failed') return r.message || '';
   if (r.report === 'production') return L(`new ${s.new ?? 0}, changed ${s.changed ?? 0}, same ${s.same ?? 0}`, `nuevas ${s.new ?? 0}, cambiadas ${s.changed ?? 0}, iguales ${s.same ?? 0}`);
   if (r.report === 'passengers') return L(`${num(s.rows)} tickets with their document (new ${num(s.new)})`, `${num(s.rows)} pasajes con su documento (nuevos ${num(s.new)})`);
@@ -181,22 +206,27 @@ async function runNow(r) {
 }
 // Every report, one after the other (each waits for the one before; the server also refuses two Jelaf imports at once).
 const allRun = ref(null);
+const allResults = ref([]);
 async function runAll() {
   const reps = info.value?.reports || [];
   const results = [];
+  allResults.value = reps.map(r => ({ key: r.key, name: r.name, from: form[r.key]?.from, to: form[r.key]?.to, status: 'pending', rows: 0, detail: '' }));
   for (let i = 0; i < reps.length; i++) {
     const r = reps[i];
     const f = form[r.key];
-    if (!f?.from || !f?.to) continue;
+    const row = allResults.value[i];
+    if (!f?.from || !f?.to) { Object.assign(row, { status: 'failed', detail: L('No dates.', 'Sin fechas.') }); continue; }
     allRun.value = { n: i + 1, total: reps.length, name: r.name };
+    row.status = 'running';
     busy.value = r.key;
     tab.value = r.key;   // follow the report that is running
     try {
       const run = (await http.post('transport/jelaf/run', { report: r.key, from: f.from, to: f.to })).run || {};
       results.push([r.name, run.status, run.rows]);
+      Object.assign(row, { status: run.status || 'ok', rows: run.rows || 0, detail: detail({ ...run, report: r.key }) });
     } catch (e) {
       results.push([r.name, 'failed', 0]);
-      message.error(`${r.name}: ${e?.data?.message || L('could not run.', 'no se pudo correr.')}`);
+      Object.assign(row, { status: 'failed', detail: e?.data?.message || L('could not run.', 'no se pudo correr.') });
     }
     await load();
     crud.reload();
@@ -233,6 +263,15 @@ onMounted(() => { load(); crud.fetchRows(); });
 .mt { margin-top: 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
 .rep-h { display: flex; justify-content: space-between; align-items: baseline; }
+.src { margin: 6px 0 8px; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--kt-primary) 6%, #fff); font-size: 12px; line-height: 1.7; }
+.src-l { display: inline-block; min-width: 82px; font-weight: 700; color: var(--kt-primary); }
+.src-vars { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
+.src-v { white-space: nowrap; }
+.src code { font-size: 11.5px; }
+.res-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.res-t th { text-align: left; font-size: 11px; color: var(--kt-primary); padding: 4px 8px; border-bottom: 1px solid #e1e4e8; }
+.res-t td { padding: 4px 8px; border-bottom: 1px solid #f0f1f3; }
+.res-t .r { text-align: right; }
 .night { font-size: 12px; color: var(--ant-color-text-secondary, #888); }
 .what { font-size: 12px; color: var(--ant-color-text-secondary, #666); margin: 4px 0 8px; }
 .last { font-size: 12.5px; margin-bottom: 8px; }

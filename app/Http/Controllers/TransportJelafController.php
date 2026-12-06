@@ -36,10 +36,20 @@ class TransportJelafController extends Controller
     {
         $cid = $this->company($request);
         $reports = [];
+        // Jelaf's site address only (never the user / password of .env.jelaf).
+        $site = null;
+        if ($f = JelafClient::envFile()) {
+            foreach (file($f) as $line) {
+                if (preg_match('/^JELAF_URL=(.*)$/', trim($line), $m)) {
+                    $site = trim($m[1], '"');
+                }
+            }
+        }
         foreach (JelafSync::REPORTS as $key => [$name, $what]) {
             $last = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->orderByDesc('id')->first();
             $lastOk = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->where('status', 'ok')->orderByDesc('id')->first();
             $reports[] = ['key' => $key, 'name' => $name, 'what' => $what, 'last' => $last, 'last_ok' => $lastOk,
+                'source' => JelafSync::SOURCES[$key] ?? null, 'site' => $site,
                 'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 30 : 31];
         }
 

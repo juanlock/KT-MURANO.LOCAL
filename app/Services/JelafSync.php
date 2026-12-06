@@ -28,6 +28,25 @@ class JelafSync
         'ahead' => ['Pasajes vendidos por adelantado', 'El Control de Embarque de los próximos 14 días: lo vendido hasta hoy en cada salida. Llena el tablero Programación.'],
     ];
 
+    /**
+     * Where each report comes from in Jelaf (user, 2026-12-05: "indica desde qué link, formulario y qué variables usas"):
+     * the screen of Jelaf's Reporte Gerencial, its API (JelafClient) and the variables Murano sends. Keep in step with JelafClient.
+     */
+    public const SOURCES = [
+        'production' => ['screen' => 'Producción por bus (Resumido, Formato 1)', 'api' => 'ProduccionParaBus/ProduccionParaBusResumenExcel',
+            'vars' => ['fechaI' => 'Desde (dd/mm/aaaa)', 'fechaF' => 'Hasta (dd/mm/aaaa)', 'empresa' => 'TODOS (Codi_empresa 0)', 'suc / ptventa / cajero' => '0 = todos',
+                'unidad' => 'vacío = todos los buses', 'Tip_Rpt' => '1 (resumido)', 'Formato' => 'F1']],
+        'boarding' => ['screen' => 'Control de Embarque (Detalle y Resumen por punto de embarque)', 'api' => 'ControlEmbarque/ControlEmbarqueDetalleExcel + ControlEmbarque/ControlEmbarqueResumenExcelxPuntoEmbarque',
+            'vars' => ['CodiEmpresa' => '1 (GUIAME SEÑOR CAUTIVO S.A.C.)', 'FechaViaje' => 'un día de viaje (dd/mm/aaaa), uno por llamada', 'OrigenBus / DestinoBus' => '0 = todos',
+                'HoraViaje' => 'vacío = todas', 'CodProgramacion' => '0 = todas', 'RDRPT' => '1']],
+        'passengers' => ['screen' => 'Reporte de Pasajeros Frecuentes (Formato 1, detallado)', 'api' => 'ReportePasajerosFrecuentes/pasajeros-frecuentes-excel (antes Pasaje/ListEmpresa, ListOficina, ListTipoDocumento)',
+            'vars' => ['Fec_Ini' => 'Desde (dd/mm/aaaa)', 'Fec_Fin' => 'Hasta (dd/mm/aaaa)', 'TipoFec' => '1 (fecha de viaje)', 'All_Emp' => '0 = todas las empresas',
+                'Org_Idx / Des_Idx / TD / Dni / Serie / Numero / Nombre' => 'vacío = sin filtro', 'Formato' => 'Formato1']],
+        'ahead' => ['screen' => 'Control de Embarque (Detalle), días futuros', 'api' => 'ControlEmbarque/ControlEmbarqueDetalleExcel',
+            'vars' => ['CodiEmpresa' => '1 (GUIAME SEÑOR CAUTIVO S.A.C.)', 'FechaViaje' => 'cada día desde hoy hasta 13 días adelante', 'OrigenBus / DestinoBus' => '0 = todos',
+                'HoraViaje' => 'vacío = todas', 'CodProgramacion' => '0 = todas', 'RDRPT' => '1']],
+    ];
+
     public static function companyId(): int
     {
         return (int) DB::table('companies')->where('name', 'like', 'Turismo Cautivo%')->whereNull('deleted_at')->value('id');
