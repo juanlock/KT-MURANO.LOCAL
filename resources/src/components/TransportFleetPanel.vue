@@ -297,7 +297,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
 import { InfoCircleOutlined, CheckOutlined } from '@ant-design/icons-vue';
@@ -405,7 +405,14 @@ const listTitle = computed(() => ({
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
   eff: L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)'),
 }[listAll.value] || ''));
-const ALERTS_SHOWN = 10;
+// A board fits one screen, no vertical bar (frontend.md, 1440x900 / 1366x768): each of the 2 rows of boxes gets half of
+// the height left under the top bar, the cards and the tabs, and shows the rows that fit (the rest in "Ver todos").
+const winH = ref(window.innerHeight);
+const onResize = () => { winH.value = window.innerHeight; };
+onMounted(() => window.addEventListener('resize', onResize));
+onBeforeUnmount(() => window.removeEventListener('resize', onResize));
+const ROW_H = 27;
+const ALERTS_SHOWN = computed(() => Math.max(3, Math.floor(((winH.value - 300) / 2 - 78) / ROW_H)));
 const shortDate = d => dayjs(d).format('DD-MM');
 const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
   : a.kind === 'idle' ? L(`Load fed no departure · ${a.gal} gal`, `Carga sin salida · ${a.gal} gal`)
@@ -564,7 +571,8 @@ const tiles = computed(() => {
 .fl-al.warn { background: #fff1e0; color: #b45f06; }
 .fl-empty { text-align: center; color: #98a2b3; padding: 24px; }
 .fl-note { font-size: 11.5px; color: #667085; padding: 2px 12px 8px; }
-.fl-rank td { padding: 7px 10px; vertical-align: middle; }
+.fl-rank td { padding: 4px 10px; height: 27px; vertical-align: middle; }
+.fl-grid4 .fl-t td { height: 27px; padding-top: 2px; padding-bottom: 2px; }
 .fl-pos { width: 26px; color: var(--kt-primary); font-weight: 800; text-align: center; }
 .fl-rb { position: relative; width: 60%; }
 .fl-rb b { position: relative; z-index: 1; }
