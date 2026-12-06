@@ -85,8 +85,8 @@
         <!-- Maintenance spend per bus and month (user, 2026-12-05: bigger, "por mes" like the grid above): S/ in each cell,
              the services below; live cells open that month's invoices. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg"><b class="hm-red">{{ L(`red = over the average (${fb.money ? 'S/ ' + money0(spendAvg) : spendAvg.toFixed(1)})`, `rojo = sobre el promedio (${fb.money ? 'S/ ' + money0(spendAvg) : spendAvg.toFixed(1)})`) }}</b></small>
-            <a-tooltip :title="L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Gallons loaded', 'Galones cargados') }}</span><small class="hm-leg"><b class="hm-red">{{ L(`red = over the average (${fb.money ? 'S/ ' + money0(spendAvg) : money0(spendAvg) + ' gal'})`, `rojo = sobre el promedio (${fb.money ? 'S/ ' + money0(spendAvg) : money0(spendAvg) + ' gal'})`) }}</b></small>
+            <a-tooltip :title="fb.money ? L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.') : L('Gallons loaded (Repsol) by each bus in each of the last 12 months, the one that loads most first. Click for the bus loads.', 'Galones cargados (Repsol) por cada bus en cada uno de los últimos 12 meses, el que más carga primero. Clic para ver las cargas del bus.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
             <table class="fl-t fl-hm">
@@ -94,11 +94,11 @@
               <tbody>
                 <tr v-for="b in spendGrid.slice(0, GRID_SHOWN)" :key="b.id">
                   <td class="fl-row" @click="openMaint(b)"><b>{{ b.name }}</b></td>
-                  <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.months?.[k])" :class="{ 'fl-row': b.months?.[k]?.n }"
-                    @click="b.months?.[k]?.n && openMaint(b, k)">
-                    <template v-if="b.months?.[k]?.n"><div class="hm-n">{{ fb.money ? kS(b.months[k].cost) : b.months[k].n }}</div><div class="hm-t">{{ b.months[k].n }} {{ L('svc', 'serv') }}</div></template>
+                  <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.cells[k])" :class="{ 'fl-row': b.cells[k] }"
+                    @click="b.cells[k] && spendClick(b, k)">
+                    <template v-if="b.cells[k]"><div class="hm-n">{{ b.cells[k].top }}</div><div class="hm-t">{{ b.cells[k].sub }}</div></template>
                   </td>
-                  <td class="c"><b>{{ fb.money ? kS(b.cost12) : b.total12 }}</b></td>
+                  <td class="c"><b>{{ kS(b.sum12) }}</b></td>
                 </tr>
               </tbody>
             </table>
@@ -168,11 +168,11 @@
           <tbody>
             <tr v-for="b in spendGrid" :key="b.id">
               <td class="fl-row" @click="listAll = null; openMaint(b)"><b>{{ b.name }}</b></td>
-              <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.months?.[k])" :class="{ 'fl-row': b.months?.[k]?.n }"
-                @click="b.months?.[k]?.n && (listAll = null, openMaint(b, k))">
-                <template v-if="b.months?.[k]?.n"><div class="hm-n">{{ fb.money ? kS(b.months[k].cost) : b.months[k].n }}</div><div class="hm-t">{{ b.months[k].n }} {{ L('svc', 'serv') }}</div></template>
+              <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="spendStyle(b.cells[k])" :class="{ 'fl-row': b.cells[k] }"
+                @click="b.cells[k] && (listAll = null, spendClick(b, k))">
+                <template v-if="b.cells[k]"><div class="hm-n">{{ b.cells[k].top }}</div><div class="hm-t">{{ b.cells[k].sub }}</div></template>
               </td>
-              <td class="c"><b>{{ fb.money ? kS(b.cost12) : b.total12 }}</b></td>
+              <td class="c"><b>{{ kS(b.sum12) }}</b></td>
             </tr>
           </tbody>
         </table>
@@ -549,12 +549,24 @@ const TYPE_ABBR = { service: ['P', 'P'], repair: ['R', 'R'], tyres: ['T', 'Ll'],
 const hmTypes = (b, k) => Object.entries(b.months[k].types).sort((x, y) => y[1] - x[1])
   .map(([t, n]) => `${n}${TYPE_ABBR[t] ? L(...TYPE_ABBR[t]) : t.charAt(0).toUpperCase()}`).join(' ');
 // Spend grid (user, 2026-12-05): S/ per bus and month, the one that spends most first.
-const spendGrid = computed(() => maintGrid.value.map(b => ({ ...b, cost12: Object.values(b.months || {}).reduce((n, m) => n + (m.cost || 0), 0) }))
-  .sort((a, b) => (fb.value.money ? b.cost12 - a.cost12 : b.total12 - a.total12)));
-const spendMax = computed(() => Math.max(1, ...spendGrid.value.flatMap(b => Object.values(b.months || {}).map(m => (fb.value.money ? m.cost || 0 : m.n)))));
-const spendVal = m => (fb.value.money ? m.cost || 0 : m.n);
-const spendAvg = computed(() => avgOf(spendGrid.value.flatMap(b => Object.values(b.months || {}).filter(m => m.n).map(spendVal))));
-const spendStyle = m => (m?.n ? cellStyle(spendVal(m), spendMax.value, spendAvg.value) : null);
+// Whoever sees no money (Operaciones) gets the gallons loaded per bus and month instead (user, 2026-12-05: the count of
+// services only repeated the grid above). A cell: { v (value for colour / sort), top, sub, maint (opens invoices) }.
+const spendCell = (b, k) => {
+  if (fb.value.money) {
+    const m = b.months?.[k];
+    return m?.n ? { v: m.cost || 0, top: kS(m.cost || 0), sub: `${m.n} ${L('svc', 'serv')}`, maint: true } : null;
+  }
+  const g = b.gal_months?.[k];
+  return g?.gal ? { v: g.gal, top: kS(g.gal), sub: `${g.n} ${L('loads', 'cargas')}` } : null;
+};
+const spendGrid = computed(() => (fb.value.buses || []).map(b => ({ ...b, cells: Object.fromEntries(monthKeys.value.map(k => [k, spendCell(b, k)])) }))
+  .map(b => ({ ...b, sum12: Object.values(b.cells).reduce((n, c) => n + (c?.v || 0), 0) }))
+  .filter(b => b.sum12 > 0).sort((a, b) => b.sum12 - a.sum12));
+const spendVals = computed(() => spendGrid.value.flatMap(b => Object.values(b.cells).filter(Boolean).map(c => c.v)));
+const spendMax = computed(() => Math.max(1, ...spendVals.value));
+const spendAvg = computed(() => avgOf(spendVals.value));
+const spendStyle = c => (c ? cellStyle(c.v, spendMax.value, spendAvg.value) : null);
+const spendClick = (b, k) => (b.cells[k]?.maint ? openMaint(b, k) : openById(b.id));
 const usageList = computed(() => [...(fb.value.buses || [])].sort((a, b) => (b.km || 0) - (a.km || 0)));
 const kS = v => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : money0(v));
 const GRID_ROW_H = 31;
@@ -562,7 +574,7 @@ const GRID_SHOWN = computed(() => Math.max(1, Math.floor(((avail.value - 8) / 2 
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
   grid: L('Maintenances', 'Mantenimientos'),
-  spend: L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)'),
+  spend: fb.value.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Gallons loaded per bus', 'Galones cargados por bus'),
   usage: L('Use per bus — km run in 90 days', 'Uso por bus — km recorridos en 90 días'),
   no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),

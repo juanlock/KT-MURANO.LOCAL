@@ -333,6 +333,9 @@ class TransportFuelController extends Controller
         for ($i = 11; $i >= 0; $i--) {
             $monthKeys[] = now()->startOfMonth()->subMonths($i)->format('Y-m');
         }
+        // Gallons loaded per bus and month (user, 2026-12-05): the lower grid for whoever sees no money, instead of repeating the services.
+        $galMonths = DB::table('transport_fuel_loads')->where('company_id', $cid)->whereNotNull('vehicle_id')->where('loaded_at', '>=', $monthsFrom)
+            ->selectRaw("vehicle_id, DATE_FORMAT(loaded_at, '%Y-%m') ym, ROUND(SUM(gallons)) gal, COUNT(*) n")->groupBy('vehicle_id', 'ym')->get()->groupBy('vehicle_id');
         foreach ($buses as $id => $b) {
             $ms = $mByBus->get($id, collect());
             $msWin = $ms->filter(fn ($m) => $m->service_date >= $since->toDateString());
@@ -352,6 +355,7 @@ class TransportFuelController extends Controller
                 // Maintenances per month of the last 12 months (user, 2026-12-05: buses x 12 months grid), by type.
                 'months' => $ms->filter(fn ($m) => $m->service_date >= $monthsFrom)->groupBy(fn ($m) => substr($m->service_date, 0, 7))
                     ->map(fn ($g) => ['n' => $g->count(), 'types' => $g->countBy('type')->all(), 'cost' => $money ? round((float) $g->sum('cost')) : null])->all(),
+                'gal_months' => $galMonths->get($id, collect())->mapWithKeys(fn ($g) => [$g->ym => ['gal' => (float) $g->gal, 'n' => (int) $g->n]])->all(),
                 'last_service' => $last, 'days_since' => $daysSince, 'next_service' => $nextDue, 'overdue' => $nextDue && $nextDue < $today,
                 'trips' => $bt->count(), 'km' => round($kmVal), 'gallons' => round($galVal, 1),
                 'km_gal' => $galVal > 0 ? round($kmVal / $galVal, 2) : null,
