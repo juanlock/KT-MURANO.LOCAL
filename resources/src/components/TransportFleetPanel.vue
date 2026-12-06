@@ -52,11 +52,11 @@
           <div class="fl-band"><span>{{ L('Buses without recent maintenance', 'Buses sin mantenimiento reciente') }}</span>
             <a-tooltip :title="L('Buses overdue (a next service date already passed) or with no service in the last 90 days.', 'Buses vencidos (ya pasó su próxima fecha de servicio) o sin ningún servicio en los últimos 90 días.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
-          <div class="fl-scroll fl-mini">
-            <table class="fl-t">
+          <div>
+            <table class="fl-t fl-al-t">
               <thead><tr><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th>{{ L('Last service', 'Último servicio') }}</th><th class="r">{{ L('Days', 'Días') }}</th><th>{{ L('Status', 'Estado') }}</th></tr></thead>
               <tbody>
-                <tr v-for="b in fb.no_maint || []" :key="b.id" class="fl-row" @click="openMaint(b)">
+                <tr v-for="b in (fb.no_maint || []).slice(0, ALERTS_SHOWN)" :key="b.id" class="fl-row" @click="openMaint(b)">
                   <td class="nw"><b>{{ b.name }}</b></td>
                   <td class="nw"><small>{{ b.sede || '—' }}</small></td>
                   <td class="nw"><small>{{ b.last_service ? fmt.date(b.last_service) : L('none', 'ninguno') }}</small></td>
@@ -66,6 +66,7 @@
                 <tr v-if="!(fb.no_maint || []).length"><td colspan="5" class="fl-ok-row">{{ L('All buses have recent maintenance.', 'Todos los buses tienen mantenimiento reciente.') }}</td></tr>
               </tbody>
             </table>
+            <a v-if="(fb.no_maint || []).length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'no_maint'">{{ L(`See all (${fb.no_maint.length})`, `Ver todos (${fb.no_maint.length})`) }}</a>
           </div>
         </div>
 
@@ -74,10 +75,10 @@
           <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus') }}</span>
             <a-tooltip :title="L('Services of each bus in the last 90 days (vehicle_maintenances), the one that spends most first. Click a row for its maintenance invoices.', 'Servicios de cada bus en los últimos 90 días (vehicle_maintenances), el que más gasta primero. Clic en una fila para ver sus facturas de mantenimiento.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
-          <div class="fl-scroll fl-mini">
+          <div>
             <table class="fl-t fl-rank">
               <tbody>
-                <tr v-for="(b, i) in maintRank" :key="b.id" class="fl-row" @click="openMaint(b)">
+                <tr v-for="(b, i) in maintRank.slice(0, ALERTS_SHOWN)" :key="b.id" class="fl-row" @click="openMaint(b)">
                   <td class="fl-pos">{{ i + 1 }}</td>
                   <td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(fb.money ? b.service_cost : b.services, maintMax) }" /></td>
                   <td class="fl-rv r"><b>{{ fb.money ? 'S/ ' + money0(b.service_cost) : b.services }}</b><small v-if="fb.money"> · {{ b.services }} {{ L('svc', 'serv') }}</small></td>
@@ -85,6 +86,7 @@
                 <tr v-if="!maintRank.length"><td colspan="3" class="fl-empty">{{ L('No maintenance in the period.', 'Sin mantenimiento en el período.') }}</td></tr>
               </tbody>
             </table>
+            <a v-if="maintRank.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'maint'">{{ L(`See all (${maintRank.length})`, `Ver todos (${maintRank.length})`) }}</a>
           </div>
         </div>
 
@@ -93,10 +95,10 @@
           <div class="fl-band"><span>{{ L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)') }}</span>
             <a-tooltip :title="effHelp"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
-          <div class="fl-scroll fl-mini">
+          <div>
             <table class="fl-t fl-rank">
               <tbody>
-                <tr v-for="(b, i) in effRank" :key="b.id" class="fl-row" @click="openById(b.id)">
+                <tr v-for="(b, i) in effRank.slice(0, ALERTS_SHOWN)" :key="b.id" class="fl-row" @click="openById(b.id)">
                   <td class="fl-pos">{{ i + 1 }}</td>
                   <td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(b.km_gal, effMax), background: effDot(i) }" /></td>
                   <td class="fl-rv r"><b :style="{ color: effDot(i) }">{{ b.km_gal }}</b> <small>km/gal · {{ b.trips }} {{ L('dep.', 'sal.') }}</small></td>
@@ -104,8 +106,8 @@
                 <tr v-if="!effRank.length"><td colspan="3" class="fl-empty">{{ L('Not enough validated fuel to measure efficiency.', 'No hay suficiente combustible validado para medir la eficiencia.') }}</td></tr>
               </tbody>
             </table>
+            <a v-if="effRank.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'eff'">{{ L(`See all (${effRank.length})`, `Ver todos (${effRank.length})`) }}</a>
           </div>
-          <div class="fl-note">{{ effHelp }}</div>
         </div>
       </div>
 
@@ -150,6 +152,38 @@
         </div>
       </div>
     </a-spin>
+
+    <!-- "Ver todos" of the other three boxes (the board shows the first 10, no scroll). -->
+    <a-modal :open="!!listAll" :footer="null" width="760px" :title="listTitle" @cancel="listAll = null">
+      <div class="fl-scroll fl-modal">
+        <table v-if="listAll === 'no_maint'" class="fl-t">
+          <thead><tr><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th>{{ L('Last service', 'Último servicio') }}</th><th class="r">{{ L('Days', 'Días') }}</th><th>{{ L('Status', 'Estado') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="b in fb.no_maint || []" :key="b.id" class="fl-row" @click="listAll = null; openMaint(b)">
+              <td><b>{{ b.name }}</b></td><td>{{ b.sede || '—' }}</td><td>{{ b.last_service ? fmt.date(b.last_service) : L('none', 'ninguno') }}</td>
+              <td class="r">{{ b.days_since ?? '—' }}</td>
+              <td><span class="fl-al" :class="b.overdue ? 'bad' : 'warn'">{{ b.overdue ? L('overdue', 'vencido') : L('no recent service', 'sin servicio reciente') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else class="fl-t fl-rank">
+          <tbody>
+            <template v-if="listAll === 'maint'">
+              <tr v-for="(b, i) in maintRank" :key="b.id" class="fl-row" @click="listAll = null; openMaint(b)">
+                <td class="fl-pos">{{ i + 1 }}</td><td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(fb.money ? b.service_cost : b.services, maintMax) }" /></td>
+                <td class="fl-rv r"><b>{{ fb.money ? 'S/ ' + money0(b.service_cost) : b.services }}</b><small v-if="fb.money"> · {{ b.services }} {{ L('svc', 'serv') }}</small></td>
+              </tr>
+            </template>
+            <template v-else>
+              <tr v-for="(b, i) in effRank" :key="b.id" class="fl-row" @click="listAll = null; openById(b.id)">
+                <td class="fl-pos">{{ i + 1 }}</td><td class="fl-rb"><b>{{ b.name }}</b><i class="fl-track" :style="{ width: trackW(b.km_gal, effMax), background: effDot(i) }" /></td>
+                <td class="fl-rv r"><b :style="{ color: effDot(i) }">{{ b.km_gal }}</b> <small>km/gal · {{ b.trips }} {{ L('dep.', 'sal.') }}</small></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </a-modal>
 
     <!-- Every pending alert (the board shows the ones that fit). -->
     <a-modal v-model:open="alertsAll" :footer="null" width="760px" :title="L(`Pending alerts (${(fb.alerts || []).length})`, `Alertas pendientes (${(fb.alerts || []).length})`)">
@@ -357,6 +391,12 @@ const busTitle = computed(() => {
   return `${head} · ${L(`fuel of the last ${busDays.value} days`, `combustible de los últimos ${busDays.value} días`)}`;
 });
 const alertsAll = ref(false);
+const listAll = ref(null);   // 'no_maint' | 'maint' | 'eff'
+const listTitle = computed(() => ({
+  no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
+  maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
+  eff: L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)'),
+}[listAll.value] || ''));
 const ALERTS_SHOWN = 10;
 const shortDate = d => dayjs(d).format('DD-MM');
 const alertShort = a => (a.kind === 'twice' ? L(`Loaded twice · ${a.hours} h`, `Cargó 2 veces · ${a.hours} h`)
@@ -475,7 +515,6 @@ const tiles = computed(() => {
 @media (min-width: 900px) { .fl-grid4 { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1300px) { .fl-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
-.fl-grid4 .fl-mini { max-height: calc(100vh - 330px); min-height: 260px; }
 .fl-count { margin-left: auto; font-size: 12px; color: #b42318; }
 .fl-al-t { table-layout: fixed; }
 .fl-al-t td { overflow: hidden; text-overflow: ellipsis; }
