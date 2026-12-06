@@ -42,26 +42,27 @@
           <a v-if="(fb.alerts || []).length > ALERTS_SHOWN" class="fl-all" @click="alertsAll = true">{{ L(`See all (${fb.alerts.length})`, `Ver todos (${fb.alerts.length})`) }}</a>
         </div>
 
-        <!-- Buses with no recent maintenance (overdue, or no service in the window). -->
+        <!-- Maintenances per bus and month (user, 2026-12-05): buses down, the last 12 months across, the count in each
+             cell (darker = more); every cell is live: a click opens that bus's maintenances of that month. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ L('Buses without recent maintenance', 'Buses sin mantenimiento reciente') }}</span>
-            <a-tooltip :title="L('Buses overdue (a next service date already passed) or with no service in the last 90 days.', 'Buses vencidos (ya pasó su próxima fecha de servicio) o sin ningún servicio en los últimos 90 días.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          <div class="fl-band"><span>{{ L('Maintenances per month', 'Mantenimientos por mes') }}</span>
+            <a-tooltip :title="L('How many maintenances each bus had in each of the last 12 months (vehicle_maintenances). Click a cell for those invoices; click the bus for all of them.', 'Cuántos mantenimientos tuvo cada bus en cada uno de los últimos 12 meses. Clic en una celda para ver esas facturas; clic en el bus para verlas todas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
-            <table class="fl-t fl-al-t">
-              <thead><tr><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th>{{ L('Last service', 'Último servicio') }}</th><th class="r">{{ L('Days', 'Días') }}</th><th>{{ L('Status', 'Estado') }}</th></tr></thead>
+            <table class="fl-t fl-hm">
+              <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
               <tbody>
-                <tr v-for="b in (fb.no_maint || []).slice(0, ALERTS_SHOWN)" :key="b.id" class="fl-row" @click="openMaint(b)">
-                  <td class="nw"><b>{{ b.name }}</b></td>
-                  <td class="nw"><small>{{ b.sede || '—' }}</small></td>
-                  <td class="nw"><small>{{ b.last_service ? fmt.date(b.last_service) : L('none', 'ninguno') }}</small></td>
-                  <td class="r">{{ b.days_since ?? '—' }}</td>
-                  <td><span class="fl-al" :class="b.overdue ? 'bad' : 'warn'">{{ b.overdue ? L('overdue', 'vencido') : L('no recent service', 'sin servicio reciente') }}</span></td>
+                <tr v-for="b in maintGrid.slice(0, ALERTS_SHOWN)" :key="b.id">
+                  <td class="fl-row" @click="openMaint(b)"><b>{{ b.name }}</b></td>
+                  <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="hmStyle(b.months?.[k]?.n)"
+                    :class="{ 'fl-row': b.months?.[k]?.n }" @click="b.months?.[k]?.n && openMaint(b, k)">
+                    <a-tooltip v-if="b.months?.[k]?.n" :title="hmTip(b, k)"><span>{{ b.months[k].n }}</span></a-tooltip>
+                  </td>
+                  <td class="c"><b>{{ b.total12 || '' }}</b></td>
                 </tr>
-                <tr v-if="!(fb.no_maint || []).length"><td colspan="5" class="fl-ok-row">{{ L('All buses have recent maintenance.', 'Todos los buses tienen mantenimiento reciente.') }}</td></tr>
               </tbody>
             </table>
-            <a v-if="(fb.no_maint || []).length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'no_maint'">{{ L(`See all (${fb.no_maint.length})`, `Ver todos (${fb.no_maint.length})`) }}</a>
+            <a v-if="maintGrid.length > ALERTS_SHOWN" class="fl-all" @click="listAll = 'grid'">{{ L(`See all (${maintGrid.length})`, `Ver todos (${maintGrid.length})`) }}</a>
           </div>
         </div>
 
@@ -152,7 +153,18 @@
     <!-- "Ver todos" of the other three boxes (the board shows the first 10, no scroll). -->
     <a-modal :open="!!listAll" :footer="null" width="760px" :title="listTitle" @cancel="listAll = null">
       <div class="fl-scroll fl-modal">
-        <table v-if="listAll === 'no_maint'" class="fl-t">
+        <table v-if="listAll === 'grid'" class="fl-t fl-hm">
+          <thead><tr><th>Bus</th><th v-for="k in monthKeys" :key="k" class="c">{{ monthLabel(k) }}</th><th class="c">Σ</th></tr></thead>
+          <tbody>
+            <tr v-for="b in maintGrid" :key="b.id">
+              <td class="fl-row" @click="listAll = null; openMaint(b)"><b>{{ b.name }}</b></td>
+              <td v-for="k in monthKeys" :key="k" class="c fl-hm-c" :style="hmStyle(b.months?.[k]?.n)" :class="{ 'fl-row': b.months?.[k]?.n }"
+                @click="b.months?.[k]?.n && (listAll = null, openMaint(b, k))"><span v-if="b.months?.[k]?.n" :title="hmTip(b, k)">{{ b.months[k].n }}</span></td>
+              <td class="c"><b>{{ b.total12 || '' }}</b></td>
+            </tr>
+          </tbody>
+        </table>
+        <table v-else-if="listAll === 'no_maint'" class="fl-t">
           <thead><tr><th>Bus</th><th>{{ L('Depot', 'Sede') }}</th><th>{{ L('Last service', 'Último servicio') }}</th><th class="r">{{ L('Days', 'Días') }}</th><th>{{ L('Status', 'Estado') }}</th></tr></thead>
           <tbody>
             <tr v-for="b in fb.no_maint || []" :key="b.id" class="fl-row" @click="listAll = null; openMaint(b)">
@@ -306,24 +318,26 @@
 
     <!-- One bus's maintenance invoices (user, 2026-12-04): click on a bus in the maintenance ranking or the "no recent service" list. -->
     <a-modal v-model:open="maintOpen" :footer="null" width="92vw" :style="{ top: '16px', maxWidth: '1150px' }"
-      :title="maintData ? `${maintData.bus.name} · ${maintData.bus.plate_number}${maintData.bus.model ? ' · ' + maintData.bus.model : ''} · ${L('maintenance', 'mantenimiento')}` : ''">
+      :title="maintData ? `${maintData.bus.name} · ${maintData.bus.plate_number}${maintData.bus.model ? ' · ' + maintData.bus.model : ''} · ${L('maintenance', 'mantenimiento')}${maintMonth ? ' · ' + monthLabel(maintMonth) + ' ' + maintMonth.slice(0, 4) : ''}` : ''">
       <a-spin :spinning="maintLoading">
         <template v-if="maintData">
           <TransportStrip :items="maintTiles" :toggle="false" />
-          <a-empty v-if="!maintData.rows.length" :description="L('No maintenance recorded for this bus.', 'Sin mantenimientos registrados para este bus.')" />
+          <div v-if="maintMonth" class="fl-focus"><b>{{ L(`Only ${monthLabel(maintMonth)} ${maintMonth.slice(0, 4)}`, `Solo ${monthLabel(maintMonth)} ${maintMonth.slice(0, 4)}`) }}</b> · {{ maintRows.length }}<a-button size="small" class="fl-focus-b" @click="maintMonth = null">{{ L(`See all (${maintData.rows.length})`, `Ver todo (${maintData.rows.length})`) }}</a-button></div>
+          <a-empty v-if="!maintRows.length" :description="L('No maintenance recorded for this bus.', 'Sin mantenimientos registrados para este bus.')" />
           <div v-else class="fl-scroll fl-modal">
             <table class="fl-t">
               <thead>
                 <tr>
-                  <th>{{ L('Date', 'Fecha') }}</th><th>{{ L('What it was', 'En qué consistió') }}</th><th>{{ L('Vendor / workshop', 'Proveedor / taller') }}</th>
+                  <th>{{ L('Date', 'Fecha') }}</th><th>{{ L('Type', 'Tipo') }}</th><th>{{ L('What it was', 'En qué consistió') }}</th><th>{{ L('Vendor / workshop', 'Proveedor / taller') }}</th>
                   <th class="r">{{ L('Odometer', 'Kilometraje') }}</th><th v-if="maintData.money" class="r">{{ L('Labor', 'Mano de obra') }}</th><th v-if="maintData.money" class="r">{{ L('Cost', 'Costo') }}</th>
                   <th>{{ L('Next service', 'Próximo servicio') }}</th><th>{{ L('Status', 'Estado') }}</th><th>{{ L('Invoice / purchase', 'Factura / compra') }}</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="r in maintData.rows" :key="r.id">
+                <tr v-for="r in maintRows" :key="r.id">
                   <td class="nw">{{ fmt.date(r.service_date) }}</td>
-                  <td>{{ r.title || '—' }}<small v-if="r.notes"><br>{{ r.notes }}</small></td>
+                  <td><span class="fl-tag">{{ typeName(r.type) }}</span></td>
+                  <td>{{ r.title || '—' }}<small v-if="r.notes"> · {{ r.notes }}</small></td>
                   <td class="nw">{{ r.vendor || '—' }}<small v-if="r.performed_by"> · {{ r.performed_by === 'workshop' ? L('workshop', 'taller') : r.performed_by }}</small></td>
                   <td class="r">{{ r.odometer ? money0(r.odometer) : '—' }}</td>
                   <td v-if="maintData.money" class="r">{{ r.labor_cost != null ? money0(r.labor_cost) : '—' }}</td>
@@ -481,8 +495,21 @@ const busTitle = computed(() => {
   return focus.value ? `${head} · ${L('alert of', 'alerta del')} ${fmt.date(focus.value.date)} · ${per}` : `${head} · ${L('fuel', 'combustible')} ${per}`;
 });
 const alertsAll = ref(false);
-const listAll = ref(null);   // 'no_maint' | 'maint' | 'eff'
+const listAll = ref(null);   // 'grid' | 'no_maint' | 'maint' | 'eff'
+// ---- maintenances per bus x month (user, 2026-12-05)
+const monthKeys = computed(() => fb.value.month_keys || []);
+const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = k => (es.value ? MONTHS_ES : MONTHS_EN)[Number(k.slice(5, 7)) - 1];
+const MAINT_TYPES = { service: ['Preventive', 'Preventivo'], repair: ['Repair', 'Reparación'], tyres: ['Tyres', 'Llantas'], insurance: ['Insurance', 'Seguro'] };
+const typeName = t => (MAINT_TYPES[t] ? L(...MAINT_TYPES[t]) : t);
+const maintGrid = computed(() => (fb.value.buses || []).map(b => ({ ...b, total12: Object.values(b.months || {}).reduce((n, m) => n + m.n, 0) }))
+  .sort((a, b) => b.total12 - a.total12));
+const hmMax = computed(() => Math.max(1, ...maintGrid.value.flatMap(b => Object.values(b.months || {}).map(m => m.n))));
+const hmStyle = n => (n ? { background: `color-mix(in srgb, var(--kt-primary) ${Math.round(15 + (n / hmMax.value) * 65)}%, #fff)`, color: n / hmMax.value > 0.55 ? '#fff' : '#252423' } : null);
+const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
+  grid: L('Maintenances per month', 'Mantenimientos por mes'),
   no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
   eff: L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)'),
@@ -597,7 +624,10 @@ const effDot = i => (i === 0 ? '#1AAB40' : i === effRank.value.length - 1 ? '#D6
 const maintOpen = ref(false);
 const maintLoading = ref(false);
 const maintData = ref(null);
-async function openMaint(b) {
+const maintMonth = ref(null);   // 'YYYY-MM' when opened from a grid cell
+const maintRows = computed(() => (maintData.value?.rows || []).filter(r => !maintMonth.value || String(r.service_date).startsWith(maintMonth.value)));
+async function openMaint(b, month = null) {
+  maintMonth.value = month;
   maintOpen.value = true;
   maintLoading.value = true;
   maintData.value = null;
@@ -653,6 +683,11 @@ const tiles = computed(() => {
 @media (min-width: 900px) { .fl-grid4 { grid-template-columns: 1fr 1fr; } }
 .fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
 .fl-count { margin-left: auto; font-size: 12px; color: #b42318; }
+.fl-hm { table-layout: fixed; }
+.fl-hm th:first-child, .fl-hm td:first-child { width: 72px; }
+.fl-hm th { padding: 4px 2px; text-align: center; }
+.fl-hm td { padding: 2px; }
+.fl-hm-c { border: 1px solid #fff; font-weight: 600; }
 .fl-al-t { table-layout: fixed; }
 .fl-al-t td { overflow: hidden; text-overflow: ellipsis; }
 .fl-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -328,6 +328,11 @@ class TransportFuelController extends Controller
 
         $out = [];
         $alerts = [];
+        $monthsFrom = now()->startOfMonth()->subMonths(11)->toDateString();
+        $monthKeys = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $monthKeys[] = now()->startOfMonth()->subMonths($i)->format('Y-m');
+        }
         foreach ($buses as $id => $b) {
             $ms = $mByBus->get($id, collect());
             $msWin = $ms->filter(fn ($m) => $m->service_date >= $since->toDateString());
@@ -344,6 +349,9 @@ class TransportFuelController extends Controller
                 'id' => $id, 'name' => $b->name, 'plate' => $b->plate_number, 'seats' => $b->seats,
                 'sede' => $b->sede, 'warehouse_id' => $b->warehouse_id,
                 'services' => $msWin->count(), 'service_cost' => $money ? round((float) $msWin->sum('cost'), 2) : null,
+                // Maintenances per month of the last 12 months (user, 2026-12-05: buses x 12 months grid), by type.
+                'months' => $ms->filter(fn ($m) => $m->service_date >= $monthsFrom)->groupBy(fn ($m) => substr($m->service_date, 0, 7))
+                    ->map(fn ($g) => ['n' => $g->count(), 'types' => $g->countBy('type')->all()])->all(),
                 'last_service' => $last, 'days_since' => $daysSince, 'next_service' => $nextDue, 'overdue' => $nextDue && $nextDue < $today,
                 'trips' => $bt->count(), 'km' => round($kmVal), 'gallons' => round($galVal, 1),
                 'km_gal' => $galVal > 0 ? round($kmVal / $galVal, 2) : null,
@@ -411,7 +419,7 @@ class TransportFuelController extends Controller
 
         return response()->json([
             'days' => $days, 'since' => $since->toDateString(), 'money' => $money,
-            'sedes' => array_values($sedes), 'buses' => $out, 'alerts' => array_slice($alerts, 0, 200), 'no_maint' => $noMaint,
+            'sedes' => array_values($sedes), 'buses' => $out, 'month_keys' => $monthKeys, 'alerts' => array_slice($alerts, 0, 200), 'no_maint' => $noMaint,
         ]);
     }
 
