@@ -263,6 +263,7 @@
             <span class="fl-dot" :class="focus.kind === 'no_fuel' ? 'bad' : 'warn'" />
             <b>{{ alertText(focus) }}</b> · {{ fmt.date(focus.date) }}
             <span class="muted">— {{ showAll ? L('showing the whole period', 'mostrando todo el período') : focusHelp }}</span>
+            <span v-if="focusWhy" class="fl-why">{{ focusWhy }}</span>
             <a-button size="small" class="fl-focus-b" @click="showAll = !showAll">{{ showAll ? L('Only this alert', 'Solo esta alerta') : L(`See all (${busData.rows.length})`, `Ver todo (${busData.rows.length})`) }}</a-button>
           </div>
           <a-empty v-if="!busRows.length" :description="focus && !showAll ? L('No Repsol load in those days: that is the alert.', 'Ninguna carga Repsol en esos días: esa es la alerta.') : L('No Repsol loads for this bus in the period.', 'Sin cargas de Repsol para este bus en el período.')" />
@@ -424,6 +425,21 @@ const focusRange = computed(() => {
 const focusHelp = computed(() => (focus.value?.kind === 'no_fuel'
   ? L('loads of the 5 days before the departure', 'cargas de los 5 días antes de la salida')
   : focus.value?.kind === 'twice' ? L('the loads of that day and the day before', 'las cargas de ese día y el anterior') : L('the loads of that day', 'las cargas de ese día')));
+// Why it is an alert, in words (user, 2026-12-05).
+const focusWhy = computed(() => {
+  const a = focus.value;
+  if (!a) return '';
+  if (a.kind === 'twice' && a.gal2 != null) {
+    const spent = L(`Between the two loads it ran ${money0(a.km_between)} km ≈ ${a.used_gal} gal used (at ${a.km_gal} km/gal), but the second load put in ${a.gal2} gal`,
+      `Entre las dos cargas recorrió ${money0(a.km_between)} km ≈ ${a.used_gal} gal gastados (a ${a.km_gal} km/gal), pero la segunda carga puso ${a.gal2} gal`);
+    const extra = a.gal2 - a.used_gal;
+    const tank = a.tank_gal ? L(`; its tank holds about ${a.tank_gal} gal and both loads add ${a.gal} gal`, `; su tanque es de unos ${a.tank_gal} gal y las dos cargas suman ${a.gal} gal`) : '';
+    return `${spent}${extra > 5 ? L(` (${extra.toFixed(0)} gal more than it could take)`, ` (${extra.toFixed(0)} gal más de lo que le cabía)`) : ''}${tank}.`;
+  }
+  if (a.kind === 'no_fuel') return L('With the loads before it, the bus did not have range enough (gallons × its km/gal) for the route of this departure.', 'Con las cargas anteriores, al bus no le alcanzaba la autonomía (galones × sus km/gal) para la ruta de esta salida.');
+  if (a.kind === 'idle') return L('This load was not followed by any departure of the bus.', 'A esta carga no le siguió ninguna salida del bus.');
+  return '';
+});
 const busRows = computed(() => {
   const rows = busData.value?.rows || [];
   if (!focusRange.value || showAll.value) return rows;
@@ -492,22 +508,36 @@ const alertText = a => {
 const busTiles = computed(() => {
   const c = busData.value?.cards || {};
   const m = busData.value?.money;
+  // Opened from an alert (user, 2026-12-05: "16 cargas de qué, desde cuándo"): the cards add only the loads shown.
+  if (focus.value && !showAll.value) {
+    const rows = busRows.value;
+    const g = rows.reduce((n, r) => n + Number(r.gallons || 0), 0);
+    const per = focusRange.value ? `${fmt.date(focusRange.value[0].format('YYYY-MM-DD'))} – ${fmt.date(focusRange.value[1].format('YYYY-MM-DD'))}` : '';
+    const t = [
+      { label: L('Loads in these days', 'Cargas en estos días'), value: rows.length, help: per },
+      { label: L('Gallons loaded', 'Galones cargados'), value: g.toFixed(1), help: per },
+    ];
+    if (m) t.push({ label: L('Fuel', 'Combustible'), value: 'S/ ' + money0(rows.reduce((n, r) => n + Number(r.amount || 0), 0)), help: per });
+    if (focus.value.tank_gal) t.push({ label: L('Tank (approx.)', 'Tanque (aprox.)'), value: `${focus.value.tank_gal} gal`, help: L('vehicles.tank_capacity in litres ÷ 3.785', 'Capacidad del tanque del bus en litros ÷ 3.785') });
+    return t;
+  }
+  const P = ` (${busDays.value} d)`;
   const t = [
-    { label: L('Loads', 'Cargas'), value: c.loads ?? 0, help: L(`${c.qr || 0} by QR, ${(c.loads || 0) - (c.qr || 0)} with the physical card; ${c.manual || 0} recorded by hand at the station.`, `${c.qr || 0} con QR, ${(c.loads || 0) - (c.qr || 0)} con tarjeta física; ${c.manual || 0} registradas a mano en el grifo.`) },
-    { label: L('Gallons', 'Galones'), value: money0(c.gallons) },
+    { label: L('Loads', 'Cargas') + P, value: c.loads ?? 0, help: L(`${c.qr || 0} by QR, ${(c.loads || 0) - (c.qr || 0)} with the physical card; ${c.manual || 0} recorded by hand at the station.`, `${c.qr || 0} con QR, ${(c.loads || 0) - (c.qr || 0)} con tarjeta física; ${c.manual || 0} registradas a mano en el grifo.`) },
+    { label: L('Gallons', 'Galones') + P, value: money0(c.gallons) },
   ];
-  if (m) t.push({ label: L('Fuel', 'Combustible'), value: 'S/ ' + money0(c.amount) });
+  if (m) t.push({ label: L('Fuel', 'Combustible') + P, value: 'S/ ' + money0(c.amount) });
   t.push(
-    { label: L('Km run', 'Km recorridos'), value: money0(c.km_run), help: L(`The routes' km of its ${c.trips || 0} departures in the period.`, `Los km de ruta de sus ${c.trips || 0} salidas del período.`) },
-    { label: L('Km per gallon', 'Km por galón'), value: c.km_gal ?? '—', help: L('Km of the departures fed by Repsol loads ÷ their gallons. The fleet does about 11.5.', 'Km de las salidas que alimentaron las cargas de Repsol ÷ sus galones. La flota hace unos 11.5.') },
+    { label: L('Km run', 'Km recorridos') + P, value: money0(c.km_run), help: L(`The routes' km of its ${c.trips || 0} departures in the period.`, `Los km de ruta de sus ${c.trips || 0} salidas del período.`) },
+    { label: L('Km per gallon', 'Km por galón') + P, value: c.km_gal ?? '—', help: L('Km of the departures fed by Repsol loads ÷ their gallons. The fleet does about 11.5.', 'Km de las salidas que alimentaron las cargas de Repsol ÷ sus galones. La flota hace unos 11.5.') },
   );
-  if (m) t.push({ label: L('S/ per km', 'S/ por km'), value: c.per_km != null ? 'S/ ' + Number(c.per_km).toFixed(2) : '—' });
+  if (m) t.push({ label: L('S/ per km', 'S/ por km') + P, value: c.per_km != null ? 'S/ ' + Number(c.per_km).toFixed(2) : '—' });
   t.push(
     { label: L('Odometer', 'Kilometraje'), value: c.odo_last ? money0(c.odo_last) : '—', level: c.odo_ok < (c.odo_total || 0) / 2 ? 'warn' : null,
       help: L(`Last reliable odometer typed at the station. ${c.odo_ok || 0} of ${c.odo_total || 0} loads have a usable one${c.odo_km ? `; it shows ${money0(c.odo_km)} km in the period` : ''}. The station often types 0, 1 or extra digits.`,
         `Último kilometraje confiable escrito en el grifo. ${c.odo_ok || 0} de ${c.odo_total || 0} cargas tienen uno utilizable${c.odo_km ? `; marca ${money0(c.odo_km)} km en el período` : ''}. En el grifo suelen escribir 0, 1 o dígitos de más.`) },
-    { label: L('Driver known', 'Con conductor'), value: `${c.drivers_known || 0}/${c.loads || 0}`, help: DRIVERS_HELP.value },
-    { label: L('Alerts', 'Alertas'), value: c.anomalies || 0, level: c.anomalies ? 'warn' : 'ok' },
+    { label: L('Driver known', 'Con conductor') + P, value: `${c.drivers_known || 0}/${c.loads || 0}`, help: DRIVERS_HELP.value },
+    { label: L('Alerts', 'Alertas') + P, value: c.anomalies || 0, level: c.anomalies ? 'warn' : 'ok' },
   );
   return t;
 });
@@ -606,7 +636,9 @@ const tiles = computed(() => {
 .fl-all { display: block; text-align: right; font-size: 12px; padding: 4px 12px 6px; }
 .fl-focus { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #fff7ec; font-size: 12.5px; }
 .fl-focus .muted { color: #667085; }
-.fl-focus-b { margin-left: auto; }
+.fl-focus-b { margin-left: auto; order: 9; }
+.fl-focus { flex-wrap: wrap; }
+.fl-why { flex-basis: 100%; color: #b45f06; font-weight: 600; }
 .fl-ack { color: #1aab40; }
 .fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
 .fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--kt-primary); }

@@ -302,7 +302,7 @@ class TransportFuelController extends Controller
 
         $buses = DB::table('vehicles as v')->leftJoin('warehouses as w', 'w.id', '=', 'v.warehouse_id')
             ->where('v.company_id', $cid)->whereNull('v.deleted_at')
-            ->get(['v.id', 'v.name', 'v.plate_number', 'v.seats', 'v.warehouse_id', 'w.name as sede'])->keyBy('id');
+            ->get(['v.id', 'v.name', 'v.plate_number', 'v.seats', 'v.warehouse_id', 'v.tank_capacity', 'w.name as sede'])->keyBy('id');
         $ids = $buses->keys()->all();
 
         $sedes = [];
@@ -356,8 +356,16 @@ class TransportFuelController extends Controller
                 $p = $busLoads[$k - 1] ?? null;
                 $h = $p ? (strtotime($l->loaded_at) - strtotime($p->loaded_at)) / 3600 : null;
                 if ($h !== null && $h < TransportFuelBoard::CLOSE_HOURS) {
+                    // Why it is an alert (user, 2026-12-05): what the bus spent between the two loads (route km of the
+                    // departures in between ÷ its km/gal) against what the second load put in, and its tank when known
+                    // (vehicles.tank_capacity is in litres: 400 L ≈ 106 gal).
+                    $kmBetween = (float) $bt->filter(fn ($t) => $t->departure_at >= $p->loaded_at && $t->departure_at < $l->loaded_at)->sum(fn ($t) => (float) $t->distance_km);
+                    $rate = $galVal > 0 && $kmVal > 0 ? $kmVal / $galVal : 11.5;
                     $alerts[] = ['date' => substr($l->loaded_at, 0, 10), 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'twice', 'n' => 2,
-                        'hours' => round($h, 1), 'gal' => round((float) $p->gallons + (float) $l->gallons, 1)];
+                        'hours' => round($h, 1), 'gal' => round((float) $p->gallons + (float) $l->gallons, 1),
+                        'gal1' => round((float) $p->gallons, 1), 'gal2' => round((float) $l->gallons, 1), 'km_between' => round($kmBetween),
+                        'used_gal' => round($kmBetween / $rate, 1), 'km_gal' => round($rate, 1),
+                        'tank_gal' => $b->tank_capacity ? round((float) $b->tank_capacity / 3.785, 0) : null];
                 }
             }
             foreach ($lByBus->get($id, collect()) as $l) {
