@@ -12,6 +12,7 @@ use App\Support\TransportFuel;
 use App\Traits\ScopesWarehouseAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Integración -> Combustible Repsol (2026-11-30): the fleet card files uploaded by hand (Repsol has no connector), their
@@ -319,9 +320,11 @@ class TransportFuelController extends Controller
             ->where('t.departure_at', '>=', $since)->whereNotNull('t.vehicle_id')
             ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_validated', 't.fuel_validated_gal', 'r.distance_km'])->groupBy('vehicle_id');
 
+        // From 3 days before the window, so a departure on its first days can see the load that fed it.
         $lByBus = DB::table('transport_fuel_loads')->where('company_id', $cid)->whereNotNull('vehicle_id')
-            ->where('loaded_at', '>=', $since)->orderBy('loaded_at')
+            ->where('loaded_at', '>=', $since->copy()->subDays(3))->orderBy('loaded_at')
             ->get(['id', 'vehicle_id', 'loaded_at', 'gallons', 'trips'])->groupBy('vehicle_id');
+        $firstLoadAt = DB::table('transport_fuel_loads')->where('company_id', $cid)->min('loaded_at');
 
         $out = [];
         $alerts = [];
@@ -347,9 +350,14 @@ class TransportFuelController extends Controller
                 'per_km' => $money && $kmVal > 0 ? round((float) $val->sum('fuel_validated') / $kmVal, 2) : null,
             ];
 
-            foreach ($lByBus->get($id, collect())->groupBy(fn ($l) => substr($l->loaded_at, 0, 10)) as $day => $g) {
-                if ($g->count() >= 2) {
-                    $alerts[] = ['date' => $day, 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'twice', 'n' => $g->count(), 'gal' => round((float) $g->sum('gallons'), 1)];
+            // Loaded twice (user, 2026-12-05): a load less than CLOSE_HOURS (20 h) after the one before -- the fuel report's rule.
+            $busLoads = $lByBus->get($id, collect())->values();
+            foreach ($busLoads as $k => $l) {
+                $p = $busLoads[$k - 1] ?? null;
+                $h = $p ? (strtotime($l->loaded_at) - strtotime($p->loaded_at)) / 3600 : null;
+                if ($h !== null && $h < TransportFuelBoard::CLOSE_HOURS) {
+                    $alerts[] = ['date' => substr($l->loaded_at, 0, 10), 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'twice', 'n' => 2,
+                        'hours' => round($h, 1), 'gal' => round((float) $p->gallons + (float) $l->gallons, 1)];
                 }
             }
             foreach ($lByBus->get($id, collect()) as $l) {
@@ -357,12 +365,28 @@ class TransportFuelController extends Controller
                     $alerts[] = ['date' => substr($l->loaded_at, 0, 10), 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'idle', 'gal' => round((float) $l->gallons, 1)];
                 }
             }
-            foreach ($bt->filter(fn ($t) => $t->fuel_validated_gal === null || (float) $t->fuel_validated_gal == 0.0)
-                ->groupBy(fn ($t) => substr($t->departure_at, 0, 10)) as $day => $g) {
+            // Left with no load (user, 2026-12-05): a departure with no Repsol load of that bus in the 72 h before it
+            // (only once Repsol data exists; departures of the last hours are not judged yet).
+            $firstLoad = $firstLoadAt ?? null;
+            foreach ($bt->filter(function ($t) use ($busLoads, $firstLoad) {
+                if (! $firstLoad || $t->departure_at < $firstLoad || $t->departure_at > now()->toDateTimeString()) {
+                    return false;
+                }
+                $from = date('Y-m-d H:i:s', strtotime($t->departure_at) - 72 * 3600);
+
+                return ! $busLoads->contains(fn ($l) => $l->loaded_at >= $from && $l->loaded_at <= $t->departure_at);
+            })->groupBy(fn ($t) => substr($t->departure_at, 0, 10)) as $day => $g) {
                 $alerts[] = ['date' => $day, 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'no_fuel', 'n' => $g->count()];
             }
         }
 
+        $alerts = array_values(array_filter($alerts, fn ($a) => $a['date'] >= $since->toDateString()));
+        // Pending until attended (user, 2026-12-05): an attended alert (bus + kind + day) is not shown again.
+        if (Schema::hasTable('transport_fleet_alert_acks')) {
+            $acked = DB::table('transport_fleet_alert_acks')->where('company_id', $cid)->where('alert_date', '>=', $since->toDateString())
+                ->get(['vehicle_id', 'kind', 'alert_date'])->map(fn ($a) => $a->vehicle_id.'|'.$a->kind.'|'.$a->alert_date)->flip();
+            $alerts = array_values(array_filter($alerts, fn ($a) => ! $acked->has($a['bus_id'].'|'.$a['kind'].'|'.$a['date'])));
+        }
         usort($alerts, fn ($a, $c) => strcmp($c['date'], $a['date']));
         $noMaint = collect($out)->filter(fn ($b) => $b['overdue'] || $b['days_since'] === null || $b['days_since'] > $days)
             ->sortByDesc(fn ($b) => $b['days_since'] ?? 999999)->values()->all();
@@ -371,6 +395,25 @@ class TransportFuelController extends Controller
             'days' => $days, 'since' => $since->toDateString(), 'money' => $money,
             'sedes' => array_values($sedes), 'buses' => $out, 'alerts' => array_slice($alerts, 0, 200), 'no_maint' => $noMaint,
         ]);
+    }
+
+    /**
+     * Mark one Flota alert as attended (user, 2026-12-05): it stops showing. POST transport/fuel/fleet-alerts/attend
+     * {bus_id, kind, date, note?}. The bus must belong to the acting company.
+     */
+    public function attendFleetAlert(Request $request)
+    {
+        [$cid] = $this->fleetCompany($request);
+        $data = $request->validate([
+            'bus_id' => 'required|integer', 'kind' => 'required|in:twice,idle,no_fuel', 'date' => 'required|date', 'note' => 'nullable|string|max:255',
+        ]);
+        abort_unless(DB::table('vehicles')->where('id', $data['bus_id'])->where('company_id', $cid)->exists(), 404);
+        DB::table('transport_fleet_alert_acks')->updateOrInsert(
+            ['company_id' => $cid, 'vehicle_id' => $data['bus_id'], 'kind' => $data['kind'], 'alert_date' => substr($data['date'], 0, 10)],
+            ['note' => $data['note'] ?? null, 'attended_by' => $request->user('api')?->id, 'created_at' => now(), 'updated_at' => now()]
+        );
+
+        return response()->json(['success' => true]);
     }
 
     public function board(Request $request)

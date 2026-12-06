@@ -12,22 +12,35 @@
         <span v-for="s in fb.sedes" :key="s.id || 0" class="fl-sede">{{ s.name || L('No depot', 'Sin sede') }} <b>{{ s.buses }}</b></span>
       </div>
 
-      <div class="fl-grid2">
-        <!-- Alerts by date (user, 2026-12-04): loaded twice a day, a load that fed no departure, departures with no fuel. -->
+      <!-- Two tabs (user, 2026-12-05): the 4 analysis boxes in one row, and the buses table in its own tab. -->
+      <a-tabs v-model:activeKey="flTab" size="small" class="fl-tabs">
+        <a-tab-pane key="summary" :tab="L('Summary', 'Resumen')" />
+        <a-tab-pane key="buses" :tab="L('Buses', 'Buses')" />
+      </a-tabs>
+
+      <div v-show="flTab === 'summary'" class="fl-grid4">
+        <!-- Pending alerts (user, 2026-12-05): not by date -- an alert stays until someone attends it. Loaded twice the same
+             day, a bus that left with no fuel, a load that fed no departure. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ L('Alerts by date', 'Alertas por fecha') }}</span>
-            <a-tooltip :title="L('Fuel-record issues of the last 90 days. Click a row to open the bus.', 'Problemas en el registro de combustible de los últimos 90 días. Clic en una fila para abrir el bus.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+          <div class="fl-band"><span>{{ L('Pending alerts', 'Alertas pendientes') }}</span>
+            <a-tooltip :title="L('Fuel-record issues still not attended (last 90 days). Click a row to open the bus; ✓ marks it attended and it stops showing.', 'Problemas del registro de combustible aún no atendidos (últimos 90 días). Clic en una fila para abrir el bus; ✓ la marca como atendida y deja de mostrarse.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
+            <b class="fl-count">{{ (fb.alerts || []).length }}</b>
           </div>
           <div class="fl-scroll fl-mini">
             <table class="fl-t">
-              <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th></tr></thead>
+              <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th><th /></tr></thead>
               <tbody>
-                <tr v-for="(a, i) in fb.alerts || []" :key="i" class="fl-row" @click="openById(a.bus_id)">
+                <tr v-for="a in fb.alerts || []" :key="a.bus_id + a.kind + a.date" class="fl-row" @click="openById(a.bus_id)">
                   <td class="nw">{{ fmt.date(a.date) }}</td>
                   <td class="nw"><b>{{ a.bus }}</b></td>
                   <td><span class="fl-al" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'">{{ alertText(a) }}</span></td>
+                  <td class="r" @click.stop>
+                    <a-popconfirm :title="L('Mark this alert as attended?', '¿Marcar esta alerta como atendida?')" :ok-text="L('Yes', 'Sí')" :cancel-text="L('No', 'No')" @confirm="attend(a)">
+                      <a-tooltip :title="L('Attended', 'Atendida')"><a-button size="small" type="text" class="fl-ack"><CheckOutlined /></a-button></a-tooltip>
+                    </a-popconfirm>
+                  </td>
                 </tr>
-                <tr v-if="!(fb.alerts || []).length"><td colspan="3" class="fl-empty">{{ L('No alerts.', 'Sin alertas.') }}</td></tr>
+                <tr v-if="!(fb.alerts || []).length"><td colspan="4" class="fl-ok-row">{{ L('No pending alerts.', 'Sin alertas pendientes.') }}</td></tr>
               </tbody>
             </table>
           </div>
@@ -54,9 +67,7 @@
             </table>
           </div>
         </div>
-      </div>
 
-      <div class="fl-grid2">
         <!-- Maintenance ranking (user, 2026-12-04: ranking table, no bar charts): who is serviced most / spends most. Click = its maintenance invoices. -->
         <div class="fl-box">
           <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus') }}</span>
@@ -97,8 +108,8 @@
         </div>
       </div>
 
-      <!-- The detailed buses table (user, 2026-12-04: keep it, but at the bottom; it is not the useful part). -->
-      <div class="fl-box">
+      <!-- The detailed buses table, in its own tab (user, 2026-12-05). -->
+      <div v-show="flTab === 'buses'" class="fl-box">
         <div class="fl-band"><span>{{ L('BUSES', 'BUSES') }}</span>
           <a-segmented v-model:value="busSort" size="small" :options="busSortOptions" class="fl-sort" />
         </div>
@@ -219,7 +230,7 @@
 import { computed, onMounted, ref } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
-import { InfoCircleOutlined } from '@ant-design/icons-vue';
+import { InfoCircleOutlined, CheckOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import TransportStrip from './TransportStrip.vue';
 import { useFormat } from '../composables/useFormat';
@@ -252,6 +263,16 @@ async function load() {
 }
 onMounted(load);
 
+const flTab = ref('summary');
+// Attend one alert (user, 2026-12-05): it disappears from the list for everyone.
+async function attend(a) {
+  try {
+    await http.post('transport/fuel/fleet-alerts/attend', { bus_id: a.bus_id, kind: a.kind, date: a.date });
+    fb.value.alerts = (fb.value.alerts || []).filter(x => !(x.bus_id === a.bus_id && x.kind === a.kind && x.date === a.date));
+    message.success(L('Alert attended.', 'Alerta atendida.'));
+  } catch (e) { message.error(e?.data?.message || L('Could not save.', 'No se pudo guardar.')); }
+}
+
 // ---- fuel and drivers per bus (2026-11-30): Repsol's loads of the last 30 days, the pilots of its departures.
 const fuel = ref({ buses: {}, money: false });
 async function loadFuel() {
@@ -278,9 +299,9 @@ const openById = id => id && openBus({ id });
 const titleCase = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
 const whyName = (w, r) => ({ close: L(`${r.hours} h after the one before`, `${r.hours} h después de la anterior`), big: L('over 170 gal', 'más de 170 gal'), idle: L('fed no departure', 'no alimentó ninguna salida') }[w] || w);
 const alertText = a => {
-  if (a.kind === 'twice') return L(`${a.n} loads the same day · ${a.gal} gal`, `${a.n} cargas el mismo día · ${a.gal} gal`);
+  if (a.kind === 'twice') return L(`Loaded twice (${a.hours} h apart) · ${a.gal} gal`, `Cargó 2 veces (a ${a.hours} h) · ${a.gal} gal`);
   if (a.kind === 'idle') return L(`A load that fed no departure · ${a.gal} gal`, `Carga que no alimentó ninguna salida · ${a.gal} gal`);
-  return L(`${a.n} departure(s) with no fuel recorded`, `${a.n} salida(s) sin combustible registrado`);
+  return L(`Left with no load in the 72 h before (${a.n} departure(s))`, `Salió sin cargar en las 72 h previas (${a.n} salida(s))`);
 };
 
 // The help cards above the loads: the km the bus ran and what its odometer says.
@@ -382,6 +403,15 @@ const tiles = computed(() => {
 @media (min-width: 1000px) { .fl-grid2 { grid-template-columns: 1fr 1fr; } }
 .fl-box { margin-top: 8px; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; background: #fff; }
 .fl-grid2 .fl-box { margin-top: 0; }
+.fl-tabs { margin-top: 4px; }
+.fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 6px; }
+.fl-grid4 { display: grid; gap: 8px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .fl-grid4 { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1300px) { .fl-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
+.fl-grid4 .fl-mini { max-height: calc(100vh - 330px); min-height: 260px; }
+.fl-count { margin-left: auto; font-size: 12px; color: #b42318; }
+.fl-ack { color: #1aab40; }
 .fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
 .fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--kt-primary); }
 .fl-i { opacity: 0.5; cursor: help; color: var(--kt-primary); }
