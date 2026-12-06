@@ -6,11 +6,6 @@
     <a-spin :spinning="loading">
       <TransportStrip :items="tiles" :toggle="false" />
 
-      <!-- The two depots (user, 2026-12-04: the fleet is split in two locales). -->
-      <div v-if="fb.sedes?.length" class="fl-sedes">
-        <span class="fl-sede-l">{{ L('Depots', 'Sedes') }}:</span>
-        <span v-for="s in fb.sedes" :key="s.id || 0" class="fl-sede">{{ s.name || L('No depot', 'Sin sede') }} <b>{{ s.buses }}</b></span>
-      </div>
 
       <!-- Two tabs (user, 2026-12-05): the 4 analysis boxes in one row, and the buses table in its own tab. -->
       <a-tabs v-model:activeKey="flTab" size="small" class="fl-tabs">
@@ -28,11 +23,11 @@
           </div>
           <!-- Table convention (frontend.md): one line per row, no scroll on a board; what does not fit goes to "Ver todos". -->
           <table class="fl-t fl-al-t">
-            <colgroup><col style="width: 62px"><col style="width: 64px"><col><col style="width: 30px"></colgroup>
+            <colgroup><col style="width: 92px"><col style="width: 90px"><col><col style="width: 34px"></colgroup>
             <thead><tr><th>{{ L('Date', 'Fecha') }}</th><th>Bus</th><th>{{ L('Alert', 'Alerta') }}</th><th /></tr></thead>
             <tbody>
               <tr v-for="a in (fb.alerts || []).slice(0, ALERTS_SHOWN)" :key="a.bus_id + a.kind + a.date" class="fl-row" @click="openAlert(a)">
-                <td>{{ shortDate(a.date) }}</td>
+                <td>{{ fmt.date(a.date) }}</td>
                 <td><b>{{ a.bus }}</b></td>
                 <td class="fl-ell"><a-tooltip :title="alertText(a)"><span class="fl-dot" :class="a.kind === 'no_fuel' ? 'bad' : 'warn'" />{{ alertShort(a) }}</a-tooltip></td>
                 <td class="r" @click.stop>
@@ -183,6 +178,19 @@
           </tbody>
         </table>
       </div>
+    </a-modal>
+
+    <!-- Which buses are idle (the "Parados" card). -->
+    <a-modal v-model:open="idleOpen" :footer="null" width="640px" :title="L(`Idle 3+ days (${idleList.length})`, `Parados 3+ días (${idleList.length})`)">
+      <table class="fl-t">
+        <thead><tr><th>Bus</th><th>{{ L('Where it is', 'Dónde está') }}</th><th class="r">{{ L('Days idle', 'Días parado') }}</th><th>{{ L('Last trip', 'Último viaje') }}</th></tr></thead>
+        <tbody>
+          <tr v-for="b in idleList" :key="b.id" class="fl-row" @click="idleOpen = false; openBus(b)">
+            <td><b>{{ b.name }}</b> <small>{{ b.plate }}</small></td><td>{{ place(b.where) }}</td>
+            <td class="r">{{ b.idle_days ?? L('never', 'nunca') }}</td><td><small>{{ b.last ? fmt.dateTime(b.last) : '—' }} {{ b.last_route || '' }}</small></td>
+          </tr>
+        </tbody>
+      </table>
     </a-modal>
 
     <!-- Every pending alert (the board shows the ones that fit). -->
@@ -479,24 +487,28 @@ const maintTiles = computed(() => {
   return t;
 });
 
+// Four cards (user, 2026-12-05: "las tarjetas no me dicen nada"): buses per depot, the bus that ran most, the fleet's
+// gallons and km, and the idle buses (click = which ones). Window: the fleet board's 90 days.
+const idleList = computed(() => (data.value.buses || []).filter(b => b.idle_days === null || b.idle_days >= 3)
+  .sort((a, b) => (b.idle_days ?? 9999) - (a.idle_days ?? 9999)));
+const idleOpen = ref(false);
 const tiles = computed(() => {
-  const list = data.value.buses || [];
-  const used = list.filter(b => b.trips > 0);
-  const trips = list.reduce((n, b) => n + b.trips, 0);
-  const seatTrips = list.reduce((n, b) => n + b.trips * (b.seats || 0), 0);
-  const pax = list.reduce((n, b) => n + b.pax, 0);
-  const idle = list.filter(b => b.idle_days === null || b.idle_days >= 3).length;
-  const t = [
-    { label: L('Buses', 'Buses'), value: list.length },
-    { label: L('Available', 'Disponibles'), value: list.filter(b => b.ok).length },
-    { label: L('With alerts', 'Con alertas'), value: list.filter(b => b.alerts.length).length },
-    { label: L('Idle 3+ days', 'Parados 3+ días'), value: idle },
-    { label: L('Trips 30 d', 'Viajes 30 d'), value: trips.toLocaleString('es-PE') },
-    { label: L('Trips per bus', 'Viajes por bus'), value: used.length ? (trips / used.length).toFixed(1) : '—' },
-    { label: L('Occupancy 30 d', 'Ocupación 30 d'), value: seatTrips ? `${Math.round((pax / seatTrips) * 100)} %` : '—' },
+  const fl = fb.value.buses || [];
+  const top = [...fl].sort((a, b) => (b.km || 0) - (a.km || 0))[0];
+  const km = fl.reduce((n, b) => n + (b.km || 0), 0);
+  const gal = fl.reduce((n, b) => n + (b.gallons || 0), 0);
+  return [
+    { label: L('Buses per depot', 'Buses por sede'), value: fl.length,
+      parts: (fb.value.sedes || []).map(s => ({ label: s.name || L('No depot', 'Sin sede'), value: s.buses })) },
+    { label: L('Bus that ran most (90 d)', 'Bus que más recorrió (90 d)'), value: top?.km ? top.name : '—',
+      parts: top?.km ? [{ label: 'km', value: money0(top.km) }, { label: L('gal', 'gal'), value: money0(top.gallons) }, { label: L('dep.', 'salidas'), value: top.trips }] : [],
+      onClick: top?.km ? () => openById(top.id) : null },
+    { label: L('Fleet gallons and km (90 d)', 'Galones y km de la flota (90 d)'), value: `${money0(km)} km`,
+      parts: [{ label: L('gallons', 'galones'), value: money0(gal) }, { label: 'km/gal', value: gal ? (km / gal).toFixed(1) : '—' }] },
+    { label: L('Idle 3+ days', 'Parados 3+ días'), value: idleList.value.length,
+      note: idleList.value.length ? ' · ' + idleList.value.slice(0, 3).map(b => b.name.replace(/^Bus\s*/i, '')).join(', ') + (idleList.value.length > 3 ? '…' : '') : '',
+      onClick: idleList.value.length ? () => { idleOpen.value = true; } : null },
   ];
-  if (money.value) t.push({ label: L('Tickets 30 d', 'Pasajes 30 d'), value: `S/ ${money0(list.reduce((n, b) => n + b.amount, 0))}` });
-  return t;
 });
 </script>
 
@@ -513,7 +525,6 @@ const tiles = computed(() => {
 .fl-tabs :deep(.ant-tabs-nav) { margin-bottom: 6px; }
 .fl-grid4 { display: grid; gap: 8px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .fl-grid4 { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 1300px) { .fl-grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .fl-grid4 .fl-box { margin-top: 0; display: flex; flex-direction: column; }
 .fl-count { margin-left: auto; font-size: 12px; color: #b42318; }
 .fl-al-t { table-layout: fixed; }
