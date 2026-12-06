@@ -258,11 +258,11 @@
     </a-modal>
 
     <!-- Which buses are idle (the "Parados" card). -->
-    <a-modal v-model:open="idleOpen" :footer="null" width="640px" :title="L(`Idle 3+ days (${idleList.length})`, `Parados 3+ días (${idleList.length})`)">
+    <a-modal v-model:open="idleOpen" :footer="null" width="640px" :title="L(`Days idle per bus — ${idleList.length} idle 3+ days`, `Días parado por bus — ${idleList.length} parados 3+ días`)">
       <table class="fl-t">
         <thead><tr><th>Bus</th><th>{{ L('Where it is', 'Dónde está') }}</th><th class="r">{{ L('Days idle', 'Días parado') }}</th><th>{{ L('Last trip', 'Último viaje') }}</th></tr></thead>
         <tbody>
-          <tr v-for="b in idleList" :key="b.id" class="fl-row" @click="idleOpen = false; openBus(b)">
+          <tr v-for="b in idleAll" :key="b.id" class="fl-row" :class="{ bad: b.idle_days === null || b.idle_days >= 3 }" @click="idleOpen = false; openBus(b)">
             <td><b>{{ b.name }}</b> <small>{{ b.plate }}</small></td><td>{{ place(b.where) }}</td>
             <td class="r">{{ b.idle_days ?? L('never', 'nunca') }}</td><td><small>{{ b.last ? fmt.dateTime(b.last) : '—' }} {{ b.last_route || '' }}</small></td>
           </tr>
@@ -693,6 +693,8 @@ const maintTiles = computed(() => {
 const idleList = computed(() => (data.value.buses || []).filter(b => b.idle_days === null || b.idle_days >= 3)
   .sort((a, b) => (b.idle_days ?? 9999) - (a.idle_days ?? 9999)));
 const idleOpen = ref(false);
+// The card's list (user, 2026-12-05): every bus, the one idle the longest first; 3+ days in red.
+const idleAll = computed(() => [...(data.value.buses || [])].sort((a, b) => (b.idle_days ?? 9999) - (a.idle_days ?? 9999)));
 const tiles = computed(() => {
   const fl = fb.value.buses || [];
   const top = [...fl].sort((a, b) => (b.km || 0) - (a.km || 0))[0];
@@ -706,9 +708,9 @@ const tiles = computed(() => {
       onClick: top?.km ? () => { listAll.value = 'usage'; } : null },
     { label: L('Fleet gallons and km (90 d)', 'Galones y km de la flota (90 d)'), value: `${money0(km)} km`,
       parts: [{ label: L('gallons', 'galones'), value: money0(gal) }, { label: 'km/gal', value: gal ? (km / gal).toFixed(1) : '—' }] },
-    { label: L('Idle 3+ days', 'Parados 3+ días'), value: idleList.value.length,
+    { label: L('Idle 3+ days', 'Parados 3+ días'), value: idleList.value.length, color: idleList.value.length ? '#D64550' : undefined, level: idleList.value.length ? 'bad' : undefined,
       note: idleList.value.length ? ' · ' + idleList.value.slice(0, 3).map(b => b.name.replace(/^Bus\s*/i, '')).join(', ') + (idleList.value.length > 3 ? '…' : '') : '',
-      onClick: idleList.value.length ? () => { idleOpen.value = true; } : null },
+      onClick: () => { idleOpen.value = true; } },
   ];
 });
 </script>
