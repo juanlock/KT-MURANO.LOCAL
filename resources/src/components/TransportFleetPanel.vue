@@ -13,7 +13,7 @@
       <div v-show="flTab === 'summary'" ref="gridEl" class="fl-grid4">
         <!-- Pending alerts (user, 2026-12-05): not by date -- an alert stays until someone attends it. Loaded twice the same
              day, a bus that left with no fuel, a load that fed no departure. -->
-        <div class="fl-box">
+        <div class="fl-box" style="--fl-c: #C0392B">
           <div class="fl-band"><span>{{ L('Pending alerts', 'Alertas pendientes') }}</span>
             <a-tooltip :title="L('Fuel-record issues still not attended (last 90 days). Click a row to open the bus; ✓ marks it attended and it stops showing.', 'Problemas del registro de combustible aún no atendidos (últimos 90 días). Clic en una fila para abrir el bus; ✓ la marca como atendida y deja de mostrarse.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
             <b class="fl-count">{{ (fb.alerts || []).length }}</b>
@@ -41,7 +41,7 @@
 
         <!-- Maintenances per bus and month (user, 2026-12-05): buses down, the last 12 months across, the count in each
              cell (darker = more); every cell is live: a click opens that bus's maintenances of that month. -->
-        <div class="fl-box">
+        <div class="fl-box" style="--fl-c: #0E7C86">
           <div class="fl-band"><span>{{ L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }} · <b class="hm-red">{{ L(`red = over the average (${hmAvg.toFixed(1)})`, `rojo = sobre el promedio (${hmAvg.toFixed(1)})`) }}</b></small>
             <a-tooltip :title="L('How many maintenances each bus had in each of the last 12 months (vehicle_maintenances). Click a cell for those invoices; click the bus for all of them.', 'Cuántos mantenimientos tuvo cada bus en cada uno de los últimos 12 meses. Clic en una celda para ver esas facturas; clic en el bus para verlas todas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
@@ -64,7 +64,7 @@
         </div>
 
         <!-- Efficiency ranking: km per gallon on the routes it ran, the most efficient first. Click = its fuel loads. -->
-        <div class="fl-box">
+        <div class="fl-box" style="--fl-c: #2E7D32">
           <div class="fl-band"><span>{{ L('Efficiency per bus (km per gallon)', 'Eficiencia por bus (km por galón)') }}</span>
             <a-tooltip :title="effHelp"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
@@ -84,7 +84,7 @@
         </div>
         <!-- Maintenance spend per bus and month (user, 2026-12-05: bigger, "por mes" like the grid above): S/ in each cell,
              the services below; live cells open that month's invoices. -->
-        <div class="fl-box">
+        <div class="fl-box" style="--fl-c: #6A3FA0">
           <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Gallons loaded', 'Galones cargados') }}</span><small class="hm-leg"><b class="hm-red">{{ L(`red = over the average (${fb.money ? 'S/ ' + money0(spendAvg) : money0(spendAvg) + ' gal'})`, `rojo = sobre el promedio (${fb.money ? 'S/ ' + money0(spendAvg) : money0(spendAvg) + ' gal'})`) }}</b></small>
             <a-tooltip :title="fb.money ? L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.') : L('Gallons loaded (Repsol) by each bus in each of the last 12 months, the one that loads most first. Click for the bus loads.', 'Galones cargados (Repsol) por cada bus en cada uno de los últimos 12 meses, el que más carga primero. Clic para ver las cargas del bus.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
@@ -108,7 +108,7 @@
       </div>
 
       <!-- The detailed buses table, in its own tab (user, 2026-12-05). -->
-      <div v-show="flTab === 'buses'" ref="busesEl" class="fl-box">
+      <div v-show="flTab === 'buses'" ref="busesEl" class="fl-box" style="--fl-c: #1F5FA8">
         <div class="fl-band"><span>{{ L('BUSES', 'BUSES') }}</span>
           <a-segmented v-model:value="busSort" size="small" :options="busSortOptions" class="fl-sort" />
         </div>
@@ -840,14 +840,14 @@ const tiles = computed(() => {
 .fl-range-l { font-weight: 700; color: var(--kt-primary); font-size: 12px; }
 .fl-why { flex-basis: 100%; color: #b45f06; font-weight: 600; }
 .fl-ack { color: #1aab40; }
-.fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--kt-primary) 10%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 22%, #fff); }
-.fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--kt-primary); }
+.fl-band { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: color-mix(in srgb, var(--fl-c, var(--kt-primary)) 14%, #fff); border-bottom: 2px solid var(--fl-c, var(--kt-primary)); }
+.fl-band span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--fl-c, var(--kt-primary)); }
 .fl-i { opacity: 0.5; cursor: help; color: var(--kt-primary); }
 .fl-sort { margin-left: auto; }
 .fl-scroll { overflow: auto; max-height: calc(100vh - 360px); }
 .fl-mini { max-height: 300px; }
 .fl-t { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #252423; }
-.fl-t th { position: sticky; top: 0; background: color-mix(in srgb, var(--kt-primary) 8%, #fff); text-align: left; font-size: 11px; color: var(--kt-primary); padding: 6px 10px; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 24%, #fff); font-weight: 600; white-space: nowrap; }
+.fl-t th { position: sticky; top: 0; background: color-mix(in srgb, var(--fl-c, var(--kt-primary)) 12%, #fff); text-align: left; font-size: 11px; color: var(--fl-c, var(--kt-primary)); padding: 6px 10px; border-bottom: 1px solid color-mix(in srgb, var(--kt-primary) 24%, #fff); font-weight: 600; white-space: nowrap; }
 .fl-t td { padding: 4px 10px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fl-t td small { color: #98a2b3; }
 .fl-t .c { text-align: center; }
