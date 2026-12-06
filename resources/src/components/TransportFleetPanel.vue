@@ -154,7 +154,7 @@
     </a-spin>
 
     <!-- "Ver todos" of the other three boxes (the board shows the first 10, no scroll). -->
-    <a-modal :open="!!listAll" :footer="null" width="760px" :title="listTitle" @cancel="listAll = null">
+    <a-modal :open="!!listAll" :footer="null" :width="['grid', 'spend'].includes(listAll) ? '96vw' : '760px'" :style="{ top: '16px', maxWidth: '1400px' }" :title="listTitle" @cancel="listAll = null">
       <div class="fl-scroll fl-modal">
         <!-- Usage list (user, 2026-12-05): every bus by km run in 90 days, the most used first; a row opens its fuel. -->
         <table v-if="listAll === 'usage'" class="fl-t">
@@ -343,7 +343,7 @@
     </a-modal>
 
     <!-- One bus's maintenance invoices (user, 2026-12-04): click on a bus in the maintenance ranking or the "no recent service" list. -->
-    <a-modal v-model:open="maintOpen" :footer="null" width="92vw" :style="{ top: '16px', maxWidth: '1150px' }"
+    <a-modal v-model:open="maintOpen" :footer="null" width="96vw" :style="{ top: '16px', maxWidth: '1500px' }"
       :title="maintData ? `${maintData.bus.name} · ${maintData.bus.plate_number}${maintData.bus.model ? ' · ' + maintData.bus.model : ''} · ${L('maintenance', 'mantenimiento')}${maintMonth ? ' · ' + monthLabel(maintMonth) + ' ' + maintMonth.slice(0, 4) : ''}` : ''">
       <a-spin :spinning="maintLoading">
         <template v-if="maintData">
