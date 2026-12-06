@@ -45,7 +45,7 @@
         <!-- Maintenances per bus and month (user, 2026-12-05): buses down, the last 12 months across, the count in each
              cell (darker = more); every cell is live: a click opens that bus's maintenances of that month. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ L('Maintenances per month', 'Mantenimientos por mes') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }}</small>
+          <div class="fl-band"><span>{{ L('Maintenances', 'Mantenimientos') }}</span><small class="hm-leg">{{ L('P preventive · R repair · T tyres · I insurance', 'P preventivo · R reparación · Ll llantas · S seguro') }}</small>
             <a-tooltip :title="L('How many maintenances each bus had in each of the last 12 months (vehicle_maintenances). Click a cell for those invoices; click the bus for all of them.', 'Cuántos mantenimientos tuvo cada bus en cada uno de los últimos 12 meses. Clic en una celda para ver esas facturas; clic en el bus para verlas todas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
@@ -88,7 +88,7 @@
         <!-- Maintenance spend per bus and month (user, 2026-12-05: bigger, "por mes" like the grid above): S/ in each cell,
              the services below; live cells open that month's invoices. -->
         <div class="fl-box">
-          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend per month (S/)', 'Gasto de mantenimiento por mes (S/)') : L('Maintenances per month', 'Mantenimientos por mes') }}</span>
+          <div class="fl-band"><span>{{ fb.money ? L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)') : L('Maintenances', 'Mantenimientos') }}</span>
             <a-tooltip :title="L('What each bus spent on maintenance in each of the last 12 months, the one that spends most first. Click a cell for those invoices.', 'Lo que gastó cada bus en mantenimiento en cada uno de los últimos 12 meses, el que más gasta primero. Clic en una celda para ver esas facturas.')"><InfoCircleOutlined class="fl-i" /></a-tooltip>
           </div>
           <div>
@@ -552,8 +552,8 @@ const GRID_ROW_H = 38;
 const GRID_SHOWN = computed(() => Math.max(2, Math.floor(((avail.value - 8) / 2 - BOX_CHROME) / GRID_ROW_H)));
 const hmTip = (b, k) => `${b.name} · ${monthLabel(k)} ${k.slice(0, 4)}: ` + Object.entries(b.months[k].types).map(([t, n]) => `${n} ${typeName(t)}`).join(', ');
 const listTitle = computed(() => ({
-  grid: L('Maintenances per month', 'Mantenimientos por mes'),
-  spend: L('Maintenance spend per month (S/)', 'Gasto de mantenimiento por mes (S/)'),
+  grid: L('Maintenances', 'Mantenimientos'),
+  spend: L('Maintenance spend (S/)', 'Gasto de mantenimiento (S/)'),
   usage: L('Use per bus — km run in 90 days', 'Uso por bus — km recorridos en 90 días'),
   no_maint: L('Buses without recent maintenance', 'Buses sin mantenimiento reciente'),
   maint: fb.value.money ? L('Maintenance spend per bus', 'Gasto de mantenimiento por bus') : L('Maintenance frequency per bus', 'Frecuencia de mantenimiento por bus'),
