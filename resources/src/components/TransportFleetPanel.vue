@@ -301,7 +301,7 @@ const whyName = (w, r) => ({ close: L(`${r.hours} h after the one before`, `${r.
 const alertText = a => {
   if (a.kind === 'twice') return L(`Loaded twice (${a.hours} h apart) · ${a.gal} gal`, `Cargó 2 veces (a ${a.hours} h) · ${a.gal} gal`);
   if (a.kind === 'idle') return L(`A load that fed no departure · ${a.gal} gal`, `Carga que no alimentó ninguna salida · ${a.gal} gal`);
-  return L(`Left with no load in the 72 h before (${a.n} departure(s))`, `Salió sin cargar en las 72 h previas (${a.n} salida(s))`);
+  return L(`Left without fuel enough for its route (${a.n} departure(s))`, `Salió sin combustible suficiente para su ruta (${a.n} salida(s))`);
 };
 
 // The help cards above the loads: the km the bus ran and what its odometer says.

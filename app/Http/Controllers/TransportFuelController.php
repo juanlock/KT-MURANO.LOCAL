@@ -365,17 +365,27 @@ class TransportFuelController extends Controller
                     $alerts[] = ['date' => substr($l->loaded_at, 0, 10), 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'idle', 'gal' => round((float) $l->gallons, 1)];
                 }
             }
-            // Left with no load (user, 2026-12-05): a departure with no Repsol load of that bus in the 72 h before it
-            // (only once Repsol data exists; departures of the last hours are not judged yet).
-            $firstLoad = $firstLoadAt ?? null;
-            foreach ($bt->filter(function ($t) use ($busLoads, $firstLoad) {
-                if (! $firstLoad || $t->departure_at < $firstLoad || $t->departure_at > now()->toDateTimeString()) {
-                    return false;
+            // Left with no fuel (user, 2026-12-05: "tienes la distancia y los galones"): every Repsol load gives the bus a range
+            // of gallons x its km/gal (the fleet's 11.5 when unknown); every departure spends its route's km. A departure that
+            // starts without range enough for its route left without loading. Walked in time order from the bus's first load.
+            $kmGal = $galVal > 0 && $kmVal > 0 ? $kmVal / $galVal : 11.5;
+            $events = $busLoads->map(fn ($l) => ['at' => $l->loaded_at, 'gal' => (float) $l->gallons])
+                ->concat($bt->filter(fn ($t) => $t->departure_at <= now()->toDateTimeString())->map(fn ($t) => ['at' => $t->departure_at, 'trip' => $t]))
+                ->sortBy('at')->values();
+            $range = null;
+            $dry = collect();
+            foreach ($events as $e) {
+                if (isset($e['gal'])) {
+                    $range = ($range ?? 0) + $e['gal'] * $kmGal;
+                } elseif ($range !== null) {
+                    $km = (float) $e['trip']->distance_km;
+                    if ($km > 0 && $range + 1 < $km * 0.9) {   // 10 % margin for the km/gal estimate
+                        $dry->push($e['trip']);
+                    }
+                    $range = max(0, $range - $km);
                 }
-                $from = date('Y-m-d H:i:s', strtotime($t->departure_at) - 72 * 3600);
-
-                return ! $busLoads->contains(fn ($l) => $l->loaded_at >= $from && $l->loaded_at <= $t->departure_at);
-            })->groupBy(fn ($t) => substr($t->departure_at, 0, 10)) as $day => $g) {
+            }
+            foreach ($dry->groupBy(fn ($t) => substr($t->departure_at, 0, 10)) as $day => $g) {
                 $alerts[] = ['date' => $day, 'bus_id' => $id, 'bus' => $b->name, 'kind' => 'no_fuel', 'n' => $g->count()];
             }
         }
