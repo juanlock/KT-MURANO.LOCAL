@@ -83,8 +83,13 @@ import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { useUiStore } from '../../stores/ui';
+import { useAuthStore } from '../../stores/auth';
 
 const ui = useUiStore();
+// Operaciones opens the base through the Integración menu (2026-12-05) but sees no money: no S/ column without transport_profit.
+const auth = useAuthStore();
+const canMoney = computed(() => auth.can('transport_profit'));
+const noMoney = cols => (canMoney.value ? cols : cols.filter(c => c.key !== 'amount'));
 const L = (en, es) => (String(ui.locale || 'en').startsWith('es') ? es : en);
 const { date } = useFormat();
 const num = v => Number(v || 0).toLocaleString('en-US');
@@ -109,7 +114,7 @@ function reload() {
   c.page.value = 1; c.fetchRows();
 }
 function showVerify() { kind.value = 'verify'; reload(); }
-const vcolumns = computed(() => [
+const vcolumns = computed(() => noMoney([
   { title: L('Name as typed in AuraSoft', 'Nombre como figura en AuraSoft'), key: 'name', dataIndex: 'name', sorter: true, ellipsis: { showTitle: true } },
   { title: L('Numbers', 'N.º distintos'), key: 'docs', dataIndex: 'docs', sorter: true, width: 96, align: 'right' },
   { title: 'DNI', key: 'dnis', dataIndex: 'dnis', sorter: true, width: 64, align: 'right' },
@@ -118,8 +123,8 @@ const vcolumns = computed(() => [
   { title: L('Documents', 'Documentos'), key: 'documents', dataIndex: 'documents', sorter: true, width: 100, align: 'right' },
   { title: 'S/', key: 'amount', dataIndex: 'amount', sorter: true, width: 104, align: 'right' },
   { title: L('Last purchase', 'Última compra'), key: 'last_purchase', dataIndex: 'last_purchase', sorter: true, width: 118 },
-]);
-const dcolumns = computed(() => [
+]));
+const dcolumns = computed(() => noMoney([
   { title: 'DNI / RUC', key: 'doc', width: 150 },
   { title: L('Official name (SUNAT)', 'Nombre oficial (SUNAT)'), key: 'official' },
   { title: L('Name in the base (most used)', 'Nombre en la base (el más usado)'), key: 'base_name', dataIndex: 'base_name' },
@@ -127,8 +132,8 @@ const dcolumns = computed(() => [
   { title: 'S/', key: 'amount', width: 104, align: 'right' },
   { title: L('First', 'Primera'), key: 'first_purchase', width: 106 },
   { title: L('Last', 'Última'), key: 'last_purchase', width: 106 },
-]);
-const columns = computed(() => [
+]));
+const columns = computed(() => noMoney([
   { title: L('Passenger', 'Pasajero'), key: 'name', dataIndex: 'name', sorter: true, ellipsis: { showTitle: true } },
   { title: 'DNI / RUC', key: 'doc', dataIndex: 'doc', sorter: true, width: 118 },
   { title: L('Type', 'Tipo'), key: 'kind', dataIndex: 'kind', width: 104 },
@@ -139,7 +144,7 @@ const columns = computed(() => [
   { title: L('Parcels', 'Encom.'), key: 'parcels', dataIndex: 'parcels', sorter: true, width: 76, align: 'right' },
   { title: 'S/', key: 'amount', dataIndex: 'amount', sorter: true, width: 104, align: 'right' },
   { title: L('Online tickets', 'Pasajes en línea'), key: 'online_tickets', dataIndex: 'online_tickets', sorter: true, width: 110, align: 'right' },
-]);
+]));
 useBarTitle(L('Passenger base', 'Base de pasajeros'));
 onMounted(() => crud.fetchRows());
 </script>

@@ -826,11 +826,14 @@ class TransportOperationsController extends Controller
      */
     public function passengers(Request $request)
     {
-        $this->allow($request, 'transport_profit');
+        // Integración -> Base de pasajeros for whoever imports AuraSoft too (user, 2026-12-05: Operaciones sees the whole
+        // Integración menu); without the money permission the amounts are not sent.
+        $this->allow($request, 'transport_profit', 'transport_aurasoft_import');
+        $money = HelpdeskAccess::can($request->user('api'), 'transport_profit');
         $cid = (int) $this->resolveActingCompanyId($request);
         abort_if($cid === 999, 422, __('Pick a company in the header first.'));
         ModuleFlags::abortUnlessEnabled($cid, 'transport');
-        $sortable = ['name', 'doc', 'phone', 'first_purchase', 'last_purchase', 'purchases', 'tickets', 'parcels', 'amount', 'online_tickets'];
+        $sortable = array_values(array_diff(['name', 'doc', 'phone', 'first_purchase', 'last_purchase', 'purchases', 'tickets', 'parcels', 'amount', 'online_tickets'], $money ? [] : ['amount']));
         $field = in_array($request->input('SortField'), $sortable, true) ? $request->input('SortField') : 'last_purchase';
         $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $s = trim((string) $request->input('search'));
@@ -851,6 +854,9 @@ class TransportOperationsController extends Controller
             ->get(['id', 'doc', DB::raw('COALESCE(sunat_name, name) as name'), 'name as aurasoft_name', 'sunat_name', 'is_company', 'kind', 'phone', 'phones', 'first_purchase', 'last_purchase', 'purchases', 'tickets', 'parcels', 'amount', 'online_tickets', 'last_online']);
         foreach ($rows as $r) {
             $r->phones = json_decode((string) $r->phones, true) ?: [];
+            if (! $money) {
+                $r->amount = null;
+            }
         }
         $sum = DB::table('transport_passengers')->where('company_id', $cid)
             ->selectRaw("COUNT(*) n, SUM(is_company) companies, SUM(phone IS NOT NULL) with_phone, SUM(doc IS NULL) no_doc,
@@ -889,11 +895,12 @@ class TransportOperationsController extends Controller
     /** Pasajeros -> Base de pasajeros -> "Por verificar": the names, and under each one its DNI / RUC numbers. */
     public function passengersVerify(Request $request)
     {
-        $this->allow($request, 'transport_profit');
+        $this->allow($request, 'transport_profit', 'transport_aurasoft_import');
+        $money = HelpdeskAccess::can($request->user('api'), 'transport_profit');
         $cid = (int) $this->resolveActingCompanyId($request);
         abort_if($cid === 999, 422, __('Pick a company in the header first.'));
         ModuleFlags::abortUnlessEnabled($cid, 'transport');
-        $sortable = ['name', 'docs', 'dnis', 'rucs', 'documents', 'amount', 'last_purchase'];
+        $sortable = $money ? ['name', 'docs', 'dnis', 'rucs', 'documents', 'amount', 'last_purchase'] : ['name', 'docs', 'dnis', 'rucs', 'documents', 'last_purchase'];
         $field = in_array($request->input('SortField'), $sortable, true) ? $request->input('SortField') : 'docs';
         $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $q = DB::query()->fromSub($this->verifyNames($cid, trim((string) $request->input('search'))), 'v');
@@ -924,6 +931,12 @@ class TransportOperationsController extends Controller
         foreach ($rows as $r) {
             $list = $by[mb_strtoupper($r->name)] ?? [];
             usort($list, fn ($a, $b) => $b->documents <=> $a->documents ?: strcmp($a->doc, $b->doc));
+            if (! $money) {
+                $r->amount = null;
+                foreach ($list as $x) {
+                    $x->amount = null;
+                }
+            }
             $r->list = $list;
             $r->key = md5($r->name);
         }

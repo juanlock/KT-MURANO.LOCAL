@@ -1100,7 +1100,7 @@ export const MENU = [
             // Jelaf automático (2026-11-26): the nightly 22:00 imports, their history and "Importar ahora".
             { label: 'Transport_JelafSync', to: '/app/transport/jelaf', permissions: ['transport_aurasoft_import'] },
             // Base de pasajeros (2026-11-24): AuraSoft's buyers (DNI / RUC + phone), its own table, never Customers.
-            { label: 'Transport_Passengers', to: '/app/transport/passengers', permissions: ['transport_profit'] },
+            { label: 'Transport_Passengers', to: '/app/transport/passengers', permissions: ['transport_profit', 'transport_aurasoft_import'] },
         ],
     },
     {

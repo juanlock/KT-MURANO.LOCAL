@@ -16,12 +16,10 @@ class DashboardTab
 {
     public function handle(Request $request, Closure $next, string ...$tabs)
     {
-        $user = $request->user('api');
-        if ($user && $user->type !== 'SuperAdmin') {
-            $list = json_decode((string) ($user->roles()->first()?->dashboard_tabs ?? ''), true);
-            if (is_array($list) && $list && ! array_intersect($tabs, $list)) {
-                abort(403, __('Your role does not have this board.'));
-            }
+        // Groups ("group:ops"...) expanded (2026-12-05, App\Support\BoardGroups).
+        $list = \App\Support\BoardGroups::forUser($request->user('api'));
+        if ($list !== null && ! array_intersect($tabs, $list)) {
+            abort(403, __('Your role does not have this board.'));
         }
 
         return $next($request);

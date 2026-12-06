@@ -692,7 +692,7 @@ class TransportController extends Controller
         // A role with its own dashboard tabs (roles.dashboard_tabs, 2026-11-19) sees the owner's figures only when it has that tab
         // (Turismo's Operaciones has the dashboard but no money).
         $user = $request->user('api');
-        $tabs = $user && $user->type !== 'SuperAdmin' ? json_decode((string) ($user->roles()->first()?->dashboard_tabs ?? ''), true) : null;
+        $tabs = \App\Support\BoardGroups::forUser($user);
         abort_if(is_array($tabs) && ! in_array('transport_owner', $tabs, true), 403);
         $cid = (int) $this->resolveActingCompanyId($request);
         if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {

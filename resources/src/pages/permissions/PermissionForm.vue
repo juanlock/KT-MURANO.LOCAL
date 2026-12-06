@@ -230,6 +230,9 @@ const role = ref({ name: '', description: '', home_path: null, dashboard_tabs: [
 const tr = useTr();
 // In the dashboard's own order (not alphabetical: it is the order the tabs appear in).
 const tabOptions = computed(() => [
+  // Whole groups (2026-12-05): the role sees every board of the group, also the ones added later.
+  ['group:all', 'Every board', 'Todos los tableros'], ['group:mgmt', 'Group Director (all its boards)', 'Grupo Director (todos sus tableros)'],
+  ['group:admin', 'Group Administration (all its boards)', 'Grupo Administración (todos sus tableros)'], ['group:ops', 'Group Operations (all its boards)', 'Grupo Operaciones (todos sus tableros)'],
   ['transport_daysales', "Day's sales", 'Ventas del día'], ['transport_production', 'Production per bus', 'Producción por bus'], ['transport_programming', 'Bus programming', 'Programación'], ['transport_fleet', 'Fleet', 'Flota'],
   ['transport_pointsales', 'Sales by point of sale', 'Ventas por punto de venta'],
   ['transport_cashbook', 'Cash and customers', 'Caja y clientes'],

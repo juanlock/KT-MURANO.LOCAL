@@ -635,15 +635,22 @@ const outlookPanel = computed(() => show('transport_outlook') && auth.moduleEnab
 // Programación (2026-11-26, the user: every role sees it): any transport role.
 const programmingPanel = computed(() => show('transport_programming') && auth.moduleEnabled('transport')
   && ['transport_view', 'transport_profit', 'transport_schedule', 'transport_monitor', 'transport_manage'].some(p => auth.can(p)));
-const roleTabs = computed(() => (Array.isArray(auth.user?.dashboard_tabs) && auth.user.dashboard_tabs.length ? auth.user.dashboard_tabs : null));
 // The boards grouped by what they are about (user's request, 2026-11-26: "ordenamos los tabs por grupo o entidad"), in this
 // order; the first board the user has opens by default.
-// Three groups, by who reads them (user, 2026-11-26): Gerencia, Administración, Operaciones; short names so they fit one row.
+// Three groups, by who reads them: Director (ex Gerencia, renamed 2026-12-05), Administración, Operaciones. Producción moved
+// to Administración (2026-12-05: it shows money and Operaciones has none). Keep in step with App\Support\BoardGroups.
 const TAB_GROUPS = [
-  { key: 'mgmt', en: 'Management', es: 'Gerencia', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
-  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
-  { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_production', 'transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_contacts', 'transport_monitor'] },
+  { key: 'mgmt', en: 'Director', es: 'Director', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
+  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_production', 'transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
+  { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_contacts', 'transport_monitor'] },
 ];
+// A role's tab list may name whole groups (user, 2026-12-05: "Operaciones debe ver todos los paneles de su grupo, los
+// antiguos y los que creemos"): "group:ops" = every board of Operaciones, now and later; "group:all" = every board.
+const roleTabs = computed(() => {
+  const list = Array.isArray(auth.user?.dashboard_tabs) ? auth.user.dashboard_tabs : [];
+  if (!list.length || list.includes('group:all')) return null;
+  return [...new Set(list.flatMap(t => (t.startsWith('group:') ? (TAB_GROUPS.find(g => g.key === t.slice(6))?.tabs || []) : [t])))];
+});
 const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
   transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Coverage', 'Cobertura'],
@@ -664,7 +671,7 @@ const TAB_TITLES = {
 const tabStyle = 'bt-style-d';
 const tabTitle = k => (es.value ? TAB_TITLES[k] : null) || null;
 // Boards with their own period or none (Mando: next 21 days; Programación: its week; BusTrack: live; AuraSoft: latest kardex).
-const NO_DATE_TABS = ['transport_programming', 'transport_fleet', 'transport_monitor', 'transport_aura_parcels', 'transport_hr'];
+const NO_DATE_TABS = ['transport_programming', 'transport_fleet','transport_monitor', 'transport_aura_parcels', 'transport_hr'];
 // A board whose source stops before the filter's end (the user, 2026-11-27: Pto. venta, Caja, Clientes, Gastos, Producción
 // empty on "Hoy"): it shows up to the source's last date and says so in one line, instead of an empty board.
 // AuraSoft's production comes every night at 22:00; the Liquidación General / Detallada are uploaded by hand.
