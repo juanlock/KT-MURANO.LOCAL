@@ -618,7 +618,9 @@ const show = id => !hiddenSections.value.has(id) && !(id.startsWith('card_') && 
 const transportBoard = computed(() => show('transport_board') && auth.moduleEnabled('transport')
   && (auth.can('transport_view') || auth.can('transport_manage')));
 const profitPanel = computed(() => show('transport_profit') && auth.moduleEnabled('transport') && auth.can('transport_profit'));
-const departuresPanel = computed(() => show('transport_departures') && auth.moduleEnabled('transport') && auth.can('transport_profit'));
+// Operaciones (2026-12-05) sees Salidas / Encomiendas without money (the API nulls the amounts without transport_profit).
+const departuresPanel = computed(() => show('transport_departures') && auth.moduleEnabled('transport') && (auth.can('transport_profit') || auth.can('transport_departures_view')));
+const auraParcelsPanel = computed(() => show('transport_profit') && auth.moduleEnabled('transport') && (auth.can('transport_profit') || auth.can('transport_parcels')));
 const monitorPanel = computed(() => show('transport_monitor') && auth.moduleEnabled('transport') && auth.can('transport_monitor'));
 const parcelsPanel = computed(() => show('transport_parcels') && auth.moduleEnabled('transport') && auth.can('transport_profit'));
 const claimsPanel = computed(() => show('transport_claims') && auth.moduleEnabled('transport') && auth.moduleEnabled('forms')
@@ -790,7 +792,7 @@ const panelOn = {
   transport_customers: () => profitPanel.value, transport_production: () => profitPanel.value, transport_programming: () => programmingPanel.value, transport_fleet: () => programmingPanel.value, transport_departures: () => departuresPanel.value,
   transport_outlook: () => outlookPanel.value, transport_monitor: () => monitorPanel.value, transport: () => transportBoard.value,
   transport_owner: () => ownerPanel.value, transport_profit: () => profitPanel.value, transport_expenses: () => profitPanel.value, transport_fuel: () => profitPanel.value,
-  transport_indicators: () => profitPanel.value, transport_risks: () => profitPanel.value, transport_aura_parcels: () => profitPanel.value,
+  transport_indicators: () => profitPanel.value, transport_risks: () => profitPanel.value, transport_aura_parcels: () => auraParcelsPanel.value,
   transport_parcels: () => parcelsPanel.value, transport_claims: () => claimsPanel.value, transport_contacts: () => contactsPanel.value,
   // Personal (2026-12-02): the role's hr_board permission and the company's HRM module.
   transport_hr: () => show('transport_hr') && auth.moduleEnabled('hrm') && auth.can('hr_board'),

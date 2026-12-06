@@ -752,13 +752,13 @@ class TransportOperationsController extends Controller
 
     public function departures(Request $request)
     {
-        $this->allow($request, 'transport_profit');
+        $this->allow($request, 'transport_profit', 'transport_departures_view');
         $cid = (int) $this->resolveActingCompanyId($request);
         if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
             return response()->json(['enabled' => false]);
         }
 
-        return response()->json(TransportDepartures::compute($cid, $request->input('date') ?: now()->toDateString(), $request->filled('agency_id') ? (int) $request->input('agency_id') : null, $this->warehouseScopeIds()));
+        return response()->json($this->moneyOut($request, TransportDepartures::compute($cid, $request->input('date') ?: now()->toDateString(), $request->filled('agency_id') ? (int) $request->input('agency_id') : null, $this->warehouseScopeIds())));
     }
 
     /** "Producción por bus" (2026-11-23, Mayte's report as a board): per bus, or one bus's round trips with vehicle_id. */
@@ -947,13 +947,40 @@ class TransportOperationsController extends Controller
     /** "Encomiendas AuraSoft" (2026-11-24): parcels still to deliver (kardex) and what is left to collect at destination. */
     public function auraParcels(Request $request)
     {
-        $this->allow($request, 'transport_profit');
+        $this->allow($request, 'transport_profit', 'transport_parcels');
         $cid = (int) $this->resolveActingCompanyId($request);
         if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
             return response()->json(['enabled' => false]);
         }
 
-        return response()->json(\App\Services\TransportAuraBoards::parcels($cid));
+        return response()->json($this->moneyOut($request, \App\Services\TransportAuraBoards::parcels($cid)));
+    }
+
+    /**
+     * Salidas / Encomiendas for Operaciones (user, 2026-12-05): its group's boards without money -- whoever lacks
+     * transport_profit gets the same figures with every amount nulled.
+     */
+    private const MONEY_KEYS = ['amount', 'low_amount', 'price', 'fuel', 'toll', 'to_collect_amount', 'income', 'cost', 'profit'];
+
+    private function moneyOut(Request $request, $data)
+    {
+        if (HelpdeskAccess::can($request->user('api'), 'transport_profit')) {
+            return $data;
+        }
+        $scrub = function ($v) use (&$scrub) {
+            if (is_array($v) || is_object($v)) {
+                $out = [];
+                foreach ($v as $k => $x) {
+                    $out[$k] = is_string($k) && in_array($k, self::MONEY_KEYS, true) ? null : $scrub($x);
+                }
+
+                return is_object($v) ? (object) $out : $out;
+            }
+
+            return $v;
+        };
+
+        return $scrub(json_decode(json_encode($data), true));
     }
 
     /**

@@ -22,11 +22,11 @@
                 </a-tooltip>
               </div>
               <table class="ap-t">
-                <thead><tr><th>{{ tr('Branch', 'Sucursal') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th>{{ tr('Late', 'Atrasadas') }}</th><th>S/</th><th>{{ tr('Status', 'Estado') }}</th></tr></thead>
+                <thead><tr><th>{{ tr('Branch', 'Sucursal') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th>{{ tr('Late', 'Atrasadas') }}</th><th v-if="canMoney">S/</th><th>{{ tr('Status', 'Estado') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="b in data.branches" :key="b.branch">
                     <td><b>{{ b.branch }}</b></td><td class="ap-num">{{ b.n }}</td>
-                    <td class="ap-num" :class="{ bad: b.late }">{{ b.late }}</td><td class="ap-num">{{ plain(b.amount) }}</td>
+                    <td class="ap-num" :class="{ bad: b.late }">{{ b.late }}</td><td v-if="canMoney" class="ap-num">{{ plain(b.amount) }}</td>
                     <td class="ap-st">{{ Object.entries(b.statuses).map(([s, n]) => `${cap(s)} ${n}`).join(' · ') }}</td>
                   </tr>
                 </tbody>
@@ -43,15 +43,15 @@
             <template v-else>
               <div class="ap-ages">
                 <div v-for="(a, k) in rec.ages" :key="k" class="ap-age" :class="{ late: ['16-30', '31+'].includes(k) }">
-                  <div class="ap-av">{{ plain(a.amount) }}</div><div class="ap-al">{{ k }} {{ tr('d', 'd') }} · {{ a.n }}</div>
+                  <div class="ap-av">{{ canMoney ? plain(a.amount) : a.n }}</div><div class="ap-al">{{ k }} {{ tr('d', 'd') }}<template v-if="canMoney"> · {{ a.n }}</template></div>
                 </div>
               </div>
               <table class="ap-t">
-                <thead><tr><th>{{ tr('Issued at', 'Emitida en') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th>S/</th><th>{{ tr('Oldest', 'Más antigua') }}</th></tr></thead>
+                <thead><tr><th>{{ tr('Issued at', 'Emitida en') }}</th><th>{{ tr('Parcels', 'Encom.') }}</th><th v-if="canMoney">S/</th><th>{{ tr('Oldest', 'Más antigua') }}</th></tr></thead>
                 <tbody>
                   <tr v-for="p in rec.by_point" :key="p.branch + p.point">
                     <td>{{ p.point }}<span class="ap-mut"> · {{ p.branch }}</span></td><td class="ap-num">{{ p.n }}</td>
-                    <td class="ap-num"><b>{{ plain(p.amount) }}</b></td><td class="ap-num">{{ date(p.oldest) }}</td>
+                    <td v-if="canMoney" class="ap-num"><b>{{ plain(p.amount) }}</b></td><td class="ap-num">{{ date(p.oldest) }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -62,11 +62,11 @@
             <div class="ap-h">{{ tr('Late parcels (oldest first)', 'Encomiendas atrasadas (las más antiguas primero)') }} <span class="ap-mut">· {{ tr('over', 'más de') }} {{ data.late_days }} {{ tr('days since issued', 'días desde su emisión') }}</span></div>
             <a-empty v-if="!data.late?.length" :image="simple" :description="tr('None.', 'Ninguna.')" />
             <table v-else class="ap-t">
-              <thead><tr><th>{{ tr('Days', 'Días') }}</th><th>{{ tr('Issued', 'Emisión') }}</th><th>{{ tr('Document', 'Documento') }}</th><th>{{ tr('Branch', 'Sucursal') }}</th><th>{{ tr('Consignee', 'Consignado') }}</th><th>{{ tr('Contents', 'Detalle') }}</th><th>S/</th><th>C.P</th><th>{{ tr('Status', 'Estado') }}</th></tr></thead>
+              <thead><tr><th>{{ tr('Days', 'Días') }}</th><th>{{ tr('Issued', 'Emisión') }}</th><th>{{ tr('Document', 'Documento') }}</th><th>{{ tr('Branch', 'Sucursal') }}</th><th>{{ tr('Consignee', 'Consignado') }}</th><th>{{ tr('Contents', 'Detalle') }}</th><th v-if="canMoney">S/</th><th>C.P</th><th>{{ tr('Status', 'Estado') }}</th></tr></thead>
               <tbody>
                 <tr v-for="l in data.late" :key="l.document">
                   <td class="ap-num bad">{{ l.days }}</td><td>{{ date(l.emitted_on) }}</td><td>{{ l.document }}</td><td>{{ l.branch }}</td>
-                  <td class="ap-ell">{{ l.consignee }}</td><td class="ap-ell">{{ l.detail }}</td><td class="ap-num">{{ plain(l.amount) }}</td><td>{{ l.pay }}</td><td>{{ cap(l.status) }}</td>
+                  <td class="ap-ell">{{ l.consignee }}</td><td class="ap-ell">{{ l.detail }}</td><td v-if="canMoney" class="ap-num">{{ plain(l.amount) }}</td><td>{{ l.pay }}</td><td>{{ cap(l.status) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -86,9 +86,13 @@ import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
+import { useAuthStore } from '../stores/auth';
 
 const { money, tr } = useTransportCharts();
 const { date, dateTime } = useFormat();
+// Operaciones (2026-12-05) sees Encomiendas without money: counts only.
+const auth = useAuthStore();
+const canMoney = computed(() => auth.can('transport_profit'));
 const simple = Empty.PRESENTED_IMAGE_SIMPLE;
 const loading = ref(false);
 const data = ref({ enabled: false });
@@ -107,9 +111,9 @@ const tiles = computed(() => {
   return [
     { label: tr('To deliver', 'Por entregar'), value: String(t.n || 0) },
     { label: tr('Late', 'Atrasadas'), value: String(t.late || 0), help: `${tr('Over', 'Más de')} ${data.value.late_days} ${tr('days since issued', 'días desde su emisión')}` },
-    { label: tr('Their amount', 'Su importe'), value: money(t.amount || 0) },
+    ...(canMoney.value ? [{ label: tr('Their amount', 'Su importe'), value: money(t.amount || 0) }] : []),
     { label: tr('Oldest', 'Más antigua'), value: data.value.late?.[0] ? `${data.value.late[0].days} ${tr('days', 'días')}` : '—' },
-    { label: tr('To collect', 'Por cobrar'), value: rec.value.available ? money(rec.value.amount || 0) : '—', help: rec.value.available ? `${rec.value.n} ${tr('of', 'de')} ${rec.value.issued} ${tr('parcels issued pago destino', 'encomiendas emitidas pago destino')}` : '' },
+    { label: tr('To collect', 'Por cobrar'), value: rec.value.available ? (canMoney.value ? money(rec.value.amount || 0) : String(rec.value.n || 0)) : '—', help: rec.value.available ? `${rec.value.n} ${tr('of', 'de')} ${rec.value.issued} ${tr('parcels issued pago destino', 'encomiendas emitidas pago destino')}` : '' },
   ];
 });
 </script>

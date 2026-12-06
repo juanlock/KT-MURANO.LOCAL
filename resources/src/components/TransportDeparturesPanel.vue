@@ -44,7 +44,7 @@
           </div>
           <div class="td-side">
             <div class="td-side-top">
-              <TransportChartBlock :key="`income-${sheet}`" :chart="incomeChart" />
+              <TransportChartBlock v-if="canMoney" :key="`income-${sheet}`" :chart="incomeChart" />
               <TransportChartBlock :key="`load-${sheet}`" :chart="loadChart" />
             </div>
             <TransportChartBlock v-if="hourChart" :key="`hours-${sheet}`" :chart="hourChart" />
@@ -64,6 +64,7 @@ import http from '../lib/http';
 import { BLUE, GRAY, RED, useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
+import { useAuthStore } from '../stores/auth';
 
 import { useFormat } from '../composables/useFormat';
 
@@ -74,6 +75,9 @@ const { date: fmtDate } = useFormat();
 const props = defineProps({ range: { type: Array, default: null } });
 
 const { ui, money, tr, small, short, base, hbar } = useTransportCharts();
+// Operaciones (2026-12-05) sees Salidas without money: no price, income, toll, fuel nor income chart.
+const auth = useAuthStore();
+const canMoney = computed(() => auth.can('transport_profit'));
 const root = ref(null);
 const { fit, measure } = useFitHeight(root);
 
@@ -112,18 +116,18 @@ const sum = key => rows.value.reduce((s, r) => s + (r[key] || 0), 0);
 // Agencies with departures that day (and the one in use).
 const agencies = computed(() => (data.value.agencies || []).filter(a => a.departures > 0 || a.id === agency.value));
 // A report without costs (Chiclayo's) has no toll or fuel to show.
-const hasCosts = computed(() => rows.value.some(r => r.toll != null || r.fuel != null));
+const hasCosts = computed(() => canMoney.value && rows.value.some(r => r.toll != null || r.fuel != null));
 
 const tiles = computed(() => {
   const d = data.value;
   const p = d.price;
   return [
     { label: tr('Day', 'Día'), value: d.date ? fmtDate(d.date) : '—', help: tr("The end date of the filter above (today at most); if it has no departures, the client's latest report.", 'La fecha final del filtro de arriba (como máximo hoy); si no tiene salidas, el último reporte del cliente.') },
-    { label: tr("Day's price", 'Precio del día'), value: p ? `${p.high} / ${p.low}` : '—' },
+    ...(canMoney.value ? [{ label: tr("Day's price", 'Precio del día'), value: p ? `${p.high} / ${p.low}` : '—' }] : []),
     { label: tr('Departures', 'Salidas'), value: rows.value.length },
     { label: tr('Passengers', 'Pasajeros'), value: sum('passengers') },
     { label: tr('Free seats', 'Asientos libres'), value: sum('free') },
-    { label: tr('Income', 'Ingreso'), value: money(sum('amount')), help: tr(`Marked in red, a bus under ${money(d.low_amount)}.`, `Marcado en rojo, un bus con menos de ${money(d.low_amount)}.`) },
+    ...(!canMoney.value ? [] : [{ label: tr('Income', 'Ingreso'), value: money(sum('amount')), help: tr(`Marked in red, a bus under ${money(d.low_amount)}.`, `Marcado en rojo, un bus con menos de ${money(d.low_amount)}.`) }]),
     ...(hasCosts.value ? [
       { label: tr('Toll', 'Peaje'), value: money(sum('toll')) },
       { label: tr('Fuel', 'Combustible'), value: money(sum('fuel')) },
@@ -138,7 +142,7 @@ const columns = computed(() => [
   { title: tr('Pass. / seats', 'Pas. / asientos'), key: 'load', width: 84 },
   { title: tr('Free', 'Libres'), key: 'free', align: 'right', width: 40 },
   { title: tr('10th', '10mo'), key: 'free_trips', align: 'right', width: 36 },
-  { title: tr('Amount', 'Monto'), key: 'amount', align: 'right', width: 72 },
+  ...(canMoney.value ? [{ title: tr('Amount', 'Monto'), key: 'amount', align: 'right', width: 72 }] : []),
   ...(hasCosts.value ? [
     { title: tr('Toll', 'Peaje'), key: 'toll', align: 'right', width: 48 },
     { title: tr('Fuel', 'Combustible'), key: 'fuel', align: 'right', width: 74 },
