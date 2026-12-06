@@ -203,6 +203,14 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-05 (Optimum)
+
+- Rol Operaciones (Turismo): acceso a RRHH (empleados, contratos, asistencias, designación, turnos, permisos, tipos de licencia) y Back Office solo con RRHH.
+- Tableros por grupo de rol: Director ve todos (el grupo GERENCIA se llama DIRECTOR), Administración su grupo (ahora con Producción), Operaciones su grupo + Personal, también los tableros futuros.
+- Operaciones ve el menú Integración completo, la Base de pasajeros, Salidas y Encomiendas sin montos.
+- Flota rediseñada: alertas pendientes hasta atenderlas (cargó 2 veces, sin combustible), cuadrículas bus x 12 meses de mantenimientos y gasto (galones para quien no ve dinero), tarjetas nuevas, todo en una pantalla, estilo Power BI.
+- Jelaf: cada pestaña muestra su origen; "Actualizar todo" con resultado por reporte.
+
 ### 2026-12-04 (Optimum)
 
 - **Tableros de Turismo con la paleta de Turismo:** Cobertura, Ventas, Punto de venta, Pasajeros, Clientes, Gastos, Combustible, Personal, Producción y Flota quedaron con las bandas, cabeceras y resaltados en los colores del tema (azul por sede/dato, rojo egresos, verde ingresos), conservando los colores de alerta (rojo/verde/naranja).
@@ -246,41 +254,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
   filters to that day), Soles / Dollars tabs, columns to pick, Type, select invoices to record their payment with the bank,
   PDF and Excel.
 - **Answers page:** one per day and PC with the full request and the answer (`KT-TOOLS/Respuestas`).
-
-Setup: `php artisan migrate`, `npm run build`.
-### 2026-12-02 (Thundera)
-
-- **Turismo -> Back Office -> ASUNTOS FINANCIEROS (new group):** **Factura** (supplier invoices: weekly sheet / whole-year
-  import, RUC looked up in SUNAT, attachments, several buses per invoice with the amount shared, Pagado + payment date,
-  pay several at once, import note at the foot as system information) and **Proveedores** (each supplier with its invoices
-  and what is owed; merge repeated suppliers, with a history and "Revertir" for the IT Admin only).
-- **Factura's buses read from the whole concept:** "200-220", "300 AL 330", "LBUS 170", "BBS 180"... every fleet number
-  counts (never an amount).
-- **New board "Facturación"** (Administration group: Director, Manager, IT Admin): invoices received, paid, owed, overdue,
-  monthly spending by kind, due by week, by supplier and maintenance by bus; every card and bar opens its list.
-- **Gastos** now adds the supplier invoices not counted before (premises, services, insurance...; fuel and bus repairs
-  already come from the trips).
-- **Tablero móvil (Julio):** Resumen details Ingresos (tickets, parcels, excess) and Egresos; Ventas shows parcels; each
-  departure's expenses include staff, maintenance and depreciation; the red band shows only when a cost is really missing.
-- **Boards with a date filter:** a red note beside the period when that range makes the board slow.
-- **Tables never get a horizontal bar:** the modal / list grows instead.
-- **Wake-up** brings the AuraSoft reports the server downloads at 22:00 into KT-TOOLS (Turismo's JELAF_INTEGRACION).
-
-Setup: `php artisan migrate`, `npm run build`.
-
-### 2026-12-01 (Optimum)
-
-- **Tablero móvil:** Ventas shows each departure's profit or loss in green / red and opens its income and expenses;
-  Reclamos lists each complaint in a few words (tap = full text, never the person's data) and says when the last one
-  came; Cobertura has Próximos 7 días / Esta semana / Siguiente semana; no menu on that screen; "Hola, <name>";
-  small Actualizar and Salir buttons at the foot.
-- **AuraSoft lines without passengers** (only excess or parcels) are no longer departures: "no salió", no fuel, toll or
-  loss (12 since March); project 34 task #224 asks Mayte which bus carried them.
-- **Settings -> Logins de la compañía** in every company (IT Admin and SuperAdmin): Link web (browser, username filled
-  in, password asked) and Link móvil (no password, one phone only). The SuperAdmin with a company picked can use it too.
-- **Turismo's menu by default:** dark, colour #5c2e91, menu in the top bar (applied once per person and browser).
-- **Jelaf automático:** an Excel column to download what each import brought (several files in a .zip).
-- **KT-TOOLS pull** no longer waits forever when a folder differs only in upper / lower case.
 
 Setup: `php artisan migrate`, `npm run build`.
 
