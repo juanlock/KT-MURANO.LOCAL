@@ -203,6 +203,11 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-06 (Optimum)
+
+- Los accesos (producción, DreamHost, Jelaf) ya no se guardan en las PCs: están en un archivo comprimido con clave en KT-TOOLS; Jarvis pide descomprimirlo cuando los necesita.
+- DreamHost (muranotech.com): copia de respaldo que se actualiza sola cada hora, base incluida; documentada en las reglas.
+
 ### 2026-12-05 (Optimum)
 
 - Rol Operaciones (Turismo): acceso a RRHH (empleados, contratos, asistencias, designación, turnos, permisos, tipos de licencia) y Back Office solo con RRHH.
@@ -235,27 +240,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Combustible: un cuadro por bus con días entre cargas, km por galón, cargas y salidas LIM-CHI / CHI-LIM del rango (reemplaza los puntos y las barras).
 - Convenciones de tableros: nunca scroll, texto de 14 px o más, moneda en el título, gráfico de barras como última opción.
 - Corregido en dev: el Wake-up había duplicado proveedores y facturas de Turismo al aplicar versiones dev de otras PCs (producción nunca los tuvo).
-
-### 2026-12-02 (Optimum)
-
-- **Every table row on one line:** the standard table no longer wraps text into 2-3 lines; columns share the width and a
-  long value ends in "…" (whole on hover). A column can be marked to never be cut (the supplier's name).
-- **Boards:** a red line beside the period when a range makes a board slow (seconds running while it loads, how long it
-  took after); always shown for 6 months or more. In Ventas it sits beside "Período … días con salidas".
-- **Jelaf automático:** one tab per report with its own import and history (Excel to download); "Actualizar todo" stays on
-  top. The automatic Pasajeros Frecuentes folder is now `Nocturno--AUTOMATICO`; uploaded AuraSoft / Repsol Excels are
-  copied into KT-TOOLS so every PC has them.
-- **Proveedores (Turismo):** small indicator cards, coloured filter buttons (debt, overdue, by type), a Type column; a click
-  on the name opens the supplier's card (purchases with date, paid with and when, pending; general data, RUC with SUNAT,
-  contact and logo edited right there).
-- **Factura:** Supplier and Concept in two columns (the name never cut, it opens the supplier's card); the detail opens
-  only on a click; status as coloured buttons with Agregar Nuevo / Programación / Importar on the right.
-- **Programación de pagos:** a month calendar with the Wednesdays (payment day) marked and what falls due each one (a click
-  filters to that day), Soles / Dollars tabs, columns to pick, Type, select invoices to record their payment with the bank,
-  PDF and Excel.
-- **Answers page:** one per day and PC with the full request and the answer (`KT-TOOLS/Respuestas`).
-
-Setup: `php artisan migrate`, `npm run build`.
 
 ## Session protocols
 
