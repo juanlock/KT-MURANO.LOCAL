@@ -54,8 +54,10 @@
     </a-card>
     <!-- One tab per report (user, 2026-12-02: "conviértelo en tab cada uno, así no se logra ver bien"): its import and its
          own history; "Actualizar todo" above still runs them all. -->
+    <!-- Two sources (user, 2026-12-07: "crea un tab para estos nuevos módulos"): AuraSoft's reports site and Jelaf Programación. -->
+    <a-segmented v-if="info?.groups?.length" v-model:value="group" class="grp" :options="info.groups.map(g => ({ value: g.key, label: g.name }))" @change="onGroup" />
     <a-tabs v-model:activeKey="tab" class="rep-tabs" @change="onTab">
-      <a-tab-pane v-for="r in info?.reports || []" :key="r.key">
+      <a-tab-pane v-for="r in groupReports" :key="r.key">
         <template #tab>
           <span :class="['tdot', 'dot-' + (r.last?.status || 'none')]" />{{ r.name }}
           <a-spin v-if="busy === r.key" size="small" class="tspin" />
@@ -97,8 +99,10 @@
             <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
           </span>
           <span v-if="cur && form[cur.key]" class="run">
-            <a-date-picker v-model:value="form[cur.key].from" value-format="YYYY-MM-DD" size="small" :placeholder="L('From', 'Desde')" style="width: 118px" />
-            <a-date-picker v-model:value="form[cur.key].to" value-format="YYYY-MM-DD" size="small" :placeholder="L('To', 'Hasta')" style="width: 118px" />
+            <template v-if="cur.dated !== false">
+              <a-date-picker v-model:value="form[cur.key].from" value-format="YYYY-MM-DD" size="small" :placeholder="L('From', 'Desde')" style="width: 118px" />
+              <a-date-picker v-model:value="form[cur.key].to" value-format="YYYY-MM-DD" size="small" :placeholder="L('To', 'Hasta')" style="width: 118px" />
+            </template>
             <a-tooltip :title="L(`Up to ${cur.max_days} days at a time. It downloads from Jelaf and imports, like the night.`, `Hasta ${cur.max_days} días por vez. Baja de Jelaf e importa, igual que en la noche.`)">
               <a-button type="primary" size="small" :loading="busy === cur.key" :disabled="!info.login_ready || !!allRun || (!!busy && busy !== cur.key)" @click="runNow(cur)"><CloudDownloadOutlined /> {{ L('Import now', 'Importar ahora') }}</a-button>
             </a-tooltip>
@@ -155,7 +159,9 @@ const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
 const today = dayjs().format('YYYY-MM-DD');
 const form = reactive({ production: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: today }, boarding: { from: yesterday, to: today },
   ahead: { from: today, to: dayjs().add(13, 'day').format('YYYY-MM-DD') },   // two weeks, today included
-  passengers: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: dayjs().add(14, 'day').format('YYYY-MM-DD') } });
+  passengers: { from: dayjs().subtract(2, 'day').format('YYYY-MM-DD'), to: dayjs().add(14, 'day').format('YYYY-MM-DD') },
+  roster: { from: dayjs().subtract(7, 'day').format('YYYY-MM-DD'), to: dayjs().add(14, 'day').format('YYYY-MM-DD') },
+  times: { from: today, to: today } });
 
 const statusLabel = s => ({ ok: L('OK', 'Correcto'), nodata: L('No data', 'Sin datos'), failed: L('Failed', 'Falló'), running: L('Running', 'Corriendo'), pending: L('Pending', 'Pendiente') }[s] || s);
 const detail = r => {
@@ -164,6 +170,9 @@ const detail = r => {
   if (r.report === 'production') return L(`new ${s.new ?? 0}, changed ${s.changed ?? 0}, same ${s.same ?? 0}`, `nuevas ${s.new ?? 0}, cambiadas ${s.changed ?? 0}, iguales ${s.same ?? 0}`);
   if (r.report === 'passengers') return L(`${num(s.rows)} tickets with their document (new ${num(s.new)})`, `${num(s.rows)} pasajes con su documento (nuevos ${num(s.new)})`);
   if (r.report === 'ahead') return L(`${s.days ?? 0} days, ${num(s.tickets)} tickets sold so far, ${s.departures ?? 0} departures`, `${s.days ?? 0} días, ${num(s.tickets)} pasajes vendidos a hoy, ${s.departures ?? 0} salidas`);
+  if (r.report === 'roster') return L(`${num(s.departures)} departures, ${s.buses ?? 0} buses (new ${s.new ?? 0}, changed ${s.changed ?? 0}, removed ${s.removed ?? 0}), ${s.no_driver ?? 0} without pilot`,
+    `${num(s.departures)} salidas, ${s.buses ?? 0} buses (nuevas ${s.new ?? 0}, cambiadas ${s.changed ?? 0}, quitadas ${s.removed ?? 0}), ${s.no_driver ?? 0} sin piloto`);
+  if (r.report === 'times') return L(`${s.routes ?? 0} routes (new ${s.new ?? 0}, changed ${s.changed ?? 0})`, `${s.routes ?? 0} rutas (nuevas ${s.new ?? 0}, cambiadas ${s.changed ?? 0})`);
   if (r.report === 'boarding') return L(`${s.days ?? 0} days, ${s.departures ?? 0} departures, ${s.no_show ?? 0} not boarded, S/ ${num(s.amount)}`,
     `${s.days ?? 0} días, ${s.departures ?? 0} salidas, ${s.no_show ?? 0} no embarcados, S/ ${num(s.amount)}`);
   return r.message || '';
@@ -172,6 +181,18 @@ const detail = r => {
 // The tab = the report whose import and history are shown (remembered in this browser).
 const TAB_KEY = 'jelaf_tab';
 const tab = ref((() => { try { return localStorage.getItem(TAB_KEY) || 'production'; } catch (e) { return 'production'; } })());
+const GROUP_KEY = 'jelaf_group';
+const group = ref((() => { try { return localStorage.getItem(GROUP_KEY) || 'aurasoft'; } catch (e) { return 'aurasoft'; } })());
+const groupOf = k => (info.value?.groups || []).find(g => g.reports.includes(k))?.key;
+const groupReports = computed(() => {
+  const g = (info.value?.groups || []).find(x => x.key === group.value);
+  return (info.value?.reports || []).filter(r => !g || g.reports.includes(r.key));
+});
+function onGroup(g) {
+  try { localStorage.setItem(GROUP_KEY, g); } catch (e) { /* storage off */ }
+  const first = groupReports.value[0]?.key;
+  if (first && groupOf(tab.value) !== g) { tab.value = first; onTab(first); }
+}
 const cur = computed(() => (info.value?.reports || []).find(r => r.key === tab.value) || null);
 const curName = computed(() => cur.value?.name || '');
 function onTab(k) {
@@ -198,7 +219,10 @@ async function download(r) {
   } catch (e) { message.error(L('The file could not be downloaded.', 'No se pudo descargar el archivo.')); } finally { dl.value = null; }
 }
 
-async function load() { info.value = await http.get('transport/jelaf'); }
+async function load() {
+  info.value = await http.get('transport/jelaf');
+  group.value = groupOf(tab.value) || group.value;   // the group of the remembered report
+}
 async function runNow(r) {
   const f = form[r.key];
   if (!f.from || !f.to) { message.warning(L('Pick the dates.', 'Elija las fechas.')); return; }
@@ -229,6 +253,7 @@ async function runAll() {
     row.status = 'running';
     busy.value = r.key;
     tab.value = r.key;   // follow the report that is running
+    group.value = groupOf(r.key) || group.value;
     try {
       const run = (await http.post('transport/jelaf/run', { report: r.key, from: f.from, to: f.to })).run || {};
       results.push([r.name, run.status, run.rows]);
@@ -322,6 +347,7 @@ onMounted(() => { load(); crud.fetchRows(); });
 code.bad { color: #cf1322; font-weight: 700; }
 .small { font-size: 11.5px; }
 .rep-tabs :deep(.ant-tabs-nav) { margin-bottom: 8px; }
+.grp { margin-bottom: 6px; font-weight: 600; }
 /* Every row on ONE line (the user's convention, 2026-12-02): a long text ends in "…", whole on hover. */
 :deep(.ant-table-tbody > tr > td), :deep(.ant-table-thead > tr > th) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rep-one { padding: 10px 12px; border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; background: var(--ant-color-bg-container, #fff); }

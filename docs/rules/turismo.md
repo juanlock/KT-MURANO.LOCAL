@@ -98,7 +98,17 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   button of Ventas del día): "Reporte producción por bus" -> trips, "Liquidación General" -> `transport_aurasoft_liquidations`
   (tab Ventas por punto de venta); the kind is detected from the file, a re-upload records what changed and never duplicates
   (`App\Support\AuraSoftImport` / `AuraSoftLiquidation`). AuraSoft's addresses and tutorial links: project 34 task #209); Jelaf also sends the passenger list
-  per trip -- how its data reaches us is settled with Jelaf (meeting the week of 2026-11-23). The dashboard opens on **Reporte de
+  per trip -- how its data reaches us is settled with Jelaf (meeting the week of 2026-11-23).
+  **Jelaf Programación** (2026-12-07, `scautivo.2jelaf.net.pe/programacion`, user 359 = Administrador there, NOT limited by IP;
+  login in `.env.jelaf` as `JELAF_PROG_*`): `App\Support\JelafProgClient` only READS (never save / update / delete). Report
+  `roster` of `JelafSync` = Rol de salidas -> `transport_jelaf_roster` (bus, plate, pilot, co-pilots, hostess with licences,
+  route, service, hour, workshop time; per programación number), 7 days back to 14 ahead, and report `times` = Tiempos
+  entre oficinas -> `transport_jelaf_travel_times` (minutes per route and service); both in the **22:00** run (user,
+  2026-12-07, it was 16:00 for an hour) and in their own tab **Programación** of Integración -> Jelaf automático
+  (`JelafSync::GROUPS`: AuraSoft (reportes) | Programación). Hostesses are almost never registered in Jelaf (1 of 531 in
+  Nov). Other readable lists there (not synced yet): Marcas/modelos, fleet units (`MantenimientoUnidades`), pólizas. **Pasajes**
+  (`tscautivo.jelaf.net.pe`, Liquidación General) IS limited by IP and opens with Mayte's user: only from Turismo's PC
+  (plan: an agent there that uploads to Murano -- not built). The dashboard opens on **Reporte de
   salidas** (Mayte and Julio's first board), then **Mando operativo** (`transport_outlook`, also `/transport/outlook`: upcoming
   departures red / amber / green against variable and full cost, booking curve, marketing focus by week). The demo sells
   online ahead (`TransportDemoDay::advance`, 3 weeks: `AHEAD_DAYS`). The client fills the requirement workbooks

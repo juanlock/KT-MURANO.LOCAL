@@ -203,6 +203,13 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-07 (Thundera)
+
+- **Jelaf automático con dos pestañas:** AuraSoft (los reportes de siempre) y **Programación** (nueva, el sistema de operación de Jelaf, con su propio usuario).
+- **Rol de salidas (tripulación):** cada noche a las 22:00 Murano trae, por cada salida de 7 días atrás a 14 adelante, el bus y la placa, el piloto y el copiloto con su licencia, la terramoza, la ruta, el servicio, la hora y la hora de taller.
+- **Tiempos entre oficinas:** cada noche, la duración de cada ruta por servicio (por ejemplo, Lima → Chiclayo 14 h), para la hora de llegada esperada.
+- Revisado el menú de Jelaf Programación (solo lectura). La Liquidación General de AuraSoft solo se abre desde la red de Turismo (PC de Mayte): queda pendiente un agente en esa PC.
+
 ### 2026-12-06 (Optimum)
 
 - Los accesos (producción, DreamHost, Jelaf) ya no se guardan en las PCs: están en un archivo comprimido con clave en KT-TOOLS; Jarvis pide descomprimirlo cuando los necesita.
@@ -232,14 +239,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Rentabilidad con la paleta de Turismo, en tonos suaves:** bandas de sentido en su color; cabeceras Ingresos azul, Egresos rojo y Ganancia verde; tablas de ancho fijo sin barra horizontal; "Faltan datos" se abre como texto.
 - Thundera: instalado Git for Windows (git en el PATH).
 
-### 2026-12-03 (Optimum)
-
-- Tableros "vivos": en Gastos, Rentabilidad por ruta, Reclamos y Combustible cada parte de un gráfico (recuadro, barra, porción, tarjeta, "Otros") abre su detalle en una ventana; las facturas de proveedor también se ven en ventana.
-- Gastos: cada recuadro muestra su % y monto en S/; títulos con la moneda y nota bajo el gráfico cuando suma facturas en dólares convertidas a soles.
-- Reclamos: botón "Lista de reclamos", tabla de los reclamos del rango (sin atender primero, "Ver todos") y motivos / agencias / servicio como gráficos de pie.
-- Combustible: un cuadro por bus con días entre cargas, km por galón, cargas y salidas LIM-CHI / CHI-LIM del rango (reemplaza los puntos y las barras).
-- Convenciones de tableros: nunca scroll, texto de 14 px o más, moneda en el título, gráfico de barras como última opción.
-- Corregido en dev: el Wake-up había duplicado proveedores y facturas de Turismo al aplicar versiones dev de otras PCs (producción nunca los tuvo).
 
 ## Session protocols
 

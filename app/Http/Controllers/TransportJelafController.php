@@ -37,23 +37,32 @@ class TransportJelafController extends Controller
         $cid = $this->company($request);
         $reports = [];
         // Jelaf's site address only (never the user / password of .env.jelaf).
-        $site = null;
+        $site = $progSite = null;
         if ($f = JelafClient::envFile()) {
             foreach (file($f) as $line) {
                 if (preg_match('/^JELAF_URL=(.*)$/', trim($line), $m)) {
                     $site = trim($m[1], '"');
+                }
+                if (preg_match('/^JELAF_PROG_URL=(.*)$/', trim($line), $m)) {
+                    $progSite = trim($m[1], '"');
                 }
             }
         }
         foreach (JelafSync::REPORTS as $key => [$name, $what]) {
             $last = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->orderByDesc('id')->first();
             $lastOk = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->where('status', 'ok')->orderByDesc('id')->first();
+            $prog = in_array($key, JelafSync::GROUPS['programacion'][1], true);
             $reports[] = ['key' => $key, 'name' => $name, 'what' => $what, 'last' => $last, 'last_ok' => $lastOk,
-                'source' => JelafSync::SOURCES[$key] ?? null, 'site' => $site,
+                'source' => JelafSync::SOURCES[$key] ?? null, 'site' => $prog ? $progSite : $site, 'dated' => $key !== 'times',
                 'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 30 : 31];
         }
 
-        return ['reports' => $reports, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00', 'ips' => $this->ipsInfo($request)];
+        $groups = [];
+        foreach (JelafSync::GROUPS as $key => [$name, $keys]) {
+            $groups[] = ['key' => $key, 'name' => $name, 'reports' => $keys];
+        }
+
+        return ['reports' => $reports, 'groups' => $groups, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00', 'ips' => $this->ipsInfo($request)];
     }
 
     /** Jelaf's allowed IPs (2026-12-01): registered vs last seen, per server. SuperAdmin only (null for anyone else). */
@@ -167,6 +176,10 @@ class TransportJelafController extends Controller
             foreach ($days as $day) {
                 $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
             }
+        } elseif ($r->report === 'roster') {
+            foreach (glob(JelafSync::archiveDir('08 Programacion/Rol de salidas--AUTOMATICO')."/RolDeSalidas {$r->date_from}_{$r->date_to} (bajado *).json") ?: [] as $f) {
+                $add($f);
+            }
         } elseif ($r->report === 'passengers') {
             // Nocturno--AUTOMATICO since 2026-12-02; the runs before it saved in Nocturno.
             foreach (array_merge(...array_map(fn ($d) => glob(JelafSync::archiveDir($d)."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [], ['05 Pasajeros Frecuentes/Nocturno--AUTOMATICO', '05 Pasajeros Frecuentes/Nocturno'])) as $f) {
@@ -205,7 +218,7 @@ class TransportJelafController extends Controller
     {
         $cid = $this->company($request);
         $d = $request->validate(['report' => 'required|in:'.implode(',', array_keys(JelafSync::REPORTS)), 'from' => 'required|date', 'to' => 'required|date|after_or_equal:from']);
-        if (in_array($d['report'], ['ahead', 'passengers'], true) && $d['to'] > now()->toDateString()) {
+        if (in_array($d['report'], ['ahead', 'passengers', 'roster'], true) && $d['to'] > now()->toDateString()) {
             // Seats sold ahead: from today up to 14 days on.
             abort_if(($d['report'] === 'ahead' && $d['from'] < now()->toDateString()) || $d['to'] > now()->addDays(14)->toDateString(), 422, __('Between today and 14 days ahead.'));
         } else {

@@ -26,6 +26,15 @@ class JelafSync
         'boarding' => ['Control de Embarque', 'Un pasajero por fila: bus y salida, asiento, vendedor, fecha y hora de venta, boleto, monto, si embarcó y dónde. Para no embarcados, ocupación real y puntos de embarque.'],
         'passengers' => ['Pasajeros (DNI y teléfono)', 'Pasajeros Frecuentes: por cada boleto el documento, nombre, teléfono y correo de quien viaja. Llena la Base de pasajeros.'],
         'ahead' => ['Pasajes vendidos por adelantado', 'El Control de Embarque de los próximos 14 días: lo vendido hasta hoy en cada salida. Llena el tablero Programación.'],
+        // 2026-12-07: Jelaf Programación (another Jelaf site, another login), also at 22:00 (user: "que se actualicen a las 10pm").
+        'roster' => ['Rol de salidas (tripulación)', 'Por cada salida: bus y placa, piloto, copiloto y terramoza con sus licencias, ruta, servicio, hora y hora de taller. De 7 días atrás a 14 adelante.'],
+        'times' => ['Tiempos entre oficinas', 'Cuánto dura cada ruta por servicio (origen, destino, horas de viaje). Para la hora de llegada esperada.'],
+    ];
+
+    /** The tabs of Integración -> Jelaf automático (user, 2026-12-07): the reports site (AuraSoft) and Programación. */
+    public const GROUPS = [
+        'aurasoft' => ['AuraSoft (reportes)', ['production', 'boarding', 'passengers', 'ahead']],
+        'programacion' => ['Programación', ['roster', 'times']],
     ];
 
     /**
@@ -45,6 +54,11 @@ class JelafSync
         'ahead' => ['screen' => 'Control de Embarque (Detalle), días futuros', 'api' => 'ControlEmbarque/ControlEmbarqueDetalleExcel',
             'vars' => ['CodiEmpresa' => '1 (GUIAME SEÑOR CAUTIVO S.A.C.)', 'FechaViaje' => 'cada día desde hoy hasta 13 días adelante', 'OrigenBus / DestinoBus' => '0 = todos',
                 'HoraViaje' => 'vacío = todas', 'CodProgramacion' => '0 = todas', 'RDRPT' => '1']],
+        'roster' => ['screen' => 'SoftProgramación -> Reportes -> Rol de salidas diarias (usuario 359)', 'api' => 'programacion/RolDeSalidas/Listar_RolDeSalidas',
+            'vars' => ['Fecha_inicio / Fecha_fin' => 'Desde / Hasta (dd/mm/aaaa)', 'chkEmpresas' => 'true (todas las empresas)',
+                'Cod_empresa / sucursal / ruta / servicio' => '0 = todos', 'Cod_unidad / chofer / copiloto / ayudante / boletero' => 'vacío = todos']],
+        'times' => ['screen' => 'SoftProgramación -> Configuración de Viajes -> Distancia entre ciudades (usuario 359)', 'api' => 'programacion/DistanciaCiudades/ListarTiempoOficina',
+            'vars' => ['Codi_Sucursal / Codi_Ruta / Codi_Servicio' => '0 = todos (no lleva fechas)']],
     ];
 
     public static function companyId(): int
@@ -98,6 +112,34 @@ class JelafSync
             return DB::table('transport_jelaf_runs')->find($id);
         };
         try {
+            // Jelaf Programación (2026-12-07): its own site and login, read only.
+            if ($report === 'roster') {
+                $prog = \App\Support\JelafProgClient::fromEnvFile();
+                $prog->login();
+                $rows = $prog->roster($from, $to);
+                $dir = self::archiveDir('08 Programacion/Rol de salidas--AUTOMATICO');
+                @mkdir($dir, 0775, true);
+                file_put_contents("$dir/RolDeSalidas $from"."_$to (bajado ".now()->format('Y-m-d H-i').').json', json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+                if (! $rows) {
+                    return $done('nodata', 1, 0, [], 'Jelaf: no hay salidas en el período.');
+                }
+                $sum = self::importRoster($cid, $from, $to, $rows);
+                $say("roster $from..$to: {$sum['departures']} departures (new {$sum['new']}, changed {$sum['changed']}, removed {$sum['removed']}), {$sum['no_driver']} without pilot");
+
+                return $done('ok', 1, $sum['departures'], $sum);
+            }
+            if ($report === 'times') {
+                $prog = \App\Support\JelafProgClient::fromEnvFile();
+                $prog->login();
+                $rows = $prog->travelTimes();
+                if (! $rows) {
+                    return $done('nodata', 0, 0, [], 'Jelaf: no hay tiempos.');
+                }
+                $sum = self::importTravelTimes($cid, $rows);
+                $say("times: {$sum['routes']} routes (new {$sum['new']}, changed {$sum['changed']})");
+
+                return $done('ok', 0, $sum['routes'], $sum);
+            }
             $client = JelafClient::fromEnvFile();
             $client->login();
             if ($report === 'production') {
@@ -185,6 +227,98 @@ class JelafSync
 
             return $done('failed', 0, 0, [], mb_substr($e->getMessage(), 0, 500));
         }
+    }
+
+    /**
+     * Rol de salidas into transport_jelaf_roster (2026-12-07): one row per Jelaf programación, updated in place; a departure of
+     * the range that Jelaf no longer lists (cancelled) is removed. "NINGUNO" / "00000" = nobody assigned (null).
+     */
+    public static function importRoster(int $cid, string $from, string $to, array $rows): array
+    {
+        $who = fn ($code, $name) => (trim((string) $code) === '' || trim((string) $code) === '00000' || str_starts_with(trim((string) $name), 'NINGUNO')) ? null : trim((string) $name);
+        $code = fn ($c) => (trim((string) $c) === '' || trim((string) $c) === '00000') ? null : trim((string) $c);
+        $s = fn ($v, $n) => ($v = trim((string) $v)) === '' ? null : mb_substr($v, 0, $n);
+        $sum = ['departures' => 0, 'new' => 0, 'changed' => 0, 'same' => 0, 'removed' => 0, 'no_driver' => 0, 'no_hostess' => 0, 'buses' => 0];
+        $seen = [];
+        $buses = [];
+        $now = now();
+        DB::transaction(function () use ($cid, $from, $to, $rows, $who, $code, $s, &$sum, &$seen, &$buses, $now) {
+            $old = DB::table('transport_jelaf_roster')->where('company_id', $cid)->whereBetween('travel_date', [$from, $to])->get()->keyBy('programacion');
+            foreach ($rows as $r) {
+                $prog = (int) ($r['CODI_PROGRAMACION'] ?? 0);
+                $date = self::dmy($r['FECHA'] ?? null);
+                if (! $prog || ! $date || isset($seen[$prog])) {
+                    continue;
+                }
+                $seen[$prog] = true;
+                $driver = $who($r['CODI_CHOFER'] ?? null, $r['CHOFER'] ?? null);
+                $hostess = $who($r['CODI_TERRAMOZA'] ?? null, $r['TERRAMOZA'] ?? null);
+                $copilot = $who($r['CODI_COPILOTO'] ?? null, $r['COPILOTO'] ?? null);
+                $copilot2 = $who($r['CODI_COPILOTO2'] ?? null, $r['COPILOTO2'] ?? null);
+                $row = ['travel_date' => $date, 'travel_time' => self::hm($r['HORA'] ?? null), 'workshop_time' => self::hm($r['TALLER'] ?? null),
+                    'jelaf_company' => (int) ($r['CODI_EMPRESA'] ?? 0) ?: null, 'origin' => $s($r['SUCURSAL'] ?? '', 60), 'destination' => $s($r['RUTA'] ?? '', 60),
+                    'point_of_sale' => $s($r['PTOVENTA'] ?? '', 60), 'service' => $s($r['SERVICIO'] ?? '', 40),
+                    'bus_code' => $code($r['CODI_BUS'] ?? null), 'bus_internal' => $code($r['CODIGO_INTERNO'] ?? null), 'plate' => $s($r['PLACA'] ?? '', 12),
+                    'driver_code' => $driver ? $code($r['CODI_CHOFER']) : null, 'driver' => $driver ? mb_substr($driver, 0, 120) : null,
+                    'driver_license' => $driver ? $s($r['CHOFER_LIC'] ?? '', 20) : null,
+                    'copilot_code' => $copilot ? $code($r['CODI_COPILOTO']) : null, 'copilot' => $copilot ? mb_substr($copilot, 0, 120) : null,
+                    'copilot_license' => $copilot ? $s($r['COPILOTO_LIC'] ?? '', 20) : null,
+                    'copilot2_code' => $copilot2 ? $code($r['CODI_COPILOTO2']) : null, 'copilot2' => $copilot2 ? mb_substr($copilot2, 0, 120) : null,
+                    'hostess_code' => $hostess ? $code($r['CODI_TERRAMOZA']) : null, 'hostess' => $hostess ? mb_substr($hostess, 0, 120) : null];
+                $sum['departures']++;
+                $sum['no_driver'] += $driver ? 0 : 1;
+                $sum['no_hostess'] += $hostess ? 0 : 1;
+                if ($row['plate']) {
+                    $buses[$row['plate']] = true;
+                }
+                $prev = $old[$prog] ?? null;
+                if (! $prev) {
+                    DB::table('transport_jelaf_roster')->insert($row + ['company_id' => $cid, 'programacion' => $prog, 'created_at' => $now, 'updated_at' => $now]);
+                    $sum['new']++;
+                } elseif (array_diff_assoc(array_map('strval', $row), array_map('strval', array_intersect_key((array) $prev, $row)))) {
+                    DB::table('transport_jelaf_roster')->where('id', $prev->id)->update($row + ['updated_at' => $now]);
+                    $sum['changed']++;
+                } else {
+                    $sum['same']++;
+                }
+            }
+            $gone = $old->keys()->diff(array_keys($seen))->all();
+            if ($gone) {
+                $sum['removed'] = DB::table('transport_jelaf_roster')->where('company_id', $cid)->whereIn('programacion', $gone)->delete();
+            }
+        });
+        $sum['buses'] = count($buses);
+
+        return $sum;
+    }
+
+    /** Tiempos entre oficinas into transport_jelaf_travel_times, by Jelaf's code; "14:00" = 840 minutes. */
+    public static function importTravelTimes(int $cid, array $rows): array
+    {
+        $sum = ['routes' => 0, 'new' => 0, 'changed' => 0, 'same' => 0];
+        $now = now();
+        foreach ($rows as $r) {
+            $code = trim((string) ($r['Codi_tiempo'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $min = preg_match('/^(\d{1,3}):(\d{2})/', trim((string) ($r['Tiempo'] ?? '')), $m) ? (int) $m[1] * 60 + (int) $m[2] : null;
+            $row = ['origin' => mb_substr(trim((string) ($r['Origen'] ?? '')), 0, 60) ?: null, 'destination' => mb_substr(trim((string) ($r['Destino'] ?? '')), 0, 60) ?: null,
+                'service' => mb_substr(trim((string) ($r['Servicio'] ?? '')), 0, 40) ?: null, 'minutes' => $min];
+            $prev = DB::table('transport_jelaf_travel_times')->where('company_id', $cid)->where('jelaf_code', $code)->first();
+            $sum['routes']++;
+            if (! $prev) {
+                DB::table('transport_jelaf_travel_times')->insert($row + ['company_id' => $cid, 'jelaf_code' => $code, 'created_at' => $now, 'updated_at' => $now]);
+                $sum['new']++;
+            } elseif (array_diff_assoc(array_map('strval', $row), array_map('strval', array_intersect_key((array) $prev, $row)))) {
+                DB::table('transport_jelaf_travel_times')->where('id', $prev->id)->update($row + ['updated_at' => $now]);
+                $sum['changed']++;
+            } else {
+                $sum['same']++;
+            }
+        }
+
+        return $sum;
     }
 
     /** Download (always again: a recent day changes) both Control de Embarque files of a day and import the Detalle. */

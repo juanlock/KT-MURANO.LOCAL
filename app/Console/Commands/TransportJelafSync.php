@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
 class TransportJelafSync extends Command
 {
     protected $signature = 'transport:jelaf-sync {--company= : company id (default: Turismo Cautivo)} {--days=3 : Producción por bus: days back, today included}
-        {--only= : production | passengers | boarding | ahead}
+        {--only= : production | passengers | boarding | ahead | roster | times}
         {--here : run it on a developer PC / the standby server anyway (a test by hand)}';
 
     protected $description = 'Download and import the Jelaf / AuraSoft reports of the last days (Turismo Cautivo).';
@@ -50,6 +50,9 @@ class TransportJelafSync extends Command
             'boarding' => [now()->subDay()->toDateString(), now()->toDateString()],
             // Programación board (2026-11-26): what is sold so far for the next 14 days.
             'ahead' => [now()->toDateString(), now()->addDays(14)->toDateString()],
+            // Jelaf Programación (2026-12-07, user: "que se actualicen a las 10pm"): Rol de salidas and Tiempos entre oficinas.
+            'roster' => [now()->subDays(7)->toDateString(), now()->addDays(14)->toDateString()],
+            'times' => [now()->toDateString(), now()->toDateString()],
         ];
         $only = $this->option('only');
         $failed = false;
