@@ -241,6 +241,7 @@ import PageHeader from '../../components/PageHeader.vue';
 import http from '../../lib/http';
 import { useAuthStore } from '../../stores/auth';
 import { sortByLabel } from '../../lib/filterOptions';
+import { roleLabel } from '../../lib/roleLabel';
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -277,7 +278,7 @@ const form = ref({
 });
 const isSelf = computed(() => isEdit.value && Number(id.value) === Number(authStore.user?.id));
 
-const roleOptions = computed(() => sortByLabel(roles.value.map(r => ({ value: r.id, label: r.name }))));
+const roleOptions = computed(() => sortByLabel(roles.value.map(r => ({ value: r.id, label: roleLabel(r.name, r.label) }))));
 const warehouseOptions = computed(() => warehouses.value.map(w => ({ value: w.id, label: w.name })));
 
 // SuperAdmin is only offered to an acting SuperAdmin -- the backend rejects

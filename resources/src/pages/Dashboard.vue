@@ -68,7 +68,7 @@
           <ViewCurrencySelect class="wh-select" />
         </div>
         <div class="df-actions">
-          <a-button v-if="!boardMode" type="primary" :loading="loading" :title="$t('Refresh')" @click="load()">
+          <a-button v-if="!boardMode" type="primary" :loading="loading" :title="$t('Refresh')" @click="refreshAll()">
             <template #icon><ReloadOutlined /></template>
             {{ $t('Refresh') }}
           </a-button>
@@ -127,8 +127,8 @@
           <!-- Ventas shows it beside its own period text (2026-12-02), so not twice. -->
           <span v-if="boardUsesDates && slowNote && transportTab !== 'transport_daysales'" class="bt-slow">{{ slowNote }}</span>
           <span class="grow" />
-          <!-- "Actualizar" on every board's tools line (user, 2026-12-04): reloads the open board (load() remounts its panel). -->
-          <a-button size="small" type="primary" class="bt-refresh" :loading="loading" :title="es ? 'Actualizar este tablero' : 'Refresh this board'" @click="load()">
+          <!-- "Actualizar" on every board's tools line (user, 2026-12-04): reloads the open board (load() remounts its panel) and, since 2026-12-07, the user's permissions and board tabs (no logging out after a role change). -->
+          <a-button size="small" type="primary" class="bt-refresh" :loading="loading" :title="es ? 'Actualizar este tablero' : 'Refresh this board'" @click="refreshAll()">
             <ReloadOutlined /> {{ es ? 'Actualizar' : 'Refresh' }}
           </a-button>
           <span class="grow" />
@@ -1322,6 +1322,14 @@ function applyDemo() {
     DEMO.days, DEMO.sales, DEMO.purchases, DEMO.products, DEMO.customers,
     { days: DEMO.days, sent: DEMO.paymentSent, received: DEMO.paymentReceived }
   );
+}
+
+// "Actualizar" (user, 2026-12-07: "no puedo pedirle que salga y que entre"): first the user's permissions and the role's
+// board tabs again (get_user_auth), then the board -- a role given new boards sees them without logging out.
+async function refreshAll() {
+  loading.value = true;
+  try { await auth.reload(); } catch (e) { /* the board still reloads */ }
+  await load();
 }
 
 async function load() {

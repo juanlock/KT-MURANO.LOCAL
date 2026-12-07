@@ -184,3 +184,12 @@
   permissions.
 
 
+- **RRHH contracts and their templates (user, 2026-12-07):** HRM -> "Contratos de empleados" (`/contracts`,
+  `pages/hrm/HrContractsList.vue`, `GET hr/contracts-list`) lists `employee_contracts` -- one row per contract, its state
+  today (Vigente, Por vencer = ends within `HrContracts::SOON_DAYS`, Vencido sin renovar, Renovado = a later contract exists,
+  Por iniciar), print, signed file, the employee's Contratos tab. The old generic `contracts` screens (an empty table) are
+  retired from the router and menu. HRM -> "Plantillas de contratos" (`/hrm/contract-templates`, `HrContractTemplates.vue`):
+  the text as it prints (contenteditable, keeps tables / alignment; or HTML) + "Insertar dato" (`HrContracts::PLACEHOLDERS`),
+  preview with a real employee. Editing a general model (company_id null) saves the company's own copy by key; "Restaurar
+  original" deletes the copy. Bodies pass `HrContracts::cleanBody()` (RequestSafety lets `$.body` through for these URIs).
+  Permission `hr_contracts` for both.

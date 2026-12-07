@@ -22,7 +22,8 @@
 
     <DataTable :crud="crud" :columns="columns">
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'company_name'">
+        <template v-if="column.key === 'name'">{{ roleLabel(record.name, record.label) }}</template>
+        <template v-else-if="column.key === 'company_name'">
           <a-tag color="purple">{{ record.company_name }}</a-tag>
         </template>
         <template v-else-if="column.key === 'permissions_count'">
@@ -38,7 +39,7 @@
           <!-- How many users have this role: opens Users filtered by it. -->
           <PermLink
             v-if="record.users_count"
-            :to="{ path: '/users', query: { role: record.id, role_name: record.name } }"
+            :to="{ path: '/users', query: { role: record.id, role_name: roleLabel(record.name, record.label) } }"
             permission="users_view" class="users-count"
           >
             <TeamOutlined /> {{ record.users_count }}
@@ -83,6 +84,7 @@ import PageHeader from '../../components/PageHeader.vue';
 import DataTable from '../../components/DataTable.vue';
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useAuthStore } from '../../stores/auth';
+import { roleLabel } from '../../lib/roleLabel';
 
 const { t } = useI18n();
 const auth = useAuthStore();

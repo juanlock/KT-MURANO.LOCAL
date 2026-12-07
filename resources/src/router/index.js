@@ -355,12 +355,12 @@ const MyProjects = lazy('MyProjects', () => import('../pages/projects/MyProjects
 const Promotions = lazy('Promotions', () => import('../pages/promotions/Promotions.vue'));
 const PromotionForm = lazy('PromotionForm', () => import('../pages/promotions/PromotionForm.vue'));
 const PromotionUsages = lazy('PromotionUsages', () => import('../pages/promotions/PromotionUsages.vue'));
-const Contracts = lazy('Contracts', () => import('../pages/contracts/Contracts.vue'));
+// HRM -> Contratos de empleados = the RRHH contracts (employee_contracts, 2026-12-07); the old screens of the empty "contracts" table are retired.
+const HrContractsList = lazy('HrContractsList', () => import('../pages/hrm/HrContractsList.vue'));
+const HrContractTemplates = lazy('HrContractTemplates', () => import('../pages/hrm/HrContractTemplates.vue'));
 const SalesContracts = lazy('SalesContracts', () => import('../pages/sales_contracts/SalesContracts.vue'));
 const SalesContractForm = lazy('SalesContractForm', () => import('../pages/sales_contracts/SalesContractForm.vue'));
 const SalesContractView = lazy('SalesContractView', () => import('../pages/sales_contracts/SalesContractView.vue'));
-const ContractForm = lazy('ContractForm', () => import('../pages/contracts/ContractForm.vue'));
-const ContractView = lazy('ContractView', () => import('../pages/contracts/ContractView.vue'));
 const DocumentArchive = lazy('DocumentArchive', () => import('../pages/documents/DocumentArchive.vue'));
 const FleetDashboard = lazy('FleetDashboard', () => import('../pages/fleet/FleetDashboard.vue'));
 const Vehicles = lazy('Vehicles', () => import('../pages/fleet/Vehicles.vue'));
@@ -774,10 +774,8 @@ const routes = [
             { path: 'sales-contracts/create', name: 'sales-contract-create', component: SalesContractForm, meta: { title: 'New Sales Contract', permission: 'sales_contracts_add' } },
             { path: 'sales-contracts/:id(\\d+)/edit', name: 'sales-contract-edit', component: SalesContractForm, meta: { title: 'Edit Sales Contract', permission: 'sales_contracts_edit' } },
             { path: 'sales-contracts/:id(\\d+)', name: 'sales-contract-view', component: SalesContractView, meta: { title: 'Sales Contract', permission: 'sales_contracts_view' } },
-            { path: 'contracts', name: 'contracts', component: Contracts, meta: { title: 'Employee Contracts', permission: 'contracts' } },
-            { path: 'contracts/create', name: 'contract-create', component: ContractForm, meta: { title: 'Add Contract', permission: 'contracts' } },
-            { path: 'contracts/:id/edit', name: 'contract-edit', component: ContractForm, meta: { title: 'Edit Contract', permission: 'contracts' } },
-            { path: 'contracts/:id(\\d+)', name: 'contract-view', component: ContractView, meta: { title: 'View Contract', permission: 'contracts' } },
+            { path: 'contracts', name: 'contracts', component: HrContractsList, meta: { title: 'Employee Contracts', permission: 'hr_contracts' } },
+            { path: 'hrm/contract-templates', name: 'hr-contract-templates', component: HrContractTemplates, meta: { title: 'Contract Templates', permission: 'hr_contracts' } },
             // Folders, upload, preview and versions all live on one page — the
             // archive is a workspace, not a list + detail pair.
             { path: 'documents', name: 'documents', component: DocumentArchive, meta: { title: 'Document Archive', permission: 'documents_view' } },

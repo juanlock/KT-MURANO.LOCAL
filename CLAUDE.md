@@ -29,6 +29,8 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
 - **Live companies** (`companies.is_live`: KcolTech, Ruba, New Era, Turismo Cautivo 1025, ChulucanasPe, HORDEX EIRL):
   production owns their data; nothing of them is ever sent from dev, and **writing their data in production needs the
   user's explicit yes**. Other dev data goes up with Pa Llevar (`protocol_prod_push.php`).
+- **Dev first, always** (user's convention, 2026-12-07): every change -- code AND data (roles, settings, addresses,
+  records) -- is made and tested in dev; production only when the user asks for it ("actualiza X" is not that yes).
 - **Deploy only with the user's yes** -- saying "pa llevar" IS the yes. Production is backed up before any write.
   "A dormir" = close the day without touching production. No protocol ever shuts the PC down.
 - Protocols: **Wake-up** (`/wake-up`, "Jarvis, wake up", "prepárate"), **Pa Llevar** (`/pa-llevar`), **A Dormir**,

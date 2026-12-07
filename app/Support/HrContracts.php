@@ -115,7 +115,39 @@ class HrContracts
     }
 
     /** One printable HTML page per contract (page break between them). $templateKey overrides the contract's own model. */
-    public static function render(int $cid, array $contractIds, ?string $templateKey = null): string
+    /** The {{...}} a template may use (2026-12-07, Plantillas de contratos), with what each one prints. */
+    public const PLACEHOLDERS = [
+        'titulo' => 'Nombre de la plantilla en mayúsculas', 'empresa' => 'Razón social de la empresa', 'ruc' => 'RUC de la empresa',
+        'domicilio' => 'Dirección de la empresa', 'representante' => 'Gerente General (empleado con cargo GERENTE GENERAL)',
+        'nombre' => 'Apellidos y nombres del trabajador', 'dni' => 'DNI del trabajador', 'cargo' => 'Cargo del contrato', 'sede' => 'Sede del contrato',
+        'fecha_inicio' => 'Inicio del contrato (en letras)', 'fecha_fin' => 'Fin del contrato (o «plazo indeterminado»)', 'periodo' => 'Periodo (ej. 2 MESES)',
+        'sueldo_contrato' => 'Sueldo del contrato (S/)', 'detalle_conceptos' => 'Movilidad, condición de trabajo y bono, si tiene',
+        'fecha_anterior_fin' => 'Fin del contrato anterior (para prórrogas)', 'fecha_hoy' => 'Fecha de hoy (en letras)', 'ciudad' => 'Ciudad de la firma',
+        'rol_firma' => 'EL TRABAJADOR / EL LOCADOR',
+    ];
+
+    /**
+     * A template's HTML as a user saved it (2026-12-07: templates are now edited on screen): no scripts, frames, forms or
+     * event handlers -- it is printed as HTML.
+     */
+    public static function cleanBody(string $html): string
+    {
+        $html = preg_replace('#<\s*(script|style|iframe|object|embed|form|input|button|link|meta|base)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html);
+        $html = preg_replace('#<\s*/?\s*(script|style|iframe|object|embed|form|input|button|link|meta|base)\b[^>]*>#is', '', $html);
+        $html = preg_replace('#\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html);
+
+        return preg_replace('#(href|src)\s*=\s*(["\']?)\s*(javascript|data|vbscript):#i', '$1=$2#', $html);
+    }
+
+    /** One template's text with one contract's data (null = a sample with blanks), as a printable page. */
+    public static function renderBody(int $cid, ?int $contractId, string $name, string $body): string
+    {
+        $tpl = (object) ['key' => '_preview', 'name' => $name, 'body' => $body];
+
+        return self::render($cid, $contractId ? [$contractId] : [], null, $tpl);
+    }
+
+    public static function render(int $cid, array $contractIds, ?string $templateKey = null, ?object $only = null): string
     {
         $s = DB::table('settings')->where('company_id', $cid)->first();
         $legal = $s->legal_name ?? null;
@@ -126,8 +158,12 @@ class HrContracts
         $pages = [];
         $rows = DB::table('employee_contracts as c')->join('employees as e', 'e.id', '=', 'c.employee_id')->where('c.company_id', $cid)
             ->whereIn('c.id', $contractIds)->whereNull('c.deleted_at')->orderBy('e.lastname')->get(['c.*', 'e.firstname', 'e.lastname', 'e.dni', 'e.joining_date']);
+        if ($only && $rows->isEmpty()) {   // preview without contracts: the blanks
+            $rows = collect([(object) ['employee_id' => 0, 'start_date' => now()->toDateString(), 'end_date' => null, 'firstname' => '', 'lastname' => '', 'dni' => null,
+                'position_title' => null, 'sede' => null, 'period_label' => null, 'salary_contract' => 0, 'mobility' => 0, 'work_condition' => 0, 'internal_bonus' => 0]]);
+        }
         foreach ($rows as $c) {
-            $tpl = $tpls[$templateKey ?: ($c->template_key ?: ($c->modality === 'services' ? 'locacion_servicios' : 'necesidades_mercado'))] ?? $tpls->first();
+            $tpl = $only ?: ($tpls[$templateKey ?: ($c->template_key ?: ($c->modality === 'services' ? 'locacion_servicios' : 'necesidades_mercado'))] ?? $tpls->first());
             $prevEnd = DB::table('employee_contracts')->where('employee_id', $c->employee_id)->whereNull('deleted_at')->where('end_date', '<', $c->start_date)->max('end_date');
             $parts = [];
             foreach (['mobility' => 'movilidad', 'work_condition' => 'condición de trabajo', 'internal_bonus' => 'bono interno'] as $k => $label) {

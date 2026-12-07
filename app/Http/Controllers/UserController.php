@@ -98,7 +98,7 @@ class UserController extends BaseController
         if ($perPage == '-1') {
             $perPage = $totalRows;
         }
-        $users = $Filtred->with('roles:id,name')
+        $users = $Filtred->with('roles:id,name,label')
             ->offset($offSet)
             ->limit($perPage)
             ->orderBy($order, $dir)
@@ -106,6 +106,7 @@ class UserController extends BaseController
             // The user's role (role_user), shown in the list's Role column.
             ->each(function ($u) {
                 $u->role_name = $u->roles->first()?->name;
+                $u->role_label = $u->roles->first()?->label;   // shown on Spanish screens (lib/roleLabel.js)
                 $u->unsetRelation('roles');
             });
         // Every company in the list (superadmin/AdminSystem): each row says whose it is.
@@ -116,7 +117,7 @@ class UserController extends BaseController
         // company) -- only offer the acting company's own, i.e. the company
         // store() will create the new user in. Unscoped, every role showed
         // up once per company in the Create User dropdown.
-        $roles = Role::where('deleted_at', null)->where('company_id', $actingCompanyId)->orderBy('name')->get(['id', 'name']);
+        $roles = Role::where('deleted_at', null)->where('company_id', $actingCompanyId)->orderBy('name')->get(['id', 'name', 'label']);
 
         // Only a SuperAdmin gets every company's warehouses (needed so the
         // Create User form could offer choices across companies) -- everyone
@@ -684,7 +685,7 @@ class UserController extends BaseController
         $warehouses = Warehouse::withoutGlobalScope('company')->where('deleted_at', '=', null)->whereIn('id', $assigned_warehouses)->pluck('id')->toArray();
         // Only the edited user's own company's roles (roles are per-company
         // copies; unscoped, each showed up once per company).
-        $roles = Role::where('deleted_at', null)->where('company_id', $user->company_id)->orderBy('name')->get(['id', 'name']);
+        $roles = Role::where('deleted_at', null)->where('company_id', $user->company_id)->orderBy('name')->get(['id', 'name', 'label']);
 
         // Only a SuperAdmin (or a SuperAdmin-type target user) gets every
         // company's warehouses; everyone else only gets their own company's.
@@ -1162,6 +1163,7 @@ class UserController extends BaseController
         // 'type' is already a plain column on $data; role name needs its own
         // lookup since roles() is a belongsToMany (role_user pivot).
         $data->role_name = optional($data->roles()->first())->name;
+        $data->role_label = optional($data->roles()->first())->label;
 
         return response()->json(['success' => true, 'user' => $data]);
     }

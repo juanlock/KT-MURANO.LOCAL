@@ -311,6 +311,7 @@ export const MIGRATED_ROUTES = {
     '/app/projects/reports': '/projects/reports',
     '/app/tasks/board': '/tasks/board',
     '/app/contracts': '/contracts',
+    '/app/hrm/contract-templates': '/hrm/contract-templates',
     '/app/sales_contracts': '/sales-contracts',
     '/app/documents': '/documents',
     '/app/fleet/dashboard': '/fleet/dashboard',
@@ -800,7 +801,8 @@ export const MENU = [
             { label: 'Holidays', to: '/app/hrm/holidays', permissions: ['holiday'] },
             { label: 'Payroll', to: '/app/hrm/payrolls', permissions: ['payroll'] },
             // Employees only (customer contracts: Sales > Sales Contracts).
-            { label: 'Employee Contracts', raw: true, to: '/app/contracts', permissions: ['contracts'] },
+            { label: 'Employee Contracts', raw: true, to: '/app/contracts', permissions: ['hr_contracts'] },
+            { label: 'Contract Templates', raw: true, to: '/app/hrm/contract-templates', permissions: ['hr_contracts'] },
         ],
     },
     {

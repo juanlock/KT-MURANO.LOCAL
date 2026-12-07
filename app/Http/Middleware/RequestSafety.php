@@ -74,6 +74,10 @@ class RequestSafety
      */
     protected array $htmlFields = [
         'api/admin/store/site-pages/*/sections/*' => ['$.html'],
+        // HRM -> Plantillas de contratos (2026-12-07): the contract's text with {{placeholders}}; HrContracts::cleanBody()
+        // removes scripts, frames, forms, event handlers and javascript: links before saving / previewing.
+        'api/hr/contract-templates' => ['$.body'],
+        'api/hr/contract-templates/*' => ['$.body'],
     ];
 
     /** Regexes of the template-field paths that apply to this request. */

@@ -42,7 +42,7 @@
           <a-tag :color="typeColor(record.type)">{{ typeLabel(record.type) }}</a-tag>
         </template>
         <template v-else-if="column.key === 'role_name'">
-          <a-tag v-if="record.role_name" color="blue">{{ record.role_name }}</a-tag>
+          <a-tag v-if="record.role_name" color="blue">{{ roleLabel(record.role_name, record.role_label) }}</a-tag>
           <span v-else style="opacity: 0.45">—</span>
         </template>
         <template v-else-if="column.key === 'statut'">
@@ -103,6 +103,7 @@ import { sortByLabel, withAllOption } from '../../lib/filterOptions';
 import { useSystemContext } from '../../lib/systemContext';
 import { useUiStore } from '../../stores/ui';
 import dayjs from 'dayjs';
+import { roleLabel } from '../../lib/roleLabel';
 
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -149,7 +150,7 @@ const typeLabel = type => t(TYPE_LABELS[type] || type);
 // Filter options: alphabetical, "All" last (lib/filterOptions).
 const typeOptions = computed(() => withAllOption(sortByLabel(Object.keys(TYPE_LABELS).map(k => ({ value: k, label: typeLabel(k) })))));
 const roleOptions = computed(() => {
-  const list = (crud.payload.value?.roles || []).map(r => ({ value: String(r.id), label: r.name }));
+  const list = (crud.payload.value?.roles || []).map(r => ({ value: String(r.id), label: roleLabel(r.name, r.label) }));
   // a role opened from Group Permissions that isn't in this company's list (SuperAdmin, all companies)
   if (linkedRole && !list.some(o => o.value === linkedRole.value)) list.push(linkedRole);
   return withAllOption([

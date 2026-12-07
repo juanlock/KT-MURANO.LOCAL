@@ -934,6 +934,12 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::controller(\App\Http\Controllers\HrContractsController::class)->group(function () {
         Route::get('hr/board', 'board');
         Route::get('hr/contract-templates', 'templates');
+        Route::get('hr/contracts-list', 'list');
+        Route::get('hr/contract-templates/manage', 'manageTemplates');
+        Route::post('hr/contract-templates/preview', 'previewTemplate');
+        Route::post('hr/contract-templates', 'saveTemplate');
+        Route::put('hr/contract-templates/{key}', 'saveTemplate')->where('key', '[a-z0-9_]+');
+        Route::delete('hr/contract-templates/{key}', 'deleteTemplate')->where('key', '[a-z0-9_]+');
         Route::post('hr/contracts/create', 'create');
         Route::post('hr/contracts/print', 'print');
         Route::post('hr/contracts/preview', 'preview');

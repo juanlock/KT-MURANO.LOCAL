@@ -17,7 +17,7 @@
           <div class="profile-name">{{ displayName }}</div>
           <div class="profile-email">{{ form.email }}</div>
           <div class="profile-tags">
-            <a-tag v-if="form.role_name" color="purple">{{ form.role_name }}</a-tag>
+            <a-tag v-if="form.role_name" color="purple">{{ roleLabel(form.role_name, form.role_label) }}</a-tag>
             <a-tag v-if="form.type" :color="typeColor(form.type)">{{ typeLabel(form.type) }}</a-tag>
           </div>
 
@@ -186,6 +186,7 @@ import { useAuthStore } from '../../stores/auth';
 import { uploadForm } from '../../lib/upload';
 import http from '../../lib/http';
 import { HEADER_ICONS } from '../../lib/headerIcons';
+import { roleLabel } from '../../lib/roleLabel';
 
 const { t } = useI18n();
 const auth = useAuthStore();
