@@ -152,9 +152,13 @@ Settings -> KT-Log -> "Respuestas (en vivo)".
 **Secondary hosting (DreamHost, https://muranotech.com, user 2026-11-27 / 2026-12-06):** a standby copy that pulls
 Hostinger's code, files and database by itself every hour (cron `15 * * * *`, `~/murano_sync/hourly.sh`); no PC is
 needed for it. A manual run = SSH with the keys in `.env.secondary-ssh` (git-ignored) and `bash ~/murano_sync/hourly.sh`.
-Failover to it is done by the user in Cloudflare. **Access files on a PC that lacks them** (`.env.secondary-ssh`,
-`.env.secondary-db`): they are in `KT-TOOLS\pwdjarv.rar` (travels with KT-TOOLS), password-protected -- only the user has
-the password: ask the user to extract them into the repo root; never guess, print or store the password.
+Failover to it is done by the user in Cloudflare.
+
+**Access files are NOT kept on the PCs (user, 2026-12-06):** `.env.production-db`, `.env.production-ssh`,
+`.env.secondary-ssh`, `.env.secondary-db` and `.env.jelaf` live in `KT-TOOLS\pwdjarv.rar` (travels with KT-TOOLS),
+password-protected -- only the user has the password. Before Wake-up, Pa Llevar, a deploy, a Jelaf sync or a DreamHost
+run, check they exist; if not, ask the user to extract the .rar into the repo root and wait. Never guess, print or store
+the password. Without them, kt_logs rows go to the local database and go up with the next `murano:from-prod`.
 
 
 ## Session Protocols (ported from KT-BILLING.LOCAL)
