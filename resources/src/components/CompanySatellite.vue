@@ -11,6 +11,7 @@
           · {{ sat.journal }} {{ tr('changes received', 'cambios recibidos') }}
         </span>
         <span class="sat-actions">
+          <a-button size="small" type="link" @click="guide = true"><QuestionCircleOutlined /> {{ tr('How to install it', 'Cómo instalarlo') }}</a-button>
           <a-popconfirm v-if="sat && sat.status !== 'active'" :title="activateWarn" :ok-text="tr('Activate', 'Activar')" @confirm="setStatus('active')">
             <a-button size="small" type="primary">{{ tr('Activate', 'Activar') }}</a-button>
           </a-popconfirm>
@@ -64,6 +65,18 @@
         </tbody>
       </table>
     </div>
+    <!-- Installation guide (user, 2026-12-07: "ponme estos pasos en compañía -> servidor local como una ayuda"). -->
+    <a-modal v-model:open="guide" :title="tr('How to install the local server', 'Cómo instalar el servidor local')" :footer="null" width="760px">
+      <div class="guide">
+        <div v-for="(s, i) in steps" :key="i" class="g-sec">
+          <h4>{{ s.title }}</h4>
+          <ol :start="s.start">
+            <li v-for="(p, j) in s.items" :key="j" v-html="p" />
+          </ol>
+        </div>
+        <div class="g-warn"><b>{{ tr('Careful:', 'Ojo:') }}</b> {{ tr('activating it changes how the company works (it stops saving in the cloud). Tell them first and pick an hour without sales.', 'activarlo cambia cómo trabaja la compañía (deja de grabar en la nube). Avíseles antes y elija una hora sin ventas.') }}</div>
+      </div>
+    </a-modal>
   </a-spin>
 </template>
 
@@ -71,6 +84,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { message } from 'ant-design-vue';
 import dayjs from 'dayjs';
+import { QuestionCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { useTr } from '../lib/useTr';
 
@@ -97,6 +111,39 @@ const statusHint = computed(() => ({
 const activateWarn = computed(() => tr('From now on the company\'s people can only save on the local server. Continue?', 'Desde ahora la gente de la compañía solo puede guardar en el servidor local. ¿Continuar?'));
 const dbWarn = computed(() => tr('A new database starts the local server over: restore it there right away. Changes the old one has not sent yet are lost (check that its last sync shows 0 pending).',
   'Una base nueva hace empezar de cero al servidor local: restáurela allí enseguida. Lo que el anterior todavía no envió se pierde (verifique que su última sincronización muestre 0 pendientes).'));
+// The installation guide, in the order it must be done (fixed text, no user data: v-html is safe here).
+const guide = ref(false);
+const days = 10;   // permit 7 days + 3 of grace (config/satellite.php)
+const steps = computed(() => [
+  { title: tr('A. On the company\'s PC: prepare the server', 'A. En la PC de la compañía: preparar el servidor'), start: 1, items: [
+    tr('The simplest is <b>Laragon</b> (Apache, MySQL and PHP together).', 'Lo más simple es instalar <b>Laragon</b> (trae Apache, MySQL y PHP juntos).'),
+    tr('<b>PHP 8.2 or newer</b> with <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> and <code>zip</code>, and PHP <b>in the Windows PATH</b> (the .bat files call it).',
+      '<b>PHP 8.2 o mayor</b> con <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> y <code>zip</code>, y PHP <b>en el PATH</b> de Windows (los .bat lo llaman).'),
+    tr('<b>MySQL:</b> create a database (e.g. <code>murano_local</code>) and a user with its password. Note host (<code>127.0.0.1</code>), port (<code>3306</code>), database, user and password.',
+      '<b>MySQL:</b> crear una base (por ejemplo <code>murano_local</code>) y un usuario con su clave. Anotar host (<code>127.0.0.1</code>), puerto (<code>3306</code>), base, usuario y clave.'),
+    tr('Choose the <b>local address</b> (e.g. <code>http://murano.test</code>, or <code>http://192.168.x.x</code> if several PCs of the network use it).',
+      'Decidir la <b>dirección local</b> (por ejemplo <code>http://murano.test</code>, o <code>http://192.168.x.x</code> si la usan varias PCs de la red).'),
+  ] },
+  { title: tr('B. Here, in this step', 'B. Aquí, en este paso'), start: 5, items: [
+    tr('Fill in the data of A and <b>Save</b> (it stays <b>prepared</b>, nothing is locked).', 'Llenar los datos de A y <b>Guardar</b> (queda <b>preparado</b>, no bloquea nada).'),
+    tr('<b>Create the company\'s users first</b>: logins are not synced, they travel only inside the database you download.', '<b>Crear antes los usuarios de la compañía</b>: los logins no se sincronizan, viajan solo dentro de la base que se descarga.'),
+    tr('<b>Download installer (.zip)</b>: code, ready .env, signed permit, <code>instalar.bat</code>, <code>sincronizar.bat</code>, <code>LEEME.txt</code>.', '<b>Descargar instalador (.zip)</b>: código, .env listo, licencia firmada, <code>instalar.bat</code>, <code>sincronizar.bat</code>, <code>LEEME.txt</code>.'),
+  ] },
+  { title: tr('C. Activate and move the database (when the company is not working)', 'C. Activar y pasar la base (cuando la compañía no esté trabajando)'), start: 8, items: [
+    tr('<b>Activate</b>. From then on the company\'s people can no longer save in the cloud (only read); the SuperAdmin can.', '<b>Activar</b>. Desde ese momento la gente de la compañía ya no puede grabar en la nube (solo ver); el SuperAdmin sí.'),
+    tr('<b>Right away</b>, <b>Download database (.sql.gz)</b> and <b>restore it</b> in the database of A. First activate, then download: nothing done in the cloud is left out.', '<b>Enseguida</b>, <b>Descargar base de datos (.sql.gz)</b> y <b>restaurarla ya</b> en la base de A. Primero activar y después descargar: así no se pierde nada de lo hecho en la nube.'),
+  ] },
+  { title: tr('D. Install on the company\'s PC', 'D. Instalar en la PC de la compañía'), start: 10, items: [
+    tr('Unzip the .zip (e.g. <code>C:\\laragon\\www\\murano</code>) and point the website to its <b><code>public\\</code></b> folder.', 'Descomprimir el .zip (por ejemplo <code>C:\\laragon\\www\\murano</code>) y apuntar el sitio web a su carpeta <b><code>public\\</code></b>.'),
+    tr('Run <b><code>instalar.bat</code></b> once (it prepares the change log and the keys).', 'Ejecutar <b><code>instalar.bat</code></b> una vez (prepara el registro de cambios y las llaves).'),
+    tr(`In the <b>Windows Task Scheduler</b>, schedule <b><code>sincronizar.bat</code> every hour</b> ("run whether the user is logged on or not"). <b>${days} days without syncing and the system stops.</b>`,
+      `En el <b>Programador de tareas de Windows</b>, programar <b><code>sincronizar.bat</code> cada hora</b> ("ejecutar aunque el usuario no haya iniciado sesión"). <b>${days} días sin sincronizar y el sistema se detiene.</b>`),
+  ] },
+  { title: tr('E. Test', 'E. Probar'), start: 13, items: [
+    tr('Open the local address with a user of the company and save something to test (a client or a sale).', 'Entrar por la dirección local con un usuario de la compañía y grabar algo de prueba (un cliente o una venta).'),
+    tr('After the hour (or running <code>sincronizar.bat</code> by hand), check below in <b>Latest syncs</b> that it arrived.', 'Pasada la hora (o ejecutando <code>sincronizar.bat</code> a mano), revisar abajo en <b>Últimas sincronizaciones</b> que llegó.'),
+  ] },
+]);
 const resultText = s => ({ ok: tr('OK', 'Correcto'), warning: tr('With errors', 'Con errores'), error: tr('Error', 'Error'), refused: tr('Refused', 'Rechazada') }[s] || s);
 
 function fill(d) {
@@ -142,5 +189,10 @@ watch(() => props.companyId, load);
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .ell { max-width: 0; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #bfbfbf; }
+.guide { font-size: 13px; line-height: 1.55; }
+.g-sec h4 { margin: 10px 0 4px; color: var(--kt-primary, #1677ff); font-weight: 700; }
+.g-sec ol { margin: 0 0 4px; padding-left: 22px; }
+.g-sec code { font-size: 12px; }
+.g-warn { margin-top: 12px; padding: 6px 10px; border-radius: 6px; background: #fffbe6; }
 .dot-ok { background: #52c41a; } .dot-warning { background: #faad14; } .dot-error, .dot-refused { background: #ff4d4f; }
 </style>
