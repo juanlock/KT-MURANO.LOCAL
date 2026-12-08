@@ -232,10 +232,10 @@
           <a-button size="small" @click="sheetExport('pdf')"><FilePdfOutlined /> PDF</a-button>
           <a-button size="small" @click="sheetExport('xlsx')"><FileExcelOutlined /> Excel</a-button>
         </div>
-        <a-tabs v-model:activeKey="sheet.tab" size="small">
-          <a-tab-pane v-for="c in ['PEN', 'USD']" :key="c" :tab="`${sheet.data?.[c]?.name || (c === 'PEN' ? 'SOL' : 'DOL')} · ${cur(c)} ${money(sheet.data?.[c]?.to_pay)} (${(sheet.data?.[c]?.rows || []).length})`" />
+        <a-tabs v-model:activeKey="sheet.tab" size="small" class="xl-tabs" :class="`xl-${sheet.tab}`">
+          <a-tab-pane v-for="c in ['PEN', 'USD']" :key="c" :tab="sheetTab(c)" />
         </a-tabs>
-        <table class="pt xl">
+        <table class="pt xl" :class="`xl-${sheet.tab}`">
           <thead><tr>
             <th>ITEM</th><th v-if="sheet.tab === 'PEN'">{{ L('Bank type', 'Tipo de banco') }}</th><th>{{ L('Account', 'N° de cuenta') }}</th>
             <th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ sheet.tab === 'PEN' ? L('Note', 'Observación') : L('Concept', 'Concepto') }}</th>
@@ -673,9 +673,13 @@ async function listExport(fmt) {
 async function loadSchedule() { sch.loading = true; try { sch.data = await http.get('transport/payables/schedule', { to: sch.to }); } finally { sch.loading = false; } }
 // Weekly sheets (2026-12-07): the list of sheets kept, the one on screen, soles / dollars.
 const sheet = reactive({ list: [], date: null, data: null, tab: 'PEN', loading: false });
-const sheetOptions = computed(() => sheet.list.map(s => ({ value: s.date, label: `${date(s.date)} · ${s.PEN?.n || 0} + ${s.USD?.n || 0}` })));
+const sheetOptions = computed(() => sheet.list.map(s => ({ value: s.date, label: date(s.date) })));
 const sheetIdx = computed(() => sheet.list.findIndex(s => s.date === sheet.date));
 const sheetRows = computed(() => sheet.data?.[sheet.tab]?.rows || []);
+// "Soles · S/ 102,648.61 · 29 líneas · Por pagar S/ 357,941.60" (user, 2026-12-07: no sheet name -- the date is above)
+const sheetTab = c => { const d = sheet.data?.[c] || {}; const n = (d.rows || []).length;
+  return [c === 'PEN' ? L('Soles', 'Soles') : L('Dollars', 'Dólares'), `${cur(c)} ${money(d.to_pay)}`, `${n} ${L(n === 1 ? 'line' : 'lines', n === 1 ? 'línea' : 'líneas')}`,
+    ...(Number(d.owed) > 0 ? [`${L('Owed', 'Por pagar')} ${cur(c)} ${money(d.owed)}`] : [])].join(' · '); };
 async function loadSheets() {
   sheet.loading = true;
   try {
@@ -824,6 +828,17 @@ onMounted(async () => {
 .pay.sch-only { display: contents; }
 .cal { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; max-width: 760px; }
 .sch-mode { margin-bottom: 8px; }
+/* Weekly sheets (2026-12-07): header and the tabs in one colour -- soles blue, dollars green (Power BI palette). */
+.pt.xl thead th { color: #fff; }
+.pt.xl.xl-PEN thead th { background: #118DFF; }
+.pt.xl.xl-USD thead th { background: #1AAB40; }
+.xl-tabs :deep(.ant-tabs-tab) { border-radius: 6px 6px 0 0; padding: 4px 12px; margin: 0 4px 0 0 !important; background: rgba(128, 128, 128, 0.12); }
+.xl-tabs :deep(.ant-tabs-tab:nth-child(1)) { --xc: #118DFF; }
+.xl-tabs :deep(.ant-tabs-tab:nth-child(2)) { --xc: #1AAB40; }
+.xl-tabs :deep(.ant-tabs-tab-active) { background: var(--xc); }
+.xl-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) { color: #fff !important; font-weight: 700; }
+.xl-tabs :deep(.ant-tabs-ink-bar) { display: none; }
+.xl-tabs :deep(.ant-tabs-nav) { margin-bottom: 0; }
 .pt.xl tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.4); }
 .cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
 .cal-nav .mut { margin-left: 12px; }
