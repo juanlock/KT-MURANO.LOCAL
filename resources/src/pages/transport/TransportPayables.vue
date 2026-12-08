@@ -389,7 +389,7 @@ const kind = ref(undefined);
 const vehicle = ref(undefined);
 const range = ref(null);
 const dateField = ref('date');
-const dateFieldOptions = computed(() => [{ value: 'date', label: L('Invoice date', 'Fecha') }, { value: 'paid', label: L('Paid on', 'Pagado') }, { value: 'due', label: L('Due', 'Vence') }]);
+const dateFieldOptions = computed(() => [{ value: 'date', label: L('Invoice date', 'Fecha') }, { value: 'due', label: L('Due date', 'Vencimiento') }]);
 // the one range sent as from/to, paid_from/paid_to or due_from/due_to
 const rangeParams = () => { const p = { date: ['from', 'to'], paid: ['paid_from', 'paid_to'], due: ['due_from', 'due_to'] }[dateField.value]; return { [p[0]]: range.value?.[0], [p[1]]: range.value?.[1] }; };
 const crud = useCrudTable('transport/payables', {
