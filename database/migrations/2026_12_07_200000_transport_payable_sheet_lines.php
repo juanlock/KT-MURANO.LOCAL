@@ -38,7 +38,7 @@ return new class extends Migration
             $t->string('bank', 60)->nullable();
             $t->unsignedBigInteger('purchase_id')->nullable();
             $t->timestamps();
-            $t->index(['company_id', 'sheet_date', 'currency']);
+            $t->index(['company_id', 'sheet_date', 'currency'], 'tpsl_company_sheet_cur');
         });
     }
 
