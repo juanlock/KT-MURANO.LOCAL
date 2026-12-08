@@ -219,6 +219,48 @@
 
     <!-- The week's payment schedule: her sheet, from the invoices. -->
     <a-modal v-model:open="sch.open" :title="L('Payment schedule', 'Programación de pagos')" :footer="null" width="min(1400px, 96vw)" :style="{ top: '16px' }">
+      <!-- Mayte's weekly sheets as they are (user, 2026-12-07): each Wednesday's sheet planned that week's payments; what was
+           not paid went on to the next sheet. One tab in soles, one in dollars, totals at the foot, like the Excel. -->
+      <a-segmented v-model:value="sch.mode" size="small" class="sch-mode" :options="[{ value: 'sheet', label: L('Weekly sheets (Excel)', 'Hojas semanales (Excel)') }, { value: 'open', label: L('Pending today', 'Pendientes hoy') }]" />
+      <a-spin v-if="sch.mode === 'sheet'" :spinning="sheet.loading">
+        <div class="sch-bar">
+          <span class="mut">{{ L('Sheet of', 'Hoja del') }}</span>
+          <a-button size="small" type="text" :disabled="sheetIdx >= sheet.list.length - 1" @click="stepSheet(1)"><LeftOutlined /></a-button>
+          <a-select v-model:value="sheet.date" size="small" style="width: 190px" :options="sheetOptions" @change="loadSheet" />
+          <a-button size="small" type="text" :disabled="sheetIdx <= 0" @click="stepSheet(-1)"><RightOutlined /></a-button>
+          <span class="grow" />
+          <a-button size="small" @click="sheetExport('pdf')"><FilePdfOutlined /> PDF</a-button>
+          <a-button size="small" @click="sheetExport('xlsx')"><FileExcelOutlined /> Excel</a-button>
+        </div>
+        <a-tabs v-model:activeKey="sheet.tab" size="small">
+          <a-tab-pane v-for="c in ['PEN', 'USD']" :key="c" :tab="`${sheet.data?.[c]?.name || (c === 'PEN' ? 'SOL' : 'DOL')} · ${cur(c)} ${money(sheet.data?.[c]?.to_pay)} (${(sheet.data?.[c]?.rows || []).length})`" />
+        </a-tabs>
+        <table class="pt xl">
+          <thead><tr>
+            <th>ITEM</th><th v-if="sheet.tab === 'PEN'">{{ L('Bank type', 'Tipo de banco') }}</th><th>{{ L('Account', 'N° de cuenta') }}</th>
+            <th>{{ L('Supplier', 'Proveedor') }}</th><th>{{ sheet.tab === 'PEN' ? L('Note', 'Observación') : L('Concept', 'Concepto') }}</th>
+            <th class="n">{{ sheet.tab === 'PEN' ? L('To pay', 'Pagar') : L('Debt US$', 'Deuda dól.') }}</th><th class="n">{{ L('Paid', 'Pagado') }}</th>
+            <th v-if="sheet.tab === 'PEN'" class="n">{{ L('Owed', 'Por pagar') }}</th><th>{{ sheet.tab === 'PEN' ? L('Date', 'Fecha') : L('Due', 'Vencimiento') }}</th>
+            <th v-if="sheet.tab === 'PEN'">{{ L('Origin', 'Origen cuenta') }}</th><th>{{ L('Bank', 'Banco') }}</th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="r in sheetRows" :key="r.id">
+              <td>{{ r.item }}</td><td v-if="sheet.tab === 'PEN'" class="nw">{{ r.bank_type }}</td><td class="nw mut">{{ r.account }}</td>
+              <td class="nw"><b>{{ r.provider }}</b></td><td class="mut cc" :title="r.concept">{{ r.concept }}</td>
+              <td class="n">{{ r.to_pay ? money(r.to_pay) : '' }}</td><td class="n">{{ r.paid ? money(r.paid) : (r.paid_text || '') }}</td>
+              <td v-if="sheet.tab === 'PEN'" class="n">{{ r.owed ? money(r.owed) : '' }}</td><td class="nw">{{ r.due_date ? date(r.due_date) : '' }}</td>
+              <td v-if="sheet.tab === 'PEN'">{{ r.origin }}</td><td>{{ r.bank }}</td>
+            </tr>
+            <tr v-if="!sheetRows.length"><td colspan="11" class="mut">{{ sheet.list.length ? L('This sheet has no lines.', 'Esta hoja no tiene líneas.') : L('No sheet yet: import «PAGO DE PROVEEDORES».', 'Aún no hay hojas: importe «PAGO DE PROVEEDORES».') }}</td></tr>
+          </tbody>
+          <tfoot v-if="sheetRows.length"><tr>
+            <td :colspan="sheet.tab === 'PEN' ? 5 : 4"><b>{{ L('Total', 'Total') }}</b></td>
+            <td class="n"><b>{{ money(sheet.data?.[sheet.tab]?.to_pay) }}</b></td><td class="n"><b>{{ money(sheet.data?.[sheet.tab]?.paid) }}</b></td>
+            <td v-if="sheet.tab === 'PEN'" class="n"><b>{{ money(sheet.data?.[sheet.tab]?.owed) }}</b></td><td :colspan="sheet.tab === 'PEN' ? 3 : 2" />
+          </tr></tfoot>
+        </table>
+      </a-spin>
+      <template v-else>
       <!-- The payment days (2026-12-02: she pays on Wednesdays): a month with its Wednesdays marked -- how many invoices fall
            on each and how much --; a click filters the schedule up to that day. -->
       <div class="cal">
@@ -281,6 +323,7 @@
           </tbody>
         </table>
       </a-spin>
+      </template>
     </a-modal>
   </div>
 </template>
@@ -547,7 +590,7 @@ async function removeFile(f) {
 // ---- schedule
 // Up to the next Wednesday (her payment day; today when it is Wednesday).
 const nextWed = () => dayjs().add((3 - dayjs().day() + 7) % 7, 'day').format('YYYY-MM-DD');
-const sch = reactive({ open: false, to: nextWed(), loading: false, data: null, tab: 'PEN', sel: [],
+const sch = reactive({ mode: 'sheet', open: false, to: nextWed(), loading: false, data: null, tab: 'PEN', sel: [],
   cols: { amount: true, left: true, paid: false } });
 const schRows = computed(() => sch.data?.[sch.tab]?.rows || []);
 const selTotal = computed(() => schRows.value.filter(r => sch.sel.includes(r.id)).reduce((t, r) => t + Number(r.left || 0), 0));
@@ -628,7 +671,45 @@ async function listExport(fmt) {
   }
 }
 async function loadSchedule() { sch.loading = true; try { sch.data = await http.get('transport/payables/schedule', { to: sch.to }); } finally { sch.loading = false; } }
-function openSchedule() { sch.open = true; loadSchedule(); }
+// Weekly sheets (2026-12-07): the list of sheets kept, the one on screen, soles / dollars.
+const sheet = reactive({ list: [], date: null, data: null, tab: 'PEN', loading: false });
+const sheetOptions = computed(() => sheet.list.map(s => ({ value: s.date, label: `${date(s.date)} · ${s.PEN?.n || 0} + ${s.USD?.n || 0}` })));
+const sheetIdx = computed(() => sheet.list.findIndex(s => s.date === sheet.date));
+const sheetRows = computed(() => sheet.data?.[sheet.tab]?.rows || []);
+async function loadSheets() {
+  sheet.loading = true;
+  try {
+    sheet.list = await http.get('transport/payables/sheets');
+    if (!sheet.date && sheet.list.length) sheet.date = sheet.list[0].date;
+    if (sheet.date) await loadSheet();
+  } finally { sheet.loading = false; }
+}
+async function loadSheet() { sheet.loading = true; try { sheet.data = await http.get('transport/payables/sheet', { date: sheet.date }); } finally { sheet.loading = false; } }
+watch(() => sch.mode, m => { if (m === 'sheet' && !sheet.list.length) loadSheets(); });
+function stepSheet(d) { const s = sheet.list[sheetIdx.value + d]; if (s) { sheet.date = s.date; loadSheet(); } }
+async function sheetExport(fmt) {
+  const pen = sheet.tab === 'PEN';
+  const cols = [
+    { title: 'ITEM', key: 'item', dataIndex: 'item' },
+    ...(pen ? [{ title: 'TIPO DE BANCO', key: 'bank_type', dataIndex: 'bank_type' }] : []),
+    { title: 'N° DE CUENTA', key: 'account', dataIndex: 'account' },
+    { title: 'PROVEEDOR', key: 'provider', dataIndex: 'provider' },
+    { title: pen ? 'OBSERVACION' : 'CONCEPTO', key: 'concept', dataIndex: 'concept' },
+    { title: pen ? 'PAGAR' : 'DEUDA DOL.', key: 'to_pay', exportValue: r => (r.to_pay ? money(r.to_pay) : '') },
+    { title: pen ? 'PAGADO' : 'PAGADAS', key: 'paid', exportValue: r => (r.paid ? money(r.paid) : r.paid_text || '') },
+    ...(pen ? [{ title: 'POR PAGAR', key: 'owed', exportValue: r => (r.owed ? money(r.owed) : '') }] : []),
+    { title: pen ? 'FECHA' : 'VENCIMIENTO', key: 'due', exportValue: r => (r.due_date ? date(r.due_date) : '') },
+    ...(pen ? [{ title: 'ORIGEN CUENTA', key: 'origin', dataIndex: 'origin' }] : []),
+    { title: 'BANCO', key: 'bank', dataIndex: 'bank' },
+  ];
+  const d = sheet.data?.[sheet.tab] || {};
+  const rows = [...sheetRows.value, { item: 'TOTAL', to_pay: d.to_pay, paid: d.paid, owed: d.owed }];
+  const title = `${pen ? 'PAGO PROVEEDORES SOLES' : 'PAGO PROVEEDORES DOLARES'} ${d.name || ''} (${date(sheet.date)})`;
+  const { exportExcel, exportPdf } = await import('../../lib/exporters');
+  if (fmt === 'xlsx') await exportExcel(title.replace(/[\\/:*?"<>|]/g, '-'), cols, rows);
+  else await exportPdf(title, cols, rows, { landscape: true });
+}
+function openSchedule() { sch.open = true; if (sch.mode === 'sheet') loadSheets(); loadSchedule(); }
 
 // ---- import
 const importing = ref(false);
@@ -741,7 +822,9 @@ onMounted(async () => {
 .sch-bar .grow { flex: 1; }
 .sch-rate { margin-left: auto; font-size: 12.5px; color: #1d4ed8; }
 .pay.sch-only { display: contents; }
-.cal { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+.cal { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; max-width: 760px; }
+.sch-mode { margin-bottom: 8px; }
+.pt.xl tfoot td { border-top: 2px solid rgba(128, 128, 128, 0.4); }
 .cal-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
 .cal-nav .mut { margin-left: 12px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }

@@ -528,7 +528,40 @@ class TransportPayablesController extends Controller
         @ini_set('memory_limit', '2048M');
         $f = $request->file('file');
 
-        return TransportPayables::import($cid, (int) $request->user('api')->id, $f->getRealPath(), null, (float) ($request->input('rate') ?: 3.75))
+        $out = TransportPayables::import($cid, (int) $request->user('api')->id, $f->getRealPath(), null, (float) ($request->input('rate') ?: 3.75))
             + ['file' => $f->getClientOriginalName()];
+        // every weekly sheet kept as it is, for the "Programación de pagos" modal (2026-12-07)
+        $out['sheets_kept'] = TransportPayables::snapshotSheets($cid, $f->getRealPath());
+
+        return $out;
+    }
+
+    /** GET transport/payables/sheets: the weekly sheets kept, newest first, with their totals per currency (2026-12-07). */
+    public function sheets(Request $request)
+    {
+        $cid = $this->company($request);
+
+        return DB::table('transport_payable_sheet_lines')->where('company_id', $cid)
+            ->selectRaw('sheet_date, currency, COUNT(*) n, ROUND(SUM(COALESCE(to_pay, 0)), 2) to_pay, ROUND(SUM(COALESCE(owed, 0)), 2) owed')
+            ->groupBy('sheet_date', 'currency')->orderByDesc('sheet_date')->get()
+            ->groupBy('sheet_date')->map(fn ($g, $d) => ['date' => $d] + $g->keyBy('currency')->map(fn ($r) => ['n' => (int) $r->n, 'to_pay' => (float) $r->to_pay, 'owed' => (float) $r->owed])->all())
+            ->values();
+    }
+
+    /** GET transport/payables/sheet?date: one weekly sheet as the Excel has it, soles and dollars (2026-12-07). */
+    public function sheet(Request $request)
+    {
+        $cid = $this->company($request);
+        $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('date')) ? $request->input('date')
+            : DB::table('transport_payable_sheet_lines')->where('company_id', $cid)->max('sheet_date');
+        $rows = DB::table('transport_payable_sheet_lines')->where('company_id', $cid)->where('sheet_date', $date)->orderBy('line')->get()->groupBy('currency');
+        $out = ['date' => $date];
+        foreach (['PEN', 'USD'] as $c) {
+            $list = $rows->get($c, collect());
+            $out[$c] = ['rows' => $list->values(), 'name' => $list->first()->sheet_name ?? null,
+                'to_pay' => round((float) $list->sum('to_pay'), 2), 'paid' => round((float) $list->sum('paid'), 2), 'owed' => round((float) $list->sum('owed'), 2)];
+        }
+
+        return $out;
     }
 }

@@ -630,6 +630,117 @@ class TransportPayables
         return $out;
     }
 
+    /**
+     * Every weekly sheet of the file kept as it is (user, 2026-12-07): the "Programación de pagos" modal shows each sheet like
+     * the Excel -- item, bank, account, supplier, concept, PAGAR / PAGADO / POR PAGAR, date, origin, bank -- one tab in soles
+     * and one in dollars. A sheet already kept is replaced (the file is the truth). Returns the sheets kept.
+     */
+    public static function snapshotSheets(int $cid, string $path, ?int $year = null): int
+    {
+        @set_time_limit(1800);
+        $year ??= (int) now()->year;
+        $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
+        $reader->setReadDataOnly(true);
+        $names = collect($reader->listWorksheetNames($path))->filter(fn ($n) => preg_match('/^\s*(\d{2})-(\d{2})\s*(SOL|DOL)\s*$/i', $n))->values();
+        $kept = 0;
+        foreach ($names->chunk(8) as $chunk) {
+            $reader->setLoadSheetsOnly($chunk->values()->all());
+            $book = $reader->load($path);
+            foreach ($chunk as $name) {
+                preg_match('/^\s*(\d{2})-(\d{2})/', $name, $m);
+                $date = sprintf('%04d-%02d-%02d', $year, $m[2], $m[1]);
+                $usd = (bool) preg_match('/DOL/i', $name);
+                $rows = self::sheetRows($cid, $book->getSheetByName($name), $usd);
+                $refs = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->whereIn('source_ref', array_column($rows, 'ref') ?: ['-'])->pluck('id', 'source_ref');
+                $now = now();
+                DB::transaction(function () use ($cid, $date, $usd, $name, $rows, $refs, $now) {
+                    DB::table('transport_payable_sheet_lines')->where('company_id', $cid)->where('sheet_date', $date)->where('currency', $usd ? 'USD' : 'PEN')->delete();
+                    foreach (array_chunk($rows, 200) as $part) {
+                        DB::table('transport_payable_sheet_lines')->insert(array_map(fn ($r) => array_diff_key($r, ['ref' => 1]) + [
+                            'company_id' => $cid, 'sheet_date' => $date, 'currency' => $usd ? 'USD' : 'PEN', 'sheet_name' => mb_substr(trim($name), 0, 20),
+                            'purchase_id' => $refs[$r['ref']] ?? null, 'created_at' => $now, 'updated_at' => $now,
+                        ], $part));
+                    }
+                });
+                $kept++;
+            }
+            $book->disconnectWorksheets();
+            unset($book);
+            gc_collect_cycles();
+        }
+
+        return $kept;
+    }
+
+    /** A weekly sheet's lines as columns of the snapshot table (+ 'ref', the invoice's source_ref, as sheetLines builds it). */
+    private static function sheetRows(int $cid, $sheet, bool $usd): array
+    {
+        $head = null;
+        $col = [];
+        $seen = [];
+        $out = [];
+        $n = 0;
+        foreach ($sheet->getRowIterator() as $rowIt) {
+            $cells = [];
+            foreach ($rowIt->getCellIterator('A', 'P') as $cell) {
+                $v = $cell->getValue();
+                if (is_string($v) && str_starts_with($v, '=')) {
+                    $v = $cell->getOldCalculatedValue();
+                    if ($v === null) {
+                        try { $v = $cell->getCalculatedValue(); } catch (\Throwable $e) { $v = null; }
+                    }
+                }
+                $cells[] = is_string($v) ? trim($v) : $v;
+            }
+            if ($head === null) {
+                $up = array_map(fn ($v) => mb_strtoupper((string) $v), $cells);
+                if (in_array('PROVEEDOR', $up, true)) {
+                    $head = $up;
+                    foreach ($up as $i => $h) {
+                        if ($h === 'ITEM') $col['item'] = $i;
+                        elseif ($h === 'TIPO DE BANCO') $col['bank_type'] = $i;
+                        elseif (str_contains($h, 'CUENTA') && ! str_starts_with($h, 'ORIGEN') && ! isset($col['account'])) $col['account'] = $i;
+                        elseif ($h === 'PROVEEDOR') $col['provider'] = $i;
+                        elseif (str_starts_with($h, 'OBERVACION') || str_starts_with($h, 'OBSERVACION') || $h === 'CONCEPTO') $col['concept'] = $i;
+                        elseif ($h === 'PAGAR' || str_starts_with($h, 'DEUDA')) $col['to_pay'] = $i;
+                        elseif ($h === 'PAGADO' || $h === 'PAGADAS') $col['paid'] = $i;
+                        elseif ($h === 'POR PAGAR') $col['owed'] = $i;
+                        elseif ($h === 'FECHA' || $h === 'VENCIMIENTO') $col['due'] = $i;
+                        elseif (str_starts_with($h, 'ORIGEN')) $col['origin'] = $i;
+                        elseif ($h === 'BANCO') $col['bank'] = $i;
+                    }
+                }
+                continue;
+            }
+            if (preg_grep('/DETRACCION/i', array_map('strval', $cells))) {
+                break;
+            }
+            $get = fn ($k) => isset($col[$k]) ? ($cells[$col[$k]] ?? null) : null;
+            $prov = trim((string) $get('provider'));
+            $toPay = self::num($get('to_pay'));
+            $owed = self::num($get('owed'));
+            if ($prov === '' || ($toPay <= 0 && $owed <= 0)) {
+                continue;
+            }
+            $concept = trim((string) $get('concept'));
+            $paidCell = $get('paid');
+            $amount = $toPay ?: $owed;
+            $key = $cid.'|'.($usd ? 'USD' : 'PEN').'|'.mb_strtoupper($prov).'|'.mb_strtoupper($concept).'|'.number_format($amount, 2, '.', '');
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+            $str = fn ($k, $len) => ($v = $get($k)) === null || $v === '' ? null : mb_substr(trim((string) $v), 0, $len);
+            $out[] = [
+                'line' => ++$n, 'item' => $str('item', 20), 'bank_type' => $str('bank_type', 60), 'account' => $str('account', 120),
+                'provider' => mb_substr($prov, 0, 190), 'concept' => mb_substr($concept, 0, 500),
+                'to_pay' => $toPay ?: null, 'paid' => is_numeric($paidCell) ? (float) $paidCell : null,
+                'paid_text' => is_string($paidCell) && $paidCell !== '' ? mb_substr($paidCell, 0, 40) : null,
+                'owed' => $owed ?: null, 'due_date' => self::date($get('due')), 'origin' => $str('origin', 60), 'bank' => $str('bank', 60),
+                'ref' => sha1($key.'|'.$seen[$key]),
+            ];
+        }
+
+        return $out;
+    }
+
     private static function num($v): float
     {
         if (is_numeric($v)) {
