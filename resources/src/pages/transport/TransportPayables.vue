@@ -35,7 +35,7 @@
     </div>
 
     <a-row v-if="!scheduleOnly" :gutter="12">
-      <a-col :xs="24" :xl="panel ? 16 : 24" class="col-list">
+      <a-col :span="24" class="col-list">
         <a-card size="small">
           <!-- Status as coloured buttons, then Agregar Nuevo and Programación de pagos (2026-12-02); the search and the other
                filters go in the table's own bar below. -->
@@ -45,6 +45,8 @@
             <span class="grow" />
             <a-button type="primary" size="small" @click="startNew"><PlusOutlined /> {{ L('Add new', 'Agregar Nuevo') }}</a-button>
             <a-button size="small" @click="openSchedule"><CalendarOutlined /> {{ L('Schedule', 'Programación') }}</a-button>
+            <a-button size="small" :loading="exporting === 'xlsx'" @click="listExport('xlsx')"><FileExcelOutlined /> Excel</a-button>
+            <a-button size="small" :loading="exporting === 'pdf'" @click="listExport('pdf')"><FilePdfOutlined /> PDF</a-button>
             <a-upload :show-upload-list="false" accept=".xlsx,.xls" :before-upload="importFile">
               <a-button size="small" :loading="importing"><UploadOutlined /> {{ L('Import', 'Importar') }}</a-button>
             </a-upload>
@@ -81,7 +83,7 @@
         </a-card>
       </a-col>
 
-      <DetailPanel :open="!!panel" :title="panelTitle" :xs="24" :xl="8" class="col-form" @close="panel = null">
+      <DetailPanel modal :open="!!panel" :title="panelTitle" class="col-form" @close="panel = null">
         <a-card v-if="panel" size="small" class="detail">
           <!-- The invoice form: new or edit -->
           <template v-if="panel === 'form'">
@@ -578,6 +580,42 @@ async function schExport(kind) {
   const { exportExcel, exportPdf } = await import('../../lib/exporters');
   if (kind === 'xlsx') await exportExcel(title, cols, rows);
   else await exportPdf(title, cols, rows, { landscape: true });
+}
+// Excel / PDF of the list (user, 2026-12-07): every invoice with the filters, search and order on screen, not only the page.
+const exporting = ref(null);
+async function listExport(fmt) {
+  exporting.value = fmt;
+  try {
+    const base = { status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value,
+      vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1],
+      search: crud.search.value, SortField: crud.sortField.value, SortType: crud.sortType.value, limit: 200 };
+    let rows = [];
+    for (let page = 1; page <= 50; page++) {
+      const res = await http.get('transport/payables', { ...base, page });
+      rows = rows.concat(res.rows || []);
+      if (!res.rows?.length || rows.length >= (res.totalRows || 0)) break;
+    }
+    const cols = [
+      { title: L('Date', 'Fecha'), key: 'date', exportValue: r => (r.date ? date(r.date) : '') },
+      { title: L('Supplier', 'Proveedor'), key: 'provider', dataIndex: 'provider' },
+      { title: L('Concept', 'Concepto'), key: 'concept', dataIndex: 'concept' },
+      { title: 'Bus', key: 'bus', exportValue: r => r.buses || (r.bus || '').replace(/^Bus\s+/i, '') },
+      { title: L('Kind', 'Rubro'), key: 'kind', exportValue: r => kindName(r.expense_kind).replace(/\s*\(.*\)$/, '') },
+      { title: L('Currency', 'Moneda'), key: 'cur', exportValue: r => cur(r.currency) },
+      { title: L('Amount', 'Monto'), key: 'amt', exportValue: r => money(r.GrandTotal) },
+      { title: L('Paid', 'Pagado'), key: 'paid', exportValue: r => (Number(r.paid_amount) > 0 ? money(r.paid_amount) : '') },
+      { title: L('Paid on', 'Fecha pago'), key: 'paid_on', exportValue: r => (r.paid_on ? date(r.paid_on) : '') },
+      { title: L('Left', 'Saldo'), key: 'left', exportValue: r => money(r.left) },
+      { title: L('Due', 'Vence'), key: 'due', exportValue: r => (r.due_date ? date(r.due_date) : '') },
+      { title: L('Status', 'Estado'), key: 'st', exportValue: r => stateName(r) },
+    ];
+    const title = L('Supplier invoices', 'Facturas de proveedores');
+    const { exportExcel, exportPdf } = await import('../../lib/exporters');
+    if (fmt === 'xlsx') await exportExcel(title, cols, rows);
+    else await exportPdf(title, cols, rows, { landscape: true });
+  } finally {
+    exporting.value = null;
+  }
 }
 async function loadSchedule() { sch.loading = true; try { sch.data = await http.get('transport/payables/schedule', { to: sch.to }); } finally { sch.loading = false; } }
 function openSchedule() { sch.open = true; loadSchedule(); }

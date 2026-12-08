@@ -1,11 +1,11 @@
 <template>
   <!-- Phone: the record opens in a modal over the list (the list takes the whole width). -->
   <a-modal
-    v-if="isPhone"
+    v-if="isPhone || modal"
     :open="open"
     :title="title"
     :footer="null"
-    width="100%"
+    :width="isPhone ? '100%' : modalWidth"
     wrap-class-name="detail-panel-modal"
     destroy-on-close
     @cancel="$emit('close')"
@@ -31,7 +31,8 @@
 import { useIsPhone } from '../lib/useIsPhone';
 
 defineOptions({ inheritAttrs: false });
-defineProps({ open: { type: Boolean, default: false }, title: { type: String, default: '' } });
+// modal (user, 2026-12-07): a modal on every screen, so the list keeps its whole width (never cut, no horizontal bar).
+defineProps({ open: { type: Boolean, default: false }, title: { type: String, default: '' }, modal: { type: Boolean, default: false }, modalWidth: { type: [Number, String], default: 820 } });
 defineEmits(['close']);
 
 const isPhone = useIsPhone();
