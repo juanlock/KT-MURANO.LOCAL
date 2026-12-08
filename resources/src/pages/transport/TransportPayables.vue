@@ -31,13 +31,9 @@
 
     <div v-if="!scheduleOnly" class="tools">
       <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
-      <!-- Date, paid on and due (user, 2026-12-07), each its own preset range; and the supplier. -->
-      <span class="flab">{{ L('Date', 'Fecha') }}</span>
+      <!-- ONE date filter (user, 2026-12-07: three looked repeated) with the date it applies to: invoice date, paid on or due. -->
+      <a-select v-model:value="dateField" size="small" style="width: 120px" :options="dateFieldOptions" @change="reload" />
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
-      <span class="flab">{{ L('Paid on', 'Pagado') }}</span>
-      <PresetRangeFilter v-model:value="paidRange" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
-      <span class="flab">{{ L('Due', 'Vence') }}</span>
-      <PresetRangeFilter v-model:value="dueRange" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
       <a-select v-model:value="provider" allow-clear show-search option-filter-prop="label" size="small" style="width: 220px" :placeholder="L('Supplier', 'Proveedor')" :options="providerOptions" @change="reload" />
     </div>
 
@@ -392,12 +388,13 @@ const currency = ref(undefined);
 const kind = ref(undefined);
 const vehicle = ref(undefined);
 const range = ref(null);
-const paidRange = ref(null);
-const dueRange = ref(null);
+const dateField = ref('date');
+const dateFieldOptions = computed(() => [{ value: 'date', label: L('Invoice date', 'Fecha') }, { value: 'paid', label: L('Paid on', 'Pagado') }, { value: 'due', label: L('Due', 'Vence') }]);
+// the one range sent as from/to, paid_from/paid_to or due_from/due_to
+const rangeParams = () => { const p = { date: ['from', 'to'], paid: ['paid_from', 'paid_to'], due: ['due_from', 'due_to'] }[dateField.value]; return { [p[0]]: range.value?.[0], [p[1]]: range.value?.[1] }; };
 const crud = useCrudTable('transport/payables', {
   rowsKey: 'rows', sortField: 'due_date', sortType: 'asc', limit: 30,
-  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1],
-    paid_from: paidRange.value?.[0], paid_to: paidRange.value?.[1], due_from: dueRange.value?.[0], due_to: dueRange.value?.[1] }),
+  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, ...rangeParams() }),
 });
 const sum = computed(() => crud.payload.value?.summary || {});
 // the longest supplier name of the rows on screen, measured in its own font (.pc: 600 12px) + the cell's padding
@@ -639,8 +636,7 @@ async function listExport(fmt) {
   exporting.value = fmt;
   try {
     const base = { status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value,
-      vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1],
-      paid_from: paidRange.value?.[0], paid_to: paidRange.value?.[1], due_from: dueRange.value?.[0], due_to: dueRange.value?.[1],
+      vehicle: vehicle.value, provider: provider.value, ...rangeParams(),
       search: crud.search.value, SortField: crud.sortField.value, SortType: crud.sortType.value, limit: 200 };
     let rows = [];
     for (let page = 1; page <= 50; page++) {
