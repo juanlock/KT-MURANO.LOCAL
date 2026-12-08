@@ -66,7 +66,7 @@
               <a-select v-model:value="vehicle" allow-clear show-search option-filter-prop="label" size="small" style="width: 110px" :placeholder="L('Bus', 'Bus')" :options="busFilterOptions" @change="reload" />
             </template>
             <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'date'"><span class="nw">{{ date(record.date) }}</span></template>
+              <template v-if="column.key === 'date'"><a class="nw dlink" :title="L('Only this day', 'Solo este día')" @click.stop="onlyDay('date', record.date)">{{ date(record.date) }}</a></template>
               <!-- The supplier's whole name, small, one line; a click on it opens the supplier's card (its own modal). -->
               <template v-else-if="column.key === 'provider'"><a class="pc" @click.stop="openSupplier(record)">{{ record.provider }}</a></template>
               <template v-else-if="column.key === 'concept'"><span class="mut one" :title="record.concept">{{ record.concept }}</span></template>
@@ -79,7 +79,7 @@
               <template v-else-if="column.key === 'kind'"><span class="nw">{{ kindName(record.expense_kind).replace(/\s*\(.*\)$/, '') }}</span></template>
               <template v-else-if="column.key === 'GrandTotal'"><span class="n">{{ cur(record.currency) }} {{ money(record.GrandTotal) }}</span></template>
               <template v-else-if="column.key === 'left'"><span class="n" :class="{ bad: record.overdue }">{{ record.left > 0 ? money(record.left) : '—' }}</span></template>
-              <template v-else-if="column.key === 'due_date'"><span class="nw" :class="{ bad: record.overdue }" :title="stateName(record)"><span class="dot" :class="'s-' + stateOf(record)" />{{ record.due_date ? date(record.due_date) : '—' }}</span></template>
+              <template v-else-if="column.key === 'due_date'"><span class="nw" :class="{ bad: record.overdue }" :title="stateName(record)"><span class="dot" :class="'s-' + stateOf(record)" /><a v-if="record.due_date" class="dlink" :title="L('Only this due day', 'Solo los que vencen este día')" @click.stop="onlyDay('due', record.due_date)">{{ date(record.due_date) }}</a><template v-else>—</template></span></template>
             </template>
           </DataTable>
         </a-card>
@@ -431,6 +431,8 @@ const columns = computed(() => [
 const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' : r.payment_statut === 'partial' ? 'part' : 'open');
 const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
 async function reload() { crud.page.value = 1; await crud.fetchRows(); }
+// A click on a Fecha / Vence date (user, 2026-12-07: "solo las que vencen el 31-10 para exportarla"): that day only, any status.
+function onlyDay(field, d) { dateField.value = field; range.value = [d, d]; status.value = 'all'; reload(); }
 
 // ---- the right side: one invoice, or the form
 const panel = ref(null);   // 'view' | 'form' | null
@@ -752,6 +754,7 @@ onMounted(async () => {
 .c-red { background: rgba(198, 40, 40, 0.08); color: #c62828; }
 .c-purple { background: rgba(92, 46, 145, 0.08); color: #5c2e91; }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dlink { color: inherit; text-decoration: underline dotted; cursor: pointer; }
 .flab { font-size: 12px; font-weight: 600; opacity: .75; margin-left: 4px; }
 .st-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 8px; }
 .st-row .grow { flex: 1; }
