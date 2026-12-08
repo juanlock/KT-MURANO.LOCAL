@@ -92,6 +92,9 @@ class TransportPayablesController extends Controller
         }
         if ($request->input('from')) $q->where('p.date', '>=', $request->input('from'));
         if ($request->input('to')) $q->where('p.date', '<=', $request->input('to'));
+        // one day, inside the period above (user, 2026-12-07: the table's own filters, beside Moneda / Rubro / Bus)
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('date_on'))) $q->where('p.date', $request->input('date_on'));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('due_on'))) $q->where('p.due_date', $request->input('due_on'));
         if ($request->input('due_from')) $q->where('p.due_date', '>=', $request->input('due_from'));
         if ($request->input('due_to')) $q->where('p.due_date', '<=', $request->input('due_to'));
         if ($request->input('paid_from') || $request->input('paid_to')) {

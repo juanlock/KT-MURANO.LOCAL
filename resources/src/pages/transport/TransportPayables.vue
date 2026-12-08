@@ -31,8 +31,6 @@
 
     <div v-if="!scheduleOnly" class="tools">
       <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
-      <!-- ONE date filter (user, 2026-12-07: three looked repeated) with the date it applies to: invoice date, paid on or due. -->
-      <a-select v-model:value="dateField" size="small" style="width: 120px" :options="dateFieldOptions" @change="reload" />
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
       <a-select v-model:value="provider" allow-clear show-search option-filter-prop="label" size="small" style="width: 220px" :placeholder="L('Supplier', 'Proveedor')" :options="providerOptions" @change="reload" />
     </div>
@@ -64,6 +62,8 @@
               <a-select v-model:value="currency" allow-clear size="small" style="width: 92px" :placeholder="L('Currency', 'Moneda')" :options="currencyOptions" @change="reload" />
               <a-select v-model:value="kind" allow-clear size="small" style="width: 150px" :placeholder="L('Kind', 'Rubro')" :options="kindOptions" @change="reload" />
               <a-select v-model:value="vehicle" allow-clear show-search option-filter-prop="label" size="small" style="width: 110px" :placeholder="L('Bus', 'Bus')" :options="busFilterOptions" @change="reload" />
+              <a-date-picker v-model:value="dateOn" value-format="YYYY-MM-DD" size="small" style="width: 150px" :placeholder="L('Issue date', 'Fecha emisión')" @change="reload" />
+              <a-date-picker v-model:value="dueOn" value-format="YYYY-MM-DD" size="small" style="width: 160px" :placeholder="L('Due date', 'Fecha vencimiento')" @change="reload" />
             </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'date'"><a class="nw dlink" :title="L('Only this day', 'Solo este día')" @click.stop="onlyDay('date', record.date)">{{ date(record.date) }}</a></template>
@@ -389,12 +389,14 @@ const kind = ref(undefined);
 const vehicle = ref(undefined);
 const range = ref(null);
 const dateField = ref('date');
+const dateOn = ref(null);
+const dueOn = ref(null);
 const dateFieldOptions = computed(() => [{ value: 'date', label: L('Invoice date', 'Fecha') }, { value: 'due', label: L('Due date', 'Vencimiento') }]);
 // the one range sent as from/to, paid_from/paid_to or due_from/due_to
 const rangeParams = () => { const p = { date: ['from', 'to'], paid: ['paid_from', 'paid_to'], due: ['due_from', 'due_to'] }[dateField.value]; return { [p[0]]: range.value?.[0], [p[1]]: range.value?.[1] }; };
 const crud = useCrudTable('transport/payables', {
   rowsKey: 'rows', sortField: 'due_date', sortType: 'asc', limit: 30,
-  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, ...rangeParams() }),
+  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, ...rangeParams(), date_on: dateOn.value || undefined, due_on: dueOn.value || undefined }),
 });
 const sum = computed(() => crud.payload.value?.summary || {});
 // the longest supplier name of the rows on screen, measured in its own font (.pc: 600 12px) + the cell's padding
@@ -432,7 +434,7 @@ const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' 
 const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
 async function reload() { crud.page.value = 1; await crud.fetchRows(); }
 // A click on a Fecha / Vence date (user, 2026-12-07: "solo las que vencen el 31-10 para exportarla"): that day only, any status.
-function onlyDay(field, d) { dateField.value = field; range.value = [d, d]; status.value = 'all'; reload(); }
+function onlyDay(field, d) { if (field === 'due') dueOn.value = d; else dateOn.value = d; reload(); }
 
 // ---- the right side: one invoice, or the form
 const panel = ref(null);   // 'view' | 'form' | null
@@ -638,7 +640,7 @@ async function listExport(fmt) {
   exporting.value = fmt;
   try {
     const base = { status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value,
-      vehicle: vehicle.value, provider: provider.value, ...rangeParams(),
+      vehicle: vehicle.value, provider: provider.value, ...rangeParams(), date_on: dateOn.value || undefined, due_on: dueOn.value || undefined,
       search: crud.search.value, SortField: crud.sortField.value, SortType: crud.sortType.value, limit: 200 };
     let rows = [];
     for (let page = 1; page <= 50; page++) {
