@@ -214,4 +214,4 @@
   it). Date *fields* where data is typed in (a contract's start/end, a leave,
   a holiday) are not filters and keep `<a-date-picker>`.
 
-
+- **Modals go to the far right (user, 2026-12-07):** a record / detail modal opens at the far right of the screen, full height (`<DetailPanel modal>` does it; a new modal follows the same rule). A list + detail screen whose panel would shrink the table and cut it (horizontal bar) uses `<DetailPanel modal>` so the table keeps its whole width.

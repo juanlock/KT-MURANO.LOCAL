@@ -31,7 +31,14 @@
 
     <div v-if="!scheduleOnly" class="tools">
       <!-- The date filter up here (2026-12-02: in the table's bar it overlapped the other filters). -->
+      <!-- Date, paid on and due (user, 2026-12-07), each its own preset range; and the supplier. -->
+      <span class="flab">{{ L('Date', 'Fecha') }}</span>
       <PresetRangeFilter v-model:value="range" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
+      <span class="flab">{{ L('Paid on', 'Pagado') }}</span>
+      <PresetRangeFilter v-model:value="paidRange" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
+      <span class="flab">{{ L('Due', 'Vence') }}</span>
+      <PresetRangeFilter v-model:value="dueRange" value-format="YYYY-MM-DD" allow-all :apply-default="false" @change="reload" />
+      <a-select v-model:value="provider" allow-clear show-search option-filter-prop="label" size="small" style="width: 220px" :placeholder="L('Supplier', 'Proveedor')" :options="providerOptions" @change="reload" />
     </div>
 
     <a-row v-if="!scheduleOnly" :gutter="12">
@@ -58,7 +65,6 @@
               <a-button type="primary" size="small" @click="openPayMany(ids)"><DollarOutlined /> {{ L('Pay selected', 'Pagar seleccionadas') }}</a-button>
             </template>
             <template #filters>
-              <a-tag v-if="provider" closable color="purple" @close="provider = undefined; reload()">{{ meta.providers.find(p => p.id === provider)?.name || L('Supplier', 'Proveedor') }}</a-tag>
               <a-select v-model:value="currency" allow-clear size="small" style="width: 92px" :placeholder="L('Currency', 'Moneda')" :options="currencyOptions" @change="reload" />
               <a-select v-model:value="kind" allow-clear size="small" style="width: 150px" :placeholder="L('Kind', 'Rubro')" :options="kindOptions" @change="reload" />
               <a-select v-model:value="vehicle" allow-clear show-search option-filter-prop="label" size="small" style="width: 110px" :placeholder="L('Bus', 'Bus')" :options="busFilterOptions" @change="reload" />
@@ -343,9 +349,12 @@ const currency = ref(undefined);
 const kind = ref(undefined);
 const vehicle = ref(undefined);
 const range = ref(null);
+const paidRange = ref(null);
+const dueRange = ref(null);
 const crud = useCrudTable('transport/payables', {
   rowsKey: 'rows', sortField: 'due_date', sortType: 'asc', limit: 30,
-  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1] }),
+  params: () => ({ status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value, vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1],
+    paid_from: paidRange.value?.[0], paid_to: paidRange.value?.[1], due_from: dueRange.value?.[0], due_to: dueRange.value?.[1] }),
 });
 const sum = computed(() => crud.payload.value?.summary || {});
 // the longest supplier name of the rows on screen, measured in its own font (.pc: 600 12px) + the cell's padding
@@ -588,6 +597,7 @@ async function listExport(fmt) {
   try {
     const base = { status: status.value === 'all' ? undefined : status.value, currency: currency.value, kind: kind.value,
       vehicle: vehicle.value, provider: provider.value, from: range.value?.[0], to: range.value?.[1],
+      paid_from: paidRange.value?.[0], paid_to: paidRange.value?.[1], due_from: dueRange.value?.[0], due_to: dueRange.value?.[1],
       search: crud.search.value, SortField: crud.sortField.value, SortType: crud.sortType.value, limit: 200 };
     let rows = [];
     for (let page = 1; page <= 50; page++) {
@@ -661,6 +671,7 @@ onMounted(async () => {
 .c-red { background: rgba(198, 40, 40, 0.08); color: #c62828; }
 .c-purple { background: rgba(92, 46, 145, 0.08); color: #5c2e91; }
 .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.flab { font-size: 12px; font-weight: 600; opacity: .75; margin-left: 4px; }
 .st-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 8px; }
 .st-row .grow { flex: 1; }
 .fbtn { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c);

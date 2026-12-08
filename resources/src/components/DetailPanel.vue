@@ -40,7 +40,8 @@ const isPhone = useIsPhone();
 
 <style>
 /* Unscoped: the modal is teleported to <body>. Full screen on the phone, its body scrolls. */
-.detail-panel-modal .ant-modal { top: 0; max-width: 100vw; margin: 0; padding: 0; }
+.detail-panel-modal .ant-modal { top: 0; max-width: 100vw; margin: 0 0 0 auto; padding: 0; }
+/* Convention (user, 2026-12-07): on a computer the modal sits at the far right, full height, like a side sheet. */
 .detail-panel-modal .ant-modal-content { min-height: 100vh; border-radius: 0; padding: 40px 12px 14px; }
 /* The panel brings its own heading: the modal's title is only for a panel without one. */
 .detail-panel-modal .ant-modal-header { margin: -26px 0 10px; }
