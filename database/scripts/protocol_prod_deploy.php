@@ -44,7 +44,8 @@ if (! $sftp->login($cfg['PROD_SSH_USER'], $cfg['PROD_SSH_PASSWORD'] ?? '')) { ec
 // $q = quoting for the SERVER's bash (escapeshellarg follows this PC's OS --
 // on Windows it uses double quotes and drops characters, which broke bash).
 $q = fn (string $s) => "'".str_replace("'", "'\\''", $s)."'";
-$sh = fn (string $cmd) => trim((string) $sftp->exec('cd '.$q($root).' && '.$cmd.' 2>&1'));
+// The server's console `php` is 8.3 while the site runs 8.4 (hPanel, 2026-12-08): artisan / composer run with PHP 8.4.
+$sh = fn (string $cmd) => trim((string) $sftp->exec('cd '.$q($root).' && { [ -x /opt/alt/php84/usr/bin/php ] && export PATH=/opt/alt/php84/usr/bin:$PATH; } ; '.$cmd.' 2>&1'));
 
 // local git (on PATH, or GitHub Desktop's bundled git); local quoting = escapeshellarg
 $git = trim((string) shell_exec('where git 2>NUL')) ? 'git' : (glob(getenv('LOCALAPPDATA').'/GitHubDesktop/app-*/resources/app/git/cmd/git.exe')[0] ?? 'git');

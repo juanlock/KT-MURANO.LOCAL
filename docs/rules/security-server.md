@@ -54,7 +54,7 @@
   recipients in the subject (`[DEV -> ...]`) and in the log (`App\Support\DevMailGuard`, `MessageSending` listener in `AppServiceProvider`).
   `.env` `MAIL_DEV_TO` changes the address, `MAIL_DEV_TO=log` sends nothing. Production (another database name) sends as always.
 - **Production server tasks (2026-10-27):** the Laravel scheduler needs the
-  hPanel cron `/usr/bin/php <PROD_PATH>/artisan schedule:run` (Hostinger has no
+  hPanel cron `/usr/bin/php <PROD_PATH>/artisan schedule:run` (since PHP 8.4, 2026-12-08: `/opt/alt/php84/usr/bin/php`, the console `php` stays 8.3) (Hostinger has no
   `crontab` command). **It runs every 10 minutes for now (user's choice,
   2026-11-04):** a task with a fixed time must be on a multiple of 10 minutes
   or it never runs. **Marketing's `scheduling_enabled` stays 0 and no campaign

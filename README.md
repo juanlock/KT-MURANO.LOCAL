@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-08 (Thundera)
+
+- **PHP 8.4 en todo Murano:** probado primero en DreamHost (mismos resultados que con 8.2 en las 735 consultas de la API, sin avisos). Hostinger: el sitio web y las tareas programadas (cron nuevo en hPanel) ya corren con 8.4, y el deploy también usa el PHP 8.4 del servidor. DreamHost: sitio y sincronización en 8.4. Thundera: XAMPP con PHP 8.4.
+- Setup: cada PC dev actualiza XAMPP a la versión con PHP 8.4 (guía en `D:\WEBSISTE-DATA\MariaBck\wamp-config\LEEME-XAMPP-8.4.txt`): restaurar la carpeta `crt` y los vhosts, y en php.ini activar gd, intl, zip y sodium, con tiempo máximo 570 s y max_input_vars 5000. MariaDB va aparte y no se toca.
+- Respaldo de todas las bases locales antes del cambio (Thundera).
+
 ### 2026-12-07 (Thundera)
 
 - **Jelaf automático con dos pestañas:** AuraSoft (los reportes de siempre) y **Programación** (nueva, el sistema de operación de Jelaf, con su propio usuario).
@@ -235,14 +241,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Punto de venta:** separación entre Agencias y Online (Web) en la tabla; "Pasajes vendidos por" partido en 2 grupos (Agencias vs Online = Web + RedBus + Kupos).
 - **Producción:** las tarjetas cambian según el sentido elegido; el aviso "Clic en un bus…" pasó a ser un ícono de ayuda.
 - **Flota:** se confirma que la flota está en 2 sedes (Agencia Lima y Agencia Chiclayo). Secciones nuevas: alertas por fecha (cargó dos veces el mismo día, carga que no alimentó ninguna salida, salidas sin combustible), buses sin mantenimiento reciente, ranking de gasto de mantenimiento por bus y ranking del bus más eficiente (km por galón) con una ayuda que explica el cálculo. La tabla de buses bajó al final. Clic en un bus de mantenimiento abre sus facturas de servicio; clic en eficiencia o alertas abre sus cargas de combustible.
-
-### 2026-12-04 (Thundera)
-
-- **Programación:** los chips (reforzar, en pérdida, choques, solo plan, fuera de plan) se pueden abrir: listan las salidas con el motivo y siguen el botón de sentido. **Producción** muestra solo el sentido elegido, a todo el ancho.
-- **Rentabilidad:** botón de sentido y secciones Lima → Chiclayo / Chiclayo → Lima / Total, como Producción. Al elegir un sentido, las tarjetas y los gráficos lo siguen. La sección Total muestra aparte los costos de los días sin viaje.
-- **Rentabilidad con la paleta de Turismo, en tonos suaves:** bandas de sentido en su color; cabeceras Ingresos azul, Egresos rojo y Ganancia verde; tablas de ancho fijo sin barra horizontal; "Faltan datos" se abre como texto.
-- Thundera: instalado Git for Windows (git en el PATH).
-
 
 ## Session protocols
 
