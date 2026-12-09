@@ -75,6 +75,8 @@ class Kernel extends ConsoleKernel
         $cmd('murano:error-digest')->dailyAt('07:00')->withoutOverlapping();
         // A shared-password login (users.password_locked) seen from 3+ IPs in 24 h -> email to the SuperAdmin (2026-11-19).
         $cmd('murano:shared-login-alert')->hourly()->withoutOverlapping();
+        // A satellite (local server) 4+ days without syncing -> email to the SuperAdmin, once a day while it lasts (2026-12-09).
+        $cmd('murano:satellite-stale-alert')->dailyAt('08:00')->withoutOverlapping();
         // Install-wide integrations only while some company uses them (ModuleFlags::anyCompany).
         $uses = fn (string $key) => fn () => \App\Support\ModuleFlags::anyCompany($key);
 

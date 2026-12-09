@@ -345,3 +345,12 @@ and the answer word for word. One file per day and PC.
 11. **Never shut the PC down** (user's rule, 2026-11-03, replacing 2026-10-25's automatic shutdown): no protocol turns the PC off. Only when the user asks for it in that moment ("apaga la PC") -- then `shutdown /s /t 120` and say `shutdown /a` cancels it.
 
 Why this exists: the user works on Murano from several PCs. One phrase at the end of the day leaves production and dev aligned, the work logged and documented, the database backed up and everything on GitHub, so the next PC's Wake-up starts from the same code, history and data. Billing (KT-BILLING.LOCAL) is never touched.
+
+## Satellite remote support keys (user, 2026-12-09: "no te amarres a Thundera")
+
+Jarvis enters a satellite (Tailscale + SSH) from ANY dev PC, each with its own key: `~/.ssh/id_ed25519_satellites`.
+The public keys of all of them live in `config/satellite/support_keys.pub` (git; one line per PC, its name at the end); the
+satellite wizard's "Soporte remoto para Jarvis" step writes them all into the satellite's `administrators_authorized_keys`.
+On a dev PC without the key: `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_satellites -N "" -C kcoltech-jarvis-<hostname>`,
+add its `.pub` line to that file, commit; satellites already installed get the new line by SSH from a PC that has access.
+Every dev PC also needs Tailscale signed in with KcolTech's account. A private key never leaves its PC (not in git, not in Drive).

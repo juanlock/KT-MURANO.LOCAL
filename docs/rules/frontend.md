@@ -214,4 +214,8 @@
   it). Date *fields* where data is typed in (a contract's start/end, a leave,
   a holiday) are not filters and keep `<a-date-picker>`.
 
+- **Tables: NEVER a horizontal scrollbar, and the first two columns are never cut (user's rule, 2026-12-09, after more than 10
+  requests):** use `composables/useColumnWidths.js` -- the first two columns take the width their longest value needs, the
+  others shrink to fit; the user drags a header edge to set a width and hides / shows columns (button Columnas), both saved
+  on the account per table. If the table still does not fit a modal / drawer, the modal goes to full width (100vw).
 - **Modals go to the far right (user, 2026-12-07):** a record / detail modal opens at the far right of the screen, full height (`<DetailPanel modal>` does it; a new modal follows the same rule). A list + detail screen whose panel would shrink the table and cut it (horizontal bar) uses `<DetailPanel modal>` so the table keeps its whole width.

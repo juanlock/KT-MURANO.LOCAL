@@ -1903,6 +1903,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Company status (SuperAdmin)"
             },
             {
+                "v": "satellite_syncs_view",
+                "l": "Satellite_Syncs",
+                "f": "Satellite sync (SuperAdmin)"
+            },
+            {
                 "v": "appearance_settings",
                 "l": "appearance_settings",
                 "f": "Dynamic Appearance"

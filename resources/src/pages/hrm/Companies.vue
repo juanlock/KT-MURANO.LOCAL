@@ -66,29 +66,42 @@
           <span v-else class="muted">—</span>
         </template>
         <template v-else-if="column.key === 'actions'">
-          <a-space>
-            <a-tooltip :title="$t('Edit')">
-              <a-button type="text" size="small" @click="openEdit(record)">
-                <template #icon><EditOutlined style="color: #52c41a" /></template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip v-if="isSuperAdmin" :title="L('Rename', 'Renombrar')">
-              <a-button type="text" size="small" @click="openRename(record)">
-                <template #icon><FontColorsOutlined style="color: #1677ff" /></template>
-              </a-button>
-            </a-tooltip>
-            <!-- SATÉLITE (2026-12-09): the local server's installation, only for companies already prepared as one. -->
-            <a-tooltip v-if="isSuperAdmin && record.satellite_status" :title="L('Satellite: install the local server', 'Satélite: instalar el servidor local')">
-              <a-button type="text" size="small" @click="openSatellite(record)">
-                <template #icon><CloudServerOutlined :style="{ color: record.satellite_status === 'active' ? '#722ed1' : '#8c8c8c' }" /></template>
-              </a-button>
-            </a-tooltip>
-            <a-tooltip v-if="isSystem" :title="$t('Del')">
-              <a-button type="text" size="small" danger @click="crud.remove(record)">
-                <template #icon><DeleteOutlined /></template>
-              </a-button>
-            </a-tooltip>
-          </a-space>
+          <!-- One fixed slot per action (2026-12-09): an action a row does not have leaves its slot empty, so the icons
+               never move from row to row. Delete only at AdminSystem (multicompany rule): elsewhere it shows disabled. -->
+          <div class="act-slots">
+            <span class="act-slot">
+              <a-tooltip :title="$t('Edit')">
+                <a-button type="text" size="small" @click="openEdit(record)">
+                  <template #icon><EditOutlined style="color: #52c41a" /></template>
+                </a-button>
+              </a-tooltip>
+            </span>
+            <span v-if="isSuperAdmin" class="act-slot">
+              <a-tooltip :title="L('Rename', 'Renombrar')">
+                <a-button type="text" size="small" @click="openRename(record)">
+                  <template #icon><FontColorsOutlined style="color: #1677ff" /></template>
+                </a-button>
+              </a-tooltip>
+            </span>
+            <span v-if="isSuperAdmin" class="act-slot">
+              <!-- SATÉLITE (2026-12-09): the local server installation, only for companies already prepared as one. -->
+              <a-tooltip v-if="record.satellite_status" :title="L('Satellite: install the local server', 'Satélite: instalar el servidor local')">
+                <a-button type="text" size="small" @click="openSatellite(record)">
+                  <template #icon><CloudServerOutlined :style="{ color: record.satellite_status === 'active' ? '#722ed1' : '#8c8c8c' }" /></template>
+                </a-button>
+              </a-tooltip>
+            </span>
+            <span class="act-slot">
+              <a-tooltip v-if="isSystem" :title="$t('Del')">
+                <a-button type="text" size="small" danger @click="crud.remove(record)">
+                  <template #icon><DeleteOutlined /></template>
+                </a-button>
+              </a-tooltip>
+              <a-tooltip v-else :title="L('Delete: only at AdminSystem (top bar)', 'Borrar: solo en AdminSystem (barra de arriba)')">
+                <a-button type="text" size="small" disabled><template #icon><DeleteOutlined /></template></a-button>
+              </a-tooltip>
+            </span>
+          </div>
         </template>
       </template>
     </DataTable>
@@ -394,7 +407,7 @@ const columns = computed(() => [
   { title: tEs('tx_Domain_eae63', 'Domain'), dataIndex: 'domains', key: 'domains' },
   { title: tEs('tx_Website_15bbb', 'Website'), dataIndex: 'website_mode', key: 'website_mode', exportValue: r => (r.website_mode === 'import' ? 'Imported website' : 'Default store') },
   { title: tEs('tx_Demo_data_bc42f', 'Demo data'), key: 'demo_count', dataIndex: 'demo_count', width: 190, exportValue: r => String(r.demo_count || 0) },
-  { title: t('Action'), key: 'actions', width: 110, align: 'center' },
+  { title: t('Action'), key: 'actions', width: 140, align: 'center' },
 ]);
 
 const submitting = ref(false);
@@ -770,6 +783,8 @@ onMounted(crud.fetchRows);
 </script>
 
 <style scoped>
+.act-slots { display: inline-flex; gap: 2px; white-space: nowrap; }
+.act-slot { display: inline-block; width: 28px; text-align: center; }
 .section-title { font-weight: 600; margin: 4px 0 10px; }
 /* Logo column: fits the row, keeps the logo's proportions. */
 .co-logo { max-width: 72px; max-height: 32px; object-fit: contain; display: block; margin: 0 auto; }

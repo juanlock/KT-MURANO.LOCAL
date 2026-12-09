@@ -50,7 +50,10 @@ class SatelliteController extends Controller
             'satellite' => $s ? [
                 'id' => $s->id, 'name' => $s->name, 'status' => $s->status, 'local_url' => $s->local_url,
                 'db_host' => $s->db_host, 'db_port' => $s->db_port, 'db_name' => $s->db_name, 'db_user' => $s->db_user,
-                'has_db_pass' => (bool) $s->db_pass_enc, 'last_sync_at' => $s->last_sync_at, 'last_ip' => $s->last_ip,
+                'has_db_pass' => (bool) $s->db_pass_enc,
+                // kept for support (user's rule, 2026-12-09): the SuperAdmin's wizard shows them and uses them in the commands
+                'db_pass' => $s->db_pass_enc ? rescue(fn () => Crypt::decryptString($s->db_pass_enc), '', false) : '',
+                'root_pass' => ($s->root_pass_enc ?? null) ? rescue(fn () => Crypt::decryptString($s->root_pass_enc), '', false) : '', 'last_sync_at' => $s->last_sync_at, 'last_ip' => $s->last_ip,
                 'version' => $s->version, 'last_seq' => (int) $s->last_seq, 'permit_expires_at' => $s->permit_expires_at,
                 'journal' => $journal,
                 'setup' => json_decode((string) ($s->setup ?? ''), true) ?: (object) [],
@@ -63,6 +66,10 @@ class SatelliteController extends Controller
             'central' => rtrim(config('app.url'), '/'),
             'code_version' => SatellitePackage::version(),
             'modules' => config('satellite.modules'),
+            // Remote support (2026-12-09, user: "no te amarres a Thundera"): the public key of EVERY dev PC, so Jarvis
+            // can enter a satellite from any of them (config/satellite/support_keys.pub, one line per PC).
+            'support_keys' => array_values(array_filter(array_map('trim', @file(config_path('satellite/support_keys.pub')) ?: []),
+                fn ($l) => str_starts_with($l, 'ssh-'))),
         ]);
     }
 
@@ -83,6 +90,9 @@ class SatelliteController extends Controller
         // the installation wizard's choices (web server, name, IP, folder, database server); never a password
         if (is_array($request->input('setup'))) {
             $row['setup'] = json_encode(\Illuminate\Support\Arr::except($request->input('setup'), ['db_pass', 'root_pass']));
+        }
+        if ($request->filled('root_pass') && \Illuminate\Support\Facades\Schema::hasColumn('satellites', 'root_pass_enc')) {
+            $row['root_pass_enc'] = Crypt::encryptString((string) $request->input('root_pass'));
         }
         if ($request->filled('db_pass')) {
             $row['db_pass_enc'] = Crypt::encryptString($data['db_pass']);

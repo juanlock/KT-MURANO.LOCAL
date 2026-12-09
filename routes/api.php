@@ -793,6 +793,9 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('roles-matrix', [\App\Http\Controllers\RolesMatrixController::class, 'index']);
     // SuperAdmin -> Company status (2026-11-23): every company, its status and how much it holds.
     Route::get('company-status', [\App\Http\Controllers\CompanyStatusController::class, 'index']);
+    // SuperAdmin -> Satellite sync (2026-12-09): one tab per satellite, its state and its syncs.
+    Route::get('satellite-syncs', [\App\Http\Controllers\SatelliteSyncsController::class, 'index']);
+    Route::get('satellite-syncs/{id}', [\App\Http\Controllers\SatelliteSyncsController::class, 'syncs'])->whereNumber('id');
     // Transport (2026-11-01): locations, routes, trips with their crew, active staff.
     Route::prefix('transport')->controller(\App\Http\Controllers\TransportController::class)->group(function () {
         Route::get('/meta', 'meta');

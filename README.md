@@ -210,6 +210,11 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Login: una página caducada ya no muestra «Page Expired»: vuelve al login (o a la página) con un aviso.
 - API: 112 rutas que apuntaban a funciones inexistentes, quitadas.
 - Setup: instaladores del satélite en `https://murano.kcoltech.com/descargas/satelite/` (fuera de git).
+- **SuperAdmin → Sincronización de satélites:** todos los satélites (un tab por cada uno), su estado en tarjetas (al día / días sin sincronizar, últimas 24 h, pendientes, versión e IP) y la tabla de sincronizaciones. Si un satélite pasa 4 días sin sincronizar, llega un correo al SuperAdmin cada mañana mientras dure.
+- Satélite: el icono del escritorio abre Murano **como aplicación** (ventana propia, sin barra del navegador) con el icono de Murano, y borra los accesos viejos. El asistente tiene un **Paso 4 · Soporte remoto** (Tailscale con auth key + SSH solo por Tailscale, con las llaves de todas las PCs de dev; IP y usuario se guardan una vez), los servicios que arrancan con la PC en opción 1 (XAMPP/WAMP) u opción 2 (MariaDB aparte), y comandos que sirven con Windows en español.
+- Logins de la empresa: nunca barra horizontal ni cortes; el correo y los botones del usuario en columnas propias. Las tablas reparten el espacio sobrante a las columnas que se cortarían.
+- El menú del SuperAdmin ya no cambia al elegir una compañía con menú predefinido (HORDEX, Turismo): ese menú es solo para los usuarios de la compañía.
+- Setup: cada PC de dev necesita Tailscale con la cuenta de KcolTech y su llave de soporte en `config/satellite/support_keys.pub` (hoy solo Thundera).
 
 ### 2026-12-08 (Optimum)
 

@@ -1,0 +1,4 @@
+# Public SSH keys of the dev PCs that may enter a satellite for support (Jarvis). One line per PC, its name at the end.
+# A dev PC without one: ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_satellites -N "" -C kcoltech-jarvis-<PC>, add its .pub line here.
+# Public keys only (safe in git); the private key never leaves its PC.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN/rhPHOnv9ftnnyEFkPs13RxYvtP+dNBpKxFXdqfG5B kcoltech-jarvis-KT-THUNDERA

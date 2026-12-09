@@ -7,7 +7,7 @@
     be read back (stored hashed) and shows as "custom".
   -->
   <!-- inline (2026-12-01): the same content inside the Settings page instead of a drawer. -->
-  <component :is="inline ? 'div' : Drawer" v-bind="inline ? { class: 'inline-logins' } : { open, width: 'min(1480px, 98vw)', title: tx('Company logins', 'Logins de la empresa') }" @close="$emit('close')">
+  <component :is="inline ? 'div' : Drawer" v-bind="inline ? { class: 'inline-logins' } : { open, width: '100vw', title: tx('Company logins', 'Logins de la empresa') }" @close="$emit('close')">
     <!-- By group (user, 2026-11-21): opens on the logins that run the application; staff and customers load on demand. -->
     <a-tabs v-model:activeKey="group" size="small" class="groups" @change="onGroup">
       <a-tab-pane key="access" :tab="tx('Access and roles', 'Accesos y roles') + ' (' + (counts.access ?? '…') + ')'" />
@@ -21,6 +21,17 @@
         {{ showDisabled ? tx('Hide disabled', 'Ocultar desactivados') : tx('Show disabled', 'Mostrar desactivados') }} ({{ disabledCount }})
       </a-button>
       <a-button @click="load"><template #icon><ReloadOutlined /></template></a-button>
+      <!-- Columns: hide / show, and back to the standard widths (drag a header's edge to change a width). -->
+      <a-dropdown :trigger="['click']">
+        <a-button><template #icon><TableOutlined /></template>{{ tx('Columns', 'Columnas') }}</a-button>
+        <template #overlay>
+          <div class="col-pick">
+            <div class="muted col-hint">{{ tx('Drag the edge of a header to change its width.', 'Arrastra el borde de un encabezado para cambiar su ancho.') }}</div>
+            <a-checkbox v-for="p in colPicker" :key="p.key" :checked="p.shown" :disabled="p.locked" @change="colToggle(p.key)">{{ p.title }}</a-checkbox>
+            <a-button size="small" type="link" @click="colReset">{{ tx('Standard widths and columns', 'Anchos y columnas estándar') }}</a-button>
+          </div>
+        </template>
+      </a-dropdown>
     </div>
     <!-- Roles as buttons, like the types above (user's request, 2026-11-11). -->
     <div v-if="roleOptions.length > 1" class="bar roles">
@@ -29,18 +40,23 @@
     <a-alert v-if="limited" type="warning" show-icon class="note" :message="tx('Showing the first {n} customers: use the search to find the others.', 'Se muestran los primeros {n} clientes: usa la búsqueda para encontrar a los demás.').replace('{n}', limited)" />
     <a-alert type="info" show-icon class="note"
       :message="tx('Passwords are stored encrypted: only the standard password of each type can be shown. One changed by the user shows as Custom.', 'Las contraseñas se guardan cifradas: solo se puede mostrar la contraseña estándar de cada tipo. Si el usuario la cambió, aparece como Personalizada.')" />
-    <a-table class="logins-table" :data-source="rows" :columns="columns" row-key="id" size="small" :loading="loading" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
+    <div ref="colWrap" class="col-wrap">
+    <a-table class="logins-table" :data-source="rows" :columns="cols" row-key="id" @resizeColumn="onColResize" size="small" :loading="loading" :pagination="{ pageSize: 25, hideOnSinglePage: true }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'name'">
-          <div class="oneline w-name" :title="(record.name || record.username) + (record.email ? ' · ' + record.email : '')">
-            <span class="nm">{{ record.name || record.username }}</span>
-            <span v-if="record.email" class="muted em">{{ record.email }}</span>
-          </div>
+          <div class="oneline w-name" :title="record.name || record.username"><span class="nm">{{ record.name || record.username }}</span></div>
+        </template>
+        <!-- Email in its own column (user, 2026-12-09: login and email in one column looked messy). -->
+        <template v-else-if="column.key === 'email'">
+          <div class="oneline" :title="record.email"><span class="em">{{ record.email || '—' }}</span></div>
         </template>
         <!-- Sign in with the username (2026-11-22); the email too only where the IT Admin / SuperAdmin turned it on. -->
         <template v-else-if="column.key === 'username'">
-          <div class="oneline w-user">
-            <code class="uname" :title="record.username">{{ record.username }}</code>
+          <div class="oneline w-user"><code class="uname" :title="record.username">{{ record.username }}</code></div>
+        </template>
+        <!-- The username's buttons in their own column (user, 2026-12-09: beside the text it looked untidy). -->
+        <template v-else-if="column.key === 'uactions'">
+          <div class="oneline">
             <a-tooltip :title="tx('Copy username', 'Copiar usuario')"><a-button type="text" size="small" @click="copy(record.username)"><template #icon><CopyOutlined /></template></a-button></a-tooltip>
             <a-tooltip v-if="data.can_email_login && canSetPw(record)" :title="tx('Rename the username', 'Renombrar el usuario')">
               <a-button type="text" size="small" @click="unOpen(record)"><template #icon><EditOutlined /></template></a-button>
@@ -146,6 +162,7 @@
         </template>
       </template>
     </a-table>
+    </div>
     <!-- Rename a login's username (2026-11-22): it is what the person signs in with; unique in all of Murano. -->
     <a-modal v-model:open="un.open" :title="tx('Rename the username', 'Renombrar el usuario') + (un.row ? ' · ' + (un.row.name || un.row.email) : '')"
              :ok-text="tx('Save', 'Guardar')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="un.busy" @ok="unSave">
@@ -182,8 +199,9 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
 import { message, Modal, Drawer } from 'ant-design-vue';
-import { ReloadOutlined, CopyOutlined, InfoCircleOutlined, LoginOutlined, KeyOutlined, LinkOutlined, WhatsAppOutlined, EditOutlined, MailOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { TableOutlined, ReloadOutlined, CopyOutlined, InfoCircleOutlined, LoginOutlined, KeyOutlined, LinkOutlined, WhatsAppOutlined, EditOutlined, MailOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
+import { useColumnWidths, textWidth } from '../composables/useColumnWidths';
 import { useAuthStore } from '../stores/auth';
 import { sortByLabel } from '../lib/filterOptions';
 import { t } from '../i18n';
@@ -257,7 +275,9 @@ const columns = computed(() => [
   // No horizontal scrollbar (convention): the whole table fits. Login and Usuario get room to show whole; Función is the
   // one that shortens with … (its full text is in the tooltip).
   { title: tx('Login', 'Login'), key: 'name', width: 238 },
-  { title: tx('Username', 'Usuario'), key: 'username', width: 224 },
+  { title: tx('Username', 'Usuario'), key: 'username', width: 200 },
+  { title: '', key: 'uactions', width: 128, minWidth: 128, resizable: false },
+  { title: tx('Email', 'Correo'), key: 'email', width: 180 },
   { title: tx('Type', 'Tipo'), key: 'type', width: 74 },
   { title: tx('Function', 'Función'), key: 'function', width: 92 },
   { title: tx('Role and accesses', 'Rol y accesos'), key: 'role', width: 116 },
@@ -267,8 +287,8 @@ const columns = computed(() => [
   { title: tx('Password', 'Contraseña'), key: 'password', width: 110 },
   { title: tx('Web', 'Web'), key: 'web', width: 48 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 156 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 156 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 104 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 104 },
   ] : []),
   { title: '', key: 'open', width: 44 },
 ]);
@@ -512,6 +532,23 @@ async function copy(v) {
 watch(() => props.open, o => { if (o) load(); }, { immediate: props.inline });
 function onGroup() { type.value = 'all'; role.value = 'all'; search.value = ''; load(); }
 // Customers are searched on the server (only the first ones are loaded).
+// Convention (user, 2026-12-09): never a horizontal scrollbar, and the first two columns (Login, Usuario) are never cut:
+// they take the width their longest value needs; the other columns shrink to fit. Widths can be dragged and are saved.
+const fitName = () => Math.min(420, Math.max(0, ...rows.value.map(r => textWidth(r.name || r.username, '600 14px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'))) + 28);
+const fitUser = () => Math.min(380, Math.max(0, ...rows.value.map(r => textWidth(r.username, '13px SFMono-Regular, Consolas, monospace'))) + 28 + 14);
+// The rest are not cut while there is room: each wants the width of its longest value (Login also its email); what is
+// still left goes to Función, the long text.
+const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const widest = f => Math.max(0, ...rows.value.map(f));
+const want = {
+  email: () => Math.min(360, widest(r => textWidth(r.email || '—', '12px ' + FONT)) + 28),
+  type: () => widest(r => textWidth(typeLabel(r.type), '14px ' + FONT)) + 28,
+  function: () => Math.min(460, widest(r => textWidth((r.job ? r.job + ' · ' : '') + functionOf(r), '600 12px ' + FONT)) + 28),
+  role: () => widest(r => r.role ? textWidth(roleName(r) + ' · 000', '12px ' + FONT) + 44 : 0) + 24,
+};
+const { cols, onResize: onColResize, wrapRef: colWrap, reset: colReset, picker: colPicker, toggle: colToggle } =
+  useColumnWidths('company_logins', columns, { fit: { name: fitName, username: fitUser }, want, grow: 'function' });
+
 let searchTimer = null;
 watch(search, () => { if (group.value !== 'customers') return; clearTimeout(searchTimer); searchTimer = setTimeout(load, 400); });
 </script>
@@ -519,6 +556,10 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 <style scoped>
 .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .note { margin-bottom: 10px; }
+.col-pick { background: #fff; padding: 8px 12px; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; min-width: 260px; }
+.col-pick :deep(.ant-checkbox-wrapper) { margin-inline-start: 0; }
+.col-hint { font-size: 12px; margin-bottom: 4px; }
+.col-wrap { width: 100%; overflow: hidden; }
 /* Many roles: the buttons wrap onto more lines instead of scrolling sideways. */
 .roles :deep(.ant-segmented) { max-width: 100%; }
 .roles :deep(.ant-segmented-group) { flex-wrap: wrap; }
@@ -526,13 +567,15 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
    with … inside each cell. On a narrower laptop the columns shrink together instead of overflowing. */
 .logins-table :deep(table) { table-layout: fixed !important; width: 100%; }
 .logins-table :deep(.ant-table-tbody) > tr > td { overflow: hidden; }
+/* Never a horizontal bar here, even 1 px (the global theme.css gives every table overflow-x: auto). */
+.logins-table :deep(.ant-table-content) { overflow-x: hidden !important; }
 .logins-table :deep(.ant-table-cell) { white-space: nowrap; }
 /* One line per cell, and NO horizontal scrollbar (convention): the whole table fits. Login and Usuario are given enough
    width to show whole; Función is the one that shortens with … + tooltip; the secondary email shortens too. */
 .oneline { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
 .oneline .ant-btn { padding-inline: 3px; flex: none; }
 .nm { font-weight: 600; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.em { flex: 1 1 0; min-width: 0; font-size: 11px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em { flex: 0 1 auto; min-width: 0; font-size: 12px; color: #8c8c8c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uname { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn1 { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: 0.85; }
 .muted { opacity: 0.6; font-size: 12px; }

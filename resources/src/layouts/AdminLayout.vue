@@ -162,8 +162,11 @@ function togglePin() { ui.setSidebarRail(!ui.sidebarRail); }
 // A company whose side menu starts as the icon rail (settings.sidebar_collapsed_default, 2026-11-20 Hordex: its earlier
 // system's icon bar): applied once per browser session, so unpinning it is respected until the next sign-in.
 const COLLAPSE_KEY = 'company_menu_collapsed_applied';
+// Never for the SuperAdmin (user, 2026-12-09): picking HORDEX / Turismo in the top bar moved HIS menu; a company's look
+// is for that company's own people, the SuperAdmin's menu stays as he left it in every company.
+const isSuper = () => auth.user?.type === 'SuperAdmin';
 watch(() => auth.user?.sidebar_collapsed_default, (on) => {
-  if (!on) return;
+  if (!on || isSuper()) return;
   try {
     if (sessionStorage.getItem(COLLAPSE_KEY) === '1') return;
     sessionStorage.setItem(COLLAPSE_KEY, '1');
@@ -175,7 +178,7 @@ watch(() => auth.user?.sidebar_collapsed_default, (on) => {
 // The company's menu look by default (2026-12-01, Turismo: dark menu in its colour, on top): applied the first time this
 // person opens this company in this browser; afterwards what they pick in Customize or with the hamburger stays.
 watch(() => auth.user?.menu_defaults, (d) => {
-  if (!d || (!d.layout && !d.top) || !auth.user?.id) return;
+  if (!d || (!d.layout && !d.top) || !auth.user?.id || isSuper()) return;
   const key = `menu_defaults_applied_${auth.user.id}_${d.company_id}`;
   try {
     if (localStorage.getItem(key) === '1') return;
