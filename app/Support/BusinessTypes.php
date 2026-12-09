@@ -81,8 +81,9 @@ class BusinessTypes
         'real_estate' => ['pos'],
         // A bus / travel company (2026-11-03): no website of ours (nor its gallery); POS stays (ticket sales).
         'tourism' => ['website', 'gallery'],
-        // IT Admin (2026-12-08): no selling -- no POS, no online website / gallery.
-        'it_admin' => ['pos', 'website', 'gallery'],
+        // IT Admin (user's rule, 2026-12-08): ONLY the IT Admin module + its employees (HRM) -- none of the other base modules.
+        'it_admin' => ['accounting', 'assets', 'documents', 'email_office', 'forms', 'gallery', 'helpdesk', 'website',
+            'sales', 'pos', 'purchases', 'suppliers', 'products', 'customers'],
     ];
 
     /**
@@ -186,8 +187,8 @@ class BusinessTypes
         // 2026-11-03: no Portfolio / Website (its own website keeps the Murano forms
         // embedded); each agency = a Location with its Terminal POS selling tickets (POS base).
         'tourism' => ['bookings', 'commissions', 'fleet', 'marketing', 'promotions', 'transport'],
-        // IT Admin (2026-12-08): the IT Admin module + records and projects; HRM (employees) and Assets come from BASE.
-        'it_admin' => ['documents', 'itadmin', 'projects'],
+        // IT Admin (2026-12-08): the IT Admin module; HRM (its employees) comes from BASE, everything else is in EXCLUDE.
+        'it_admin' => ['itadmin'],
     ];
 
     /** The modules a company of $type starts with (base + the type's own). */
