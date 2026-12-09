@@ -45,6 +45,8 @@ class BusinessTypes
         'factory' => 'Factory / manufacturing',
         'school' => 'School / academy',
         'tourism' => 'Tourism / travel agency',
+        // 2026-12-08: a company that runs IT (networks, assets, licenses, passwords) -- IT Admin module first, with its employees.
+        'it_admin' => 'IT Admin (IT department / network management)',
     ];
 
     /**
@@ -79,6 +81,8 @@ class BusinessTypes
         'real_estate' => ['pos'],
         // A bus / travel company (2026-11-03): no website of ours (nor its gallery); POS stays (ticket sales).
         'tourism' => ['website', 'gallery'],
+        // IT Admin (2026-12-08): no selling -- no POS, no online website / gallery.
+        'it_admin' => ['pos', 'website', 'gallery'],
     ];
 
     /**
@@ -94,6 +98,7 @@ class BusinessTypes
         'health_specialist' => '/hospital/agenda',
         'school' => '/school/dashboard',
         'real_estate' => '/realestate/dashboard',
+        'it_admin' => '/itadmin/dashboard',
     ];
 
     public static function homePath(?string $type): ?string
@@ -111,6 +116,7 @@ class BusinessTypes
         'health_specialist' => 'hospital',
         'school' => 'school',
         'real_estate' => 'group:Real_Estate',
+        'it_admin' => 'itadmin',
     ];
 
     /**
@@ -180,6 +186,8 @@ class BusinessTypes
         // 2026-11-03: no Portfolio / Website (its own website keeps the Murano forms
         // embedded); each agency = a Location with its Terminal POS selling tickets (POS base).
         'tourism' => ['bookings', 'commissions', 'fleet', 'marketing', 'promotions', 'transport'],
+        // IT Admin (2026-12-08): the IT Admin module + records and projects; HRM (employees) and Assets come from BASE.
+        'it_admin' => ['documents', 'itadmin', 'projects'],
     ];
 
     /** The modules a company of $type starts with (base + the type's own). */
@@ -481,7 +489,7 @@ class BusinessTypes
 
     /** Types that share another type's accounts / categories / bills / journal wording. */
     // A specialist clinic keeps a hospital's accounts, expense categories and bills (2026-10-26).
-    private const SAME_AS = ['barber' => 'salon', 'catering' => 'restaurant', 'health_specialist' => 'hospital'];
+    private const SAME_AS = ['it_admin' => 'it_services', 'barber' => 'salon', 'catering' => 'restaurant', 'health_specialist' => 'hospital'];
 
     private static function base(string $type): string
     {
