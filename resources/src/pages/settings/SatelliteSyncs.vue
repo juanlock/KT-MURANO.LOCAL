@@ -63,6 +63,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import dayjs from 'dayjs';
+import { message } from 'ant-design-vue';
 import http from '../../lib/http';
 import PageHeader from '../../components/PageHeader.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';
@@ -136,11 +137,14 @@ const columns = computed(() => [
 async function load() {
   loading.value = true;
   try {
-    const { data } = await http.get('satellite-syncs');
+    const data = (await http.get('satellite-syncs')) || {};   // http.get answers the payload itself
     sats.value = data.satellites || [];
     staleDays.value = data.stale_days || 4;
     if (!sats.value.some(s => s.id === selId.value)) selId.value = sats.value[0]?.id ?? null;
     if (selId.value) crud.reload();
+  } catch (e) {
+    // Never an empty screen that hides an error (2026-12-09: "no local servers" was really a failed load).
+    message.error(e?.data?.message || tx('Could not load the satellites.', 'No se pudieron cargar los satélites.'));
   } finally {
     loading.value = false;
   }
