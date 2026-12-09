@@ -25,11 +25,14 @@
   email can repeat freely -- staff, customer, online store, any type, in any company; only a SuperAdmin's email is unique
   install-wide (`App\Support\LoginEmails`). The **username** (`users.username`, unique in all of Murano, no spaces / @)
   signs in at `/login`, `api/getAccessToken` and the customer portal (`App\Support\LoginLookup::find($typed, 'staff' |
-  'customer')`); no screen ever lists companies. **Sign in with the email** only where the company's IT Admin or the
-  SuperAdmin turned it on (`users.email_login`, Company logins -> Usuario -> "con correo", `POST
-  company-logins/{id}/email-login`) and the email doesn't repeat behind the same door in all of Murano
-  (`LoginLookup::emailIsFree`). On by default: info@rubagardenlandscape.com, info@neweraunisexsalon.com,
-  hordex@qnet.com.pe (Hordex's admin), info@kcoltech.com; the SuperAdmin juanlock@hotmail.com always. Standard / demo
+  'customer')`); no screen ever lists companies. **Sign in with the email** (user's rule, 2026-12-08) only when the login's
+  ROLE is a **system user** (`roles.is_system_user`, Roles -> "Usuario de sistema"; on by name for SuperAdmin, IT
+  Admin, Manager, Director, Operaciones, Supervisor Call Center) and no other system user has that email (`LoginLookup::isSystemUser` / `find`). Every
+  other role (employees, pilots, customers, suppliers, sales agents, online store, info / website / helpdesk) signs in
+  with the username only; its email may repeat across companies and is for "forgot password" (which takes the
+  username, or a system user's email). The old per-login switch `users.email_login` is no longer read (Company logins
+  shows a read-only "Sistema" tag). The SuperAdmin juanlock@hotmail.com always; juanlock@gmail.com is only its recovery
+  mailbox, never a sign-in. Standard / demo
   logins `{slug}-{role}@kcoltech.com` sign in as `{slug}-{role}` (`App\Support\StandardUsernames`: User `creating` hook
   + after every migrate). Forgot password takes the username or email; the reset link resets every staff login of that
   mailbox. Credentials sent (project members, WhatsApp, email) give the username. The old "+xxxxxx" email aliases were

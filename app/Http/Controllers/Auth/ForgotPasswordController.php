@@ -40,7 +40,8 @@ class ForgotPasswordController extends BaseController
         // The USERNAME (user's rule, 2026-11-22): one person may have a different password in each company, so the link
         // is for that one login only; it goes to the login's email. Never says which companies hold that email.
         $typed = trim((string) $request->input('email'));
-        $user = \App\Models\User::whereNull('deleted_at')->where('type', '!=', 'customer')->where('username', $typed)->first();
+        // A system user may also type its email (2026-12-08, same rule as signing in: App\Support\LoginLookup).
+        $user = \App\Support\LoginLookup::find($typed, 'staff');
         if (! $user || ! filter_var((string) $user->email, FILTER_VALIDATE_EMAIL)) {
             return back()->withErrors(['email' => __(Password::INVALID_USER)]);
         }

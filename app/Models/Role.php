@@ -8,7 +8,7 @@ class Role extends Model
 {
     protected $guarded = ['id'];
 
-    protected $fillable = ['company_id', 'name', 'status', 'label', 'description', 'home_path', 'dashboard_tabs'];
+    protected $fillable = ['company_id', 'name', 'status', 'label', 'description', 'home_path', 'dashboard_tabs', 'is_system_user'];
 
     public function permissions()
     {

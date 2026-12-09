@@ -114,6 +114,7 @@ class PermissionsController extends BaseController
                 $Role->description = $request['role']['description'];
                 $Role->home_path = self::homePath($request['role']['home_path'] ?? null);
                 $Role->dashboard_tabs = self::dashboardTabs($request['role']['dashboard_tabs'] ?? null);
+                $Role->is_system_user = ! empty($request['role']['is_system_user']);
                 $Role->save();
 
                 $role = Role::findOrFail($Role->id);
@@ -204,6 +205,7 @@ class PermissionsController extends BaseController
                     'description' => $request['role']['description'] ?? null,
                     'home_path' => self::homePath($request['role']['home_path'] ?? null),
                     'dashboard_tabs' => self::dashboardTabs($request['role']['dashboard_tabs'] ?? null),
+                    'is_system_user' => ! empty($request['role']['is_system_user']),
                 ]);
 
                 $role = Role::findOrFail($id);
@@ -298,6 +300,7 @@ class PermissionsController extends BaseController
         $item['name'] = $Role->name;
         $item['description'] = $Role->description;
         $item['home_path'] = $Role->home_path;
+        $item['is_system_user'] = (bool) $Role->is_system_user;
         $item['dashboard_tabs'] = json_decode((string) $Role->dashboard_tabs, true) ?: [];
         $item['company_id'] = $Role->company_id;
         $item['company_name'] = optional(\App\Models\Company::find($Role->company_id))->name;

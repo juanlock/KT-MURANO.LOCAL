@@ -62,7 +62,7 @@ class CompanyLoginsController extends Controller
             ->get(['id', 'firstname', 'lastname', 'username', 'email', 'email_login', 'type', 'statut', 'password', 'role_id', 'portal_enabled']);
         $roleIds = DB::table('role_user')->whereIn('user_id', $users->pluck('id'))->pluck('role_id', 'user_id');
         $roles = DB::table('roles')->whereIn('id', $roleIds->values()->merge($users->pluck('role_id'))->filter()->unique())
-            ->get(['id', 'name', 'label', 'description'])->keyBy('id');
+            ->get(['id', 'name', 'label', 'description', 'is_system_user'])->keyBy('id');
         $perms = DB::table('permission_role as pr')->join('permissions as p', 'p.id', '=', 'pr.permission_id')
             ->whereIn('pr.role_id', $roles->keys())->where('p.name', 'not like', 'menu_hide:%')
             ->get(['pr.role_id', 'p.name'])->groupBy('role_id')->map(fn ($g) => $g->pluck('name')->values());
@@ -105,7 +105,8 @@ class CompanyLoginsController extends Controller
                     // The web link (2026-12-01): the normal sign-in page with the username filled in (password asked).
                     'web_url' => $webBase.rawurlencode((string) $u->username),
                     'phone' => $phones[$u->id] ?? null,
-                    'email_login' => (int) ($u->email_login ?? 0) === 1,
+                    // Signs in with the email = its role is a system user (2026-12-08), shown read-only.
+                    'email_login' => $u->type === 'SuperAdmin' || (int) ($role->is_system_user ?? 0) === 1,
                     'email_unique' => ($emailCounts[mb_strtolower((string) $u->email).'|'.(int) ($u->type === 'customer')] ?? 0) === 1
                         && ! str_ends_with((string) $u->email, '@placeholder.murano.local'),
                 ];

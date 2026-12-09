@@ -40,6 +40,12 @@
                 <a-select v-model:value="role.home_path" allow-clear show-search option-filter-prop="label" :placeholder="$t('tx_Company_start_page_dashboard_f01e1')" :options="homeOptions" />
               </a-form-item>
             </a-col>
+            <!-- System user (2026-12-08): signs in with username OR email; any other role = username only. -->
+            <a-col :xs="24" :md="12">
+              <a-form-item :label="tr('System user', 'Usuario de sistema')" :extra="tr('On: signs in with username or email (people who run Murano). Off: username only; the email is for forgot password.', 'Sí: entra con usuario o correo (quienes administran Murano). No: solo con usuario; el correo sirve para olvidé mi contraseña.')" style="margin: 12px 0 0">
+                <a-switch v-model:checked="role.is_system_user" />
+              </a-form-item>
+            </a-col>
             <!-- The dashboard tabs this role sees (2026-11-19, transport companies: each role its own board). Empty = all its permissions allow. -->
             <a-col v-if="auth.moduleEnabled('transport')" :xs="24" :md="12">
               <a-form-item :label="tr('Dashboard tabs', 'Pestañas del tablero')" :extra="tr('Empty = every tab the role\'s permissions allow.', 'Vacío = todas las que permiten sus permisos.')" style="margin: 12px 0 0">
@@ -486,7 +492,7 @@ async function submit() {
     return;
   }
   submitting.value = true;
-  const payload = { role: { name: role.value.name, description: role.value.description, home_path: role.value.home_path || null, dashboard_tabs: role.value.dashboard_tabs || [] }, permissions: permissions.value };
+  const payload = { role: { name: role.value.name, description: role.value.description, home_path: role.value.home_path || null, dashboard_tabs: role.value.dashboard_tabs || [], is_system_user: !!role.value.is_system_user }, permissions: permissions.value };
   try {
     if (isEdit) {
       await http.put(`roles/${id}`, payload);
@@ -517,7 +523,7 @@ onMounted(async () => {
     try {
       const [data] = await Promise.all([http.get(`roles/${copyFrom}/edit`), menuReady]);
       const src = data.role || {};
-      role.value = { name: `${src.name || ''} (copy)`.trim(), description: src.description || '', home_path: src.home_path || null, dashboard_tabs: src.dashboard_tabs || [] };
+      role.value = { name: `${src.name || ''} (copy)`.trim(), description: src.description || '', home_path: src.home_path || null, dashboard_tabs: src.dashboard_tabs || [], is_system_user: !!src.is_system_user };
       permissions.value = Array.isArray(data.permissions) ? [...data.permissions] : [];
       message.info(tEs('tx_Copy_of_the_role_loaded_rename_it_and_adjust_permissions_the_31057', 'Copy of the role loaded -- rename it and adjust permissions, then Submit to create it.'), 6);
     } catch (e) {

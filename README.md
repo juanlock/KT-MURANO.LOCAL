@@ -203,6 +203,11 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-08 (Optimum)
+
+- **Entrar con correo según el rol:** en Roles hay una casilla nueva, "Usuario de sistema" (marcada en IT Admin, Manager, Director, Operaciones y Supervisor Call Center). Esos usuarios entran con usuario o correo; el resto (empleados, pilotos, clientes, proveedores…) solo con usuario, y el correo les sirve para "olvidé mi contraseña". El interruptor "con correo" de Logins de compañía se reemplaza por la etiqueta "Sistema".
+- KcolTech tiene un segundo IT Admin (juanlock@kcoltech.com); KcolTech Net entra con juanlock@kcoltech.net.
+
 ### 2026-12-08 (Thundera)
 
 - **PHP 8.4 en todo Murano:** probado primero en DreamHost (mismos resultados que con 8.2 en las 735 consultas de la API, sin avisos). Hostinger: el sitio web y las tareas programadas (cron nuevo en hPanel) ya corren con 8.4, y el deploy también usa el PHP 8.4 del servidor. DreamHost: sitio y sincronización en 8.4. Thundera: XAMPP con PHP 8.4.

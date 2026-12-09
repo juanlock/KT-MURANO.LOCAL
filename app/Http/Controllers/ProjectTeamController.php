@@ -651,7 +651,7 @@ class ProjectTeamController extends Controller
             "Te damos acceso al proyecto \"{$project->title}\" en Murano.",
             '',
             'Entra aquí: '.$base.'/next/mis-proyectos/'.$project->id,
-            'Usuario: '.$u->username.((int) ($u->email_login ?? 0) === 1 ? ' (o tu correo '.$u->email.')' : ''),
+            'Usuario: '.$u->username.(\App\Support\LoginLookup::isSystemUser(\App\Models\User::find($u->id)) ?' (o tu correo '.$u->email.')' : ''),
             $pw ? 'Contraseña: '.$pw.' (te pedirá cambiarla al entrar)' : 'Contraseña: la tuya. Si no la recuerdas, usa "¿Olvidaste tu contraseña?" en la página de ingreso.',
             '',
             'Ahí verás tus tareas, podrás registrar lo que avances y subir documentos.',

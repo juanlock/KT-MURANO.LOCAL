@@ -45,8 +45,9 @@
             <a-tooltip v-if="data.can_email_login && canSetPw(record)" :title="tx('Rename the username', 'Renombrar el usuario')">
               <a-button type="text" size="small" @click="unOpen(record)"><template #icon><EditOutlined /></template></a-button>
             </a-tooltip>
-            <a-tooltip :title="!record.email_unique ? tx('This email is used by another login in Murano: username only.', 'Este correo lo usa otro login en Murano: solo con usuario.') : tx('Signs in with the email too', 'También entra con el correo')">
-              <a-switch size="small" :checked="record.email_login" :disabled="!data.can_email_login || (!record.email_unique && !record.email_login)" :loading="emBusy === record.id" @change="v => setEmailLogin(record, v)" />
+            <!-- 2026-12-08: the role decides (Roles -> "Usuario de sistema"); read-only here. -->
+            <a-tooltip v-if="record.email_login" :title="tx('System user: signs in with the username or the email', 'Usuario de sistema: entra con usuario o correo')">
+              <a-tag :color="record.email_unique ? 'blue' : 'orange'" style="margin: 0">{{ tx('System', 'Sistema') }}</a-tag>
             </a-tooltip>
           </div>
         </template>
