@@ -88,6 +88,10 @@ class CompanyController extends Controller
         $companies->each(fn ($c) => $c->logo_url = $this->logoUrl($logos[$c->id] ?? null));
         // Required information still missing (CompanyProfile::REQUIRED) -> "Setup" column.
         $companies->each(fn ($c) => $c->profile_missing = CompanyProfile::missing((int) $c->id));
+        // SATÉLITE icon (2026-12-09): only companies already prepared as a local server, and only for the SuperAdmin.
+        $sats = optional($request->user('api'))->type === 'SuperAdmin' && \Illuminate\Support\Facades\Schema::hasTable('satellites')
+            ? DB::table('satellites')->whereIn('company_id', $companies->pluck('id'))->pluck('status', 'company_id') : collect();
+        $companies->each(fn ($c) => $c->satellite_status = $sats[$c->id] ?? null);
 
         return response()->json([
             'companies' => $companies,

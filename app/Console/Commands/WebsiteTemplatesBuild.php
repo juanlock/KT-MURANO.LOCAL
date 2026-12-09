@@ -36,7 +36,7 @@ class WebsiteTemplatesBuild extends Command
         'cambio' => 'Cambio', 'ciruplastic' => 'Ciruplastic', 'city' => 'City', 'cleanservices' => 'Clean Services',
         'creandoexcelencia' => 'Creando Excelencia', 'crisp' => 'Crisp', 'dpiel' => 'D\'Piel', 'evita' => 'Evita',
         'fastpaclogistics' => 'Fastpac Logistics', 'guimaclandscape' => 'Guimac Landscape', 'guimactransporte' => 'Guimac Transporte',
-        'kcoltech1' => 'KcolTech v1', 'kcoltech2' => 'KcolTech v2', 'kunturfly1' => 'Kunturfly v1', 'kunturfly2' => 'Kunturfly v2',
+        'kcoltech1' => 'KcolTech v1', 'kcoltech2' => 'KcolTech v2', 'kcoltechnet' => 'KcolTech Net', 'kunturfly1' => 'Kunturfly v1', 'kunturfly2' => 'Kunturfly v2',
         'legoalsystem' => 'Legoal System', 'limosinas' => 'Limosinas', 'limousina' => 'Limousina',
         'mbmjanitorialservices' => 'MBM Janitorial Services', 'miguelromerolp' => 'Miguel Romero LP', 'mplatanitos' => 'M Platanitos',
         'rubagardenlandscape' => 'Ruba Garden Landscape', 'smart' => 'Smart', 'tonykyntoflow' => 'Tony Kynto Flow',

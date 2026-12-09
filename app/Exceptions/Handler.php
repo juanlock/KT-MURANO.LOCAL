@@ -92,6 +92,21 @@ class Handler extends ExceptionHandler
                 : 'The page had expired. Choose again how to enter.');
         }
 
+        // Any other form posted with an old token (the login steps -- new password, 2-step code --, a page left
+        // open, Back after signing in, another tab): never the bare "419 Page Expired" (user, 2026-12-09: a customer
+        // must not get stuck). Signed out or in a login step -> the login page with a notice; signed in -> back.
+        if ($exception instanceof \Illuminate\Session\TokenMismatchException && ! $request->expectsJson()) {
+            $es = app()->getLocale() === 'es';
+            $msg = $es ? 'La página había caducado. Vuelva a intentarlo.' : 'The page had expired. Please try again.';
+            if (! auth()->check() || str_starts_with(trim($request->path(), '/'), 'login')) {
+                return redirect('/login')->with('status', $es
+                    ? 'La página había caducado. Ingrese otra vez con su usuario y contraseña.'
+                    : 'The page had expired. Sign in again with your username and password.');
+            }
+
+            return redirect()->back()->with('status', $msg);
+        }
+
         if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
             return response()->json([
                 'message' => 'Not found',

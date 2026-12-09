@@ -203,6 +203,14 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-09 (Thundera)
+- Compañías: icono **Satélite** (solo SuperAdmin, compañías preparadas como servidor local) con el instalador paso a paso en pestañas XAMPP / WAMP / IIS: descargas en orden, vhost / IIS / php.ini / hosts, base de datos, paquete, comandos en orden y comandos de rescate.
+- Satélite: no pide verificación en 2 pasos, muestra solo sus módulos, sus `.bat` usan el PHP de XAMPP si no está en el PATH, la nube siempre con https y el instalador deja el icono en el escritorio.
+- Sitio web: importar desde la computadora (ZIP o carpeta); al importar (dirección, ZIP o plantilla) el formulario de contacto se conecta solo a «Contáctenos». Nueva plantilla «KcolTech Net».
+- Login: una página caducada ya no muestra «Page Expired»: vuelve al login (o a la página) con un aviso.
+- API: 112 rutas que apuntaban a funciones inexistentes, quitadas.
+- Setup: instaladores del satélite en `https://murano.kcoltech.com/descargas/satelite/` (fuera de git).
+
 ### 2026-12-08 (Optimum)
 
 - **Entrar con correo según el rol:** en Roles hay una casilla nueva, "Usuario de sistema" (marcada en IT Admin, Manager, Director, Operaciones y Supervisor Call Center). Esos usuarios entran con usuario o correo; el resto (empleados, pilotos, clientes, proveedores…) solo con usuario, y el correo les sirve para "olvidé mi contraseña". El interruptor "con correo" de Logins de compañía se reemplaza por la etiqueta "Sistema".
@@ -211,7 +219,7 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 ### 2026-12-08 (Thundera)
 
 - **PHP 8.4 en todo Murano:** probado primero en DreamHost (mismos resultados que con 8.2 en las 735 consultas de la API, sin avisos). Hostinger: el sitio web y las tareas programadas (cron nuevo en hPanel) ya corren con 8.4, y el deploy también usa el PHP 8.4 del servidor. DreamHost: sitio y sincronización en 8.4. Thundera: XAMPP con PHP 8.4.
-- Setup: cada PC dev actualiza XAMPP a la versión con PHP 8.4 (guía en `D:\WEBSISTE-DATA\MariaBck\wamp-config\LEEME-XAMPP-8.4.txt`): restaurar la carpeta `crt` y los vhosts, y en php.ini activar gd, intl, zip y sodium, con tiempo máximo 570 s y max_input_vars 5000. MariaDB va aparte y no se toca.
+- Setup: cada PC dev actualiza XAMPP a la versión con PHP 8.4 (guía en `D:\WEBSISTE-DATA\MariaBck\xampp-config\LEEME-XAMPP-8.4.txt`): restaurar la carpeta `crt` y los vhosts, y en php.ini activar gd, intl, zip y sodium, con tiempo máximo 570 s y max_input_vars 5000. MariaDB va aparte y no se toca.
 - Respaldo de todas las bases locales antes del cambio (Thundera).
 
 ### 2026-12-07 (Thundera)
@@ -230,22 +238,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Los accesos (producción, DreamHost, Jelaf) ya no se guardan en las PCs: están en un archivo comprimido con clave en KT-TOOLS; Jarvis pide descomprimirlo cuando los necesita.
 - DreamHost (muranotech.com): copia de respaldo que se actualiza sola cada hora, base incluida; documentada en las reglas.
 
-### 2026-12-05 (Optimum)
-
-- Rol Operaciones (Turismo): acceso a RRHH (empleados, contratos, asistencias, designación, turnos, permisos, tipos de licencia) y Back Office solo con RRHH.
-- Tableros por grupo de rol: Director ve todos (el grupo GERENCIA se llama DIRECTOR), Administración su grupo (ahora con Producción), Operaciones su grupo + Personal, también los tableros futuros.
-- Operaciones ve el menú Integración completo, la Base de pasajeros, Salidas y Encomiendas sin montos.
-- Flota rediseñada: alertas pendientes hasta atenderlas (cargó 2 veces, sin combustible), cuadrículas bus x 12 meses de mantenimientos y gasto (galones para quien no ve dinero), tarjetas nuevas, todo en una pantalla, estilo Power BI.
-- Jelaf: cada pestaña muestra su origen; "Actualizar todo" con resultado por reporte.
-
-### 2026-12-04 (Optimum)
-
-- **Tableros de Turismo con la paleta de Turismo:** Cobertura, Ventas, Punto de venta, Pasajeros, Clientes, Gastos, Combustible, Personal, Producción y Flota quedaron con las bandas, cabeceras y resaltados en los colores del tema (azul por sede/dato, rojo egresos, verde ingresos), conservando los colores de alerta (rojo/verde/naranja).
-- **Convención de "caja":** cuando un total tiene subpartes (Ingresos con Lima/Chiclayo, Egresos con sus rubros, Salidas con su dinero) va en un solo recuadro, el total arriba y las subdivisiones debajo.
-- **Ventas:** quitados peaje y combustible (son costos, no ventas) de tarjetas y tablas; se agregó un gráfico de tendencia; la tabla del período se separó en dos, una por sentido; tarjeta de Ingresos más grande y legible.
-- **Punto de venta:** separación entre Agencias y Online (Web) en la tabla; "Pasajes vendidos por" partido en 2 grupos (Agencias vs Online = Web + RedBus + Kupos).
-- **Producción:** las tarjetas cambian según el sentido elegido; el aviso "Clic en un bus…" pasó a ser un ícono de ayuda.
-- **Flota:** se confirma que la flota está en 2 sedes (Agencia Lima y Agencia Chiclayo). Secciones nuevas: alertas por fecha (cargó dos veces el mismo día, carga que no alimentó ninguna salida, salidas sin combustible), buses sin mantenimiento reciente, ranking de gasto de mantenimiento por bus y ranking del bus más eficiente (km por galón) con una ayuda que explica el cálculo. La tabla de buses bajó al final. Clic en un bus de mantenimiento abre sus facturas de servicio; clic en eficiencia o alertas abre sus cargas de combustible.
 
 ## Session protocols
 

@@ -254,9 +254,10 @@ class UserController extends BaseController
                 : null,
             // Admin module toggles ({key: bool}, null = everything enabled) â€”
             // gates the sidebar and SPA routes for every user at boot.
-            'module_flags' => ($settings && $settings->module_flags)
+            // A satellite shows only its modules, whatever its settings row says (2026-12-09: HORDEX's opened every board).
+            'module_flags' => config('satellite.mode') ? \App\Support\Satellite::satelliteFlags() : (($settings && $settings->module_flags)
                 ? json_decode($settings->module_flags, true)
-                : null,
+                : null),
             // Menu items only the SuperAdmin sees (Manage Menu as AdminSystem, 2026-11-23): hidden / refused for the rest.
             'superadmin_only_menu' => MenuPositionController::superAdminOnlyKeys(),
             // Defaults -> Products: the company's names for "Group Name" / "Name"

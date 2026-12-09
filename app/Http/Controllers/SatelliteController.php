@@ -53,7 +53,12 @@ class SatelliteController extends Controller
                 'has_db_pass' => (bool) $s->db_pass_enc, 'last_sync_at' => $s->last_sync_at, 'last_ip' => $s->last_ip,
                 'version' => $s->version, 'last_seq' => (int) $s->last_seq, 'permit_expires_at' => $s->permit_expires_at,
                 'journal' => $journal,
+                'setup' => json_decode((string) ($s->setup ?? ''), true) ?: (object) [],
             ] : null,
+            // the module switches a satellite carries, for the rescue SQL of the installation wizard
+            'satellite_flags' => Satellite::satelliteFlags(),
+            // the installers live only in production (public/descargas/satelite), also when this screen runs on a dev PC
+            'downloads' => 'https://murano.kcoltech.com/descargas/satelite',
             'syncs' => $syncs,
             'central' => rtrim(config('app.url'), '/'),
             'code_version' => SatellitePackage::version(),
@@ -75,6 +80,10 @@ class SatelliteController extends Controller
             'db_host' => $data['db_host'], 'db_port' => $data['db_port'], 'db_name' => $data['db_name'], 'db_user' => $data['db_user'],
             'updated_at' => now(),
         ];
+        // the installation wizard's choices (web server, name, IP, folder, database server); never a password
+        if (is_array($request->input('setup'))) {
+            $row['setup'] = json_encode(\Illuminate\Support\Arr::except($request->input('setup'), ['db_pass', 'root_pass']));
+        }
         if ($request->filled('db_pass')) {
             $row['db_pass_enc'] = Crypt::encryptString($data['db_pass']);
         }
@@ -133,5 +142,15 @@ class SatelliteController extends Controller
         DB::table('satellite_id_map')->where('satellite_id', $s->id)->delete();
 
         return response()->download($file, ($s->db_name ?: 'murano').'-'.date('Ymd-Hi').'.sql.gz')->deleteFileAfterSend();
+    }
+
+    /** Rescue: the hash of a new password for an UPDATE run straight in the satellite's database (SuperAdmin). */
+    public function hash(Request $request, int $id)
+    {
+        $this->superAdmin($request);
+        $this->company($id);
+        $p = $request->validate(['password' => 'required|string|min:8|max:100'])['password'];
+
+        return response()->json(['hash' => password_hash($p, PASSWORD_BCRYPT, ['cost' => 10])]);
     }
 }

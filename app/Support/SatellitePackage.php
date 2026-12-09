@@ -106,8 +106,10 @@ class SatellitePackage
                 $zip->addFile($f->getPathname(), 'public/files/company_'.$sat->company_id.'/'.str_replace('\\', '/', substr($f->getPathname(), strlen($files) + 1)));
             }
         }
-        $zip->addFromString('instalar.bat', "@echo off\r\ncd /d %~dp0\r\nphp artisan satellite:install\r\npause\r\n");
-        $zip->addFromString('sincronizar.bat', "@echo off\r\ncd /d %~dp0\r\nphp artisan satellite:sync >> storage\\logs\\sync.log 2>&1\r\n");
+        // PHP from the PATH, else XAMPP's (2026-12-09: HORDEX's PATH was not saved and instalar.bat never ran).
+        $php = "set \"PHP=php\"\r\nwhere php >nul 2>&1 || set \"PHP=C:\\xampp\\php\\php.exe\"\r\n";
+        $zip->addFromString('instalar.bat', "@echo off\r\ncd /d %~dp0\r\n".$php."\"%PHP%\" artisan satellite:install\r\npause\r\n");
+        $zip->addFromString('sincronizar.bat', "@echo off\r\ncd /d %~dp0\r\n".$php."\"%PHP%\" artisan satellite:sync >> storage\\logs\\sync.log 2>&1\r\n");
         $zip->addFromString('LEEME.txt', self::readme($sat));
         $zip->close();
     }
@@ -141,7 +143,8 @@ class SatellitePackage
             'SATELLITE_ID='.$sat->id,
             'SATELLITE_COMPANY='.$sat->company_id,
             'SATELLITE_KEY='.Crypt::decryptString($sat->key_enc),
-            'SATELLITE_CENTRAL='.rtrim(config('app.url'), '/'),
+            // always https: an http address is redirected and the sync POST turns into a GET (405), 2026-12-09
+            'SATELLITE_CENTRAL='.preg_replace('#^http://#i', 'https://', rtrim(config('app.url'), '/')),
             'SATELLITE_PUBLIC_KEY='.Satellite::keyPair()['public'],
             'SATELLITE_VERSION='.self::version(),
         ];
@@ -152,11 +155,15 @@ class SatellitePackage
     private static function readme(object $sat): string
     {
         return "Murano - servidor local de {$sat->name}\r\n\r\n"
-            ."1. Restaurar la base de datos (archivo .sql.gz que se descarga aparte) en la base '{$sat->db_name}'.\r\n"
-            ."2. El sitio web apunta a la carpeta public\\ de este paquete (PHP 8.2 o mayor, extensiones openssl, pdo_mysql, mbstring, gd, zip).\r\n"
+            ."1. Restaurar la base de datos (archivo .sql.gz que se descarga aparte) en la base '{$sat->db_name}'\r\n"
+            ."   (creada con utf8mb4 / utf8mb4_unicode_ci; nunca utf8 ni latin1).\r\n"
+            ."   Servidor: XAMPP 8.4 en C:\\xampp, con C:\\xampp\\php en el PATH. Instaladores: https://murano.kcoltech.com/descargas/satelite/index.html\r\n"
+            ."2. El sitio web apunta a la carpeta public\\ de este paquete (vhost de Apache; extensiones openssl, pdo_mysql, mbstring, gd, zip).\r\n"
             ."3. Ejecutar instalar.bat una vez (prepara el registro de cambios y las llaves de acceso).\r\n"
             ."4. Programar sincronizar.bat cada hora en el Programador de tareas de Windows.\r\n"
             ."   Envia los cambios a la central y renueva la licencia. Sin sincronizar mas de "
-            .(config('satellite.permit_days') + config('satellite.grace_days'))." dias, el sistema se detiene.\r\n";
+            .(config('satellite.permit_days') + config('satellite.grace_days'))." dias, el sistema se detiene.\r\n"
+            ."5. Cuando el sitio ya abra: xampp-arranque-automatico.bat (misma pagina de descargas), como administrador, una vez.\r\n"
+            ."   Apache y MySQL quedan como servicios y arrancan al prender la PC.\r\n";
     }
 }

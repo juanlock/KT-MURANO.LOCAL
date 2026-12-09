@@ -255,7 +255,84 @@ class SettingsApiController extends Controller
         $entry = \App\Models\StorePage::where('company_id', $companyId)->where('slug', 'home')->value('site_path');
         \App\Services\FrontPage::setImported($companyId, $data['url'], $entry ?: $r['path'].'/index.html');
 
-        return response()->json(['ok' => true, 'mode' => 'imported', 'pages' => $r['pages'], 'assets' => $r['assets'],
+        return response()->json(['ok' => true, 'mode' => 'imported', 'pages' => $r['pages'], 'assets' => $r['assets'], 'forms' => $r['forms'] ?? null,
+            'settings' => StoreSetting::forCompany($companyId)->only(['front_page_mode', 'front_page_url', 'front_page_path', 'front_page_imported_at'])]);
+    }
+
+    /**
+     * Imported website from the computer (user, 2026-12-09): a ZIP of the site -- or a folder, which the screen
+     * zips in the browser -- becomes the imported website, like an import from an address: a copy of the current
+     * website is saved first, the pages the entry page reaches are copied into files/company_{id}/website/sites/{name}/.
+     */
+    public function frontPageUpload(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $es = app()->getLocale() === 'es';
+        $request->validate(['zip' => 'required|file|max:102400']); // KB: 100 MB
+        $companyId = (int) $this->resolveActingCompanyId($request);
+        $file = $request->file('zip');
+
+        $tmp = storage_path('app/site-upload/'.\Illuminate\Support\Str::uuid());
+        @mkdir($tmp, 0775, true);
+        try {
+            $zip = new \ZipArchive();
+            if ($zip->open($file->getRealPath()) !== true) {
+                return response()->json(['message' => $es ? 'El archivo no es un ZIP válido.' : 'The file is not a valid ZIP.'], 422);
+            }
+            $htmls = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+                // never outside the folder (zip slip), no macOS / hidden leftovers, no folders
+                if ($name === '' || str_ends_with($name, '/') || str_starts_with($name, '/') || preg_match('#(^|/)\.\.(/|$)#', $name)
+                    || preg_match('#(^|/)(__MACOSX|\.[^/]+)(/|$)#', $name) || preg_match('/^[a-z]:/i', $name)) {
+                    continue;
+                }
+                $dest = $tmp.'/'.$name;
+                @mkdir(dirname($dest), 0775, true);
+                $in = $zip->getStream($zip->getNameIndex($i));
+                if (! $in) {
+                    continue;
+                }
+                $out = fopen($dest, 'wb');
+                stream_copy_to_stream($in, $out);
+                fclose($out);
+                fclose($in);
+                if (preg_match('/\.html?$/i', $name)) {
+                    $htmls[] = $name;
+                }
+            }
+            $zip->close();
+            if (! $htmls) {
+                return response()->json(['message' => $es ? 'El ZIP no tiene ninguna página .html.' : 'The ZIP has no .html page.'], 422);
+            }
+            // The entry page: the shallowest index.html (a zipped folder puts everything inside one folder), else the shallowest page.
+            usort($htmls, fn ($a, $b) => [substr_count($a, '/'), strcasecmp(basename($a), 'index.html') !== 0, $a]
+                <=> [substr_count($b, '/'), strcasecmp(basename($b), 'index.html') !== 0, $b]);
+            $index = array_values(array_filter($htmls, fn ($h) => strcasecmp(basename($h), 'index.html') === 0));
+            $entryPath = $index && substr_count($index[0], '/') <= substr_count($htmls[0], '/') ? $index[0] : $htmls[0];
+            $base = dirname($entryPath) === '.' ? '' : dirname($entryPath);
+
+            @set_time_limit(600);
+            try {
+                \App\Services\WebsiteSnapshots::take($companyId);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return response()->json(['message' => ($es ? 'No se pudo guardar una copia del sitio actual; no se importó nada: ' : 'A copy of the current website could not be saved, so nothing was imported: ').$e->getMessage()], 422);
+            }
+            $slug = \Illuminate\Support\Str::slug(\App\Models\Company::whereKey($companyId)->value('name') ?: 'site') ?: 'site';
+            $r = \App\Services\SiteImporter::fromDirectory($companyId, $tmp.($base !== '' ? '/'.$base : ''), $slug, basename($entryPath));
+            $entry = \App\Models\StorePage::where('company_id', $companyId)->where('slug', 'home')->value('site_path');
+            \App\Services\FrontPage::setImported($companyId, null, $entry ?: $r['path'].'/'.basename($entryPath));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => ($es ? 'No se pudo importar el sitio: ' : 'The website could not be imported: ').$e->getMessage()], 422);
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($tmp);
+        }
+
+        return response()->json(['ok' => true, 'mode' => 'imported', 'pages' => $r['pages'], 'assets' => $r['files'] - $r['pages'], 'forms' => $r['forms'] ?? null,
             'settings' => StoreSetting::forCompany($companyId)->only(['front_page_mode', 'front_page_url', 'front_page_path', 'front_page_imported_at'])]);
     }
 

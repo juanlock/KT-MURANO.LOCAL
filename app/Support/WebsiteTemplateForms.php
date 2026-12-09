@@ -49,7 +49,11 @@ class WebsiteTemplateForms
                 }
                 $n++;
 
-                return '<div class="murano-contact-form" data-murano-form="'.$form->public_key.'" style="width:100%"></div>';
+                // The old form's id stays on the box: the site's own script may still look it up (KcolTech Net's
+                // getElementById('cform').addEventListener(...) would throw and stop the rest of it; 2026-12-09).
+                $id = preg_match('/<form\b[^>]*\bid\s*=\s*["\']([^"\']+)["\']/i', $m[0], $im) ? ' id="'.htmlspecialchars($im[1], ENT_QUOTES).'"' : '';
+
+                return '<div'.$id.' class="murano-contact-form" data-murano-form="'.$form->public_key.'" style="width:100%"></div>';
             }, $html);
             if ($n) {
                 if (! str_contains($html, 'murano-forms.js')) {
@@ -87,7 +91,17 @@ class WebsiteTemplateForms
             return true;
         }
 
-        return preg_match('/contact/i', $open) && preg_match('/email|correo|phone|tel[eé]fono|celular/i', $form);
+        if (preg_match('/contact/i', $open) && preg_match('/email|correo|phone|tel[eé]fono|celular/i', $form)) {
+            return true;
+        }
+
+        // A short name + e-mail + phone form with no password box (Kunturfly v2's request form, 2026-12-09) -- not a
+        // long quote form (Guimac Transporte's shipment form: packages, incoterms...), which keeps its own fields.
+        return ! preg_match('/type\s*=\s*["\']?password/i', $form)
+            && preg_match_all('/<(?:input|select)\b(?![^>]*type\s*=\s*["\']?(?:hidden|submit|button|reset)\b)/i', $form) <= 6
+            && preg_match('/<input\b[^>]*(?:name|id)\s*=\s*["\']?(?:nombres?|names?|full_?name|first_?name)\b/i', $form)
+            && preg_match('/<input\b[^>]*(?:type\s*=\s*["\']?email|(?:name|id)\s*=\s*["\']?(?:e-?mail|correo))/i', $form)
+            && preg_match('/<input\b[^>]*(?:type\s*=\s*["\']?tel\b|(?:name|id)\s*=\s*["\']?(?:phone|tel[eé]fono|celular|movil|m[oó]vil))/i', $form);
     }
 
     /** The company's website contact form: the one made before, else a new one; the Forms module switched on. */

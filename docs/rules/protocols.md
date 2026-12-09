@@ -156,7 +156,7 @@ Failover to it is done by the user in Cloudflare.
 
 **PHP versions (checked 2026-12-08):** Hostinger (production) PHP 8.3.37 (LiteSpeed). DreamHost: the website runs
 **PHP 8.4** (`php84.cgi`), the shell `php` is 8.2.36, but hourly.sh / nightly.sh run **8.4** (`export PATH=/usr/local/php84/bin:$PATH`, 2026-12-08, backups `*.bak-2026-12-08`); packages need 8.2+
-(`vendor/composer/platform_check.php`). Dev PCs: XAMPP updated to its PHP 8.4 build (2026-12-08; WAMP tried and dropped: errors, many VC++ packages). Guide: `D:/WEBSISTE-DATA/MariaBck/wamp-config/LEEME-XAMPP-8.4.txt`.
+(`vendor/composer/platform_check.php`). Dev PCs: XAMPP updated to its PHP 8.4 build (2026-12-08; WAMP tried and dropped: errors, many VC++ packages). Guide: `D:/WEBSISTE-DATA/MariaBck/xampp-config/LEEME-XAMPP-8.4.txt`.
 **PHP 8.4 test (2026-12-08, DreamHost, read only):** 2,422 files lint clean, Laravel boots, 2,821 routes, 30 scheduled
 tasks; every GET API route without parameters (735) called as SuperAdmin gave the SAME result in 8.4 and 8.2 (0
 deprecations) -> moving Hostinger and the dev PCs to 8.4 is safe. Hostinger's version is changed by the user in hPanel. **Done 2026-12-08:** Hostinger web 8.4.28 (hPanel); its console `php` stays 8.3.37 -> the deploy (`protocol_prod_deploy.php` $sh) puts `/opt/alt/php84/usr/bin` first on PATH; Thundera XAMPP 8.4.28 (old one in `D:/sources/xampp_bck`).

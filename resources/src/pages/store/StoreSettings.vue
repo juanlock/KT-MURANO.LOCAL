@@ -295,6 +295,24 @@
               <a-form-item :label="uiEs ? 'Importar desde (la dirección de su sitio web actual)' : 'Import from (the address of your existing website)'" style="margin-top: 12px; max-width: 560px">
                 <a-input v-model:value="front.url" placeholder="https://www.example.com" />
               </a-form-item>
+              <!-- Or from the computer (user, 2026-12-09): a ZIP, or a folder the browser zips -->
+              <div class="fp-upload">
+                <span class="fp-help">{{ uiEs ? 'O desde su computadora:' : 'Or from your computer:' }}</span>
+                <a-button :loading="front.uploading === 'zip'" :disabled="!!front.uploading" @click="pickSite('zip')">
+                  {{ uiEs ? 'Subir ZIP' : 'Upload ZIP' }}
+                </a-button>
+                <a-button :loading="front.uploading === 'folder'" :disabled="!!front.uploading" @click="pickSite('folder')">
+                  {{ uiEs ? 'Subir carpeta' : 'Upload folder' }}
+                </a-button>
+                <span v-if="front.uploadMsg" class="fp-help">{{ front.uploadMsg }}</span>
+                <input ref="siteZipInput" type="file" accept=".zip,application/zip" style="display:none" @change="onSiteZip" />
+                <input ref="siteFolderInput" type="file" webkitdirectory directory multiple style="display:none" @change="onSiteFolder" />
+              </div>
+              <div class="fp-help" style="margin: -4px 0 12px">
+                {{ uiEs
+                  ? 'La carpeta (o el ZIP) debe tener la página de inicio index.html con sus imágenes, estilos y demás páginas.'
+                  : 'The folder (or ZIP) must have the index.html front page with its images, styles and other pages.' }}
+              </div>
               <a-alert
                 v-if="front.imported_at" type="warning" show-icon style="margin-bottom: 12px; max-width: 760px"
                 :message="front.url && front.url !== front.saved_url
@@ -1056,7 +1074,7 @@
  */
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { message } from 'ant-design-vue';
+import { message, Modal } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
 import {
   PlusOutlined, DeleteOutlined, UploadOutlined, ShopOutlined, PhoneOutlined,
@@ -1099,7 +1117,7 @@ const scope = computed(() => (route.meta.scope === 'website' ? 'website' : 'stor
 // header, footer and social icons (user's rule, 2026-10-06).
 const SECTIONS_ONLY_TABS = ['hero', 'seo', 'topbar', 'social'];
 // Front page: our sections or an imported website (saved_mode = the applied one).
-const front = ref({ mode: 'sections', saved_mode: 'sections', url: '', saved_url: '', imported_at: null, busy: false });
+const front = ref({ mode: 'sections', saved_mode: 'sections', url: '', saved_url: '', imported_at: null, busy: false, uploading: '', uploadMsg: '' });
 // Branding / Top bar / SEO / Social are in BOTH scopes, each with its own data
 // (2026-10-06): the store's (store_settings) or the website's (website_settings).
 const SHARED_TABS = ['branding', 'topbar', 'seo', 'social'];
@@ -1375,7 +1393,7 @@ async function applyFrontPage() {
     if (f.mode === 'imported') {
       f.imported_at = res?.settings?.front_page_imported_at || new Date().toISOString();
       f.saved_url = f.url;
-      message.success(`Website imported: ${res.pages} page(s), ${res.assets} file(s).`, 6);
+      message.success((uiEs.value ? `Sitio importado: ${res.pages} página(s), ${res.assets} archivo(s).` : `Website imported: ${res.pages} page(s), ${res.assets} file(s).`) + formsNote(res.forms), 10);
     } else if (f.mode === 'onepage') {
       message.success(uiEs.value ? 'El sitio web ahora usa la plantilla de una página.' : 'The website now uses the one-page template.');
     } else {
@@ -1387,6 +1405,73 @@ async function applyFrontPage() {
   } finally {
     f.busy = false;
     loadSnapshots();
+  }
+}
+
+/* Imported website from the computer (2026-12-09): a ZIP as is, a folder zipped here (fflate) -> one upload */
+const siteZipInput = ref(null);
+const siteFolderInput = ref(null);
+function pickSite(kind) {
+  const f = front.value;
+  const go = () => (kind === 'zip' ? siteZipInput : siteFolderInput).value?.click();
+  if (f.imported_at) {
+    Modal.confirm({
+      title: uiEs.value ? '¿Reemplazar el sitio importado?' : 'Replace the imported website?',
+      content: uiEs.value ? 'Antes se guarda una copia del sitio actual (Sitios guardados).' : 'A copy of the current one is saved first (Saved websites).',
+      okText: uiEs.value ? 'Continuar' : 'Continue', cancelText: uiEs.value ? 'Cancelar' : 'Cancel',
+      onOk: go,
+    });
+  } else go();
+}
+async function sendSiteZip(blob, filename, kind) {
+  const f = front.value;
+  f.uploading = kind;
+  f.uploadMsg = uiEs.value ? 'Subiendo…' : 'Uploading…';
+  try {
+    const fd = new FormData();
+    fd.append('zip', blob, filename);
+    const { status, data } = await uploadForm('admin/store/front-page/upload', fd, (p) => {
+      f.uploadMsg = (uiEs.value ? 'Subiendo… ' : 'Uploading… ') + p + '%';
+    });
+    if (status >= 400) throw new Error(data?.message || (data?.errors && Object.values(data.errors)[0]?.[0]) || `HTTP ${status}`);
+    Object.assign(f, {
+      mode: 'imported', saved_mode: 'imported', url: '', saved_url: '',
+      imported_at: data?.settings?.front_page_imported_at || new Date().toISOString(),
+    });
+    message.success((uiEs.value ? `Sitio importado: ${data.pages} página(s), ${data.assets} archivo(s).` : `Website imported: ${data.pages} page(s), ${data.assets} file(s).`) + formsNote(data.forms), 10);
+  } catch (e) {
+    message.error(e?.message || (uiEs.value ? 'No se pudo importar el sitio.' : 'Could not import the website.'), 8);
+  } finally {
+    f.uploading = '';
+    f.uploadMsg = '';
+    loadSnapshots();
+  }
+}
+function onSiteZip(ev) {
+  const file = ev.target.files?.[0];
+  ev.target.value = '';
+  if (file) sendSiteZip(file, file.name, 'zip');
+}
+async function onSiteFolder(ev) {
+  const files = [...(ev.target.files || [])];
+  ev.target.value = '';
+  if (!files.length) return;
+  front.value.uploading = 'folder';
+  front.value.uploadMsg = uiEs.value ? 'Preparando la carpeta…' : 'Preparing the folder…';
+  try {
+    const { zipSync } = await import('fflate');
+    const entries = {};
+    for (const file of files) {
+      const path = file.webkitRelativePath || file.name;
+      if (/(^|\/)(\.|__MACOSX)/.test(path)) continue; // hidden files, macOS leftovers
+      entries[path] = [new Uint8Array(await file.arrayBuffer()), { level: 6 }];
+    }
+    const zipped = zipSync(entries);
+    await sendSiteZip(new Blob([zipped], { type: 'application/zip' }), 'site.zip', 'folder');
+  } catch (e) {
+    message.error(e?.message || (uiEs.value ? 'No se pudo leer la carpeta.' : 'Could not read the folder.'), 8);
+    front.value.uploading = '';
+    front.value.uploadMsg = '';
   }
 }
 
@@ -1404,6 +1489,12 @@ async function loadSiteTemplates() {
   if (scope.value !== 'website') return;
   try { siteTemplates.value = ((await http.get('admin/website/templates')) || {}).templates || []; } catch (e) { siteTemplates.value = []; }
 }
+// The imported site's contact form now posts to the company's "Contáctenos" form (templates, URL and upload; 2026-12-09).
+function formsNote(fm) {
+  if (!fm || !fm.forms) return '';
+  return uiEs.value ? ` Su formulario de contacto quedó conectado al formulario "Contáctenos" (módulo Formularios encendido): los mensajes llegan a Formularios.`
+    : ` Its contact form now uses your "Contact us" form (Forms module on): messages arrive in Forms.`;
+}
 async function useSiteTemplate(tp) {
   tplBusy.value = tp.key;
   try {
@@ -1414,11 +1505,7 @@ async function useSiteTemplate(tp) {
       mode: 'imported', saved_mode: 'imported', url: '', saved_url: '',
       imported_at: st.front_page_imported_at || new Date().toISOString(),
     });
-    const fm = res.forms || {};
-    const extra = fm.forms
-      ? (uiEs.value ? ` Su formulario de contacto quedó conectado al formulario "Contáctenos" (módulo Formularios encendido): los mensajes llegan a Formularios.`
-        : ` Its contact form now uses your "Contact us" form (Forms module on): messages arrive in Forms.`)
-      : '';
+    const extra = formsNote(res.forms);
     message.success((uiEs.value ? `Su sitio web ahora es "${tp.name}", con su logo y nombre. Edítelo en Sitio web › Páginas.` : `Your website is now "${tp.name}", with your logo and name. Edit it in Website › Pages.`) + extra, 10);
   } catch (e) {
     message.error(e?.data?.message || (uiEs.value ? 'No se pudo usar este sitio web.' : 'Could not use this website.'), 8);
@@ -2003,6 +2090,7 @@ onMounted(fetch);
 .fp-option { display: flex; align-items: flex-start; white-space: normal; margin-bottom: 12px; }
 .fp-help { font-size: 12px; opacity: 0.7; font-weight: normal; margin-top: 2px; }
 .fp-status { font-size: 13px; opacity: 0.85; }
+.fp-upload { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .tpl-card { border: 1px solid rgba(0, 0, 0, .08); border-radius: 10px; overflow: hidden; background: var(--ant-color-bg-container, #fff); }
 .tpl-thumb { display: block; aspect-ratio: 16 / 10; background: #f0f0f0 top center / cover no-repeat; border-bottom: 1px solid rgba(0, 0, 0, .06); }

@@ -77,6 +77,12 @@
                 <template #icon><FontColorsOutlined style="color: #1677ff" /></template>
               </a-button>
             </a-tooltip>
+            <!-- SATÉLITE (2026-12-09): the local server's installation, only for companies already prepared as one. -->
+            <a-tooltip v-if="isSuperAdmin && record.satellite_status" :title="L('Satellite: install the local server', 'Satélite: instalar el servidor local')">
+              <a-button type="text" size="small" @click="openSatellite(record)">
+                <template #icon><CloudServerOutlined :style="{ color: record.satellite_status === 'active' ? '#722ed1' : '#8c8c8c' }" /></template>
+              </a-button>
+            </a-tooltip>
             <a-tooltip v-if="isSystem" :title="$t('Del')">
               <a-button type="text" size="small" danger @click="crud.remove(record)">
                 <template #icon><DeleteOutlined /></template>
@@ -86,6 +92,8 @@
         </template>
       </template>
     </DataTable>
+
+    <SatelliteWizard v-model:open="satOpen" :company-id="satCompany.id" :company-name="satCompany.name" />
 
     <!-- Rename (2026-11-02, SuperAdmin): the name everywhere it shows, in one step. -->
     <a-modal
@@ -343,7 +351,8 @@ import { t as tEs } from '../../i18n/index.js';
 import { ref, computed, watch, onMounted, createVNode } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
-import { PlusOutlined, EditOutlined, DeleteOutlined, ExclamationCircleOutlined, FontColorsOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined, EditOutlined, DeleteOutlined, ExclamationCircleOutlined, FontColorsOutlined, CloudServerOutlined } from '@ant-design/icons-vue';
+import SatelliteWizard from '../../components/SatelliteWizard.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import DataTable from '../../components/DataTable.vue';
 import WebsiteChoice from '../../components/WebsiteChoice.vue';
@@ -670,6 +679,9 @@ async function submitCreate() {
 
 /* ---------------- rename (2026-11-02) ---------------- */
 const L = (en, es) => (locale.value.startsWith('es') ? es : en);
+const satOpen = ref(false);
+const satCompany = ref({ id: null, name: '' });
+function openSatellite(record) { satCompany.value = { id: record.id, name: record.name }; satOpen.value = true; }
 const renameOpen = ref(false);
 const renameRow = ref(null);
 const renaming = ref(false);

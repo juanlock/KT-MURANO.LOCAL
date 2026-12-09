@@ -114,32 +114,41 @@ const dbWarn = computed(() => tr('A new database starts the local server over: r
 // The installation guide, in the order it must be done (fixed text, no user data: v-html is safe here).
 const guide = ref(false);
 const days = 10;   // permit 7 days + 3 of grace (config/satellite.php)
+// Satellite installers (XAMPP 8.4, MariaDB, HeidiSQL, auto-start script) -- a plain download page for now (2026-12-09).
+const DL = 'https://murano.kcoltech.com/descargas/satelite/index.html';
 const steps = computed(() => [
   { title: tr('A. On the company\'s PC: prepare the server', 'A. En la PC de la compañía: preparar el servidor'), start: 1, items: [
-    tr('The simplest is <b>Laragon</b> (Apache, MySQL and PHP together).', 'Lo más simple es instalar <b>Laragon</b> (trae Apache, MySQL y PHP juntos).'),
-    tr('<b>PHP 8.2 or newer</b> with <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> and <code>zip</code>, and PHP <b>in the Windows PATH</b> (the .bat files call it).',
-      '<b>PHP 8.2 o mayor</b> con <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> y <code>zip</code>, y PHP <b>en el PATH</b> de Windows (los .bat lo llaman).'),
-    tr('<b>MySQL:</b> create a database (e.g. <code>murano_local</code>) and a user with its password. Note host (<code>127.0.0.1</code>), port (<code>3306</code>), database, user and password.',
-      '<b>MySQL:</b> crear una base (por ejemplo <code>murano_local</code>) y un usuario con su clave. Anotar host (<code>127.0.0.1</code>), puerto (<code>3306</code>), base, usuario y clave.'),
-    tr('Choose the <b>local address</b> (e.g. <code>http://murano.test</code>, or <code>http://192.168.x.x</code> if several PCs of the network use it).',
-      'Decidir la <b>dirección local</b> (por ejemplo <code>http://murano.test</code>, o <code>http://192.168.x.x</code> si la usan varias PCs de la red).'),
+    tr(`Install <b>XAMPP 8.4</b> in <code>C:\\xampp</code> with Apache, PHP and its <b>MariaDB 10.11</b> (shown as "MySQL"; it reads the cloud database fine). Or <b>MariaDB 11.8</b> apart (same download page): then never start XAMPP's MySQL, both use port 3306. The installers are at <a href="${DL}" target="_blank" rel="noopener">${DL}</a>.`,
+      `Instalar <b>XAMPP 8.4</b> en <code>C:\\xampp</code> con Apache, PHP y su <b>MariaDB 10.11</b> (aparece como "MySQL"; lee bien la base de la nube). O <b>MariaDB 11.8</b> aparte (misma página de descargas): entonces nunca arrancar el MySQL de XAMPP, los dos usan el puerto 3306. Los instaladores están en <a href="${DL}" target="_blank" rel="noopener">${DL}</a>.`),
+    tr('Put <code>C:\\xampp\\php</code> <b>in the Windows PATH</b> (the .bat files call PHP). XAMPP 8.4 already brings <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> and <code>zip</code>; check they are on in <code>php.ini</code>.',
+      'Poner <code>C:\\xampp\\php</code> <b>en el PATH</b> de Windows (los .bat llaman a PHP). XAMPP 8.4 ya trae <code>openssl</code>, <code>pdo_mysql</code>, <code>mbstring</code>, <code>gd</code> y <code>zip</code>; revisar que estén activas en <code>php.ini</code>.'),
+    tr('<b>MySQL:</b> create a database (e.g. <code>murano_local</code>) with charset <b><code>utf8mb4</code></b> and collation <b><code>utf8mb4_unicode_ci</code></b> (never <code>utf8</code> / <code>latin1</code>: accents, ñ and emojis break) and a user with its password. Note host (<code>127.0.0.1</code>), port (<code>3306</code>), database, user and password.',
+      '<b>MySQL:</b> crear una base (por ejemplo <code>murano_local</code>) con juego de caracteres <b><code>utf8mb4</code></b> e intercalación <b><code>utf8mb4_unicode_ci</code></b> (nunca <code>utf8</code> / <code>latin1</code>: se dañan acentos, ñ y emojis) y un usuario con su clave. Anotar host (<code>127.0.0.1</code>), puerto (<code>3306</code>), base, usuario y clave.'),
+    tr('Choose the <b>local address</b> (e.g. <code>http://hordex.local</code>, or <code>http://192.168.x.x</code> if several PCs of the network use it).',
+      'Decidir la <b>dirección local</b> (por ejemplo <code>http://hordex.local</code>, o <code>http://192.168.x.x</code> si la usan varias PCs de la red).'),
+    tr('For a name like <code>hordex.local</code>: open <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code> as administrator and add <code>127.0.0.1  hordex.local</code> (on every PC that will use it, with the server\'s IP instead of 127.0.0.1 on the others).',
+      'Para un nombre como <code>hordex.local</code>: abrir <code>C:\\Windows\\System32\\drivers\\etc\\hosts</code> como administrador y agregar <code>127.0.0.1  hordex.local</code> (en cada PC que lo use; en las otras, con la IP del servidor en vez de 127.0.0.1).'),
   ] },
-  { title: tr('B. Here, in this step', 'B. Aquí, en este paso'), start: 5, items: [
+  { title: tr('B. Here, in this step', 'B. Aquí, en este paso'), start: 6, items: [
     tr('Fill in the data of A and <b>Save</b> (it stays <b>prepared</b>, nothing is locked).', 'Llenar los datos de A y <b>Guardar</b> (queda <b>preparado</b>, no bloquea nada).'),
     tr('<b>Create the company\'s users first</b>: logins are not synced, they travel only inside the database you download.', '<b>Crear antes los usuarios de la compañía</b>: los logins no se sincronizan, viajan solo dentro de la base que se descarga.'),
     tr('<b>Download installer (.zip)</b>: code, ready .env, signed permit, <code>instalar.bat</code>, <code>sincronizar.bat</code>, <code>LEEME.txt</code>.', '<b>Descargar instalador (.zip)</b>: código, .env listo, licencia firmada, <code>instalar.bat</code>, <code>sincronizar.bat</code>, <code>LEEME.txt</code>.'),
   ] },
-  { title: tr('C. Activate and move the database (when the company is not working)', 'C. Activar y pasar la base (cuando la compañía no esté trabajando)'), start: 8, items: [
+  { title: tr('C. Activate and move the database (when the company is not working)', 'C. Activar y pasar la base (cuando la compañía no esté trabajando)'), start: 9, items: [
     tr('<b>Activate</b>. From then on the company\'s people can no longer save in the cloud (only read); the SuperAdmin can.', '<b>Activar</b>. Desde ese momento la gente de la compañía ya no puede grabar en la nube (solo ver); el SuperAdmin sí.'),
     tr('<b>Right away</b>, <b>Download database (.sql.gz)</b> and <b>restore it</b> in the database of A. First activate, then download: nothing done in the cloud is left out.', '<b>Enseguida</b>, <b>Descargar base de datos (.sql.gz)</b> y <b>restaurarla ya</b> en la base de A. Primero activar y después descargar: así no se pierde nada de lo hecho en la nube.'),
   ] },
-  { title: tr('D. Install on the company\'s PC', 'D. Instalar en la PC de la compañía'), start: 10, items: [
-    tr('Unzip the .zip (e.g. <code>C:\\laragon\\www\\murano</code>) and point the website to its <b><code>public\\</code></b> folder.', 'Descomprimir el .zip (por ejemplo <code>C:\\laragon\\www\\murano</code>) y apuntar el sitio web a su carpeta <b><code>public\\</code></b>.'),
+  { title: tr('D. Install on the company\'s PC', 'D. Instalar en la PC de la compañía'), start: 11, items: [
+    tr('Unzip the .zip (e.g. <code>C:\\xampp\\htdocs\\murano</code>).', 'Descomprimir el .zip (por ejemplo en <code>C:\\xampp\\htdocs\\murano</code>).'),
+    tr('Point the website to its <b><code>public\\</code></b> folder: in <code>C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf</code> add <code>&lt;VirtualHost *:80&gt; ServerName hordex.local · DocumentRoot "C:/xampp/htdocs/murano/public" · &lt;Directory "C:/xampp/htdocs/murano/public"&gt; AllowOverride All · Require all granted &lt;/Directory&gt; &lt;/VirtualHost&gt;</code> (each · is a new line) and restart Apache.',
+      'Apuntar el sitio web a su carpeta <b><code>public\\</code></b>: en <code>C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf</code> agregar <code>&lt;VirtualHost *:80&gt; ServerName hordex.local · DocumentRoot "C:/xampp/htdocs/murano/public" · &lt;Directory "C:/xampp/htdocs/murano/public"&gt; AllowOverride All · Require all granted &lt;/Directory&gt; &lt;/VirtualHost&gt;</code> (cada · es una línea nueva) y reiniciar Apache.'),
     tr('Run <b><code>instalar.bat</code></b> once (it prepares the change log and the keys).', 'Ejecutar <b><code>instalar.bat</code></b> una vez (prepara el registro de cambios y las llaves).'),
     tr(`In the <b>Windows Task Scheduler</b>, schedule <b><code>sincronizar.bat</code> every hour</b> ("run whether the user is logged on or not"). <b>${days} days without syncing and the system stops.</b>`,
       `En el <b>Programador de tareas de Windows</b>, programar <b><code>sincronizar.bat</code> cada hora</b> ("ejecutar aunque el usuario no haya iniciado sesión"). <b>${days} días sin sincronizar y el sistema se detiene.</b>`),
+    tr('When the site opens, run <b><code>xampp-arranque-automatico.bat</code></b> (same download page) <b>as administrator</b>, once: Apache and MySQL become Windows services and start when the PC is turned on, with nobody signed in.',
+      'Cuando el sitio ya abra, ejecutar <b><code>xampp-arranque-automatico.bat</code></b> (misma página de descargas) <b>como administrador</b>, una vez: Apache y MySQL quedan como servicios de Windows y arrancan al prender la PC, sin que nadie inicie sesión.'),
   ] },
-  { title: tr('E. Test', 'E. Probar'), start: 13, items: [
+  { title: tr('E. Test', 'E. Probar'), start: 16, items: [
     tr('Open the local address with a user of the company and save something to test (a client or a sale).', 'Entrar por la dirección local con un usuario de la compañía y grabar algo de prueba (un cliente o una venta).'),
     tr('After the hour (or running <code>sincronizar.bat</code> by hand), check below in <b>Latest syncs</b> that it arrived.', 'Pasada la hora (o ejecutando <code>sincronizar.bat</code> a mano), revisar abajo en <b>Últimas sincronizaciones</b> que llegó.'),
   ] },

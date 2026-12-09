@@ -170,6 +170,16 @@
         "source": "Kcoltech2"
     },
     {
+        "key": "kcoltechnet",
+        "name": "KcolTech Net",
+        "title": "KcolTech Net IT | Managed IT, Networks & Cybersecurity",
+        "entry": "index.html",
+        "pages": 1,
+        "files": 5,
+        "mb": 0.2,
+        "source": "kcoltech.net"
+    },
+    {
         "key": "kunturfly1",
         "name": "Kunturfly v1",
         "title": "KUNTURFLY",

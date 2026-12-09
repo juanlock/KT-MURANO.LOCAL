@@ -44,8 +44,26 @@ class SatelliteInstall extends Command
             $this->info('Login client created');
         }
         Artisan::call('optimize:clear');
+        $this->desktopIcon();
         $this->info('First sync...');
 
         return $this->call('satellite:sync');
+    }
+
+    /**
+     * The icon on every user's desktop (C:\Users\Public\Desktop), opening the local address with Murano's icon
+     * (user's rule, 2026-12-09: the installer must leave the desktop icon). Windows only; a failure only warns.
+     */
+    private function desktopIcon(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+        $url = rtrim((string) config('app.url'), '/') ?: 'http://localhost';
+        $name = trim(preg_replace('/[\\\\\/:*?"<>|]+/', ' ', 'Murano '.(DB::table('companies')->where('id', (int) config('satellite.company_id'))->value('name') ?: '')));
+        $dir = (getenv('PUBLIC') ?: 'C:\\Users\\Public').'\\Desktop';
+        $file = $dir.'\\'.$name.'.url';
+        $ok = is_dir($dir) && @file_put_contents($file, "[InternetShortcut]\r\nURL=$url/\r\nIconFile=".public_path('favicon.ico')."\r\nIconIndex=0\r\n") !== false;
+        $ok ? $this->info("Desktop icon: $file") : $this->warn("Desktop icon not created (no access to $dir): run instalar.bat as administrator.");
     }
 }

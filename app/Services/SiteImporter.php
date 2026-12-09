@@ -59,9 +59,13 @@ class SiteImporter
             }
         }
 
+        // Its contact forms -> the company's "Contáctenos" form, as with the ready-made websites (2026-12-09).
+        $forms = \App\Support\WebsiteTemplateForms::apply($companyId, $abs);
         $page = self::upsertHome($companyId, $rel.'/'.$entry);
 
-        return ['files' => count($copied), 'path' => $rel, 'page_id' => $page->id];
+        $pages = count(array_filter(array_keys($copied), fn ($f) => preg_match('/\.html?$/i', $f)));
+
+        return ['files' => count($copied), 'pages' => $pages, 'path' => $rel, 'page_id' => $page->id, 'forms' => $forms];
     }
 
     /* ------------------------------------------------------------- URL */
@@ -70,9 +74,10 @@ class SiteImporter
     {
         $rel = CompanyFiles::dir($companyId, 'website/sites/'.$name);
         $r = self::crawl($url, public_path($rel), $maxPages);
+        $forms = \App\Support\WebsiteTemplateForms::apply($companyId, public_path($rel)); // contact forms -> "Contáctenos" (2026-12-09)
         $page = self::upsertHome($companyId, $rel.'/'.$r['entry']);
 
-        return ['pages' => $r['pages'], 'assets' => $r['assets'], 'path' => $rel, 'page_id' => $page->id];
+        return ['pages' => $r['pages'], 'assets' => $r['assets'], 'path' => $rel, 'page_id' => $page->id, 'forms' => $forms];
     }
 
     /* -------------------------------------------------------- template */

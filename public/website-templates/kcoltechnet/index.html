@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KcolTech Net IT | Managed IT, Networks & Cybersecurity</title>
+<meta name="description" content="KcolTech Net IT: managed IT support, networks, cybersecurity, Microsoft 365 and cloud for small and mid-size businesses. Service in English and Spanish.">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0b2e6b; --navy-2:#0f3d8c; --red:#d7261e; --orange:#f07c12; --green:#2e9e2e;
+  --bg:#ffffff; --bg-2:#f4f7fc; --card:#ffffff; --line:#e2e8f2; --text:#132544; --muted:#5b6b82;
+  --chip:#eef3fb; --chip-text:#0f3d8c; --shadow:0 1px 2px rgba(11,46,107,.06),0 8px 24px rgba(11,46,107,.06);
+  --brand-text:#0b2e6b;
+}
+[data-theme="dark"]{
+  --bg:#0a1020; --bg-2:#0c1426; --card:#0f172a; --line:#1e293b; --text:#f1f5f9; --muted:#94a3b8;
+  --chip:#1e293b; --chip-text:#cbd5e1; --shadow:none;
+  --brand-text:#ffffff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;overflow-x:hidden;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--navy);color:#fff;padding:8px 14px;border-radius:8px;z-index:100}
+.skip:focus{left:8px}
+
+/* utility bar */
+.util{background:var(--bg);color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+.util .wrap{display:flex;justify-content:space-between;align-items:center;height:38px;gap:16px}
+.util nav{display:flex;gap:20px}
+.util a:hover{color:var(--text)}
+.util .phone{display:flex;gap:18px;align-items:center}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang button{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer}
+.lang button.on{background:#1f6feb;color:#fff}
+
+/* header */
+header.top{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:74px;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;letter-spacing:-.02em;color:var(--brand-text);white-space:nowrap}
+.brand img{width:44px;height:auto}
+.brand .net{color:var(--green)}
+.brand .it{color:var(--orange);font-size:13px;margin-left:4px;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--orange) 14%,transparent)}
+.menu{display:flex;gap:28px;font-weight:600;font-size:15px}
+.menu a{color:var(--text);opacity:.85}
+.menu a:hover{opacity:1;color:var(--navy-2)}
+[data-theme="dark"] .menu a:hover{color:#8fb4ff}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:12px 20px;border-radius:10px;border:1.5px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:#1f6feb;color:#fff;box-shadow:0 6px 18px rgba(31,111,235,.35)}
+.btn-primary:hover{background:#1a5fd0}
+.btn-dark{background:#0a1020;color:#fff}
+.btn-dark:hover{background:#000}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-ghost{border-color:var(--line);color:var(--text);background:var(--card)}
+.btn-light{border-color:var(--line);color:var(--text);background:var(--card)}
+.btn-light:hover{background:rgba(255,255,255,.08)}
+.burger{display:none;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text);cursor:pointer}
+
+/* hero */
+.hero{position:relative;overflow:hidden;background:radial-gradient(900px 420px at 75% 0%,rgba(31,111,235,.28) 0%,transparent 65%),var(--bg);color:var(--text)}
+.hero svg.net{position:absolute;right:-60px;top:-20px;width:640px;opacity:.35;pointer-events:none}
+.hero .wrap{position:relative;padding:96px 24px 104px;display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#4c8dff;padding:5px 14px;border:1px solid rgba(31,111,235,.45);border-radius:999px;background:rgba(31,111,235,.08)}
+.hero h1{font-size:clamp(34px,5vw,56px);line-height:1.08;letter-spacing:-.03em;margin:16px 0 18px;font-weight:800}
+.hero h1 .hl{background:linear-gradient(90deg,#3b82f6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:18px;color:var(--muted);max-width:620px;margin:0 0 30px}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;backdrop-filter:blur(6px)}
+.hero-card img{width:150px;margin:0 auto 14px}
+.hero-card ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.hero-card li{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--text)}
+.dot{flex:0 0 10px;height:10px;border-radius:50%;margin-top:7px}
+
+/* platforms */
+.platforms{border-bottom:1px solid var(--line);background:var(--bg)}
+.platforms .wrap{padding:26px 24px;display:flex;align-items:center;gap:28px;flex-wrap:wrap;justify-content:center}
+.platforms span.lbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.platforms .logos{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;font-weight:800;color:var(--muted);opacity:.8;font-size:16px}
+
+/* sections */
+section.block{padding:88px 0}
+section.alt{background:var(--bg-2)}
+.head{max-width:760px;margin:0 auto 44px;text-align:center}
+.head.center{margin-left:auto;margin-right:auto;text-align:center}
+.head h2 .hl{background:linear-gradient(90deg,#3b82f6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.head h2{font-size:clamp(28px,3.4vw,40px);line-height:1.15;letter-spacing:-.025em;margin:12px 0 12px;font-weight:800}
+.head p{color:var(--muted);font-size:17px;margin:0}
+.grid{display:grid;gap:20px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--shadow);transition:transform .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);border-color:rgba(59,130,246,.5)}
+.card h3{margin:14px 0 8px;font-size:18px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.ico{width:46px;height:46px;border-radius:12px;display:grid;place-items:center}
+.ico svg{width:24px;height:24px}
+.i-red{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
+.i-orange{background:color-mix(in srgb,var(--orange) 14%,transparent);color:var(--orange)}
+.i-green{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.i-navy{background:color-mix(in srgb,var(--navy-2) 12%,transparent);color:var(--navy-2)}
+[data-theme="dark"] .i-navy{color:#8fb4ff}
+.more{display:inline-block;margin-top:14px;font-weight:700;font-size:14px;color:var(--navy-2)}
+[data-theme="dark"] .more{color:#8fb4ff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.chip{font-size:12px;font-weight:500;padding:3px 9px;border-radius:7px;background:var(--chip);color:var(--chip-text)}
+.sol h3{margin-top:14px}
+
+/* why */
+.why .card{box-shadow:none}
+.why .card h3{display:flex;gap:10px;align-items:center;margin-top:0}
+.why .card h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c,var(--green));flex:0 0 10px}
+
+/* commitments strip */
+.commit{background:var(--bg-2);color:var(--text);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.commit .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:44px 24px}
+.commit .k{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.commit .k span{color:#3b82f6}
+.commit .v{color:var(--muted);font-size:14px;margin-top:4px}
+
+/* steps */
+.steps{counter-reset:s}
+.step{position:relative;padding-top:56px}
+.step::before{counter-increment:s;content:"0" counter(s);position:absolute;top:20px;left:24px;font-size:28px;font-weight:800;color:transparent;-webkit-text-stroke:1.5px var(--navy-2)}
+[data-theme="dark"] .step::before{-webkit-text-stroke-color:#8fb4ff}
+.step h3{margin-top:8px}
+
+/* industries */
+.pills{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.pill{padding:12px 20px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+
+/* cta */
+.cta{background:linear-gradient(110deg,#1f6feb,#2aa7e8);color:#fff;border-radius:20px;padding:56px;display:flex;justify-content:space-between;align-items:center;gap:32px;position:relative;overflow:hidden}
+.cta::after{content:none}
+.cta h2{margin:0 0 8px;font-size:clamp(26px,3vw,36px);letter-spacing:-.02em}
+.cta p{margin:0;color:#e6f0ff;font-size:17px}
+.cta .ctas{display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
+
+/* contact */
+.contact{display:grid;grid-template-columns:1fr 1.1fr;gap:28px}
+.contact .info{display:grid;gap:14px;align-content:start}
+.ci{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.ci b{display:block;font-size:14px;color:var(--muted);font-weight:600}
+.ci span{font-weight:700}
+form.card{display:grid;gap:14px}
+form label{font-size:13px;font-weight:700;color:var(--muted)}
+form input,form select,form textarea{width:100%;margin-top:6px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px}
+form textarea{min-height:110px;resize:vertical}
+form .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+form input:focus,form select:focus,form textarea:focus{outline:2px solid color-mix(in srgb,var(--navy-2) 45%,transparent);border-color:transparent}
+
+/* footer */
+footer{background:#111a2e;color:#94a3b8;padding:64px 0 28px;margin-top:0}
+footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr;gap:28px}
+footer h4{color:#fff;font-size:14px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 14px}
+footer ul{list-style:none;padding:0;margin:0;display:grid;gap:9px;font-size:14px}
+footer a:hover{color:#fff}
+footer .brand{color:#fff}
+footer .tag{margin:14px 0;font-size:14px}
+footer .tag b{color:#fff}
+footer .bottom{border-top:1px solid #1e293b;margin-top:44px;padding-top:22px;display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:16px;flex-wrap:wrap}
+footer .bottom nav{display:flex;gap:18px;align-items:center}
+.theme{background:#0f172a;border:1px solid #1e293b;color:#cfdcf5;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.bar3{height:4px;background:linear-gradient(90deg,var(--red) 0 33%,var(--orange) 33% 66%,var(--green) 66%)}
+
+/* whatsapp */
+.wa{position:fixed;right:22px;bottom:22px;width:58px;height:58px;border-radius:50%;background:#1f6feb;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.25);z-index:60}
+.wa svg{width:30px;height:30px;fill:#fff}
+
+@media (max-width:1024px){
+  .g4{grid-template-columns:repeat(2,1fr)}
+  .hero .wrap{grid-template-columns:1fr}
+  .hero-card{display:none}
+  footer .cols{grid-template-columns:1fr 1fr 1fr}
+  footer .cols > div:first-child{grid-column:1/-1}
+}
+@media (max-width:860px){
+  .menu{display:none;position:absolute;top:74px;left:0;right:0;background:var(--bg);flex-direction:column;padding:16px 24px;border-bottom:1px solid var(--line);gap:14px}
+  .menu.open{display:flex}
+  .burger{display:block}
+  header.top .btn-primary{display:none}
+  .g3{grid-template-columns:1fr 1fr}
+  .commit .wrap{grid-template-columns:1fr 1fr}
+  .contact{grid-template-columns:1fr}
+  .cta{flex-direction:column;align-items:flex-start;padding:36px}
+  .util nav{display:none}
+}
+@media (max-width:560px){
+  .g4,.g3{grid-template-columns:1fr}
+  form .row{grid-template-columns:1fr}
+  footer .cols{grid-template-columns:1fr 1fr}
+  section.block{padding:64px 0}
+  .util .phone a.mail{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-es="Ir al contenido">Skip to content</a>
+
+<div class="util">
+  <div class="wrap">
+    <nav>
+      <a href="#contact" data-es="Soporte">Support</a>
+      <a href="https://murano.kcoltech.com/login" target="_blank" rel="noopener" data-es="Portal de clientes">Client Portal</a>
+      <a href="#how" data-es="Cómo trabajamos">How we work</a>
+    </nav>
+    <div class="phone">
+      <a href="tel:+17325475393">+1 (732) 547-5393</a>
+      <a class="mail" href="mailto:helpdesk@kcoltech.net">helpdesk@kcoltech.net</a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" class="on">EN</button>
+        <button type="button" data-lang="es">ES</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="KcolTech Net IT">
+      <img src="assets/shield.png" alt="">
+      <span>KcolTech <span class="net">Net</span><span class="it">IT</span></span>
+    </a>
+    <nav class="menu" id="menu">
+      <a href="#services" data-es="Servicios">Services</a>
+      <a href="#solutions" data-es="Soluciones">Solutions</a>
+      <a href="#industries" data-es="Industrias">Industries</a>
+      <a href="#why" data-es="Por qué nosotros">Why us</a>
+      <a href="#contact" data-es="Contacto">Contact</a>
+    </nav>
+    <a class="btn btn-primary" href="#contact" data-es="Agenda una consulta">Book a Consultation</a>
+    <button class="burger" type="button" aria-label="Menu" onclick="document.getElementById('menu').classList.toggle('open')">☰</button>
+  </div>
+</header>
+
+<main id="main">
+<!-- HERO -->
+<section class="hero" id="top">
+  <svg class="net" viewBox="0 0 600 600" aria-hidden="true">
+    <g stroke="#3d6fd1" stroke-width="2" fill="none" opacity=".7">
+      <path d="M300 300 L150 160 M300 300 L460 140 M300 300 L520 330 M300 300 L420 500 M300 300 L170 470 M300 300 L90 320 M150 160 L460 140 M460 140 L520 330 M520 330 L420 500 M420 500 L170 470 M170 470 L90 320 M90 320 L150 160"/>
+    </g>
+    <circle cx="300" cy="300" r="26" fill="#d7261e"/>
+    <circle cx="150" cy="160" r="14" fill="#2e9e2e"/><circle cx="460" cy="140" r="14" fill="#f07c12"/>
+    <circle cx="520" cy="330" r="12" fill="#2e9e2e"/><circle cx="420" cy="500" r="14" fill="#d7261e"/>
+    <circle cx="170" cy="470" r="12" fill="#f07c12"/><circle cx="90" cy="320" r="10" fill="#3d6fd1"/>
+  </svg>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow" data-es="IT gestionado para tu negocio">Managed IT for growing businesses</span>
+      <h1><span data-es="Tecnología que">Technology that</span> <span class="hl" data-es="simplemente funciona">just works</span><span data-es=", segura y con soporte real.">, secured and truly supported.</span></h1>
+      <p class="lead" data-es="Soporte técnico, redes, ciberseguridad y nube para pequeñas y medianas empresas. Un solo equipo que cuida toda tu tecnología, en inglés y en español.">Help desk, networks, cybersecurity and cloud for small and mid-size businesses. One team that looks after all of your technology, in English and Spanish.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="#contact" data-es="Agenda una consulta">Book a Consultation</a>
+        <a class="btn btn-light" href="#services" data-es="Ver servicios">Explore Services</a>
+        <a class="btn btn-light" href="mailto:helpdesk@kcoltech.net" data-es="Pedir soporte">Request Support</a>
+      </div>
+    </div>
+    <div class="hero-card">
+      <img src="assets/shield.png" alt="KcolTech Net IT">
+      <ul>
+        <li><span class="dot" style="background:var(--green)"></span><span data-es="Mesa de ayuda remota y visitas en sitio">Remote help desk and on-site visits</span></li>
+        <li><span class="dot" style="background:var(--orange)"></span><span data-es="Redes, Wi-Fi y cableado estructurado">Networks, Wi-Fi and structured cabling</span></li>
+        <li><span class="dot" style="background:var(--red)"></span><span data-es="Seguridad: firewall, MFA y respaldos">Security: firewall, MFA and backups</span></li>
+        <li><span class="dot" style="background:#6f9cf2"></span><span data-es="Microsoft 365, Google Workspace y nube">Microsoft 365, Google Workspace and cloud</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+<div class="bar3"></div>
+
+<!-- PLATFORMS -->
+<div class="platforms">
+  <div class="wrap">
+    <span class="lbl" data-es="Plataformas con las que trabajamos">Platforms we work with</span>
+    <div class="logos"><span>Microsoft 365</span><span>Azure</span><span>Google Workspace</span><span>Fortinet</span><span>Ubiquiti</span><span>Cisco Meraki</span><span>Synology</span><span>VMware</span></div>
+  </div>
+</div>
+
+<!-- SERVICES -->
+<section class="block" id="services">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow" data-es="Lo que hacemos">What we do</span>
+      <h2><span data-es="Todo lo que tu oficina necesita para">Everything your office needs to</span> <span class="hl" data-es="trabajar sin interrupciones">keep running</span></h2>
+      <p data-es="Desde la computadora de cada empleado hasta el firewall y la nube: lo instalamos, lo monitoreamos y lo mantenemos.">From each employee's computer to the firewall and the cloud: we set it up, watch over it and keep it healthy.</p>
+    </div>
+    <div class="grid g4">
+      <article class="card"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg></div>
+        <h3 data-es="Soporte gestionado">Managed IT Support</h3><p data-es="Mesa de ayuda para tu equipo, mantenimiento preventivo y un precio mensual claro.">Help desk for your team, preventive maintenance and a clear monthly price.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div>
+        <h3 data-es="Redes y Wi-Fi">Networks & Wi-Fi</h3><p data-es="Diseño, cableado, switches y Wi-Fi empresarial con cobertura en todo el local.">Design, cabling, switches and business Wi-Fi that covers every corner.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3 data-es="Ciberseguridad">Cybersecurity</h3><p data-es="Firewall, antivirus gestionado, MFA y capacitación para evitar fraudes y ransomware.">Firewall, managed antivirus, MFA and training to stop phishing and ransomware.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div>
+        <h3 data-es="Nube y Microsoft 365">Cloud & Microsoft 365</h3><p data-es="Correo, Teams, SharePoint y OneDrive configurados y migrados sin perder nada.">Email, Teams, SharePoint and OneDrive set up and migrated without losing a thing.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3 data-es="Respaldo y recuperación">Backup & Recovery</h3><p data-es="Copias automáticas en local y en la nube, con pruebas de restauración reales.">Automatic local and cloud backups, with real restore tests.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>
+        <h3 data-es="Telefonía VoIP">VoIP Phones</h3><p data-es="Centrales telefónicas en la nube, extensiones y atención desde el celular.">Cloud phone systems, extensions and calls from any device.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3 data-es="Equipos y licencias">Hardware & Licensing</h3><p data-es="Compra, configuración e inventario de computadoras, impresoras y licencias.">Purchase, setup and inventory of computers, printers and licenses.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+      <article class="card"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div>
+        <h3 data-es="Consultoría IT">IT Consulting</h3><p data-es="Plan tecnológico, presupuesto y acompañamiento para abrir o mudar oficinas.">Technology roadmap, budgeting and guidance for new or moving offices.</p><a class="more" href="#contact" data-es="Saber más →">Learn more →</a></article>
+    </div>
+  </div>
+</section>
+
+<!-- SOLUTIONS -->
+<section class="block alt" id="solutions">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow" data-es="Soluciones">Solutions</span>
+      <h2><span data-es="Soluciones concretas para">Practical solutions for</span> <span class="hl" data-es="problemas reales de IT">real IT problems</span></h2>
+      <p data-es="Cada solución se adapta al tamaño de tu empresa y a lo que ya tienes instalado.">Each solution is sized to your business and built on what you already have.</p>
+    </div>
+    <div class="grid g3 sol">
+      <article class="card"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></div><h3 data-es="Microsoft 365 de punta a punta">Microsoft 365, end to end</h3><p data-es="Licencias, correo, Teams y migración desde Gmail u otros servidores.">Licensing, email, Teams and migration from Gmail or other servers.</p><div class="chips"><span class="chip">Exchange</span><span class="chip">Teams</span><span class="chip" data-es="Migración">Migration</span></div></article>
+      <article class="card"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 8.65-8.65M18 5l3 3M15 8l2 2"/></svg></div><h3 data-es="Identidad y acceso seguro">Identity & secure access</h3><p data-es="Inicio de sesión único, MFA y acceso condicional para cada usuario.">Single sign-on, MFA and conditional access for every user.</p><div class="chips"><span class="chip">Entra ID</span><span class="chip">MFA</span><span class="chip">SSO</span></div></article>
+      <article class="card"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></div><h3 data-es="Gestión de equipos">Device management</h3><p data-es="Computadoras y celulares configurados, actualizados y protegidos desde la nube.">Laptops and phones set up, patched and protected from the cloud.</p><div class="chips"><span class="chip">Intune</span><span class="chip">Autopilot</span><span class="chip" data-es="Parches">Patching</span></div></article>
+      <article class="card"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><h3 data-es="Firewall y red segura">Firewall & secure network</h3><p data-es="Segmentación, VLAN para invitados y reglas que bloquean lo que no debe entrar.">Segmentation, guest VLANs and rules that block what shouldn't get in.</p><div class="chips"><span class="chip">Firewall</span><span class="chip">VLAN</span><span class="chip">VPN</span></div></article>
+      <article class="card"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div><h3 data-es="Wi-Fi empresarial">Business Wi-Fi</h3><p data-es="Puntos de acceso gestionados, roaming sin cortes y red separada para clientes.">Managed access points, seamless roaming and a separate guest network.</p><div class="chips"><span class="chip">Ubiquiti</span><span class="chip">Meraki</span><span class="chip" data-es="Estudio de señal">Site survey</span></div></article>
+      <article class="card"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg></div><h3 data-es="Respaldo y continuidad">Backup & continuity</h3><p data-es="Respaldo de servidores, PCs y Microsoft 365, con un plan si algo falla.">Backups for servers, PCs and Microsoft 365, with a plan for when things go wrong.</p><div class="chips"><span class="chip">NAS</span><span class="chip" data-es="Nube">Cloud</span><span class="chip">DR</span></div></article>
+      <article class="card"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div><h3 data-es="Protección de correo">Email protection</h3><p data-es="Filtro de spam y phishing, SPF/DKIM/DMARC y correos que sí llegan.">Spam and phishing filtering, SPF/DKIM/DMARC and email that actually lands.</p><div class="chips"><span class="chip">DMARC</span><span class="chip" data-es="Anti-phishing">Anti-phishing</span></div></article>
+      <article class="card"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3 data-es="Trabajo remoto seguro">Secure remote work</h3><p data-es="Acceso a archivos y sistemas desde casa sin exponer la oficina.">Reach files and systems from home without exposing the office.</p><div class="chips"><span class="chip">VPN</span><span class="chip">Zero Trust</span><span class="chip" data-es="Escritorio remoto">Remote desktop</span></div></article>
+      <article class="card"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div><h3 data-es="Cámaras y control de acceso">Cameras & access control</h3><p data-es="Videovigilancia IP y acceso por tarjeta, visibles desde el celular.">IP video surveillance and badge access, viewable from your phone.</p><div class="chips"><span class="chip">CCTV</span><span class="chip">NVR</span><span class="chip" data-es="Acceso">Access</span></div></article>
+      <article class="card"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div><h3 data-es="Servidores y virtualización">Servers & virtualization</h3><p data-es="Servidores locales o en la nube, bien dimensionados y monitoreados.">On-site or cloud servers, right-sized and monitored.</p><div class="chips"><span class="chip">Windows Server</span><span class="chip">VMware</span><span class="chip">Azure</span></div></article>
+      <article class="card"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><h3 data-es="Seguridad base y cumplimiento">Security baselines</h3><p data-es="Configuraciones endurecidas según buenas prácticas y reportes para auditorías.">Hardened settings based on best practices, with audit-ready reports.</p><div class="chips"><span class="chip">CIS</span><span class="chip" data-es="Auditoría">Audit</span></div></article>
+      <article class="card"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div><h3 data-es="Modernización para pymes">IT modernization for SMBs</h3><p data-es="Llevamos equipos y servidores antiguos a soluciones modernas, sin parar tu operación.">We move legacy computers and servers to modern tools without stopping your business.</p><div class="chips"><span class="chip" data-es="Migración">Migration</span><span class="chip" data-es="Nube">Cloud</span><span class="chip" data-es="Plan">Roadmap</span></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- COMMITMENTS -->
+<div class="commit">
+  <div class="wrap">
+    <div><div class="k">EN <span>/</span> ES</div><div class="v" data-es="Atención en inglés y en español">Support in English and Spanish</div></div>
+    <div><div class="k" data-es="1 contacto">1 contact</div><div class="v" data-es="Un solo equipo para toda tu tecnología">One team for all your technology</div></div>
+    <div><div class="k" data-es="Remoto + sitio">Remote + on-site</div><div class="v" data-es="Resolvemos a distancia o vamos a tu oficina">We fix it remotely or come to your office</div></div>
+    <div><div class="k" data-es="Precio fijo">Flat fee</div><div class="v" data-es="Planes mensuales claros, sin sorpresas">Clear monthly plans, no surprises</div></div>
+  </div>
+</div>
+
+<!-- WHY -->
+<section class="block why" id="why">
+  <div class="wrap">
+    <div class="head center">
+      <span class="eyebrow" data-es="Por qué KcolTech Net">Why KcolTech Net</span>
+      <h2 data-es="Un socio de tecnología, no solo un técnico">A technology partner, not just a technician</h2>
+      <p data-es="Nos involucramos con tu negocio para que la tecnología te ayude a crecer.">We get to know your business so technology helps you grow.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card" style="--c:var(--green)"><h3 data-es="Prevención antes que reparación">Prevent, don't just repair</h3><p data-es="Monitoreamos y actualizamos para que los problemas no lleguen a detener tu día.">We monitor and patch so problems never get the chance to stop your day.</p></div>
+      <div class="card" style="--c:var(--orange)"><h3 data-es="Seguridad desde el diseño">Security by design</h3><p data-es="Cada instalación sale con MFA, respaldos y el firewall bien configurado.">Every setup ships with MFA, backups and a properly configured firewall.</p></div>
+      <div class="card" style="--c:var(--red)"><h3 data-es="Respuesta rápida">Fast response</h3><p data-es="Un canal directo de soporte y prioridades claras cuando algo es urgente.">A direct support line and clear priorities when something is urgent.</p></div>
+      <div class="card" style="--c:var(--navy-2)"><h3 data-es="Todo documentado">Everything documented</h3><p data-es="Inventario, claves y diagramas de red ordenados y entregados a ti.">Inventory, credentials and network diagrams kept in order and handed to you.</p></div>
+      <div class="card" style="--c:var(--green)"><h3 data-es="Hablamos claro">Plain language</h3><p data-es="Te explicamos opciones y costos sin tecnicismos, en tu idioma.">We explain options and costs without jargon, in your language.</p></div>
+      <div class="card" style="--c:var(--orange)"><h3 data-es="Crecemos contigo">We scale with you</h3><p data-es="De 3 a 100 usuarios, la misma calidad de servicio.">From 3 to 100 users, the same quality of service.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="block alt" id="how">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow" data-es="Cómo trabajamos">How we work</span>
+      <h2 data-es="Cuatro pasos para ordenar tu tecnología">Four steps to get your IT in order</h2>
+    </div>
+    <div class="grid g4 steps">
+      <div class="card step"><h3 data-es="Diagnóstico">Assess</h3><p data-es="Revisamos tus equipos, red, cuentas y riesgos. Sin costo en la primera visita.">We review your devices, network, accounts and risks. The first visit is free.</p></div>
+      <div class="card step"><h3 data-es="Plan">Plan</h3><p data-es="Te entregamos un plan con prioridades, tiempos y un presupuesto cerrado.">You get a plan with priorities, timelines and a fixed quote.</p></div>
+      <div class="card step"><h3 data-es="Implementación">Implement</h3><p data-es="Instalamos y migramos fuera de horario para no frenar tu operación.">We install and migrate after hours so your work doesn't stop.</p></div>
+      <div class="card step"><h3 data-es="Soporte continuo">Support</h3><p data-es="Monitoreo, mantenimiento y mesa de ayuda mes a mes.">Monitoring, maintenance and help desk, month after month.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- INDUSTRIES -->
+<section class="block" id="industries">
+  <div class="wrap">
+    <div class="head center">
+      <span class="eyebrow" data-es="Industrias">Industries</span>
+      <h2 data-es="Experiencia en negocios como el tuyo">Experience with businesses like yours</h2>
+    </div>
+    <div class="pills">
+      <span class="pill" data-es="Oficinas profesionales">Professional offices</span>
+      <span class="pill" data-es="Clínicas y salud">Clinics & healthcare</span>
+      <span class="pill" data-es="Seguros y finanzas">Insurance & finance</span>
+      <span class="pill" data-es="Comercio y tiendas">Retail & stores</span>
+      <span class="pill" data-es="Transporte y logística">Transportation & logistics</span>
+      <span class="pill" data-es="Restaurantes">Restaurants</span>
+      <span class="pill" data-es="Educación">Education</span>
+      <span class="pill" data-es="Construcción">Construction</span>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="block" style="padding-top:0">
+  <div class="wrap">
+    <div class="cta">
+      <div style="position:relative;z-index:1">
+        <h2 data-es="¿Listo para que tu IT deje de ser un problema?">Ready for IT that stops being a problem?</h2>
+        <p data-es="Agenda una consulta sin costo y recibe un diagnóstico de tu oficina.">Book a free consultation and get an assessment of your office.</p>
+      </div>
+      <div class="ctas">
+        <a class="btn btn-dark" href="#contact" data-es="Agenda una consulta →">Book a Consultation →</a>
+        <a class="btn" style="border-color:rgba(255,255,255,.55);color:#fff" href="tel:+17325475393" data-es="Llámanos">Call us</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="block alt" id="contact">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow" data-es="Contacto">Contact</span>
+      <h2 data-es="Hablemos de tu tecnología">Let's talk about your technology</h2>
+      <p data-es="Cuéntanos qué necesitas y te respondemos el mismo día hábil.">Tell us what you need and we'll get back to you the same business day.</p>
+    </div>
+    <div class="contact">
+      <div class="info">
+        <a class="ci" href="tel:+17325475393"><div class="ico i-navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div><div><b data-es="Teléfono">Phone</b><span>+1 (732) 547-5393</span></div></a>
+        <a class="ci" href="mailto:helpdesk@kcoltech.net"><div class="ico i-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></div><div><b data-es="Soporte">Support</b><span>helpdesk@kcoltech.net</span></div></a>
+        <a class="ci" href="https://wa.me/17325475393" target="_blank" rel="noopener"><div class="ico i-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg></div><div><b>WhatsApp</b><span>+1 (732) 547-5393</span></div></a>
+        <a class="ci" href="https://murano.kcoltech.com/login" target="_blank" rel="noopener"><div class="ico i-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div><b data-es="Portal de clientes">Client Portal</b><span data-es="Tickets y facturas">Tickets and invoices</span></div></a>
+      </div>
+      <form class="card" id="cform">
+        <div class="row">
+          <label><span data-es="Nombre">Name</span><input name="name" required></label>
+          <label><span data-es="Empresa">Company</span><input name="company"></label>
+        </div>
+        <div class="row">
+          <label><span data-es="Correo">Email</span><input name="email" type="email" required></label>
+          <label><span data-es="Teléfono">Phone</span><input name="phone" type="tel"></label>
+        </div>
+        <label><span data-es="¿Qué necesitas?">What do you need?</span>
+          <select name="topic">
+            <option data-es="Soporte gestionado">Managed IT Support</option>
+            <option data-es="Redes y Wi-Fi">Networks & Wi-Fi</option>
+            <option data-es="Ciberseguridad">Cybersecurity</option>
+            <option data-es="Nube y Microsoft 365">Cloud & Microsoft 365</option>
+            <option data-es="Otro">Other</option>
+          </select>
+        </label>
+        <label><span data-es="Mensaje">Message</span><textarea name="message"></textarea></label>
+        <button class="btn btn-primary" type="submit" style="justify-self:start" data-es="Enviar solicitud">Send request</button>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a class="brand" href="#top"><img src="assets/shield.png" alt=""><span>KcolTech <span class="net">Net</span><span class="it">IT</span></span></a>
+        <p class="tag" data-es="Soporte técnico, redes y ciberseguridad para empresas que no pueden detenerse.">IT support, networks and cybersecurity for businesses that can't afford to stop.</p>
+        <p class="tag"><b data-es="Conectado. Seguro. Cercano.">Connected. Secure. Close by.</b></p>
+      </div>
+      <div><h4 data-es="Servicios">Services</h4><ul>
+        <li><a href="#services" data-es="Soporte gestionado">Managed IT Support</a></li>
+        <li><a href="#services" data-es="Redes y Wi-Fi">Networks & Wi-Fi</a></li>
+        <li><a href="#services" data-es="Ciberseguridad">Cybersecurity</a></li>
+        <li><a href="#services" data-es="Respaldo">Backup</a></li></ul></div>
+      <div><h4 data-es="Nube">Cloud</h4><ul>
+        <li><a href="#solutions">Microsoft 365</a></li>
+        <li><a href="#solutions">Entra ID</a></li>
+        <li><a href="#solutions">Intune</a></li>
+        <li><a href="#solutions">Azure</a></li></ul></div>
+      <div><h4 data-es="Empresa">Company</h4><ul>
+        <li><a href="#why" data-es="Por qué nosotros">Why us</a></li>
+        <li><a href="#how" data-es="Cómo trabajamos">How we work</a></li>
+        <li><a href="#industries" data-es="Industrias">Industries</a></li>
+        <li><a href="https://kcoltech.com" target="_blank" rel="noopener">KcolTech</a></li></ul></div>
+      <div><h4 data-es="Soporte">Support</h4><ul>
+        <li><a href="mailto:helpdesk@kcoltech.net">helpdesk@kcoltech.net</a></li>
+        <li><a href="tel:+17325475393">+1 (732) 547-5393</a></li>
+        <li><a href="https://murano.kcoltech.com/login" target="_blank" rel="noopener" data-es="Portal de clientes">Client Portal</a></li>
+        <li><a href="#contact" data-es="Contacto">Contact</a></li></ul></div>
+    </div>
+    <div class="bottom">
+      <span>© <span id="yr"></span> KcolTech Net IT. <span data-es="Todos los derechos reservados.">All rights reserved.</span></span>
+      <nav>
+        <a href="#" data-es="Privacidad">Privacy Policy</a>
+        <a href="#" data-es="Términos">Terms</a>
+        <button class="theme" type="button" id="themeBtn">◐ <span data-es="Claro / Oscuro">Light / Dark</span></button>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<a class="wa" href="https://wa.me/17325475393" target="_blank" rel="noopener" aria-label="WhatsApp">
+  <svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.3 1.4 3.5c.2.2 2.4 3.7 5.8 5.1 2.2.9 3 1 4.1.8.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5l-.6-.3z"/></svg>
+</a>
+
+<script>
+(function(){
+  const root=document.documentElement;
+  // language: saved choice, else the browser's
+  const els=[...document.querySelectorAll('[data-es]')];
+  els.forEach(e=>{ e.dataset.en=e.textContent; });
+  function setLang(l){
+    els.forEach(e=>{ e.textContent = l==='es' ? e.dataset.es : e.dataset.en; });
+    root.lang=l;
+    document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang===l));
+    try{localStorage.setItem('ktnet-lang',l)}catch(e){}
+  }
+  document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.lang)));
+  let saved=null; try{saved=localStorage.getItem('ktnet-lang')}catch(e){}
+  const q=new URLSearchParams(location.search).get('lang');
+  setLang(q||saved||((navigator.language||'en').toLowerCase().startsWith('es')?'es':'en'));
+
+  // theme
+  function setTheme(t){ root.dataset.theme=t; try{localStorage.setItem('ktnet-theme2',t)}catch(e){} }
+  let th=null; try{th=localStorage.getItem('ktnet-theme2')}catch(e){}
+  const qt=new URLSearchParams(location.search).get('theme');
+  setTheme(qt||th||'dark');
+  document.getElementById('themeBtn').addEventListener('click',()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
+
+  document.getElementById('yr').textContent=new Date().getFullYear();
+  document.querySelectorAll('.menu a').forEach(a=>a.addEventListener('click',()=>document.getElementById('menu').classList.remove('open')));
+
+  // contact form: opens the visitor's email app addressed to the help desk (no server needed)
+  document.getElementById('cform').addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=new FormData(e.target);
+    const subject=(root.lang==='es'?'Consulta web: ':'Website inquiry: ')+f.get('topic');
+    const body=['name','company','email','phone'].map(k=>k+': '+(f.get(k)||'')).join('\n')+'\n\n'+(f.get('message')||'');
+    location.href='mailto:helpdesk@kcoltech.net?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  });
+})();
+</script>
+</body>
+</html>

@@ -165,6 +165,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('/admin/store/settings', [SettingsApiController::class, 'show']);
     Route::post('/admin/store/settings', [SettingsApiController::class, 'update']);
     Route::post('/admin/store/front-page', [SettingsApiController::class, 'frontPage']);
+    Route::post('/admin/store/front-page/upload', [SettingsApiController::class, 'frontPageUpload']); // from the computer: ZIP or folder (2026-12-09)
     // Website Management's own settings + menus (separate from the store's, 2026-10-06).
     Route::get('/admin/website/settings', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'show']);
     Route::post('/admin/website/settings', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'update']);
@@ -531,7 +532,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
 
     // ------------------------------- subscriptions ------------------------\\
 
-    Route::resource('subscriptions', 'SubscriptionController');
+    Route::resource('subscriptions', 'SubscriptionController')->except(['edit']);
     Route::put('/subscriptions/{id}/status', 'SubscriptionController@updateStatus');
 
     // ------------------------------- error_logs ------------------------\\
@@ -554,8 +555,6 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('report/sales', 'ReportController@Report_Sales');
     Route::get('report/purchases', 'ReportController@Report_Purchases');
     Route::get('report/get_last_sales', 'ReportController@Get_last_Sales');
-    Route::get('report/stock_alert', 'ReportController@Products_Alert');
-    Route::get('report/payment_chart', 'ReportController@Payment_chart');
     Route::get('report/warehouse_report', 'ReportController@Warehouse_Report');
     Route::get('report/internal_location_report', 'ReportController@Internal_Location_Report');
     Route::get('report/sales_warehouse', 'ReportController@Sales_Warehouse');
@@ -565,10 +564,8 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('report/returns_purchase_warehouse', 'ReportController@Returns_Purchase_Warehouse');
     Route::get('report/expenses_warehouse', 'ReportController@Expenses_Warehouse');
     Route::get('report/warhouse_count_stock', 'ReportController@Warhouse_Count_Stock');
-    Route::get('report/report_today', 'ReportController@report_today');
     Route::get('report/count_quantity_alert', 'ReportController@count_quantity_alert');
     Route::get('report/profit_and_loss', 'ReportController@ProfitAndLoss');
-    Route::get('report/report_dashboard', 'ReportController@report_dashboard');
     Route::get('report/top_products', 'ReportController@report_top_products');
     Route::get('report/top_customers', 'ReportController@report_top_customers');
     Route::get('report/product_report', 'ReportController@product_report');
@@ -657,7 +654,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('daily_tasks', 'DailyTasksController@index');
     Route::post('daily_tasks/{id}/status', 'DailyTasksController@status');
     Route::post('daily_tasks/{id}/assign', 'DailyTasksController@assign');
-    Route::resource('service_jobs', 'ServiceJobController');
+    Route::resource('service_jobs', 'ServiceJobController')->except(['edit']);
     Route::resource('service_technicians', 'ServiceTechnicianController')->only(['index', 'store', 'update', 'destroy']);
 
     // Repair workflow actions
@@ -710,7 +707,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     // ------------------------------- payment_methods ------------------------\\
     // ------------------------------------------------------------------\\
     Route::put('payment_methods/{id}/active', 'PaymentMethodController@setActive');
-    Route::resource('payment_methods', 'PaymentMethodController');
+    Route::resource('payment_methods', 'PaymentMethodController')->except(['create', 'edit']);
 
     // ------------------------------Employee------------------------------------\\
 
@@ -1152,7 +1149,6 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('employees/{id}/print', 'hrm\EmployeesController@printProfile')->whereNumber('id');
     Route::match(['post', 'delete'], 'employees/{id}/photo', 'hrm\EmployeesController@photo')->whereNumber('id');
     Route::resource('employees', 'hrm\EmployeesController');
-    Route::post('employees/import/csv', 'hrm\EmployeesController@import_employees');
     Route::post('employees/delete/by_selection', 'hrm\EmployeesController@delete_by_selection');
     Route::get('get_employees_by_department', "hrm\EmployeesController@Get_employees_by_department");
     Route::put('update_social_profile/{id}', "hrm\EmployeesController@update_social_profile");
@@ -1163,16 +1159,16 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     // ------------------------------- Employee Experience ----------------\\
     // --------------------------------------------------------------------\\
 
-    Route::resource('work_experience', 'hrm\EmployeeExperienceController');
+    Route::resource('work_experience', 'hrm\EmployeeExperienceController')->except(['create', 'edit']);
 
     // ------------------------------- Employee Accounts bank ----------------\\
     // --------------------------------------------------------------------\\
 
-    Route::resource('employee_account', 'hrm\EmployeeAccountController');
+    Route::resource('employee_account', 'hrm\EmployeeAccountController')->except(['create', 'edit']);
 
     // ------------------------------- company --------------------------\\
     // --------------------------------------------------------------------\\
-    Route::resource('company', 'hrm\CompanyController');
+    Route::resource('company', 'hrm\CompanyController')->except(['create', 'edit']);
     Route::get('get_all_company', "hrm\CompanyController@Get_all_Company");
     Route::post('company/delete/by_selection', "hrm\CompanyController@delete_by_selection");
     Route::post('company/{id}/clear-demo', "hrm\CompanyController@clearDemo");
@@ -1188,12 +1184,12 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     Route::post('company/{id}/satellite/status', [\App\Http\Controllers\SatelliteController::class, 'status'])->whereNumber('id');
     Route::get('company/{id}/satellite/package', [\App\Http\Controllers\SatelliteController::class, 'package'])->whereNumber('id');
     Route::get('company/{id}/satellite/database', [\App\Http\Controllers\SatelliteController::class, 'database'])->whereNumber('id');
+    Route::post('company/{id}/satellite/hash', [\App\Http\Controllers\SatelliteController::class, 'hash'])->whereNumber('id'); // rescue SQL, 2026-12-09
 
     // ------------------------------- departments --------------------------\\
     // --------------------------------------------------------------------\\
     Route::resource('departments', 'hrm\DepartmentsController');
     Route::get('get_all_departments', "hrm\DepartmentsController@Get_all_Departments");
-    Route::get('get_departments_by_company', "hrm\DepartmentsController@Get_departments_by_company")->name('Get_departments_by_company');
     Route::post('departments/delete/by_selection', "hrm\DepartmentsController@delete_by_selection");
 
     // ------------------------------- designations --------------------------\\
@@ -1214,7 +1210,6 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     Route::get('attendance_self', 'hrm\AttendanceSelfController@status');
     Route::post('attendance_self/clock', 'hrm\AttendanceSelfController@clock');
     Route::resource('attendances', 'hrm\AttendancesController');
-    Route::get('daily_attendance', "hrm\AttendancesController@daily_attendance")->name('daily_attendance');
     Route::post('attendances/delete/by_selection', "hrm\AttendancesController@delete_by_selection");
     // IT Admin (2026-11-28, from HTD-IT): locations, IP networks, IT assets, network scans.
     Route::prefix('itadmin')->group(function () {
@@ -1305,7 +1300,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     // ----------------------------------------------------------------\\
 
     Route::resource('leave', 'hrm\LeaveController');
-    Route::resource('leave_type', 'hrm\LeaveTypeController');
+    Route::resource('leave_type', 'hrm\LeaveTypeController')->except(['create', 'edit']);
     Route::post('leave/delete/by_selection', "hrm\LeaveController@delete_by_selection");
     Route::post('leave_type/delete/by_selection', "hrm\LeaveTypeController@delete_by_selection");
 
@@ -1338,7 +1333,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     // ------------------------------- CLIENTS --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('clients', 'ClientController');
+    Route::resource('clients', 'ClientController')->except(['create', 'edit']);
     Route::post('customers/import', 'ClientController@import');
     Route::get('get_clients_without_paginate', 'ClientController@Get_Clients_Without_Paginate');
     Route::post('clients/delete/by_selection', 'ClientController@delete_by_selection');
@@ -1375,14 +1370,14 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     // ------------------------------- CLIENTS Ecommerce--------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('clients_without_ecommerce', 'ClientsEcommerceController');
+    Route::resource('clients_without_ecommerce', 'ClientsEcommerceController')->except(['create', 'edit']);
     Route::get('ecommerce_clients', 'ClientsEcommerceController@accounts');
     Route::put('ecommerce_clients/{id}', 'ClientsEcommerceController@updateAccount');
     Route::delete('ecommerce_clients/{id}', 'ClientsEcommerceController@destroyAccount');
     // ------------------------------- Providers --------------------------\\
     // --------------------------------------------------------------------\\
 
-    Route::resource('providers', 'ProvidersController');
+    Route::resource('providers', 'ProvidersController')->except(['create', 'edit']);
     Route::post('suppliers/import', 'ProvidersController@import');
     Route::post('providers/{id}/adjust-opening-balance', 'ProvidersController@adjustOpeningBalance');
     // Supplier details (People scope) — gated by Suppliers_view, separate from reports.
@@ -1401,7 +1396,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     // Specific routes must come before resource route to avoid conflicts
     Route::get('custom-field-values', 'CustomFieldController@getValues');
     Route::post('custom-field-values', 'CustomFieldController@saveValues');
-    Route::resource('custom-fields', 'CustomFieldController');
+    Route::resource('custom-fields', 'CustomFieldController')->except(['create', 'edit']);
 
     // ---------------------- POS (point of sales) ----------------------\\
     // ------------------------------------------------------------------\\
@@ -1475,7 +1470,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     Route::get('promotions/usages', 'PromotionsController@usages');
     Route::get('promotions/usages_summary', 'PromotionsController@usageSummary');
     Route::post('promotions/{id}/toggle', 'PromotionsController@toggle');
-    Route::resource('promotions', 'PromotionsController');
+    Route::resource('promotions', 'PromotionsController')->except(['create', 'edit']);
 
     // --------------------------- DOCUMENT ARCHIVE ------------------------\\
     // Literal segments come first: `documents/stats` would otherwise be eaten
@@ -1959,16 +1954,8 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
 
     Route::resource('projects', 'ProjectController');
 
-    Route::post('projects/delete/by_selection', 'ProjectController@delete_by_selection');
-    Route::post('project_discussions', 'ProjectController@Create_project_discussions');
-    Route::delete('project_discussions/{id}', 'ProjectController@destroy_project_discussion');
 
-    Route::post('project_issues', 'ProjectController@Create_project_issues');
-    Route::put('project_issues/{id}', 'ProjectController@Update_project_issues');
-    Route::delete('project_issues/{id}', 'ProjectController@destroy_project_issues');
 
-    Route::post('project_documents', 'ProjectController@Create_project_documents');
-    Route::delete('project_documents/{id}', 'ProjectController@destroy_project_documents');
 
     // ------------------------------- Task -----------------------\\
     // ----------------------------------------------------------------\\
@@ -1976,15 +1963,10 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
     Route::resource('tasks', 'TaskController');
     Route::put('update_task_status/{id}', 'TaskController@update_task_status');
 
-    Route::post('tasks/delete/by_selection', 'TaskController@delete_by_selection');
     Route::get('tasks_kanban', 'TaskController@tasks_kanban')->name('tasks_kanban');
     Route::post('task_change_status', 'TaskController@task_change_status')->name('task_change_status');
 
-    Route::post('task_discussions', 'TaskController@Create_task_discussions');
-    Route::delete('task_discussions/{id}', 'TaskController@destroy_task_discussion');
 
-    Route::post('task_documents', 'TaskController@Create_task_documents');
-    Route::delete('task_documents/{id}', 'TaskController@destroy_task_documents');
 
     // ------------------------------- Bookings (simple) -----------------------\\
     // ------------------------------------------------------------------------\\
@@ -2004,7 +1986,7 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
     // ------------------------------- Trays --------------------------\\
     // ------------------------------------------------------------------\\
     Route::post('trays/delete/by_selection', 'TraysController@delete_by_selection');
-    Route::resource('trays', 'TraysController');
+    Route::resource('trays', 'TraysController')->except(['create', 'edit']);
 
     // ------------------------------- Assets --------------------------\\
     // ------------------------------------------------------------------\\
@@ -2049,7 +2031,7 @@ Route::get('hospital/patients/{patientId}/wristband', 'HospitalDeskController@wr
 
     // ------------------------------- Assets Category --------------------------\\
     // ------------------------------------------------------------------\\
-    Route::resource('assets_category', 'CategoryAssetController');
+    Route::resource('assets_category', 'CategoryAssetController')->except(['create', 'show', 'edit']);
 
     // ------------------------------- PRODUCTS --------------------------\\
     // ------------------------------------------------------------------\\
@@ -2105,30 +2087,30 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Category --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('categories', 'CategorieController');
+    Route::resource('categories', 'CategorieController')->except(['create', 'edit']);
     Route::post('categories/delete/by_selection', 'CategorieController@delete_by_selection');
 
     // Product Subcategories
-    Route::resource('subcategories', 'SubCategoryController');
+    Route::resource('subcategories', 'SubCategoryController')->except(['create', 'edit']);
     Route::post('subcategories/delete/by_selection', 'SubCategoryController@delete_by_selection');
     Route::get('subcategories/by-category/{category_id}', 'SubCategoryController@getByCategory');
 
     // ------------------------------- Units --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('units', 'UnitsController');
+    Route::resource('units', 'UnitsController')->except(['create', 'show', 'edit']);
     Route::post('units/delete/by_selection', 'UnitsController@delete_by_selection');
     Route::get('get_sub_units_by_base', 'UnitsController@Get_Units_SubBase');
     Route::get('get_units', 'UnitsController@Get_sales_units');
 
     // ------------------------------- Brands--------------------------\\
     // ------------------------------------------------------------------\\
-    Route::resource('brands', 'BrandsController');
+    Route::resource('brands', 'BrandsController')->except(['create', 'edit']);
     Route::post('brands/delete/by_selection', 'BrandsController@delete_by_selection');
 
     // ------------------------------- Product Size Guides --------------------------\\
     Route::get('size_guides/list', 'SizeGuideController@list');
-    Route::resource('size_guides', 'SizeGuideController');
+    Route::resource('size_guides', 'SizeGuideController')->except(['create', 'show', 'edit']);
     Route::post('size_guides/delete/by_selection', 'SizeGuideController@delete_by_selection');
 
     // ------------------------------- Currencies --------------------------\\
@@ -2137,17 +2119,17 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // Lightweight list for the Multi-Currency document pickers (no `currency`
     // permission — cashiers and salespeople need it too).
     Route::get('currencies_list', 'CurrencyController@Get_Currencies');
-    Route::resource('currencies', 'CurrencyController');
+    Route::resource('currencies', 'CurrencyController')->except(['create', 'edit']);
     Route::post('currencies/delete/by_selection', 'CurrencyController@delete_by_selection');
     Route::post('currencies/{id}/set-default', 'CurrencyController@setDefault');
 
     // ------------------------------- WAREHOUSES --------------------------\\
 
-    Route::resource('warehouses', 'WarehouseController');
+    Route::resource('warehouses', 'WarehouseController')->except(['create', 'edit']);
     Route::post('warehouses/delete/by_selection', 'WarehouseController@delete_by_selection');
 
     // ------------------------------- WAREHOUSE LOCATIONS (Rack/Location) --------------------------\\
-    Route::resource('warehouse_locations', 'WarehouseLocationController');
+    Route::resource('warehouse_locations', 'WarehouseLocationController')->except(['create', 'show', 'edit']);
     Route::get('warehouse_locations/by_warehouse/{id}', 'WarehouseLocationController@by_warehouse');
 
     // ------------------------------- PRODUCT BATCHES (Pharmacy mode) --------------------------\\
@@ -2188,7 +2170,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Payments  Purchases --------------------------\\
     // ------------------------------------------------------------------------------\\
 
-    Route::resource('payment_purchase', 'PaymentPurchasesController');
+    Route::resource('payment_purchase', 'PaymentPurchasesController')->except(['create', 'edit']);
     Route::get('payment_purchase_get_number', 'PaymentPurchasesController@getNumberOrder');
     Route::post('payment_purchase_send_email', 'PaymentPurchasesController@SendEmail');
     Route::post('payment_purchase_send_sms', 'PaymentPurchasesController@Send_SMS');
@@ -2230,21 +2212,21 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // -------------------------------  Shipments --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('shipments', 'ShipmentController');
+    Route::resource('shipments', 'ShipmentController')->except(['create', 'edit']);
 
     // ------------------------------- Payments  Sales --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('payment_sale', 'PaymentSalesController');
+    Route::resource('payment_sale', 'PaymentSalesController')->except(['create', 'edit']);
     Route::get('payment_sale_get_number', 'PaymentSalesController@getNumberOrder');
     Route::post('payment_sale_send_email', 'PaymentSalesController@SendEmail');
     Route::post('payment_sale_send_sms', 'PaymentSalesController@Send_SMS');
 
     // ------------------------------- Commission Program --------------------------\\
-    Route::resource('commission_programs', 'Commission\CommissionProgramController');
-    Route::resource('sales_agents', 'Commission\SalesAgentController');
+    Route::resource('commission_programs', 'Commission\CommissionProgramController')->except(['create', 'edit']);
+    Route::resource('sales_agents', 'Commission\SalesAgentController')->except(['create', 'edit']);
     Route::get('sales_agents_list_for_select', 'Commission\SalesAgentController@listForSelect');
-    Route::resource('commission_rules', 'Commission\CommissionRuleController');
+    Route::resource('commission_rules', 'Commission\CommissionRuleController')->except(['create', 'edit']);
     Route::get('commission_receipts', 'Commission\CommissionReceiptController@index');
     Route::post('commission_receipts', 'Commission\CommissionReceiptController@store');
     Route::get('commission_receipts/new_ref', 'Commission\CommissionReceiptController@getNewRef');
@@ -2275,19 +2257,19 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Expenses Category--------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('expenses_category', 'CategoryExpenseController');
+    Route::resource('expenses_category', 'CategoryExpenseController')->except(['create', 'edit']);
     Route::post('expenses_category_delete_by_selection', 'CategoryExpenseController@delete_by_selection');
 
     // ------------------------------- Accounts --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('accounts', 'AccountController');
+    Route::resource('accounts', 'AccountController')->except(['create', 'edit']);
     Route::post('accounts_delete_by_selection', 'AccountController@delete_by_selection');
 
     // ------------------------------- TransferMoneyController --------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('transfer_money', 'TransferMoneyController');
+    Route::resource('transfer_money', 'TransferMoneyController')->except(['create', 'edit']);
 
     // ------------------------------- Deposits --------------------------\\
     // ------------------------------------------------------------------\\
@@ -2298,7 +2280,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- deposits Category--------------------------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('deposits_category', 'CategoryDepositController');
+    Route::resource('deposits_category', 'CategoryDepositController')->except(['create', 'edit']);
     Route::post('deposits_category_delete_by_selection', 'CategoryDepositController@delete_by_selection');
 
     // ------------------------------- Quotations --------------------------\\
@@ -2317,8 +2299,6 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // by the resource's show route (returns/sale/{sale}).
     Route::get('returns/sale/pos_search_sales', 'SalesReturnController@pos_search_sales');
     Route::resource('returns/sale', 'SalesReturnController');
-    Route::post('returns/sale/send/email', 'SalesReturnController@Send_Email');
-    Route::post('returns/sale/send/sms', 'SalesReturnController@Send_SMS');
     Route::get('returns/sale/payment/{id}', 'SalesReturnController@Payment_Returns');
     Route::post('returns/sale/delete/by_selection', 'SalesReturnController@delete_by_selection');
     Route::get('returns/sale/create_sell_return/{id}', 'SalesReturnController@create_sell_return');
@@ -2328,8 +2308,6 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------------------------------------------\\
 
     Route::resource('returns/purchase', 'PurchasesReturnController');
-    Route::post('returns/purchase/send/email', 'PurchasesReturnController@Send_Email');
-    Route::post('returns/purchase/send/sms', 'PurchasesReturnController@Send_SMS');
     Route::get('returns/purchase/payment/{id}', 'PurchasesReturnController@Payment_Returns');
     Route::post('returns/purchase/delete/by_selection', 'PurchasesReturnController@delete_by_selection');
     Route::get('returns/purchase/create_purchase_return/{id}', 'PurchasesReturnController@create_purchase_return');
@@ -2338,7 +2316,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Payment Sale Returns --------------------------\\
     // --------------------------------------------------------------------------------\\
 
-    Route::resource('payment/returns_sale', 'PaymentSaleReturnsController');
+    Route::resource('payment/returns_sale', 'PaymentSaleReturnsController')->except(['create', 'edit']);
     Route::get('payment/returns_sale/Number/order', 'PaymentSaleReturnsController@getNumberOrder');
     Route::post('payment/returns_sale/send/email', 'PaymentSaleReturnsController@SendEmail');
     Route::post('payment/returns_sale/send/sms', 'PaymentSaleReturnsController@Send_SMS');
@@ -2346,7 +2324,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Payments Purchase Returns --------------------------\\
     // ---------------------------------------------------------------------------------------\\
 
-    Route::resource('payment/returns_purchase', 'PaymentPurchaseReturnsController');
+    Route::resource('payment/returns_purchase', 'PaymentPurchaseReturnsController')->except(['create', 'edit']);
     Route::get('payment/returns_purchase/Number/Order', 'PaymentPurchaseReturnsController@getNumberOrder');
     Route::post('payment/returns_purchase/send/email', 'PaymentPurchaseReturnsController@SendEmail');
     Route::post('payment/returns_purchase/send/sms', 'PaymentPurchaseReturnsController@Send_SMS');
@@ -2356,7 +2334,6 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
 
     Route::resource('adjustments', 'AdjustmentController');
     Route::get('adjustments/detail/{id}', 'AdjustmentController@Adjustment_detail');
-    Route::post('adjustments/delete/by_selection', 'AdjustmentController@delete_by_selection');
     Route::get('batches_for_adjustment/{product_id}/{warehouse_id}/{variant_id?}', 'AdjustmentController@batches_for_adjustment');
 
     // ------------------------------- Damages --------------------------\\
@@ -2387,7 +2364,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     Route::post('user_start_page/visit', 'UserController@recordStartPageVisit')->middleware('throttle:120,1');
     Route::get('users_list_for_select', 'UserController@listForSelect');
     Route::get('check_phone_duplicate', 'UserController@checkPhoneDuplicate');
-    Route::resource('users', 'UserController');
+    Route::resource('users', 'UserController')->except(['create']);
     Route::put('users_switch_activated/{id}', 'UserController@IsActivated');
     Route::get('Get_user_profile', 'UserController@GetInfoProfile');
     Route::put('update_user_profile/{id}', 'UserController@updateProfile');
@@ -2396,8 +2373,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- Permission Groups user -----------\\
     // ------------------------------------------------------------------\\
 
-    Route::resource('roles', 'PermissionsController');
-    Route::resource('roles/check/create_page', 'PermissionsController@Check_Create_Page');
+    Route::resource('roles', 'PermissionsController')->except(['create']);
     Route::post('roles/delete/by_selection', 'PermissionsController@delete_by_selection');
 
     // ------------------------------- Menu Positions -------------------\\
@@ -2420,7 +2396,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // Multipart FormData can't be sent as PUT (PHP won't parse it), so the SPA
     // posts settings updates; route POST to the same update action.
     Route::post('settings/{id}', 'SettingsController@update')->where('id', '[0-9]+');
-    Route::resource('settings', 'SettingsController');
+    Route::resource('settings', 'SettingsController')->except(['index', 'create', 'store', 'show', 'edit', 'destroy']);
     Route::get('get_Settings_data_api', 'SettingsController@get_Settings_data_api');
     Route::get('get_Settings_data', 'SettingsController@getSettings');
     Route::put('settings/dashboard-grid-layout', 'SettingsController@updateDashboardGridLayout');
@@ -2502,9 +2478,7 @@ Route::get('product-groups', 'ProductsController@listProductGroups');
     // ------------------------------- SMS Settings ------------------------\\
 
     Route::get('get_sms_config', 'Sms_SettingsController@get_sms_config');
-    Route::get('get_sms_config_ws', 'Sms_SettingsController@get_sms_config_ws');
     Route::post('update_twilio_config', 'Sms_SettingsController@update_twilio_config');
-    Route::post('update_nexmo_config', 'Sms_SettingsController@update_nexmo_config');
     Route::post('update_infobip_config', 'Sms_SettingsController@update_infobip_config');
     Route::post('update_termi_config', 'Sms_SettingsController@update_termi_config');
     Route::post('update_custom_config', 'Sms_SettingsController@update_custom_config');

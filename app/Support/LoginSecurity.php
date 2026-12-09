@@ -167,6 +167,11 @@ class LoginSecurity
         if (self::isDemo($user)) {
             return false;
         }
+        // A satellite (local server inside the company's network) never asks for a second step (user's rule,
+        // 2026-12-09): it may have no mail and no internet, and only the company's own PCs reach it.
+        if (\App\Support\Satellite::on()) {
+            return false;
+        }
         if (($user->two_factor_confirmed_at ?? null) || ($user->two_factor_email ?? false) || ($user->two_factor_ip ?? false)) {
             return true; // the user's own choice (Profile), or a code per new IP (two_factor_ip)
         }
