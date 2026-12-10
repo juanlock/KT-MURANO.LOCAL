@@ -700,11 +700,13 @@ const SOURCE_NAME = { production: ['AuraSoft production (every night at 22:00)',
   detail: ['AuraSoft «Liquidación Detallada» (uploaded by hand)', 'la «Liquidación Detallada» de AuraSoft (se sube a mano)'],
   trips: ['the costs of the departures already run', 'los egresos de las salidas ya terminadas'] };
 const sourceEnds = ref({});
+const sourceStarts = ref({});
 async function loadSourceEnds() {
   try {
     const r = await http.get('transport/report-sources');
     sourceEnds.value = Object.fromEntries(Object.entries(r?.sources || {}).map(([k, v]) => [k, v.to]));
-  } catch (e) { sourceEnds.value = {}; }
+    sourceStarts.value = Object.fromEntries(Object.entries(r?.sources || {}).map(([k, v]) => [k, v.from]));
+  } catch (e) { sourceEnds.value = {}; sourceStarts.value = {}; }
 }
 // Loaded with the board (onMounted below).
 function effRange(k) {
@@ -720,13 +722,21 @@ const cashbookGap = computed(() => {
   const r = rangeFields.value;
   const e = effRange('transport_cashbook');
   if (!r || !e || e === r || e[1] >= r[1] && e[0] === r[0]) return '';
-  const last = dayjs(e[1]).format('DD-MM-YYYY');
-  const single = e[0] === e[1] && r[0] !== r[1];
-  return single
-    ? tr(`This information is from ONE day only (${last}), not from the picked period. The AuraSoft «Liquidación Detallada» report after ${last} has to be uploaded: we do not have it.`,
-      `Esta información es de SOLO 1 día (${last}), no del período elegido. Se requiere subir el reporte «Liquidación Detallada» de AuraSoft desde el ${last}: no lo tenemos.`)
-    : tr(`This information only reaches ${last}. The AuraSoft «Liquidación Detallada» report after ${last} has to be uploaded: we do not have it.`,
-      `Esta información solo llega hasta el ${last}. Se requiere subir el reporte «Liquidación Detallada» de AuraSoft desde el ${last}: no lo tenemos.`);
+  // The message says what we HAVE (from its first day to its last, or that it is one day only) and what is missing
+  // (user, 2026-12-10: "debe decir desde inicio hasta qué fecha o si solo tiene 1 día").
+  const D = d => dayjs(d).format('DD-MM-YYYY');
+  const last = D(e[1]);
+  const next = D(dayjs(e[1]).add(1, 'day'));
+  const end = D(r[1] < dayjs().format('YYYY-MM-DD') ? r[1] : dayjs().format('YYYY-MM-DD'));
+  const start = sourceStarts.value.detail;
+  const shown = e[0] === e[1] && r[0] !== r[1];
+  const have = shown
+    ? tr(`Showing ONE day only: ${last}, the last one we have.`, `Se muestra SOLO 1 día: el ${last}, el último que tenemos.`)
+    : start && start !== e[1]
+      ? tr(`We have this information from ${D(start)} to ${last}.`, `Tenemos esta información del ${D(start)} al ${last}.`)
+      : tr(`We have this information for ${last} only.`, `Tenemos esta información solo del ${last}.`);
+  return `${have} ${tr(`Missing: ${next} to ${end} -- the AuraSoft «Liquidación Detallada» for those days has to be uploaded.`,
+    `Falta del ${next} al ${end}: hay que subir la «Liquidación Detallada» de AuraSoft de esos días.`)}`;
 });
 function lagNote(k) {
   const r = rangeFields.value;

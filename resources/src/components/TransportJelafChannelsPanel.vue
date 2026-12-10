@@ -86,6 +86,7 @@ const gapNote = computed(() => {
   const to = props.range?.[1] && props.range[1] < today ? props.range[1] : dayjs().subtract(1, 'day').format('YYYY-MM-DD');
   if (!a?.from) return tr('There is no Jelaf data for this board yet.', 'Todavía no hay datos de Jelaf para este tablero.');
   if (a.from <= from && a.to >= to) return '';
+  if (a.from === a.to) return tr(`Incomplete information: we only have Jelaf data for ONE day, ${date(a.from)}, not the whole period (${date(from)} to ${date(to)}).`, `Información incompleta: solo tenemos datos de Jelaf de 1 día, el ${date(a.from)}, no de todo el período (${date(from)} al ${date(to)}).`);
   return tr(`Incomplete information: Jelaf data only from ${date(a.from)} to ${date(a.to)}, not the whole period (${date(from)} to ${date(to)}).`,
     `Información incompleta: solo hay datos de Jelaf del ${date(a.from)} al ${date(a.to)}, no de todo el período (${date(from)} al ${date(to)}).`);
 });
