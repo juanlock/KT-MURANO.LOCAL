@@ -1,0 +1,125 @@
+<template>
+  <!-- "Canales" (2026-12-10): Jelaf's Consolidado Pasajes (G08) by sales channel, point of sale, payment type and cashier,
+       with the commission of each channel (GX20 + G21). App\Services\TransportJelafBoards::channels. By sale date. -->
+  <div>
+    <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
+      <a-spin :spinning="loading">
+        <TransportStrip :items="tiles" :toggle="false" />
+        <div v-if="coverNote" class="jc-note">{{ coverNote }}<span v-if="data.totals?.tickets && !data.totals?.commission"> · {{ tr('Jelaf shows no commission on these tickets (its GX20 report comes with 0).', 'Jelaf no registra comisión en estos pasajes (su reporte GX20 viene en 0).') }}</span></div>
+        <a-empty v-if="!data.totals?.tickets" :description="tr('No Jelaf tickets in this period.', 'Sin pasajes de Jelaf en este período.')" />
+        <div v-else class="jc-grid">
+          <div class="jc-box jc-wide">
+            <h3 class="sec-h">{{ tr('By sales channel', 'Por canal de venta') }}</h3>
+            <div class="jc-bar">
+              <a-tooltip v-for="(c, i) in data.channels" :key="c.name" :title="`${c.name}: ${money(c.amount)} (${pct(c.amount)} %)`">
+                <span class="jc-seg" :style="{ width: pct(c.amount) + '%', background: COLORS[i % COLORS.length] }">{{ pct(c.amount) >= 8 ? `${c.name} ${pct(c.amount)} %` : '' }}</span>
+              </a-tooltip>
+            </div>
+            <a-table :columns="chCols" :data-source="data.channels" row-key="name" size="small" :pagination="false" class="jc-table" />
+          </div>
+          <div class="jc-box">
+            <h3 class="sec-h">{{ tr('Payment type', 'Forma de pago') }}</h3>
+            <a-table :columns="cols(tr('Payment', 'Pago'))" :data-source="data.payments" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
+          </div>
+          <div class="jc-box">
+            <h3 class="sec-h">{{ tr('Top points of sale', 'Principales puntos de venta') }}</h3>
+            <a-table :columns="cols(tr('Branch · point', 'Sucursal · punto'))" :data-source="data.points" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
+          </div>
+          <div class="jc-box">
+            <h3 class="sec-h">{{ tr('Top cashiers', 'Principales cajeros') }}</h3>
+            <a-table :columns="cols(tr('Cashier', 'Cajero'))" :data-source="data.cashiers" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
+          </div>
+          <div class="jc-box">
+            <h3 class="sec-h">{{ tr('Service', 'Servicio') }}</h3>
+            <a-table :columns="cols(tr('Service', 'Servicio'))" :data-source="data.services" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
+          </div>
+          <div v-if="data.days?.length > 1" class="jc-box jc-wide">
+            <h3 class="sec-h">{{ tr('Sales per day', 'Venta por día') }}</h3>
+            <div class="jc-days">
+              <a-tooltip v-for="d in data.days" :key="d.name" :title="`${date(d.name)}: ${money(d.amount)} · ${d.tickets} ${tr('tickets', 'pasajes')}`">
+                <div class="jc-day"><span :style="{ height: dayPct(d.amount) + '%' }" /><small>{{ dayjs(d.name).format('DD') }}</small></div>
+              </a-tooltip>
+            </div>
+          </div>
+        </div>
+      </a-spin>
+    </a-card>
+    <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue';
+import dayjs from 'dayjs';
+import http from '../lib/http';
+import { useTransportCharts } from '../lib/transportCharts';
+import { useFormat } from '../composables/useFormat';
+import TransportStrip from './TransportStrip.vue';
+
+const props = defineProps({ range: { type: Array, default: null } });
+const { money, tr } = useTransportCharts();
+const { date } = useFormat();
+const COLORS = ['#4B49AC', '#1BCFB4', '#FFB64D', '#FE7C96', '#3F8EF7', '#8F5FE8', '#7DA0FA', '#98BDFF'];
+
+const loading = ref(false);
+const data = ref({ enabled: false });
+async function load() {
+  loading.value = true;
+  const today = dayjs().format('YYYY-MM-DD');
+  const from = props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD');
+  const to = props.range?.[1] && props.range[1] < today ? props.range[1] : today;
+  try { data.value = await http.get('transport/jelaf-board/channels', { from, to }); } catch (e) { data.value = { enabled: false }; } finally { loading.value = false; }
+}
+onMounted(load);
+watch(() => props.range, load, { deep: true });
+
+const plain = v => money(Number(v || 0)).replace(/^[^\d-]+/, '');
+const pct = v => (data.value.totals?.amount ? Math.round((v / data.value.totals.amount) * 1000) / 10 : 0);
+const dayMax = computed(() => Math.max(1, ...(data.value.days || []).map(d => d.amount)));
+const dayPct = v => Math.round((v / dayMax.value) * 100);
+const coverNote = computed(() => {
+  const a = data.value.available;
+  return a?.from ? tr(`Jelaf data loaded from ${date(a.from)} to ${date(a.to)}.`, `Datos de Jelaf cargados del ${date(a.from)} al ${date(a.to)}.`) : '';
+});
+
+const num = (key, title, w = 90) => ({ title, key, dataIndex: key, align: 'right', width: w, customRender: ({ value }) => (key === 'tickets' ? value : plain(value)) });
+const cols = first => [
+  { title: first, key: 'name', dataIndex: 'name', ellipsis: true },
+  num('tickets', tr('Tickets', 'Pasajes'), 70),
+  num('amount', tr('Sales', 'Venta')),
+];
+const chCols = computed(() => [
+  { title: tr('Channel', 'Canal'), key: 'name', dataIndex: 'name' },
+  num('tickets', tr('Tickets', 'Pasajes'), 80), num('amount', tr('Sales', 'Venta')),
+  num('commission', tr('Commission', 'Comisión')), num('net', tr('Net', 'Neto')),
+  { title: '%', key: 'pct', align: 'right', width: 60, customRender: ({ record }) => `${pct(record.amount)} %` },
+]);
+
+const tiles = computed(() => {
+  const t = data.value.totals || {};
+  return [
+    { label: tr('Tickets sold', 'Pasajes vendidos'), value: t.tickets ?? 0 },
+    { label: tr('Sales', 'Venta'), value: money(t.amount || 0) },
+    { label: tr('Average ticket', 'Precio promedio'), value: money(t.avg || 0) },
+    { label: tr('Commissions', 'Comisiones'), value: money(t.commission || 0), help: tr('What agencies and online sellers keep (Jelaf GX20).', 'Lo que se quedan las agencias y vendedores en línea (Jelaf GX20).') },
+    { label: tr('Net', 'Neto'), value: money(t.net || 0), help: tr('Sales - commissions.', 'Venta - comisiones.') },
+    { label: tr('Paid by card', 'Pagado con tarjeta'), value: money(t.card || 0) },
+    { label: tr('Voided', 'Anulados'), value: t.voided ?? 0 },
+  ];
+});
+</script>
+
+<style scoped>
+.jc-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
+.jc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.jc-box { min-width: 0; }
+.jc-wide { grid-column: span 4; }
+.jc-bar { display: flex; height: 20px; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.jc-seg { color: #fff; font-size: 11px; line-height: 20px; text-align: center; white-space: nowrap; overflow: hidden; border-right: 2px solid #fff; }
+.jc-table :deep(.ant-table-thead > tr > th) { padding: 3px 5px !important; font-size: 11.5px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
+.jc-table :deep(.ant-table-tbody > tr > td) { padding: 2px 5px !important; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.jc-days { display: flex; align-items: flex-end; gap: 3px; height: 90px; }
+.jc-day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.jc-day span { width: 100%; background: var(--kt-primary); border-radius: 3px 3px 0 0; min-height: 2px; }
+.jc-day small { font-size: 10px; opacity: 0.6; }
+</style>

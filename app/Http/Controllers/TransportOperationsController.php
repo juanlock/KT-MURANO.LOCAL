@@ -806,6 +806,22 @@ class TransportOperationsController extends Controller
         return response()->json(\App\Services\TransportAuraBoards::cashbook($cid, $from, $to));
     }
 
+    /** "Canales" and "Devoluciones" (2026-12-10): the rest of Jelaf's menu (App\Services\TransportJelafBoards). */
+    public function jelafBoard(Request $request, string $board)
+    {
+        $this->allow($request, 'transport_profit');
+        $cid = (int) $this->resolveActingCompanyId($request);
+        if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
+            return response()->json(['enabled' => false]);
+        }
+        $from = $request->input('from') ?: now()->startOfMonth()->toDateString();
+        $to = $request->input('to') ?: now()->toDateString();
+
+        return response()->json($board === 'channels'
+            ? \App\Services\TransportJelafBoards::channels($cid, $from, $to)
+            : \App\Services\TransportJelafBoards::refunds($cid, $from, $to));
+    }
+
     /** "Clientes" (2026-11-24): who buys, from the Liquidación Detallada's DNI / RUC. */
     public function customers(Request $request)
     {

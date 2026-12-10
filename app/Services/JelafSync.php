@@ -515,6 +515,7 @@ class JelafSync
             // A report Jelaf refuses does not stop the others; each result goes in the run's summary.
             if ($report === 'catalog') {
                 $files = 0;
+                $rows = 0;
                 $sum = [];
                 $first = true;
                 foreach (JelafCatalog::ITEMS as $code => $item) {
@@ -533,6 +534,12 @@ class JelafSync
                             $n = $client->export($item['api'], JelafCatalog::body($code, $day), "$dir/$code $day.xlsx");
                             $sum[$code][$day] = $n ? 'ok' : 'sin datos';
                             $n && $files++;
+                            // Boards Canales / Devoluciones (2026-12-10): each file goes into transport_jelaf_items.
+                            if ($n) {
+                                $lines = \App\Support\JelafCatalogImport::importFile(self::companyId(), $code, $day, "$dir/$code $day.xlsx");
+                                $rows += $lines;
+                                $sum[$code][$day] .= " ($lines)";
+                            }
                         } catch (\Throwable $e) {
                             $sum[$code][$day] = 'error: '.mb_substr($e->getMessage(), 0, 120);
                         }
@@ -540,7 +547,7 @@ class JelafSync
                     }
                 }
 
-                return $done($files ? 'ok' : 'nodata', $files, 0, $sum);
+                return $done($files ? 'ok' : 'nodata', $files, $rows, $sum);
             }
             // Excesos, Liquidación de Unidades, Informes de Caja (2026-12-09, user: "automatiza todos los que faltan"): files only for now.
             if (in_array($report, ['excess', 'units', 'boxbook', 'cards'], true)) {

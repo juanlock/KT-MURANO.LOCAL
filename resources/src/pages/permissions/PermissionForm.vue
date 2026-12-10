@@ -242,6 +242,8 @@ const tabOptions = computed(() => [
   ['transport_daysales', "Day's sales", 'Ventas del día'], ['transport_production', 'Production per bus', 'Producción por bus'], ['transport_programming', 'Bus programming', 'Programación'], ['transport_fleet', 'Fleet', 'Flota'],
   ['transport_pointsales', 'Sales by point of sale', 'Ventas por punto de venta'],
   ['transport_cashbook', 'Cash and customers', 'Caja y clientes'],
+  ['transport_channels', 'Sales channels and commissions', 'Canales de venta y comisiones'],
+  ['transport_refunds', 'Credit notes, refunds and open-date tickets', 'Notas de crédito, reintegros y fecha abierta'],
   ['transport_customers', 'Passengers', 'Pasajeros'],
   ['transport_aura_parcels', 'AuraSoft parcels', 'Encomiendas AuraSoft'],
   ['transport_departures', 'Departures report', 'Reporte de salidas'], ['transport_outlook', 'Operations outlook', 'Mando operativo'],

@@ -11,7 +11,7 @@ class BoardGroups
 {
     public const GROUPS = [
         'mgmt' => ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'],
-        'admin' => ['transport_production', 'transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses',
+        'admin' => ['transport_production', 'transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_channels', 'transport_refunds', 'transport_customers', 'transport_expenses',
             'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'],
         'ops' => ['transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels',
             'transport_claims', 'transport_contacts', 'transport_monitor'],

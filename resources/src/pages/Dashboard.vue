@@ -185,6 +185,13 @@
               <div v-if="lagNote('transport_cashbook')" class="lag-note">{{ lagNote('transport_cashbook') }}</div>
               <ReportSourceBar board="transport_cashbook" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
+            <!-- Canales / Devoluciones (2026-12-10): the rest of Jelaf's menu, downloaded every night at 22:00. -->
+            <a-tab-pane v-if="transportTabs.includes('transport_channels')" key="transport_channels" :tab="tabLabel('transport_channels')">
+              <TransportJelafChannelsPanel :range="rangeFields" />
+            </a-tab-pane>
+            <a-tab-pane v-if="transportTabs.includes('transport_refunds')" key="transport_refunds" :tab="tabLabel('transport_refunds')">
+              <TransportJelafRefundsPanel :range="rangeFields" />
+            </a-tab-pane>
             <a-tab-pane v-if="transportTabs.includes('transport_customers')" key="transport_customers" :tab="tabLabel('transport_customers')">
               <TransportCustomersPanel :range="effRange('transport_customers')" />
               <div v-if="lagNote('transport_customers')" class="lag-note">{{ lagNote('transport_customers') }}</div>
@@ -586,6 +593,8 @@ import TransportProfitPanel from '../components/TransportProfitPanel.vue';
 import TransportProductionPanel from '../components/TransportProductionPanel.vue';
 import TransportPointSalesPanel from '../components/TransportPointSalesPanel.vue';
 import TransportCashbookPanel from '../components/TransportCashbookPanel.vue';
+import TransportJelafChannelsPanel from '../components/TransportJelafChannelsPanel.vue';
+import TransportJelafRefundsPanel from '../components/TransportJelafRefundsPanel.vue';
 import TransportAuraParcelsPanel from '../components/TransportAuraParcelsPanel.vue';
 import TransportCustomersPanel from '../components/TransportCustomersPanel.vue';
 import TransportDaySalesPanel from '../components/TransportDaySalesPanel.vue';
@@ -644,7 +653,7 @@ const programmingPanel = computed(() => show('transport_programming') && auth.mo
 // to Administración (2026-12-05: it shows money and Operaciones has none). Keep in step with App\Support\BoardGroups.
 const TAB_GROUPS = [
   { key: 'mgmt', en: 'Director', es: 'Director', tabs: ['transport_owner', 'transport_profit', 'transport_indicators', 'transport_risks', 'transport_outlook'] },
-  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_production', 'transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
+  { key: 'admin', en: 'Administration', es: 'Administración', tabs: ['transport_production', 'transport_daysales', 'transport_pointsales', 'transport_cashbook', 'transport_channels', 'transport_refunds', 'transport_customers', 'transport_expenses', 'transport_payables', 'transport_suppliers', 'transport_fuel', 'transport_hr'] },
   { key: 'ops', en: 'Operations', es: 'Operaciones', tabs: ['transport_programming', 'transport_fleet', 'transport_departures', 'transport', 'transport_aura_parcels', 'transport_parcels', 'transport_claims', 'transport_contacts', 'transport_monitor'] },
 ];
 // A role's tab list may name whole groups (user, 2026-12-05: "Operaciones debe ver todos los paneles de su grupo, los
@@ -658,6 +667,7 @@ const TAB_LABELS = {
   transport_owner: ['Summary', 'Resumen'], transport_profit: ['Profit', 'Rentabilidad'], transport_indicators: ['Indicators', 'Indicadores'],
   transport_risks: ['Risks', 'Riesgos'], transport_outlook: ['Coverage', 'Cobertura'],
   transport_daysales: ['Sales', 'Ventas'], transport_pointsales: ['Points of sale', 'Pto. venta'], transport_cashbook: ['Cash', 'Caja'],
+  transport_channels: ['Channels', 'Canales'], transport_refunds: ['Refunds', 'Devoluciones'],
   transport_customers: ['Passengers', 'Pasajeros'], transport_expenses: ['Expenses', 'Gastos'], transport_fuel: ['Fuel', 'Combustible'], transport_hr: ['Staff', 'Personal'], transport_payables: ['Billing', 'Facturación'], transport_suppliers: ['Suppliers', 'Proveedores'],
   transport_production: ['Production', 'Producción'], transport_programming: ['Programming', 'Programación'], transport_fleet: ['Fleet', 'Flota'], transport_departures: ['Departures', 'Salidas'], transport_monitor: ['BusTrack', 'BusTrack'],
   transport: ['Agencies', 'Agencias'], transport_aura_parcels: ['Parcels', 'Encomiendas'], transport_parcels: ['Parcels (Murano)', 'Encom. Murano'],
@@ -667,6 +677,8 @@ const TAB_LABELS = {
 const TAB_TITLES = {
   transport_owner: 'Resumen del negocio', transport_profit: 'Rentabilidad por ruta', transport_outlook: 'Mando operativo',
   transport_daysales: 'Ventas del día', transport_pointsales: 'Ventas por punto de venta', transport_cashbook: 'Caja y clientes',
+  transport_channels: 'Canales de venta: pasajes, comisión y neto por canal, punto de venta, forma de pago y cajero (Jelaf)',
+  transport_refunds: 'Devoluciones: notas de crédito, reintegros, fecha abierta y documentos por cobrar (Jelaf)',
   transport_production: 'Producción por bus', transport_fuel: 'Combustible: cargas Repsol, precio y ganancia, ritmo y rendimiento de cada bus', transport_fleet: 'Flota: uso, ubicación y estado de cada bus', transport_departures: 'Reporte de salidas', transport_monitor: 'BusTrack: los buses en ruta en vivo',
   transport: 'Agencias: terminales, buses, tripulación y salidas de cada agencia', transport_aura_parcels: 'Encomiendas por entregar y por cobrar (kardex de AuraSoft)',
 };
@@ -804,6 +816,7 @@ const periodFull = computed(() => {
 });const tabLabel = k => (TAB_LABELS[k] ? TAB_LABELS[k][es.value ? 1 : 0] : k);
 const panelOn = {
   transport_daysales: () => profitPanel.value, transport_pointsales: () => profitPanel.value, transport_cashbook: () => profitPanel.value,
+  transport_channels: () => profitPanel.value, transport_refunds: () => profitPanel.value,
   transport_customers: () => profitPanel.value, transport_production: () => profitPanel.value, transport_programming: () => programmingPanel.value, transport_fleet: () => programmingPanel.value, transport_departures: () => departuresPanel.value,
   transport_outlook: () => outlookPanel.value, transport_monitor: () => monitorPanel.value, transport: () => transportBoard.value,
   transport_owner: () => ownerPanel.value, transport_profit: () => profitPanel.value, transport_expenses: () => profitPanel.value, transport_fuel: () => profitPanel.value,
@@ -927,7 +940,7 @@ const BOARD_DATE_DEFAULT = {
   transport_claims: 'all', transport_contacts: 'all',
   transport_owner: 'month', transport_profit: 'month', transport_indicators: 'month', transport_risks: 'month',
   transport_expenses: 'month', transport_fuel: 'month', transport_production: 'month', transport_pointsales: 'month', transport_cashbook: 'month',
-  transport_customers: 'month', transport: 'month', transport_outlook: 'week',
+  transport_channels: 'month', transport_refunds: 'month', transport_customers: 'month', transport: 'month', transport_outlook: 'week',
 };
 // Cobertura looks ahead (user, 2026-12-01: "que no permita seleccionar lo pasado"): only today, this week, this month.
 const AHEAD_ONLY = ['transport_outlook'];
