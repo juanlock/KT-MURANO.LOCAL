@@ -1461,7 +1461,11 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
   border-bottom: none; border-radius: 12px 12px 0 0; background: rgba(var(--app-primary-rgb, 22, 119, 255), 0.06);
 }
 .bt-bar { justify-content: center; }
-.bt-group { display: flex; flex-direction: column; padding: 0 5px; }
+/* The three groups always side by side in ONE line (user, 2026-12-10: "director, administración y operaciones en 1 sola
+   línea"); when they do not fit, the tabs of a group wrap to a second line inside it, never the groups. */
+.bt-bar { flex-wrap: nowrap; }
+.bt-group { display: flex; flex-direction: column; padding: 0 5px; flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
+.bt-group-label { white-space: nowrap; }
 .bt-group + .bt-group { border-left: 1px solid rgba(0, 0, 0, 0.08); }
 /* The group's title centred over its tabs, in the company's colour between two thin lines. */
 .bt-group-label {
