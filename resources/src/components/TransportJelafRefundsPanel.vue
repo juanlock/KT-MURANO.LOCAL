@@ -124,9 +124,12 @@ const tiles = computed(() => {
 .jr-table :deep(.ant-table-thead > tr > th) { padding: 3px 5px !important; font-size: 11.5px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
 .jr-table :deep(.ant-table-tbody > tr > td) { padding: 2px 5px !important; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Lively sections (user, 2026-12-10: "las secciones ponlas vivas"): each one a card with its own colour. */
-.jr-box { background: #fff; border: 1px solid #e8ecf3; border-top: 4px solid var(--sc); border-radius: 10px; padding: 6px 8px 8px; box-shadow: 0 2px 8px rgba(30, 40, 90, 0.07); }
-.jr-box > .sec-h, .jr-box :deep(.sec-h) { color: var(--sc); background: color-mix(in srgb, var(--sc) 10%, #fff); margin: -6px -8px 6px; padding: 5px 9px; border-radius: 6px 6px 0 0; font-weight: 700; }
-.jr-box :deep(.ant-table-thead > tr > th) { background: color-mix(in srgb, var(--sc) 14%, #fff) !important; color: var(--sc) !important; }
+.jr-box { background: color-mix(in srgb, var(--sc) 6%, #fff); border: 1px solid color-mix(in srgb, var(--sc) 35%, #fff); border-top: 4px solid var(--sc); border-radius: 10px; padding: 6px 8px 8px; box-shadow: 0 2px 8px rgba(30, 40, 90, 0.07); }
+.jr-box > .sec-h, .jr-box :deep(.sec-h) { color: #fff !important; background: var(--sc) !important; border: none !important; margin: -6px -8px 6px; padding: 5px 9px; border-radius: 6px 6px 0 0; font-weight: 700; }
+.jr-box :deep(.ant-table-thead > tr > th) { background: color-mix(in srgb, var(--sc) 22%, #fff) !important; color: var(--sc) !important; }
 .jr-box:nth-child(6n+1) { --sc: #4B49AC; } .jr-box:nth-child(6n+2) { --sc: #12a594; } .jr-box:nth-child(6n+3) { --sc: #e8891c; }
 .jr-box:nth-child(6n+4) { --sc: #d9365e; } .jr-box:nth-child(6n+5) { --sc: #2f7fe0; } .jr-box:nth-child(6n+6) { --sc: #7a4fd6; }
+.jr-box .sec-h small { color: #fff !important; opacity: .9; }
+.jr-box :deep(.ant-table) { background: transparent; }
+.jr-box :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: color-mix(in srgb, var(--sc) 5%, #fff); }
 </style>
