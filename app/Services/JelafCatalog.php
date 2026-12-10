@@ -5,8 +5,6 @@ namespace App\Services;
 /**
  * Removed 2026-12-10 as repeating data we already have: G11 (=G10), G14 (in G10), G16 / G20 (in G21 + GX24), G19 (G01 + GX34),
  * GX04 (R1 / R2), GX25 (GX24), GX26 (R2). Also not needed (user, same day): GX05, GX10, GX27, GX31.
- * Removed 2026-12-10 as repeating data we already have: G11 (=G10), G14 (in G10), G16 / G20 (in G21 + GX24), G19 (G01 + GX34),
- * GX04 (R1 / R2), GX25 (GX24), GX26 (R2). Also not needed (user, same day): GX05, GX10, GX27, GX31.
  * Every other report of Jelaf's Reporte Gerencial menu (user, 2026-12-09: "sacar de ese sistema el máximo posible de
  * información para nuestro tablero"), downloaded day by day at 06, 10, 14, 18 and 22 (Lima) by JelafSync's 'catalog' run.
  * The request of each one was read from the screen's own JavaScript; {d} = the day (dd/mm/yyyy). Folder = the number the
