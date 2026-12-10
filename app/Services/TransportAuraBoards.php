@@ -183,18 +183,53 @@ class TransportAuraBoards
                 ->selectRaw("day AS sale_date, JSON_UNQUOTE(JSON_EXTRACT(data, '$.DOCUMENTO')) AS client_doc, JSON_UNQUOTE(JSON_EXTRACT(data, '$.NOMBRE')) AS client,
                     amount AS income, 'PAS_ING' AS module, CASE WHEN status = 'ACTIVO' THEN NULL ELSE 'ANULADO' END AS status"));
         }
-        $sale = fn () => DB::query()->fromSub($src, 's')
+        // Speed (user, 2026-12-10: Pasajeros took 12 s for a month): the sales are read ONCE and summed here, instead of
+        // the same union being run by five queries.
+        $rows = DB::query()->fromSub($src, 's')
             ->whereIn('module', self::SALE_MODULES)->whereNotNull('client_doc')->where('client_doc', '!=', '')
             // Seats blocked by the offices with a made-up DNI (11111111 "UBICACION MODELO BUS... NO VENDER", 22222222,
             // 12121212...): not passengers (2026-12-10).
             ->whereRaw("client_doc NOT REGEXP '^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+|(12)+)$'")
-            ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '!=', 'ANULADO'));
-        $available = DB::query()->fromSub($src, 's')->selectRaw('MIN(sale_date) d1, MAX(sale_date) d2')->first();
-        $first = $sale()->groupBy('client_doc')->selectRaw('client_doc, MIN(sale_date) f');
-        $per = DB::query()->fromSub($sale()->whereBetween('sale_date', [$from, $to])->groupBy('client_doc')
-            ->selectRaw('client_doc, COUNT(*) n, SUM(income) amount, MAX(sale_date) last, MAX(client) client, '.self::SPLIT), 'p')
-            ->joinSub($first, 'f', 'f.client_doc', '=', 'p.client_doc')
-            ->select(['p.client_doc', 'p.n', 'p.amount', 'p.last', 'p.client', 'p.parcels', 'p.tickets', 'p.t_amount', 'p.p_amount', 'f.f as first'])->get();
+            ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '!=', 'ANULADO'))
+            ->get(['sale_date', 'client_doc', 'client', 'income', 'module']);
+        $isTicket = fn ($m) => $m === 'PAS_ING' || $m === 'VEN_EXE';
+        $add = function (array &$g, $r) use ($isTicket) {
+            $d = substr((string) $r->sale_date, 0, 10);
+            $g[$r->client_doc] ??= (object) ['client_doc' => $r->client_doc, 'n' => 0, 'amount' => 0.0, 'last' => $d, 'first' => $d, 'client' => $r->client,
+                'tickets' => 0, 't_amount' => 0.0, 'parcels' => 0, 'p_amount' => 0.0];
+            $c = $g[$r->client_doc];
+            $c->n++;
+            $c->amount += (float) $r->income;
+            $c->last = max($c->last, $d);
+            $c->first = min($c->first, $d);
+            $c->client = max((string) $c->client, (string) $r->client);
+            if ($isTicket($r->module)) {
+                $c->tickets++;
+                $c->t_amount += (float) $r->income;
+            } else {
+                $c->parcels++;
+                $c->p_amount += (float) $r->income;
+            }
+        };
+        $firstEver = [];
+        $inRange = [];
+        $upTo = [];
+        foreach ($rows as $r) {
+            $d = substr((string) $r->sale_date, 0, 10);
+            $firstEver[$r->client_doc] = isset($firstEver[$r->client_doc]) ? min($firstEver[$r->client_doc], $d) : $d;
+            if ($d >= $from && $d <= $to) {
+                $add($inRange, $r);
+            }
+            if ($d <= $to) {
+                $add($upTo, $r);
+            }
+        }
+        $available = (object) ['d1' => $rows->min('sale_date'), 'd2' => $rows->max('sale_date')];
+        $per = collect($inRange)->map(function ($c) use ($firstEver) {
+            $c->first = $firstEver[$c->client_doc];
+
+            return $c;
+        })->values();
         $tot = ['active' => 0, 'new' => 0, 'returning' => 0, 'people' => 0, 'companies' => 0, 'amount' => 0.0, 'company_amount' => 0.0];
         $freq = ['1' => 0, '2' => 0, '3-5' => 0, '6-10' => 0, '11+' => 0];
         foreach ($per as $c) {
@@ -222,11 +257,19 @@ class TransportAuraBoards
         // New vs returning by week (Monday), inside the period.
         $weeks = [];
         $firstOf = $per->pluck('first', 'client_doc');
-        foreach ($sale()->whereBetween('sale_date', [$from, $to])->groupBy('client_doc', DB::raw('YEARWEEK(sale_date, 1)'))
-            ->selectRaw('client_doc, MIN(sale_date) d')->get() as $w) {
-            $wk = date('Y-m-d', strtotime('monday this week', strtotime($w->d)));
+        $seenWeek = [];
+        foreach ($rows as $r) {
+            $d = substr((string) $r->sale_date, 0, 10);
+            if ($d < $from || $d > $to) {
+                continue;
+            }
+            $wk = date('Y-m-d', strtotime('monday this week', strtotime($d)));
+            if (isset($seenWeek[$wk][$r->client_doc])) {
+                continue;
+            }
+            $seenWeek[$wk][$r->client_doc] = true;
             $weeks[$wk] ??= ['week' => $wk, 'new' => 0, 'returning' => 0];
-            $f = $firstOf[$w->client_doc] ?? null;
+            $f = $firstOf[$r->client_doc] ?? null;
             $isNewThatWeek = $f && date('Y-m-d', strtotime('monday this week', strtotime($f))) === $wk;
             $weeks[$wk][$isNewThatWeek ? 'new' : 'returning']++;
         }
@@ -234,11 +277,9 @@ class TransportAuraBoards
 
         // Good customers who stopped: 3+ purchases up to 30 days before the end, none since.
         $cut = date('Y-m-d', strtotime($to.' -30 days'));
-        $lost = DB::query()->fromSub($sale()->where('sale_date', '<=', $to)->groupBy('client_doc')
-            ->selectRaw('client_doc, COUNT(*) n, SUM(income) amount, MAX(sale_date) last, MAX(client) client, MIN(sale_date) first, '.self::SPLIT), 'h')
-            ->where('n', '>=', 3)->where('last', '<', $cut)->orderByDesc('amount');
-        $lostCount = (clone $lost)->count();
-        $lostTop = $lost->limit(12)->get()->map($row)->values();
+        $lost = collect($upTo)->filter(fn ($c) => $c->n >= 3 && $c->last < $cut)->sortByDesc('amount');
+        $lostCount = $lost->count();
+        $lostTop = $lost->take(12)->map($row)->values();
         $phones = DB::table('transport_passengers')->where('company_id', $cid)
             ->whereIn('doc', $top->pluck('doc')->merge($lostTop->pluck('doc'))->merge($topCompanies->pluck('doc'))->unique()->values())->pluck('phone', 'doc');
         $withPhone = fn ($list) => $list->map(fn ($r) => $r + ['phone' => $phones[$r['doc']] ?? null])->values();

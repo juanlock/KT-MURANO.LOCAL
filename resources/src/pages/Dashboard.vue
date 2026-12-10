@@ -125,7 +125,7 @@
           <!-- What is selected, apart from the button (user, 2026-12-01): the period's name and its dates. -->
           <span v-if="boardUsesDates" class="bt-period"><CalendarOutlined /> <b>{{ periodFull.replace(/ \(.*$/, '') }}</b><span v-if="periodFull.includes('(')" class="bt-rng">{{ periodFull.slice(periodFull.indexOf('(')) }}</span></span>
           <!-- Ventas shows it beside its own period text (2026-12-02), so not twice. -->
-          <span v-if="boardUsesDates && slowNote && transportTab !== 'transport_daysales'" class="bt-slow">{{ slowNote }}</span>
+          <span v-if="slowNote && transportTab !== 'transport_daysales'" class="bt-slow">{{ slowNote }}</span>
           <span class="grow" />
           <!-- "Actualizar" on every board's tools line (user, 2026-12-04): reloads the open board (load() remounts its panel) and, since 2026-12-07, the user's permissions and board tabs (no logging out after a role change). -->
           <a-button size="small" type="primary" class="bt-refresh" :loading="loading" :title="es ? 'Actualizar este tablero' : 'Refresh this board'" @click="refreshAll()">
@@ -865,7 +865,8 @@ const transportTab = computed({
 // Slow range warning (user, 2026-12-02): when a long range (more than a month) makes a board take a while to load, a red line
 // beside the period says how long it took and suggests a shorter range. Timed from the change of board / range until every
 // GET in flight has answered; the last time of each board and range length is kept in this browser, so it shows at once.
-const SLOW_SECS = 4;
+// 3 s (user, 2026-12-10: "cuando un tab demore más de 3 seg, al terminar la carga aparezca un mensaje").
+const SLOW_SECS = 3;
 const slowSecs = ref(0);
 const rangeDays = computed(() => { const r = rangeFields.value; return r ? dayjs(r[1]).diff(dayjs(r[0]), 'day') + 1 : 0; });
 // "Todos" (no dates) counts as the longest range.
@@ -906,7 +907,12 @@ const rangeText = computed(() => (rangeDays.value ? `${rangeDays.value} ${es.val
 const slowNote = computed(() => {
   // A range of a month or less is never blamed (user, 2026-12-03: "¿por qué la advertencia si el reporte es de menos de 30 días?"):
   // there is no shorter range to suggest, so the line shows only for longer ranges or "Todos".
-  if (rangeDays.value && rangeDays.value <= 31) return '';
+  // 2026-12-10 (user): a load of 3 s or more is ALWAYS reported when it ends, whatever the range; a month or less is not
+  // blamed on the range (there is no shorter one to suggest), so it only says how long it took.
+  if (rangeDays.value && rangeDays.value <= 31) {
+    if (busySecs.value >= 3) return es.value ? `<== Cargando: ${busySecs.value} s…` : `<== Loading: ${busySecs.value} s…`;
+    return slowSecs.value >= SLOW_SECS ? (es.value ? `<== El reporte demoró ${slowSecs.value} s en cargar (${rangeText.value}).` : `<== The report took ${slowSecs.value} s to load (${rangeText.value}).`) : '';
+  }
   // Loading right now and already 3 s or more: the seconds running.
   if (busySecs.value >= 3) {
     return es.value ? `<== Cargando ${rangeText.value}: ${busySecs.value} s… este rango hace que el reporte demore; para verlo más rápido, elija un rango menor.`
