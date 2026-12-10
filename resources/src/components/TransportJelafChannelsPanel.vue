@@ -43,7 +43,7 @@
           </div>
         </div>
         <!-- Alerts (user, 2026-12-10): seats sold with a made-up DNI; they stay in the totals above. -->
-        <div v-if="data.blocked?.length" class="jc-alert">
+        <div v-if="data.blocked?.length" class="jc-alert jc-box" style="--sc: #cf1322">
           <h3 class="sec-h">{{ tr('Alerts: seats with a made-up DNI', 'Alertas: asientos con DNI inventado') }}
             <small>{{ tr(`${blockedTot.tickets} tickets · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % of the sales) -- counted in the totals above`, `${blockedTot.tickets} pasajes · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % de la venta) -- incluidos en los totales de arriba`) }}</small></h3>
           <a-table :columns="blkCols" :data-source="data.blocked" row-key="doc" size="small" :pagination="false" class="jc-table" />
@@ -153,4 +153,10 @@ const tiles = computed(() => {
 .jc-day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .jc-day span { width: 100%; background: var(--kt-primary); border-radius: 3px 3px 0 0; min-height: 2px; }
 .jc-day small { font-size: 10px; opacity: 0.6; }
+/* Lively sections (user, 2026-12-10: "las secciones ponlas vivas"): each one a card with its own colour. */
+.jc-box { background: #fff; border: 1px solid #e8ecf3; border-top: 4px solid var(--sc); border-radius: 10px; padding: 6px 8px 8px; box-shadow: 0 2px 8px rgba(30, 40, 90, 0.07); }
+.jc-box > .sec-h, .jc-box :deep(.sec-h) { color: var(--sc); background: color-mix(in srgb, var(--sc) 10%, #fff); margin: -6px -8px 6px; padding: 5px 9px; border-radius: 6px 6px 0 0; font-weight: 700; }
+.jc-box :deep(.ant-table-thead > tr > th) { background: color-mix(in srgb, var(--sc) 14%, #fff) !important; color: var(--sc) !important; }
+.jc-box:nth-child(6n+1) { --sc: #4B49AC; } .jc-box:nth-child(6n+2) { --sc: #12a594; } .jc-box:nth-child(6n+3) { --sc: #e8891c; }
+.jc-box:nth-child(6n+4) { --sc: #d9365e; } .jc-box:nth-child(6n+5) { --sc: #2f7fe0; } .jc-box:nth-child(6n+6) { --sc: #7a4fd6; }
 </style>
