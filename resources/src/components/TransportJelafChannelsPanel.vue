@@ -5,6 +5,7 @@
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
         <TransportStrip :items="tiles" :toggle="false" />
+        <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
         <div v-if="coverNote" class="jc-note">{{ coverNote }}<span v-if="data.totals?.tickets && !data.totals?.commission"> · {{ tr('Jelaf shows no commission on these tickets (its GX20 report comes with 0).', 'Jelaf no registra comisión en estos pasajes (su reporte GX20 viene en 0).') }}</span></div>
         <a-empty v-if="!data.totals?.tickets" :description="tr('No Jelaf tickets in this period.', 'Sin pasajes de Jelaf en este período.')" />
         <div v-else class="jc-grid">
@@ -77,6 +78,17 @@ const plain = v => money(Number(v || 0)).replace(/^[^\d-]+/, '');
 const pct = v => (data.value.totals?.amount ? Math.round((v / data.value.totals.amount) * 1000) / 10 : 0);
 const dayMax = computed(() => Math.max(1, ...(data.value.days || []).map(d => d.amount)));
 const dayPct = v => Math.round((v / dayMax.value) * 100);
+// Red band (user, 2026-12-10): the Jelaf data loaded does not cover the whole period picked (e.g. the year).
+const gapNote = computed(() => {
+  const a = data.value.available;
+  const today = dayjs().format('YYYY-MM-DD');
+  const from = props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD');
+  const to = props.range?.[1] && props.range[1] < today ? props.range[1] : dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+  if (!a?.from) return tr('There is no Jelaf data for this board yet.', 'Todavía no hay datos de Jelaf para este tablero.');
+  if (a.from <= from && a.to >= to) return '';
+  return tr(`Incomplete information: Jelaf data only from ${date(a.from)} to ${date(a.to)}, not the whole period (${date(from)} to ${date(to)}).`,
+    `Información incompleta: solo hay datos de Jelaf del ${date(a.from)} al ${date(a.to)}, no de todo el período (${date(from)} al ${date(to)}).`);
+});
 const coverNote = computed(() => {
   const a = data.value.available;
   return a?.from ? tr(`Jelaf data loaded from ${date(a.from)} to ${date(a.to)}.`, `Datos de Jelaf cargados del ${date(a.from)} al ${date(a.to)}.`) : '';
@@ -110,6 +122,7 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
+.j-red-band { margin: 0 0 8px; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
 .jc-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
 .jc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jc-box { min-width: 0; }
