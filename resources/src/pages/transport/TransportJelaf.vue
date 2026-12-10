@@ -347,6 +347,13 @@ onMounted(() => { load(); crud.fetchRows(); });
 code.bad { color: #cf1322; font-weight: 700; }
 .small { font-size: 11.5px; }
 .rep-tabs :deep(.ant-tabs-nav) { margin-bottom: 8px; }
+/* Every report tab visible, wrapping to a second row instead of the "..." menu (user, 2026-12-10). */
+.rep-tabs :deep(.ant-tabs-nav-wrap) { overflow: visible !important; white-space: normal; }
+.rep-tabs :deep(.ant-tabs-nav-list) { flex-wrap: wrap; transform: none !important; row-gap: 2px; }
+.rep-tabs :deep(.ant-tabs-nav-list .ant-tabs-tab) { margin: 0 14px 0 0 !important; }
+.rep-tabs :deep(.ant-tabs-nav-operations) { display: none !important; }
+.rep-tabs :deep(.ant-tabs-ink-bar) { display: none; }
+.rep-tabs :deep(.ant-tabs-tab-active) { border-bottom: 2px solid var(--kt-primary); }
 .grp { margin-bottom: 6px; font-weight: 600; }
 /* Every row on ONE line (the user's convention, 2026-12-02): a long text ends in "…", whole on hover. */
 :deep(.ant-table-tbody > tr > td), :deep(.ant-table-thead > tr > th) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
