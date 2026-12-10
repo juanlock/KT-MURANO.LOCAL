@@ -862,7 +862,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/day-sales/passengers', 'daySalesPassengers')->middleware('dashtab:transport_daysales');
         Route::get('/point-sales', 'pointSales')->middleware('dashtab:transport_pointsales');
         Route::get('/cashbook', 'cashbook')->middleware('dashtab:transport_cashbook');
-        Route::get('/jelaf-board/{board}', 'jelafBoard')->whereIn('board', ['channels', 'refunds'])->middleware('dashtab:transport_channels,transport_refunds');
+        Route::get('/jelaf-board/{board}', 'jelafBoard')->whereIn('board', ['channels', 'refunds', 'detail'])->middleware('dashtab:transport_channels,transport_refunds');
         Route::get('/aura-parcels', 'auraParcels')->middleware('dashtab:transport_aura_parcels');
         Route::get('/report-sources', 'reportSources');
         Route::get('/customers-board', 'customers')->middleware('dashtab:transport_customers');

@@ -98,12 +98,55 @@ class TransportJelafBoards
                 'avg' => $active->count() ? round($amount / $active->count(), 2) : 0],
             'channels' => $channels,
             'blocked' => $blocked,
-            'points' => $group($active, fn ($r) => trim(($r->branch ?? '').' · '.($r->point ?? ''), ' ·'), 15),
+            'points' => $group($active, fn ($r) => trim(($r->branch ?? '').' · '.($r->point ?? ''), ' ·')),
             'payments' => $group($active, fn ($r) => trim((string) $data($r, 'TIPO PAGO')) ?: 'Sin forma de pago en Jelaf'),
             'services' => $group($active, fn ($r) => $data($r, 'SERVICIO')),
-            'cashiers' => $group($active, fn ($r) => $r->cashier, 12),
+            'cashiers' => $group($active, fn ($r) => $r->cashier),
             'days' => collect($group($active, fn ($r) => $r->day))->sortBy('name')->values()->all(),
         ];
+    }
+
+    /**
+     * The lines behind one value of the boards (user's rule "vivo" = click to the detail in a modal, 2026-12-10).
+     * $field: what the clicked group is (channel, point, cashier, pay, service, day, dni, status, pending, commission, all).
+     */
+    public static function detail(int $cid, string $code, string $from, string $to, string $field, ?string $value): array
+    {
+        $q = self::q($cid, $code, $from, $to);
+        $json = fn ($h) => "JSON_UNQUOTE(JSON_EXTRACT(data, '$.\"$h\"'))";
+        if ($code === 'G08' && $field !== 'voided') {
+            $q->where('status', 'ACTIVO');
+        }
+        $none = in_array($value, [null, '', 'Sin dato', 'Sin forma de pago en Jelaf'], true);
+        match ($field) {
+            'channel', 'cashier', 'day' => $none ? $q->whereNull($field) : $q->where($field, $value),
+            'point' => $q->whereRaw("TRIM(BOTH ' · ' FROM CONCAT(COALESCE(branch, ''), ' · ', COALESCE(point, ''))) = ?", [$value]),
+            'point_only' => $none ? $q->whereNull('point') : $q->where('point', $value),
+            'pay' => $none ? $q->whereRaw("TRIM(COALESCE({$json('TIPO PAGO')}, '')) = ''") : $q->whereRaw("TRIM({$json('TIPO PAGO')}) = ?", [$value]),
+            'service' => $none ? $q->whereRaw("{$json('SERVICIO')} IS NULL") : $q->whereRaw("{$json('SERVICIO')} = ?", [$value]),
+            'dni' => $value ? $q->whereRaw("{$json('DOCUMENTO')} = ?", [$value])
+                : $q->whereRaw("{$json('DOCUMENTO')} REGEXP '^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+|(12)+)$'"),
+            'voided' => $q->where('status', '!=', 'ACTIVO'),
+            'pending' => $q->where(fn ($w) => $w->whereNull('status')->orWhere('status', '-')),
+            'commission', 'card' => $q->where('extra', '!=', 0),
+            default => null,
+        };
+        $total = (clone $q)->count();
+        $rows = $q->orderByDesc('day')->orderByDesc('amount')->limit(500)->get(['day', 'doc', 'branch', 'point', 'channel', 'cashier', 'status', 'amount', 'extra', 'data'])
+            ->map(function ($r) {
+                $d = json_decode($r->data ?? '{}', true);
+                $r->name = $d['NOMBRE'] ?? $d['NOMBRE REINTEGRO'] ?? $d['NOMBRE PASAJERO'] ?? $d['CLIENTE'] ?? $d['RAZON SOCIAL'] ?? null;
+                $r->name = $r->name ? trim(preg_replace('/\s+/', ' ', str_replace(',', ' ', $r->name))) : null;
+                $r->dni = $d['DOCUMENTO'] ?? $d['DNI'] ?? $d['RUC/DNI'] ?? $d['DNI/RUC'] ?? $d['RUC'] ?? $d['R.U.C'] ?? null;
+                $r->route = $d['RUTA PAX'] ?? $d['RUTA'] ?? (isset($d['ORIGEN'], $d['DESTINO']) ? $d['ORIGEN'].' - '.$d['DESTINO'] : null);
+                $r->trip = $d['FECHA VIAJE'] ?? $d['F.VIAJE'] ?? $d['FE.VIAJE'] ?? $d['FEC_VIAJE'] ?? null;
+                $r->fields = $d;
+                unset($r->data);
+
+                return $r;
+            });
+
+        return ['total' => $total, 'shown' => $rows->count(), 'rows' => $rows];
     }
 
     public static function refunds(int $cid, string $from, string $to): array
@@ -117,7 +160,7 @@ class TransportJelafBoards
         $pending = self::q($cid, 'G10', $from, $to)->where(fn ($w) => $w->whereNull('status')->orWhere('status', '-'));
         $detr = self::q($cid, 'GX29', $from, $to);
 
-        $by = fn ($q, string $col, int $limit = 10) => (clone $q)->selectRaw("COALESCE($col, 'Sin dato') name, COUNT(*) n, ROUND(SUM(amount), 2) amount")
+        $by = fn ($q, string $col, int $limit = 200) => (clone $q)->selectRaw("COALESCE($col, 'Sin dato') name, COUNT(*) n, ROUND(SUM(amount), 2) amount")
             ->groupBy('name')->orderByDesc('amount')->limit($limit)->get();
         $list = fn ($q, int $limit = 30) => (clone $q)->orderByDesc('day')->orderByDesc('amount')->limit($limit)
             ->get(['day', 'doc', 'branch', 'point', 'channel', 'cashier', 'status', 'amount', 'extra', 'data'])

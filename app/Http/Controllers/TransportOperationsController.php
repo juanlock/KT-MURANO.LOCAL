@@ -817,6 +817,13 @@ class TransportOperationsController extends Controller
         $from = $request->input('from') ?: now()->startOfMonth()->toDateString();
         $to = $request->input('to') ?: now()->toDateString();
 
+        if ($board === 'detail') {
+            $code = (string) $request->input('code');
+            abort_unless(isset(\App\Support\JelafCatalogImport::MAP[$code]), 422);
+
+            return response()->json(\App\Services\TransportJelafBoards::detail($cid, $code, $from, $to, (string) $request->input('field', 'all'), $request->input('value')));
+        }
+
         return response()->json($board === 'channels'
             ? \App\Services\TransportJelafBoards::channels($cid, $from, $to)
             : \App\Services\TransportJelafBoards::refunds($cid, $from, $to));

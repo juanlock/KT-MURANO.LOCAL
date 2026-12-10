@@ -8,36 +8,26 @@
         <div v-if="coverNote" class="jc-note">{{ coverNote }}<span v-if="data.totals?.tickets && !data.totals?.commission"> · {{ tr('Jelaf shows no commission on these tickets (its GX20 report comes with 0).', 'Jelaf no registra comisión en estos pasajes (su reporte GX20 viene en 0).') }}</span></div>
         <a-empty v-if="!data.totals?.tickets" :description="tr('No Jelaf tickets in this period.', 'Sin pasajes de Jelaf en este período.')" />
         <div v-else class="jc-grid">
-          <div class="jc-box">
-            <h3 class="sec-h">{{ tr('By sales channel', 'Por canal de venta') }}</h3>
-            <div class="jc-bar">
-              <a-tooltip v-for="(c, i) in data.channels" :key="c.name" :title="`${c.name}: ${money(c.amount)} (${pct(c.amount)} %)`">
-                <span class="jc-seg" :style="{ width: pct(c.amount) + '%', background: COLORS[i % COLORS.length] }">{{ pct(c.amount) >= 8 ? `${c.name} ${pct(c.amount)} %` : '' }}</span>
+          <!-- Live (user's rule "vivo"): every row, bar and card opens its lines in a modal; no scrollbar on the board: the
+               first rows, and "Ver todos (N)" opens the whole list. -->
+          <div v-for="s in sections" :key="s.key" class="jc-box">
+            <h3 class="sec-h">{{ s.title }}</h3>
+            <div v-if="s.key === 'channels'" class="jc-bar">
+              <a-tooltip v-for="(c, i) in data.channels" :key="c.name" :title="`${c.name}: ${money(c.amount)} (${pct(c.amount)} %) -- ${tr('click to see the detail', 'clic para ver el detalle')}`">
+                <span class="jc-seg jc-click" :style="{ width: pct(c.amount) + '%', background: COLORS[i % COLORS.length] }" @click="open(s, c)">{{ pct(c.amount) >= 8 ? `${c.name} ${pct(c.amount)} %` : '' }}</span>
               </a-tooltip>
             </div>
-            <a-table :columns="chCols" :data-source="data.channels" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
-          </div>
-          <div class="jc-box">
-            <h3 class="sec-h">{{ tr('Payment type', 'Forma de pago') }}</h3>
-            <a-table :columns="cols(tr('Payment', 'Pago'))" :data-source="data.payments" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
-          </div>
-          <div class="jc-box">
-            <h3 class="sec-h">{{ tr('Top points of sale', 'Principales puntos de venta') }}</h3>
-            <a-table :columns="cols(tr('Branch · point', 'Sucursal · punto'))" :data-source="data.points" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
-          </div>
-          <div class="jc-box">
-            <h3 class="sec-h">{{ tr('Top cashiers', 'Principales cajeros') }}</h3>
-            <a-table :columns="cols(tr('Cashier', 'Cajero'))" :data-source="data.cashiers" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
-          </div>
-          <div class="jc-box">
-            <h3 class="sec-h">{{ tr('Service', 'Servicio') }}</h3>
-            <a-table :columns="cols(tr('Service', 'Servicio'))" :data-source="data.services" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
+            <a-table :columns="s.cols" :data-source="(s.rows || []).slice(0, TOP)" row-key="name" size="small" :pagination="false" class="jc-table"
+              :custom-row="r => ({ onClick: () => open(s, r), class: 'jc-click', title: tr('Click to see the detail', 'Clic para ver el detalle') })" />
+            <a v-if="(s.rows || []).length > TOP" class="jc-all" @click="all = s">{{ tr(`See all (${s.rows.length})`, `Ver todos (${s.rows.length})`) }}</a>
           </div>
           <div class="jc-box">
             <h3 class="sec-h">{{ tr('Sales per day', 'Venta por día') }}</h3>
             <div class="jc-days">
-              <a-tooltip v-for="d in data.days" :key="d.name" :title="`${date(d.name)}: ${money(d.amount)} · ${d.tickets} ${tr('tickets', 'pasajes')}`">
-                <div class="jc-day"><span :style="{ height: dayPct(d.amount) + '%' }" /><small>{{ dayjs(d.name).format('DD') }}</small></div>
+              <a-tooltip v-for="d in data.days" :key="d.name" :title="`${date(d.name)}: ${money(d.amount)} · ${d.tickets} ${tr('tickets', 'pasajes')} -- ${tr('click to see the detail', 'clic para ver el detalle')}`">
+                <div class="jc-day jc-click" @click="detail = { title: `${tr('Sales of', 'Venta del')} ${date(d.name)}`, params: { code: 'G08', field: 'day', value: d.name } }">
+                  <span :style="{ height: dayPct(d.amount) + '%' }" /><small>{{ dayjs(d.name).format('DD') }}</small>
+                </div>
               </a-tooltip>
             </div>
           </div>
@@ -46,8 +36,11 @@
         <div v-if="data.blocked?.length" class="jc-alert jc-box" style="--sc: #cf1322">
           <h3 class="sec-h">{{ tr('Alerts: seats with a made-up DNI', 'Alertas: asientos con DNI inventado') }}
             <small>{{ tr(`${blockedTot.tickets} tickets · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % of the sales) -- counted in the totals above`, `${blockedTot.tickets} pasajes · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % de la venta) -- incluidos en los totales de arriba`) }}</small></h3>
-          <a-table :columns="blkCols" :data-source="data.blocked" row-key="doc" size="small" :pagination="false" class="jc-table" />
+          <a-table :columns="blkCols" :data-source="data.blocked" row-key="doc" size="small" :pagination="false" class="jc-table"
+            :custom-row="r => ({ onClick: () => detail = { title: `DNI ${r.doc}`, params: { code: 'G08', field: 'dni', value: r.doc } }, class: 'jc-click' })" />
         </div>
+        <JelafDetailModal v-if="all" :title="all.title" :groups="all.rows" :group-cols="all.cols" @close="all = null" @pick="r => { const s = all; all = null; open(s, r); }" />
+        <JelafDetailModal v-if="detail" :title="detail.title" :params="{ ...period(), ...detail.params }" @close="detail = null" />
         <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
     </a-card>
@@ -62,6 +55,7 @@ import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
+import JelafDetailModal from './JelafDetailModal.vue';
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { money, tr } = useTransportCharts();
@@ -70,13 +64,27 @@ const COLORS = ['#4B49AC', '#1BCFB4', '#FFB64D', '#FE7C96', '#3F8EF7', '#8F5FE8'
 
 const loading = ref(false);
 const data = ref({ enabled: false });
+function period() {
+  const today = dayjs().format('YYYY-MM-DD');
+  return { from: props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD'), to: props.range?.[1] && props.range[1] < today ? props.range[1] : today };
+}
 async function load() {
   loading.value = true;
-  const today = dayjs().format('YYYY-MM-DD');
-  const from = props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD');
-  const to = props.range?.[1] && props.range[1] < today ? props.range[1] : today;
-  try { data.value = await http.get('transport/jelaf-board/channels', { from, to }); } catch (e) { data.value = { enabled: false }; } finally { loading.value = false; }
+  try { data.value = await http.get('transport/jelaf-board/channels', period()); } catch (e) { data.value = { enabled: false }; } finally { loading.value = false; }
 }
+// Rows on the board per section (no scrollbar); the rest with "Ver todos".
+const TOP = 6;
+const all = ref(null);
+const detail = ref(null);
+const sections = computed(() => [
+  { key: 'channels', field: 'channel', title: tr('By sales channel', 'Por canal de venta'), rows: data.value.channels, cols: chCols.value },
+  { key: 'payments', field: 'pay', title: tr('Payment type', 'Forma de pago'), rows: data.value.payments, cols: cols(tr('Payment', 'Pago')) },
+  { key: 'points', field: 'point', title: tr('Points of sale', 'Puntos de venta'), rows: data.value.points, cols: cols(tr('Branch · point', 'Sucursal · punto')) },
+  { key: 'cashiers', field: 'cashier', title: tr('Cashiers', 'Cajeros'), rows: data.value.cashiers, cols: cols(tr('Cashier', 'Cajero')) },
+  { key: 'services', field: 'service', title: tr('Service', 'Servicio'), rows: data.value.services, cols: cols(tr('Service', 'Servicio')) },
+]);
+const open = (s, r) => { detail.value = { title: `${s.title}: ${r.name}`, params: { code: 'G08', field: s.field, value: r.name } }; };
+const tileOpen = (title, field, code = 'G08') => () => { detail.value = { title, params: { code, field } }; };
 onMounted(load);
 watch(() => props.range, load, { deep: true });
 
@@ -126,13 +134,13 @@ const blkCols = computed(() => [
 const tiles = computed(() => {
   const t = data.value.totals || {};
   return [
-    { label: tr('Tickets sold', 'Pasajes vendidos'), value: t.tickets ?? 0 },
-    { label: tr('Sales', 'Venta'), value: money(t.amount || 0) },
-    { label: tr('Average ticket', 'Precio promedio'), value: money(t.avg || 0) },
-    { label: tr('Commissions', 'Comisiones'), value: money(t.commission || 0), help: tr('What agencies and online sellers keep (Jelaf GX20).', 'Lo que se quedan las agencias y vendedores en línea (Jelaf GX20).') },
-    { label: tr('Net', 'Neto'), value: money(t.net || 0), help: tr('Sales - commissions.', 'Venta - comisiones.') },
-    { label: tr('Paid by card', 'Pagado con tarjeta'), value: money(t.card || 0) },
-    { label: tr('Voided', 'Anulados'), value: t.voided ?? 0 },
+    { label: tr('Tickets sold', 'Pasajes vendidos'), value: t.tickets ?? 0, onClick: tileOpen(tr('Tickets sold', 'Pasajes vendidos'), 'all') },
+    { label: tr('Sales', 'Venta'), value: money(t.amount || 0), onClick: tileOpen(tr('Sales', 'Venta'), 'all') },
+    { label: tr('Average ticket', 'Precio promedio'), value: money(t.avg || 0), onClick: tileOpen(tr('Tickets sold', 'Pasajes vendidos'), 'all') },
+    { label: tr('Commissions', 'Comisiones'), value: money(t.commission || 0), help: tr('What agencies and online sellers keep (Jelaf GX20).', 'Lo que se quedan las agencias y vendedores en línea (Jelaf GX20).'), onClick: tileOpen(tr('Tickets with commission', 'Pasajes con comisión'), 'commission', 'GX20') },
+    { label: tr('Net', 'Neto'), value: money(t.net || 0), help: tr('Sales - commissions.', 'Venta - comisiones.'), onClick: tileOpen(tr('Sales', 'Venta'), 'all') },
+    { label: tr('Paid by card', 'Pagado con tarjeta'), value: money(t.card || 0), onClick: tileOpen(tr('Paid by card', 'Pagado con tarjeta'), 'card') },
+    { label: tr('Voided', 'Anulados'), value: t.voided ?? 0, onClick: tileOpen(tr('Voided tickets', 'Pasajes anulados'), 'voided') },
   ];
 });
 </script>
@@ -162,4 +170,8 @@ const tiles = computed(() => {
 .jc-box .sec-h small { color: #fff !important; opacity: .9; }
 .jc-box :deep(.ant-table) { background: transparent; }
 .jc-box :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: color-mix(in srgb, var(--sc) 5%, #fff); }
+.jc-click { cursor: pointer; }
+.jc-table :deep(tr.jc-click:hover > td) { background: color-mix(in srgb, var(--sc, #4B49AC) 16%, #fff) !important; }
+.jc-day.jc-click:hover span { filter: brightness(1.25); }
+.jc-all { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--sc, #4B49AC); }
 </style>

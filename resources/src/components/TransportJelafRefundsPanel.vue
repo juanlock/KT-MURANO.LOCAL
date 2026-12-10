@@ -7,35 +7,25 @@
         <TransportStrip :items="tiles" :toggle="false" />
         <div v-if="coverNote" class="jr-note">{{ coverNote }}</div>
         <div class="jr-grid">
-          <div class="jr-box">
-            <h3 class="sec-h">{{ tr('Refunds by reason', 'Reintegros por motivo') }}</h3>
-            <a-table :columns="sumCols(tr('Reason', 'Motivo'))" :data-source="data.refund_reasons" row-key="name" size="small" :pagination="false" class="jr-table" :locale="{ emptyText: none }" />
-          </div>
-          <div class="jr-box">
-            <h3 class="sec-h">{{ tr('Refunds by point of sale', 'Reintegros por punto de venta') }}</h3>
-            <a-table :columns="sumCols(tr('Point of sale', 'Punto de venta'))" :data-source="data.refund_points" row-key="name" size="small" :pagination="false" class="jr-table" :locale="{ emptyText: none }" />
-          </div>
-          <div class="jr-box">
-            <h3 class="sec-h">{{ tr('To collect, by payment', 'Por cobrar, por forma de pago') }}</h3>
-            <a-table :columns="sumCols(tr('Payment', 'Pago'))" :data-source="data.collect_types" row-key="name" size="small" :pagination="false" class="jr-table" :locale="{ emptyText: none }" />
+          <!-- Live (user's rule "vivo"): every row and card opens its lines in a modal; no scrollbar on the board. -->
+          <div v-for="s in sections" :key="s.key" class="jr-box">
+            <h3 class="sec-h">{{ s.title }}</h3>
+            <a-table :columns="sumCols(s.first)" :data-source="(s.rows || []).slice(0, TOP)" row-key="name" size="small" :pagination="false" class="jr-table" :locale="{ emptyText: none }"
+              :custom-row="r => ({ onClick: () => open(s, r), class: 'jr-click', title: tr('Click to see the detail', 'Clic para ver el detalle') })" />
+            <a v-if="(s.rows || []).length > TOP" class="jr-all" @click="all = s">{{ tr(`See all (${s.rows.length})`, `Ver todos (${s.rows.length})`) }}</a>
           </div>
           <div class="jr-box jr-wide">
             <a-tabs size="small">
-              <a-tab-pane key="refunds" :tab="`${tr('Refunds', 'Reintegros')} (${data.totals?.refund?.n || 0})`">
-                <a-table :columns="listCols" :data-source="data.refunds" :row-key="r => r.doc + r.day" size="small" :pagination="false" class="jr-table" :scroll="{ y: 230 }" :locale="{ emptyText: none }" />
-              </a-tab-pane>
-              <a-tab-pane key="credits" :tab="`${tr('Credit notes', 'Notas de crédito')} (${data.totals?.credit?.n || 0})`">
-                <a-table :columns="listCols" :data-source="data.credits" :row-key="r => r.doc + r.day" size="small" :pagination="false" class="jr-table" :scroll="{ y: 230 }" :locale="{ emptyText: none }" />
-              </a-tab-pane>
-              <a-tab-pane key="open" :tab="`${tr('Open date', 'Fecha abierta')} (${data.totals?.open?.n || 0})`">
-                <a-table :columns="listCols" :data-source="data.open" :row-key="r => r.doc + r.day" size="small" :pagination="false" class="jr-table" :scroll="{ y: 230 }" :locale="{ emptyText: none }" />
-              </a-tab-pane>
-              <a-tab-pane key="pending" :tab="`${tr('Not paid yet', 'Sin pagar')} (${data.totals?.pending?.n || 0})`">
-                <a-table :columns="listCols" :data-source="data.pending" :row-key="r => r.doc + r.day" size="small" :pagination="false" class="jr-table" :scroll="{ y: 230 }" :locale="{ emptyText: none }" />
+              <a-tab-pane v-for="l in lists" :key="l.key" :tab="`${l.title} (${l.n})`">
+                <a-table :columns="listCols" :data-source="(l.rows || []).slice(0, TOP)" :row-key="r => r.doc + r.day" size="small" :pagination="false" class="jr-table" :locale="{ emptyText: none }"
+                  :custom-row="() => ({ onClick: () => detail = { title: l.title, params: l.params }, class: 'jr-click' })" />
+                <a v-if="l.n > TOP" class="jr-all" @click="detail = { title: l.title, params: l.params }">{{ tr(`See all (${l.n})`, `Ver todos (${l.n})`) }}</a>
               </a-tab-pane>
             </a-tabs>
           </div>
         </div>
+        <JelafDetailModal v-if="all" :title="all.title" :groups="all.rows" :group-cols="sumCols(all.first)" @close="all = null" @pick="r => { const s = all; all = null; open(s, r); }" />
+        <JelafDetailModal v-if="detail" :title="detail.title" :params="{ ...period(), ...detail.params }" @close="detail = null" />
         <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
     </a-card>
@@ -50,6 +40,7 @@ import http from '../lib/http';
 import { useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
+import JelafDetailModal from './JelafDetailModal.vue';
 
 const props = defineProps({ range: { type: Array, default: null } });
 const { money, tr } = useTransportCharts();
@@ -57,13 +48,34 @@ const { date } = useFormat();
 
 const loading = ref(false);
 const data = ref({ enabled: false });
+function period() {
+  const today = dayjs().format('YYYY-MM-DD');
+  return { from: props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD'), to: props.range?.[1] && props.range[1] < today ? props.range[1] : today };
+}
 async function load() {
   loading.value = true;
-  const today = dayjs().format('YYYY-MM-DD');
-  const from = props.range?.[0] || dayjs().startOf('month').format('YYYY-MM-DD');
-  const to = props.range?.[1] && props.range[1] < today ? props.range[1] : today;
-  try { data.value = await http.get('transport/jelaf-board/refunds', { from, to }); } catch (e) { data.value = { enabled: false }; } finally { loading.value = false; }
+  try { data.value = await http.get('transport/jelaf-board/refunds', period()); } catch (e) { data.value = { enabled: false }; } finally { loading.value = false; }
 }
+// Rows on the board per section (no scrollbar); the rest with "Ver todos".
+const TOP = 6;
+const all = ref(null);
+const detail = ref(null);
+const sections = computed(() => [
+  { key: 'reasons', code: 'G17', field: 'channel', title: tr('Refunds by reason', 'Reintegros por motivo'), first: tr('Reason', 'Motivo'), rows: data.value.refund_reasons },
+  { key: 'points', code: 'G17', field: 'point_only', title: tr('Refunds by point of sale', 'Reintegros por punto de venta'), first: tr('Point of sale', 'Punto de venta'), rows: data.value.refund_points },
+  { key: 'collect', code: 'G10', field: 'channel', title: tr('To collect, by payment', 'Por cobrar, por forma de pago'), first: tr('Payment', 'Pago'), rows: data.value.collect_types },
+]);
+const open = (s, r) => { detail.value = { title: `${s.title}: ${r.name}`, params: { code: s.code, field: s.field, value: r.name } }; };
+const tileOpen = (title, code, field = 'all') => () => { detail.value = { title, params: { code, field } }; };
+const lists = computed(() => {
+  const t = data.value.totals || {};
+  return [
+    { key: 'refunds', title: tr('Refunds', 'Reintegros'), n: t.refund?.n || 0, rows: data.value.refunds, params: { code: 'G17', field: 'all' } },
+    { key: 'credits', title: tr('Credit notes', 'Notas de crédito'), n: t.credit?.n || 0, rows: data.value.credits, params: { code: 'G12', field: 'all' } },
+    { key: 'open', title: tr('Open date', 'Fecha abierta'), n: t.open?.n || 0, rows: data.value.open, params: { code: 'G07', field: 'all' } },
+    { key: 'pending', title: tr('Not paid yet', 'Sin pagar'), n: t.pending?.n || 0, rows: data.value.pending, params: { code: 'G10', field: 'pending' } },
+  ];
+});
 onMounted(load);
 watch(() => props.range, load, { deep: true });
 
@@ -104,13 +116,13 @@ const tiles = computed(() => {
   const t = data.value.totals || {};
   const two = x => `${money(x?.amount || 0)} · ${x?.n || 0}`;
   return [
-    { label: tr('Credit notes', 'Notas de crédito'), value: two(t.credit), help: tr('Money returned with a credit note (Jelaf G12).', 'Dinero devuelto con nota de crédito (Jelaf G12).') },
-    { label: tr('Refunds', 'Reintegros'), value: two(t.refund), help: tr('Ticket changes charged or returned (Jelaf G17).', 'Cambios de boleto cobrados o devueltos (Jelaf G17).') },
-    { label: tr('Open-date tickets sold', 'Vendidos con fecha abierta'), value: two(t.open), help: tr('Paid tickets still without a travel date (Jelaf G07).', 'Boletos pagados aún sin fecha de viaje (Jelaf G07).') },
-    { label: tr('Open-date tickets used', 'Fecha abierta usados'), value: two(t.open_used), help: tr('Open-date tickets that got a trip (Jelaf G18).', 'Boletos de fecha abierta que ya tomaron un viaje (Jelaf G18).') },
-    { label: tr('Documents to collect', 'Documentos por cobrar'), value: two(t.collect), help: tr('Parcels paid at destination or on credit (Jelaf G10).', 'Encomiendas con pago en destino o a crédito (Jelaf G10).') },
-    { label: tr('Not paid yet', 'Aún sin pagar'), value: two(t.pending) },
-    { label: tr('Detractions', 'Detracciones'), value: `${money(t.detraction?.amount || 0)} · ${t.detraction?.n || 0}`, help: tr('SUNAT detraction on parcels (Jelaf GX29).', 'Detracción SUNAT de encomiendas (Jelaf GX29).') },
+    { label: tr('Credit notes', 'Notas de crédito'), value: two(t.credit), onClick: tileOpen(tr('Credit notes', 'Notas de crédito'), 'G12'), help: tr('Money returned with a credit note (Jelaf G12).', 'Dinero devuelto con nota de crédito (Jelaf G12).') },
+    { label: tr('Refunds', 'Reintegros'), value: two(t.refund), onClick: tileOpen(tr('Refunds', 'Reintegros'), 'G17'), help: tr('Ticket changes charged or returned (Jelaf G17).', 'Cambios de boleto cobrados o devueltos (Jelaf G17).') },
+    { label: tr('Open-date tickets sold', 'Vendidos con fecha abierta'), value: two(t.open), onClick: tileOpen(tr('Open-date tickets sold', 'Vendidos con fecha abierta'), 'G07'), help: tr('Paid tickets still without a travel date (Jelaf G07).', 'Boletos pagados aún sin fecha de viaje (Jelaf G07).') },
+    { label: tr('Open-date tickets used', 'Fecha abierta usados'), value: two(t.open_used), onClick: tileOpen(tr('Open-date tickets used', 'Fecha abierta usados'), 'G18'), help: tr('Open-date tickets that got a trip (Jelaf G18).', 'Boletos de fecha abierta que ya tomaron un viaje (Jelaf G18).') },
+    { label: tr('Documents to collect', 'Documentos por cobrar'), value: two(t.collect), onClick: tileOpen(tr('Documents to collect', 'Documentos por cobrar'), 'G10'), help: tr('Parcels paid at destination or on credit (Jelaf G10).', 'Encomiendas con pago en destino o a crédito (Jelaf G10).') },
+    { label: tr('Not paid yet', 'Aún sin pagar'), value: two(t.pending), onClick: tileOpen(tr('Not paid yet', 'Aún sin pagar'), 'G10', 'pending') },
+    { label: tr('Detractions', 'Detracciones'), value: `${money(t.detraction?.amount || 0)} · ${t.detraction?.n || 0}`, onClick: tileOpen(tr('Detractions', 'Detracciones'), 'GX29'), help: tr('SUNAT detraction on parcels (Jelaf GX29).', 'Detracción SUNAT de encomiendas (Jelaf GX29).') },
   ];
 });
 </script>
@@ -132,4 +144,7 @@ const tiles = computed(() => {
 .jr-box .sec-h small { color: #fff !important; opacity: .9; }
 .jr-box :deep(.ant-table) { background: transparent; }
 .jr-box :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: color-mix(in srgb, var(--sc) 5%, #fff); }
+.jr-click { cursor: pointer; }
+.jr-table :deep(tr.jr-click:hover > td) { background: color-mix(in srgb, var(--sc, #4B49AC) 16%, #fff) !important; }
+.jr-all { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--sc, #4B49AC); }
 </style>
