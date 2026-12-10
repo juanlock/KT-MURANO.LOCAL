@@ -8,14 +8,14 @@
         <div v-if="coverNote" class="jc-note">{{ coverNote }}<span v-if="data.totals?.tickets && !data.totals?.commission"> · {{ tr('Jelaf shows no commission on these tickets (its GX20 report comes with 0).', 'Jelaf no registra comisión en estos pasajes (su reporte GX20 viene en 0).') }}</span></div>
         <a-empty v-if="!data.totals?.tickets" :description="tr('No Jelaf tickets in this period.', 'Sin pasajes de Jelaf en este período.')" />
         <div v-else class="jc-grid">
-          <div class="jc-box jc-wide">
+          <div class="jc-box">
             <h3 class="sec-h">{{ tr('By sales channel', 'Por canal de venta') }}</h3>
             <div class="jc-bar">
               <a-tooltip v-for="(c, i) in data.channels" :key="c.name" :title="`${c.name}: ${money(c.amount)} (${pct(c.amount)} %)`">
                 <span class="jc-seg" :style="{ width: pct(c.amount) + '%', background: COLORS[i % COLORS.length] }">{{ pct(c.amount) >= 8 ? `${c.name} ${pct(c.amount)} %` : '' }}</span>
               </a-tooltip>
             </div>
-            <a-table :columns="chCols" :data-source="data.channels" row-key="name" size="small" :pagination="false" class="jc-table" />
+            <a-table :columns="chCols" :data-source="data.channels" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
           </div>
           <div class="jc-box">
             <h3 class="sec-h">{{ tr('Payment type', 'Forma de pago') }}</h3>
@@ -33,7 +33,7 @@
             <h3 class="sec-h">{{ tr('Service', 'Servicio') }}</h3>
             <a-table :columns="cols(tr('Service', 'Servicio'))" :data-source="data.services" row-key="name" size="small" :pagination="false" class="jc-table" :scroll="{ y: 220 }" />
           </div>
-          <div v-if="data.days?.length > 1" class="jc-box jc-wide">
+          <div class="jc-box">
             <h3 class="sec-h">{{ tr('Sales per day', 'Venta por día') }}</h3>
             <div class="jc-days">
               <a-tooltip v-for="d in data.days" :key="d.name" :title="`${date(d.name)}: ${money(d.amount)} · ${d.tickets} ${tr('tickets', 'pasajes')}`">
@@ -111,14 +111,14 @@ const tiles = computed(() => {
 
 <style scoped>
 .jc-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
-.jc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.jc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jc-box { min-width: 0; }
 .jc-wide { grid-column: span 4; }
 .jc-bar { display: flex; height: 20px; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
 .jc-seg { color: #fff; font-size: 11px; line-height: 20px; text-align: center; white-space: nowrap; overflow: hidden; border-right: 2px solid #fff; }
 .jc-table :deep(.ant-table-thead > tr > th) { padding: 3px 5px !important; font-size: 11.5px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
 .jc-table :deep(.ant-table-tbody > tr > td) { padding: 2px 5px !important; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.jc-days { display: flex; align-items: flex-end; gap: 3px; height: 90px; }
+.jc-days { display: flex; align-items: flex-end; gap: 3px; height: 230px; }
 .jc-day { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .jc-day span { width: 100%; background: var(--kt-primary); border-radius: 3px 3px 0 0; min-height: 2px; }
 .jc-day small { font-size: 10px; opacity: 0.6; }
