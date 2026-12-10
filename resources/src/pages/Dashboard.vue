@@ -700,13 +700,13 @@ const SOURCE_NAME = { production: ['AuraSoft production (every night at 22:00)',
   detail: ['AuraSoft «Liquidación Detallada» (uploaded by hand)', 'la «Liquidación Detallada» de AuraSoft (se sube a mano)'],
   trips: ['the costs of the departures already run', 'los egresos de las salidas ya terminadas'] };
 const sourceEnds = ref({});
-const sourceStarts = ref({});
+const sourceRuns = ref({});
 async function loadSourceEnds() {
   try {
     const r = await http.get('transport/report-sources');
     sourceEnds.value = Object.fromEntries(Object.entries(r?.sources || {}).map(([k, v]) => [k, v.to]));
-    sourceStarts.value = Object.fromEntries(Object.entries(r?.sources || {}).map(([k, v]) => [k, v.from]));
-  } catch (e) { sourceEnds.value = {}; sourceStarts.value = {}; }
+    sourceRuns.value = Object.fromEntries(Object.entries(r?.sources || {}).map(([k, v]) => [k, v.runs || null]));
+  } catch (e) { sourceEnds.value = {}; sourceRuns.value = {}; }
 }
 // Loaded with the board (onMounted below).
 function effRange(k) {
@@ -721,22 +721,30 @@ const dm = d => dayjs(d).format('DD-MM');
 const cashbookGap = computed(() => {
   const r = rangeFields.value;
   const e = effRange('transport_cashbook');
-  if (!r || !e || e === r || e[1] >= r[1] && e[0] === r[0]) return '';
-  // The message says what we HAVE (from its first day to its last, or that it is one day only) and what is missing
-  // (user, 2026-12-10: "debe decir desde inicio hasta qué fecha o si solo tiene 1 día").
+  if (!r || !e) return '';
+  // What we HAVE and what is MISSING inside the picked period, by the real stretches of days held (user, 2026-12-10:
+  // "debe decir desde inicio hasta qué fecha o si solo tiene 1 día"; a gap in the middle is named too). Up to yesterday:
+  // Jelaf's cash comes every night.
   const D = d => dayjs(d).format('DD-MM-YYYY');
-  const last = D(e[1]);
-  const next = D(dayjs(e[1]).add(1, 'day'));
-  const end = D(r[1] < dayjs().format('YYYY-MM-DD') ? r[1] : dayjs().format('YYYY-MM-DD'));
-  const start = sourceStarts.value.detail;
+  const yest = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+  const p0 = r[0];
+  const p1 = r[1] < yest ? r[1] : yest;
+  if (p1 < p0) return '';
+  const have = (sourceRuns.value.detail || []).map(([a, b]) => [a > p0 ? a : p0, b < p1 ? b : p1]).filter(([a, b]) => a <= b);
+  const miss = [];
+  let cur = p0;
+  for (const [a, b] of have) {
+    if (a > cur) miss.push([cur, dayjs(a).subtract(1, 'day').format('YYYY-MM-DD')]);
+    cur = dayjs(b).add(1, 'day').format('YYYY-MM-DD');
+  }
+  if (cur <= p1) miss.push([cur, p1]);
+  if (!miss.length) return '';
+  const span = ([a, b]) => (a === b ? tr(`${D(a)}`, `el ${D(a)}`) : tr(`${D(a)} to ${D(b)}`, `del ${D(a)} al ${D(b)}`));
+  const list = xs => xs.map(span).join(tr(' and ', ' y '));
   const shown = e[0] === e[1] && r[0] !== r[1];
-  const have = shown
-    ? tr(`Showing ONE day only: ${last}, the last one we have.`, `Se muestra SOLO 1 día: el ${last}, el último que tenemos.`)
-    : start && start !== e[1]
-      ? tr(`We have this information from ${D(start)} to ${last}.`, `Tenemos esta información del ${D(start)} al ${last}.`)
-      : tr(`We have this information for ${last} only.`, `Tenemos esta información solo del ${last}.`);
-  return `${have} ${tr(`Missing: ${next} to ${end} -- the AuraSoft «Liquidación Detallada» for those days has to be uploaded.`,
-    `Falta del ${next} al ${end}: hay que subir la «Liquidación Detallada» de AuraSoft de esos días.`)}`;
+  const head = shown ? tr(`Showing ONE day only: ${D(e[1])}, the last one we have. `, `Se muestra SOLO 1 día: el ${D(e[1])}, el último que tenemos. `) : '';
+  const got = have.length ? tr(`We have this information ${list(have)}.`, `Tenemos esta información ${list(have)}.`) : tr('We have nothing for this period.', 'No tenemos nada de este período.');
+  return `${head}${got} ${tr(`MISSING ${list(miss)}.`, `FALTA ${list(miss)}.`)}`;
 });
 function lagNote(k) {
   const r = rangeFields.value;

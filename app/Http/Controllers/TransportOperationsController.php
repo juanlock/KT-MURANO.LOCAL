@@ -1024,6 +1024,20 @@ class TransportOperationsController extends Controller
                 $held['detail'] = (object) ['d1' => $d && $d->d1 && $d->d1 < $j->d1 ? $d->d1 : $j->d1, 'd2' => $d && $d->d2 && $d->d2 > $j->d2 ? $d->d2 : $j->d2];
             }
         }
+        // Caja's real coverage (user, 2026-12-10: "¿quiere decir que tenemos todo el año?"): the stretches of days held,
+        // so the red band names the gaps, not only the first and last day.
+        $cashDays = DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)->distinct()->pluck('sale_date')->map(fn ($d) => substr((string) $d, 0, 10));
+        if (\Illuminate\Support\Facades\Schema::hasTable('transport_jelaf_cash')) {
+            $cashDays = $cashDays->merge(DB::table('transport_jelaf_cash')->where('company_id', $cid)->distinct()->pluck('day')->map(fn ($d) => substr((string) $d, 0, 10)));
+        }
+        $runs = [];
+        foreach ($cashDays->unique()->sort()->values() as $d) {
+            if ($runs && date('Y-m-d', strtotime($runs[count($runs) - 1][1].' +1 day')) === $d) {
+                $runs[count($runs) - 1][1] = $d;
+            } else {
+                $runs[] = [$d, $d];
+            }
+        }
         $out = [];
         foreach (array_keys($held) as $kind) {
             $last = DB::table('transport_aurasoft_imports as i')->leftJoin('users as u', 'u.id', '=', 'i.created_by')->where('i.company_id', $cid)
@@ -1034,6 +1048,7 @@ class TransportOperationsController extends Controller
                 'last_name' => $last->original_name ?? null, 'last_at' => $last->created_at ?? null, 'last_by' => $last->username ?? null,
                 'last_from' => $last->period_from ?? null, 'last_to' => $last->period_to ?? null,
                 'from' => $held[$kind]->d1 ?? ($last->period_from ?? null), 'to' => $held[$kind]->d2 ?? ($last->period_to ?? null),
+                'runs' => $kind === 'detail' ? $runs : null,
                 // Every file's dates, oldest first: a gap between them = dates the boards fill from elsewhere (Mayte, 2026-11-25).
                 'periods' => DB::table('transport_aurasoft_imports')->where('company_id', $cid)->where('kind', $kind)->orderBy('period_from')
                     ->get(['original_name as name', 'period_from as from', 'period_to as to']),
