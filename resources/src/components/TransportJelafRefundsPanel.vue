@@ -5,7 +5,6 @@
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
         <TransportStrip :items="tiles" :toggle="false" />
-        <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
         <div v-if="coverNote" class="jr-note">{{ coverNote }}</div>
         <div class="jr-grid">
           <div class="jr-box">
@@ -37,6 +36,7 @@
             </a-tabs>
           </div>
         </div>
+        <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
@@ -116,7 +116,7 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
-.j-red-band { margin: 0 0 8px; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
+.j-red-band { margin: 8px 0 0; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
 .jr-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
 .jr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jr-box { min-width: 0; }

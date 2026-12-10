@@ -5,7 +5,6 @@
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
       <a-spin :spinning="loading">
         <TransportStrip :items="tiles" :toggle="false" />
-        <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
         <div v-if="coverNote" class="jc-note">{{ coverNote }}<span v-if="data.totals?.tickets && !data.totals?.commission"> · {{ tr('Jelaf shows no commission on these tickets (its GX20 report comes with 0).', 'Jelaf no registra comisión en estos pasajes (su reporte GX20 viene en 0).') }}</span></div>
         <a-empty v-if="!data.totals?.tickets" :description="tr('No Jelaf tickets in this period.', 'Sin pasajes de Jelaf en este período.')" />
         <div v-else class="jc-grid">
@@ -43,6 +42,7 @@
             </div>
           </div>
         </div>
+        <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
     </a-card>
     <a-empty v-else-if="!loading" :description="tr('Pick a company with Transport in the top bar to see this.', 'Elige una compañía con Transporte en la barra superior para ver esto.')" />
@@ -123,7 +123,7 @@ const tiles = computed(() => {
 </script>
 
 <style scoped>
-.j-red-band { margin: 0 0 8px; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
+.j-red-band { margin: 8px 0 0; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
 .jc-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
 .jc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jc-box { min-width: 0; }

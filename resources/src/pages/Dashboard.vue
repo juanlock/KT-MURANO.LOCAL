@@ -180,8 +180,9 @@
             </a-tab-pane>
             <!-- AuraSoft's Liquidación Detallada and parcels kardex (2026-11-24). -->
             <a-tab-pane v-if="transportTabs.includes('transport_cashbook')" key="transport_cashbook" :tab="tabLabel('transport_cashbook')">
-              <div v-if="cashbookGap" class="red-band">{{ cashbookGap }}</div>
               <TransportCashbookPanel :range="effRange('transport_cashbook')" />
+              <!-- Below the board for now (user, 2026-12-10: "pon esa franja abajo por ahora"). -->
+              <div v-if="cashbookGap" class="red-band" style="margin: 8px 0 0">{{ cashbookGap }}</div>
               <div v-if="lagNote('transport_cashbook')" class="lag-note">{{ lagNote('transport_cashbook') }}</div>
               <ReportSourceBar board="transport_cashbook" :range="rangeFields" class="bt-source" />
             </a-tab-pane>
