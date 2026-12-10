@@ -172,13 +172,13 @@ const partial = computed(() => {
     `La Liquidación Detallada de AuraSoft está cargada hasta el ${date(a)}: lo posterior todavía no está en estas cifras.`) : '';
 });
 // Soft (low-intensity) tones, the same family as the section colours (user, 2026-12-03: "atenúa un poco los colores").
-const COLORS = { cash: '#7aa35a', VISA: '#5aa9ab', 'BCP YAPE': '#a68fcb', MAESTRO: '#c9a75a', MASTERCARD: '#d98a8c', CARD_PARCELS: '#8fb3c9',
+const COLORS = { cash: '#7aa35a', VISA: '#5aa9ab', 'BCP YAPE': '#a68fcb', MAESTRO: '#c9a75a', MASTERCARD: '#d98a8c', CARD_PARCELS: '#8fb3c9', CARDS: '#5aa9ab',
   WEB: '#6fa6d9', REDBUS: '#d9a066', DELIVERY: '#a3abb8' };
 const methodsTotal = computed(() => (data.value.methods || []).reduce((s, m) => s + Number(m.amount || 0), 0));
 const methods = computed(() => {
   const list = data.value.methods || [];
   const total = methodsTotal.value || 1;
-  const names = { cash: tr('Cash', 'Efectivo'), 'BCP YAPE': 'Yape', CARD_PARCELS: tr('Card (parcels)', 'Tarjeta (encom.)'), REDBUS: 'RedBus', WEB: 'Web' };
+  const names = { cash: tr('Cash', 'Efectivo'), 'BCP YAPE': 'Yape', CARD_PARCELS: tr('Card (parcels)', 'Tarjeta (encom.)'), CARDS: tr('Cards (Jelaf)', 'Tarjetas (Jelaf)'), REDBUS: 'RedBus', WEB: 'Web' };
   return list.map(m => ({ ...m, label: names[m.key] || m.key.charAt(0) + m.key.slice(1).toLowerCase(),
     pct: Math.round((m.amount / total) * 1000) / 10, color: COLORS[m.key] || '#b4bcc8' }));
 });

@@ -16,7 +16,9 @@ use Illuminate\Console\Command;
 class TransportJelafSync extends Command
 {
     protected $signature = 'transport:jelaf-sync {--company= : company id (default: Turismo Cautivo)} {--days=3 : Producción por bus: days back, today included}
-        {--only= : production | passengers | boarding | ahead | roster | times}
+        {--only= : production | passengers | boarding | ahead | roster | times | cash (several: comma-separated)}
+        {--from= : first day (only with --only=cash: a backfill)} {--to= : last day (with --from)}
+        {--code= : with --only=catalog, only these JelafCatalog reports (G07,G18,... comma-separated)}
         {--here : run it on a developer PC / the standby server anyway (a test by hand)}';
 
     protected $description = 'Download and import the Jelaf / AuraSoft reports of the last days (Turismo Cautivo).';
@@ -53,14 +55,34 @@ class TransportJelafSync extends Command
             // Jelaf Programación (2026-12-07, user: "que se actualicen a las 10pm"): Rol de salidas and Tiempos entre oficinas.
             'roster' => [now()->subDays(7)->toDateString(), now()->addDays(14)->toDateString()],
             'times' => [now()->toDateString(), now()->toDateString()],
+            // Caja (2026-12-09): yesterday closed + today so far.
+            'cash' => [now()->subDay()->toDateString(), now()->toDateString()],
+            // Ventas Web (2026-12-09): yesterday closed + today so far, by sale date.
+            'web' => [now()->subDay()->toDateString(), now()->toDateString()],
+            'postponed' => [now()->subDay()->toDateString(), now()->toDateString()],
+            // Excesos, Liquidación de Unidades, Informes de Caja (2026-12-09): yesterday closed + today so far.
+            'excess' => [now()->subDay()->toDateString(), now()->toDateString()],
+            'units' => [now()->subDay()->toDateString(), now()->toDateString()],
+            'boxbook' => [now()->subDay()->toDateString(), now()->toDateString()],
+            'cards' => [now()->subDay()->toDateString(), now()->toDateString()],
+            // The rest of the menu (JelafCatalog), yesterday + today, one file per report and day.
+            'catalog' => [now()->subDay()->toDateString(), now()->toDateString()],
         ];
-        $only = $this->option('only');
+        if ($this->option('from')) {
+            // A backfill by hand (with --only): every day-by-day report takes the range given.
+            foreach (['cash', 'web', 'postponed', 'excess', 'units', 'boxbook', 'cards', 'catalog'] as $k) {
+                $plan[$k] = [$this->option('from'), $this->option('to') ?: now()->toDateString()];
+            }
+        }
+        // --only takes one report or several, comma-separated (the 10/14/18 h runs: ahead,roster).
+        $only = $this->option('only') ? array_map('trim', explode(',', $this->option('only'))) : null;
         $failed = false;
         foreach ($plan as $report => [$from, $to]) {
-            if ($only && $only !== $report) {
+            if ($only && ! in_array($report, $only, true)) {
                 continue;
             }
             $say("start $report $from .. $to");
+            JelafSync::$catalogOnly = $this->option('code') ? array_map('trim', explode(',', $this->option('code'))) : null;
             $run = JelafSync::run($cid, $report, $from, $to, 'night', null, $say);
             $say("$report: {$run->status}, {$run->files} file(s), {$run->rows} rows".($run->message ? " -- {$run->message}" : ''));
             $failed = $failed || $run->status === 'failed';

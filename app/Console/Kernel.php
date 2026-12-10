@@ -93,7 +93,10 @@ class Kernel extends ConsoleKernel
         // Turismo Cautivo's Jelaf / AuraSoft production report of the last 3 days, downloaded and imported every night
         // (2026-11-26; Julio's data, his yes) -- only where the Jelaf login file is (the server's ~/murano_deploy/.env.jelaf).
         // Production only (2026-11-29): never a developer PC or the standby copy on DreamHost.
-        $cmd('transport:jelaf-sync --days=3')->dailyAt('22:00')->withoutOverlapping(60)
+        // Peru time (2026-12-09): without it the server ran it at 22:00 UTC = 17:00 in Lima.
+        // Every report once a night, 22:00 Peru time (user, 2026-12-10: "30 minutos es mucho... déjalo que corra solo a las
+        // 10pm en Hostinger, no quiero que ese servidor se caiga"; the 4-hourly runs of 12-09 were dropped).
+        $cmd('transport:jelaf-sync --days=3')->timezone('America/Lima')->dailyAt('22:00')->withoutOverlapping(180)
             ->when(fn () => \App\Support\ServerRole::isProduction() && \App\Support\JelafClient::envFile() !== null);
         // (2026-12-07) The same 22:00 run also brings Jelaf Programación: Rol de salidas and Tiempos entre oficinas.
         // Jelaf accepts only the registered IPs (2026-12-01): production's and DreamHost's outgoing IP checked every hour,

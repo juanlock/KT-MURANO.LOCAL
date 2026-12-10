@@ -163,7 +163,7 @@
         <div class="bt-body" :class="{ alone: transportTabs.length < 2, ['bt-size-' + boardSize]: true }" :style="boardSize ? { zoom: SIZES[boardSize] } : null">
           <a-tabs v-model:active-key="transportTab" class="transport-tabs" :tab-bar-style="{ display: 'none' }">
             <a-tab-pane v-if="transportTabs.includes('transport_daysales')" key="transport_daysales" :tab="tabLabel('transport_daysales')">
-              <TransportDaySalesPanel :range="effRange('transport_daysales')" />
+              <TransportDaySalesPanel :range="effRange('transport_daysales')" :full-range="rangeFields" />
               <div v-if="lagNote('transport_daysales')" class="lag-note">{{ lagNote('transport_daysales') }}</div>
               <ReportSourceBar board="transport_daysales" :range="rangeFields" no-line class="bt-source" />
             </a-tab-pane>
@@ -180,6 +180,7 @@
             </a-tab-pane>
             <!-- AuraSoft's Liquidación Detallada and parcels kardex (2026-11-24). -->
             <a-tab-pane v-if="transportTabs.includes('transport_cashbook')" key="transport_cashbook" :tab="tabLabel('transport_cashbook')">
+              <div v-if="cashbookGap" class="red-band">{{ cashbookGap }}</div>
               <TransportCashbookPanel :range="effRange('transport_cashbook')" />
               <div v-if="lagNote('transport_cashbook')" class="lag-note">{{ lagNote('transport_cashbook') }}</div>
               <ReportSourceBar board="transport_cashbook" :range="rangeFields" class="bt-source" />
@@ -701,6 +702,20 @@ function effRange(k) {
   return r[0] > end ? [end, end] : [r[0], end];
 }
 const dm = d => dayjs(d).format('DD-MM');
+// Caja (user, 2026-12-09): AuraSoft's Liquidación Detallada is uploaded by hand, not downloaded every night. When the
+// picked period starts after its last day, the board falls back to that single day: say so in a red band.
+const cashbookGap = computed(() => {
+  const r = rangeFields.value;
+  const e = effRange('transport_cashbook');
+  if (!r || !e || e === r || e[1] >= r[1] && e[0] === r[0]) return '';
+  const last = dayjs(e[1]).format('DD-MM-YYYY');
+  const single = e[0] === e[1] && r[0] !== r[1];
+  return single
+    ? tr(`This information is from ONE day only (${last}), not from the picked period. The AuraSoft «Liquidación Detallada» report after ${last} has to be uploaded: we do not have it.`,
+      `Esta información es de SOLO 1 día (${last}), no del período elegido. Se requiere subir el reporte «Liquidación Detallada» de AuraSoft desde el ${last}: no lo tenemos.`)
+    : tr(`This information only reaches ${last}. The AuraSoft «Liquidación Detallada» report after ${last} has to be uploaded: we do not have it.`,
+      `Esta información solo llega hasta el ${last}. Se requiere subir el reporte «Liquidación Detallada» de AuraSoft desde el ${last}: no lo tenemos.`);
+});
 function lagNote(k) {
   const r = rangeFields.value;
   const e = effRange(k);
@@ -1407,6 +1422,7 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 </script>
 
 <style scoped>
+.red-band { margin: 0 0 8px; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
 .lag-note { margin: 8px 0 0; padding: 5px 12px; border-radius: 6px; background: #fff7e6; border: 1px solid #ffd591; color: #874d00; font-size: 12.5px; text-align: center; }
 /* The blocks in the company's order (CSS order), 16px apart. */
 /* The tab names the panel: little chrome, the content in front. */

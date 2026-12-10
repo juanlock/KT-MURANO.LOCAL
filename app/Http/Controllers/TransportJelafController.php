@@ -169,20 +169,35 @@ class TransportJelafController extends Controller
             }
         } elseif ($r->report === 'boarding') {
             foreach ($days as $day) {
-                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueResumen')."/ControlEmbarqueResumen_PuntoEmbarque-$day.xlsx");
-                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
+                $add(JelafSync::autoFile('summary', "ControlEmbarqueResumen_PuntoEmbarque-$day.xlsx"));
+                $add(JelafSync::autoFile('detail', "ControlEmbarqueDetalle_NombrePasajero-$day.xlsx"));
             }
         } elseif ($r->report === 'ahead') {
             foreach ($days as $day) {
-                $add(JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle')."/ControlEmbarqueDetalle_NombrePasajero-$day.xlsx");
+                $add(JelafSync::autoFile('detail', "ControlEmbarqueDetalle_NombrePasajero-$day.xlsx"));
+            }
+        } elseif ($r->report === 'cash') {
+            foreach ($days as $day) {
+                $add(JelafSync::autoFile('cash', "PuntoVenta $day.xlsx"));
+                $add(JelafSync::autoFile('cancel', "Anulados $day.xlsx"));
+            }
+        } elseif (in_array($r->report, ['web', 'excess', 'units', 'boxbook', 'cards'], true)) {
+            foreach (glob(JelafSync::archiveDir(JelafSync::AUTO[$r->report]).'/* (bajado *).xlsx') ?: [] as $f) {
+                if (str_contains($f, 'bajado '.substr((string) $r->started_at, 0, 10))) {
+                    $add($f);
+                }
+            }
+        } elseif ($r->report === 'postponed') {
+            foreach ($days as $day) {
+                $add(JelafSync::autoFile('postponed', "Postergados $day.xlsx"));
             }
         } elseif ($r->report === 'roster') {
-            foreach (glob(JelafSync::archiveDir('08 Programacion/Rol de salidas--AUTOMATICO')."/RolDeSalidas {$r->date_from}_{$r->date_to} (bajado *).json") ?: [] as $f) {
+            foreach (glob(JelafSync::archiveDir(JelafSync::AUTO['roster'])."/RolDeSalidas {$r->date_from}_{$r->date_to} (bajado *).json") ?: [] as $f) {
                 $add($f);
             }
         } elseif ($r->report === 'passengers') {
             // Nocturno--AUTOMATICO since 2026-12-02; the runs before it saved in Nocturno.
-            foreach (array_merge(...array_map(fn ($d) => glob(JelafSync::archiveDir($d)."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [], ['05 Pasajeros Frecuentes/Nocturno--AUTOMATICO', '05 Pasajeros Frecuentes/Nocturno'])) as $f) {
+            foreach (array_merge(...array_map(fn ($d) => glob(JelafSync::archiveDir($d)."/PasajerosFrecuentes {$r->date_from}_{$r->date_to} (bajado *).xlsx") ?: [], [JelafSync::AUTO['passengers']])) as $f) {
                 $add($f);
             }
         }

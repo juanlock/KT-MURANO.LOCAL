@@ -1000,6 +1000,14 @@ class TransportOperationsController extends Controller
             'detail' => DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)->selectRaw('MIN(sale_date) d1, MAX(sale_date) d2')->first(),
             'parcels' => null,
         ];
+        // Caja (2026-12-09): after the hand-uploaded Liquidación Detallada, Jelaf's Punto de Venta / Anulados carry it on.
+        if (\Illuminate\Support\Facades\Schema::hasTable('transport_jelaf_cash')) {
+            $j = DB::table('transport_jelaf_cash')->where('company_id', $cid)->selectRaw('MIN(day) d1, MAX(day) d2')->first();
+            if ($j && $j->d2) {
+                $d = $held['detail'];
+                $held['detail'] = (object) ['d1' => $d && $d->d1 && $d->d1 < $j->d1 ? $d->d1 : $j->d1, 'd2' => $d && $d->d2 && $d->d2 > $j->d2 ? $d->d2 : $j->d2];
+            }
+        }
         $out = [];
         foreach (array_keys($held) as $kind) {
             $last = DB::table('transport_aurasoft_imports as i')->leftJoin('users as u', 'u.id', '=', 'i.created_by')->where('i.company_id', $cid)
@@ -1076,10 +1084,12 @@ class TransportOperationsController extends Controller
         if ($cid === 999 || ! ModuleFlags::enabled($cid, 'transport')) {
             return response()->json(['enabled' => false]);
         }
-        $d = $request->validate(['from' => 'required|date', 'to' => 'required|date|after_or_equal:from']);
+        // ahead_to (2026-12-09): the end the user picked (the Dashboard cuts `to` at the last day with production);
+        // the days after that come from what Jelaf says is sold so far.
+        $d = $request->validate(['from' => 'required|date', 'to' => 'required|date|after_or_equal:from', 'ahead_to' => 'nullable|date|after_or_equal:to']);
         abort_if(\Carbon\Carbon::parse($d['from'])->diffInDays(\Carbon\Carbon::parse($d['to'])) > 400, 422, __('Up to :n days at a time.', ['n' => 400]));
 
-        return response()->json(\App\Services\TransportProduction::daySalesPeriod($cid, $d['from'], $d['to'], $this->warehouseScopeIds()));
+        return response()->json(\App\Services\TransportProduction::daySalesPeriod($cid, $d['from'], $d['to'], $this->warehouseScopeIds(), $d['ahead_to'] ?? null));
     }
 
     /** A round trip's fuel typed on Producción por bus (2026-11-24): {trip_ids: [out, back], amount}; shared half and half. */

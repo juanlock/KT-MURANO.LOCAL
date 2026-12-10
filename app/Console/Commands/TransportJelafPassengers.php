@@ -23,7 +23,7 @@ class TransportJelafPassengers extends Command
     public function handle(): int
     {
         $cid = (int) ($this->option('company') ?: JelafSync::companyId());
-        $dir = JelafSync::archiveDir('05 Pasajeros Frecuentes/Descargado_Jelaf_Pasajeros Frecuentes/2026 fecha viaje');
+        $dir = JelafSync::archiveDir('G05 Pasajeros Frecuentes--AUTOMATICO/'.JelafSync::JUAN);
         $client = null;
         $files = [];
         for ($a = strtotime($this->argument('from')); $a <= strtotime($this->argument('to')); ) {

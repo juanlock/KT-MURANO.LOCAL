@@ -20,7 +20,7 @@ class TransportBoardingImport extends Command
     public function handle(): int
     {
         $cid = (int) ($this->option('company') ?: JelafSync::companyId());
-        $dir = rtrim($this->option('dir') ?: JelafSync::archiveDir('06 Control de Embarque/Descargado_Jelaf_ControlEmbarqueDetalle'), '\\/');
+        $dir = rtrim($this->option('dir') ?: JelafSync::archiveDir(JelafSync::AUTO['detail']), '\\/');
         $tot = ['days' => 0, 'rows' => 0, 'no_show' => 0, 'missing' => 0, 'amount' => 0.0];
         for ($d = strtotime($this->argument('from')); $d <= strtotime($this->argument('to')); $d += 86400) {
             $day = date('Y-m-d', $d);

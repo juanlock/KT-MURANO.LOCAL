@@ -20,7 +20,7 @@
             <div class="big">{{ stateOf(sel).label }}</div>
             <div class="hint">{{ tx(`Email to the SuperAdmin after ${staleDays} days without syncing`, `Correo al SuperAdmin a los ${staleDays} días sin sincronizar`) }}</div>
           </div>
-          <div class="card t-blue">
+          <div class="card" :class="sel.stale ? 't-red' : 't-blue'">
             <div class="lbl">{{ tx('Last sync', 'Última sincronización') }}</div>
             <div class="big">{{ sel.last_sync_at ? ago(sel.last_sync_at) : tx('Never', 'Nunca') }}</div>
             <div class="hint">{{ sel.last_sync_at ? fmt(sel.last_sync_at) : '—' }}</div>

@@ -472,7 +472,7 @@ class TransportProduction
      * row per day with departures, passengers, seats, tickets, parcels + excess, toll and fuel per direction, and the
      * period's totals. A day's detail is still daySales().
      */
-    public static function daySalesPeriod(int $cid, string $from, string $to, ?array $warehouses): array
+    public static function daySalesPeriod(int $cid, string $from, string $to, ?array $warehouses, ?string $aheadTo = null): array
     {
         $days = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '!=', 'cancelled')
             ->whereBetween('departure_at', [$from.' 00:00:00', $to.' 23:59:59'])->selectRaw('DATE(departure_at) d')->distinct()->orderBy('d')->pluck('d');
@@ -508,7 +508,61 @@ class TransportProduction
             $out[] = $row;
         }
 
-        return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $out, 'totals' => $tot];
+        $ahead = self::aheadSales($cid, $from, $to, $warehouses, $aheadTo);
+
+        return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $out, 'totals' => $tot, 'ahead' => $ahead,
+            'break_even' => self::breakEven($cid, $from, $to, $warehouses, $ahead['days'])];
+    }
+
+    /**
+     * The minimum income each day needed to cover its costs (user, 2026-12-09: points on the Ingresos chart): the day's
+     * trip costs from Ganancia (TransportProfit: fuel, tolls, crew, meals...). Days still to come have no trips yet: their
+     * programmed departures x the period's average cost per departure (estimated = true). {date: {cost, estimated}}.
+     */
+    public static function breakEven(int $cid, string $from, string $to, ?array $warehouses, array $aheadDays): array
+    {
+        $trips = collect(TransportProfit::compute($cid, $from, $to, $warehouses)['routes'] ?? [])->flatMap(fn ($r) => $r['trips']);
+        $out = [];
+        foreach ($trips->groupBy(fn ($t) => substr((string) $t['departure_at'], 0, 10)) as $d => $g) {
+            $out[$d] = ['cost' => round($g->sum(fn ($t) => $t['costs']['total']), 2), 'estimated' => false];
+        }
+        $perDep = $trips->count() ? $trips->sum(fn ($t) => $t['costs']['total']) / $trips->count() : 0;
+        foreach ($aheadDays as $a) {
+            if ($perDep > 0 && ! isset($out[$a['date']])) {
+                $out[$a['date']] = ['cost' => round($perDep * $a['departures'], 2), 'estimated' => true];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The Ventas trend's future part (user, 2026-12-09: "tendencia es en parte a futuro"): when the period reaches today,
+     * the days after the last one with bus production, up to 14 days ahead, with what Jelaf's Control de Embarque says is
+     * sold so far (transport_boardings, loaded at 10 / 14 / 18 / 22 h). Tickets only (parcels are known after the trip).
+     * Company-wide figures, so a user limited to some of the company's warehouses gets none.
+     */
+    public static function aheadSales(int $cid, string $from, string $to, ?array $warehouses, ?string $aheadTo = null): array
+    {
+        $today = now()->toDateString();
+        $limited = $warehouses !== null && DB::table('warehouses')->where('company_id', $cid)->whereNull('deleted_at')
+            ->whereNotIn('id', $warehouses ?: [0])->exists();
+        // The Dashboard cuts the range at the last day with data (effRange: "Este mes" arrives as 01..08 when Jelaf's
+        // production reaches the 8th), so "reaches today" = reaches the company's latest production day.
+        $latest = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->where('status', '!=', 'cancelled')
+            ->where('departure_at', '<=', $today.' 23:59:59')->max(DB::raw('DATE(departure_at)'));
+        if ($limited || ($latest && $to < $latest) || ! \Illuminate\Support\Facades\Schema::hasTable('transport_boardings')) {
+            return ['days' => [], 'loaded_at' => null];
+        }
+        $start = max($from, $latest ? \Carbon\Carbon::parse($latest)->addDay()->toDateString() : $today);
+        $q = DB::table('transport_boardings')->where('company_id', $cid)
+            ->whereBetween('travel_date', [$start, $aheadTo ?: now()->addDays(14)->toDateString()]);
+        $days = (clone $q)->selectRaw('travel_date d, COUNT(DISTINCT programacion) deps, COUNT(*) pax, SUM(amount) tickets')->groupBy('travel_date')->orderBy('travel_date')->get()
+            ->map(fn ($r) => ['date' => (string) $r->d, 'departures' => (int) $r->deps, 'pax' => (int) $r->pax, 'tickets' => round((float) $r->tickets, 2)])->values()->all();
+        // "Información actualizada hasta": the end of the last good Control de Embarque download.
+        $loaded = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', 'ahead')->where('status', 'ok')->max('finished_at');
+
+        return ['days' => $days, 'loaded_at' => $loaded ? (string) $loaded : null];
     }
 
     public static function daySalesXlsx(int $cid, string $from, string $to, ?array $warehouses): \PhpOffice\PhpSpreadsheet\Spreadsheet

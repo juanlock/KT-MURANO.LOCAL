@@ -35,7 +35,10 @@ Turismo Cautivo and Arce were created in production with a one-off script).
 - **Wake-up** (`/wake-up`, "Jarvis, wake up" / "protocolo wake-up") -- the
   start of the day on any PC: git pull (+ composer / npm ci only when
   needed), `php artisan murano:from-prod` (it also brings the AuraSoft reports the server's 22:00 sync keeps in
-  `storage/app/jelaf/archive` into `KT-TOOLS/files/turismo/JELAF_INTEGRACION`, `protocol_prod_jelaf.php`, read only; 2026-12-02; the same script copies the Jelaf login `~/murano_deploy/.env.jelaf` from the
+  `storage/app/jelaf/archive` into `KT-TOOLS/files/turismo/JELAF_INTEGRACION`, `protocol_prod_jelaf.php`, read only; 2026-12-02;
+  2026-12-09: Pa Llevar runs it too, and it copies those files straight to OneDrive + Google Drive, ADD ONLY -- the one
+  exception to "only a push changes the clouds"; automatic folders end in `--AUTOMATICO`, `JelafSync::AUTO`; each report folder holds only `Bajados por Juan` (by hand /
+  uploaded) and `Bajados por Jarvis--AUTOMATICO` (Murano's downloads) -- `JelafSync::organizeArchive()` keeps it so; the same script copies the Jelaf login `~/murano_deploy/.env.jelaf` from the
   server to the PC's git-ignored `.env.jelaf`, 2026-12-04: change the Jelaf password ONLY on the server, every PC gets it at its next Wake-up), `npm run build`, an offer to deploy
   this PC's newer code (the user's yes), this file and the `kt_logs` history
   reloaded (memory digest), and a summary **in the chat** with the **last 5

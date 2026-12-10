@@ -113,7 +113,7 @@ const dbWarn = computed(() => tr('A new database starts the local server over: r
   'Una base nueva hace empezar de cero al servidor local: restáurela allí enseguida. Lo que el anterior todavía no envió se pierde (verifique que su última sincronización muestre 0 pendientes).'));
 // The installation guide, in the order it must be done (fixed text, no user data: v-html is safe here).
 const guide = ref(false);
-const days = 10;   // permit 7 days + 3 of grace (config/satellite.php)
+const days = 4;   // email alert to KcolTech; no stop (user, 2026-12-09)
 // Satellite installers (XAMPP 8.4, MariaDB, HeidiSQL, auto-start script) -- a plain download page for now (2026-12-09).
 const DL = 'https://murano.kcoltech.com/descargas/satelite/index.html';
 const steps = computed(() => [
@@ -143,8 +143,8 @@ const steps = computed(() => [
     tr('Point the website to its <b><code>public\\</code></b> folder: in <code>C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf</code> add <code>&lt;VirtualHost *:80&gt; ServerName hordex.local · DocumentRoot "C:/xampp/htdocs/murano/public" · &lt;Directory "C:/xampp/htdocs/murano/public"&gt; AllowOverride All · Require all granted &lt;/Directory&gt; &lt;/VirtualHost&gt;</code> (each · is a new line) and restart Apache.',
       'Apuntar el sitio web a su carpeta <b><code>public\\</code></b>: en <code>C:\\xampp\\apache\\conf\\extra\\httpd-vhosts.conf</code> agregar <code>&lt;VirtualHost *:80&gt; ServerName hordex.local · DocumentRoot "C:/xampp/htdocs/murano/public" · &lt;Directory "C:/xampp/htdocs/murano/public"&gt; AllowOverride All · Require all granted &lt;/Directory&gt; &lt;/VirtualHost&gt;</code> (cada · es una línea nueva) y reiniciar Apache.'),
     tr('Run <b><code>instalar.bat</code></b> once (it prepares the change log and the keys).', 'Ejecutar <b><code>instalar.bat</code></b> una vez (prepara el registro de cambios y las llaves).'),
-    tr(`In the <b>Windows Task Scheduler</b>, schedule <b><code>sincronizar.bat</code> every hour</b> ("run whether the user is logged on or not"). <b>${days} days without syncing and the system stops.</b>`,
-      `En el <b>Programador de tareas de Windows</b>, programar <b><code>sincronizar.bat</code> cada hora</b> ("ejecutar aunque el usuario no haya iniciado sesión"). <b>${days} días sin sincronizar y el sistema se detiene.</b>`),
+    tr(`In the <b>Windows Task Scheduler</b>, schedule <b><code>sincronizar.bat</code> every hour</b> ("run whether the user is logged on or not"). <b>${days} days without syncing: KcolTech gets an email alert (the system keeps working).</b>`,
+      `En el <b>Programador de tareas de Windows</b>, programar <b><code>sincronizar.bat</code> cada hora</b> ("ejecutar aunque el usuario no haya iniciado sesión"). <b>${days} días sin sincronizar: KcolTech recibe una alerta por correo (el sistema sigue funcionando).</b>`),
     tr('When the site opens, run <b><code>xampp-arranque-automatico.bat</code></b> (same download page) <b>as administrator</b>, once: Apache and MySQL become Windows services and start when the PC is turned on, with nobody signed in.',
       'Cuando el sitio ya abra, ejecutar <b><code>xampp-arranque-automatico.bat</code></b> (misma página de descargas) <b>como administrador</b>, una vez: Apache y MySQL quedan como servicios de Windows y arrancan al prender la PC, sin que nadie inicie sesión.'),
   ] },

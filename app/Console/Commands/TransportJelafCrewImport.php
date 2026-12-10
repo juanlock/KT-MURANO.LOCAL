@@ -23,7 +23,7 @@ class TransportJelafCrewImport extends Command
     public function handle(): int
     {
         $cid = (int) ($this->option('company') ?: JelafSync::companyId());
-        $dir = rtrim($this->option('dir') ?: JelafSync::archiveDir('08 Programacion/Listados'), '\\/');
+        $dir = rtrim($this->option('dir') ?: JelafSync::archiveDir('08 Programacion--AUTOMATICO/Listados'), '\\/');
         $emp = [];
         foreach (DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->get(['id', 'dni', 'document']) as $e) {
             foreach ([$e->dni, $e->document] as $d) {

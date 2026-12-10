@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-10 (Optimum)
+- **Carpetas de Jelaf ordenadas como su menú:** una carpeta por reporte con el mismo número y nombre (R1, R2, G01…G22; GX24 y GX34 para los que no salen en el menú), cada una con «Bajados por Juan» y «Bajados por Jarvis--AUTOMATICO», y un LEEME con el enlace, las variables y el horario.
+- **Más reportes automáticos de Jelaf:** ventas web, boletos postergados, excesos, liquidación de unidades, informes de caja, tarjetas de crédito y 13 reportes más del menú (fecha abierta, consolidado de pasajes, etc.), uno por uno y con pausas.
+- Jelaf corre **una sola vez al día, 22:00 hora de Perú**, en producción.
+- La bajada de todo el año (desde el 01-01) corre aparte en DreamHost, sin cargar a producción.
+
 ### 2026-12-09 (Thundera)
 - Compañías: icono **Satélite** (solo SuperAdmin, compañías preparadas como servidor local) con el instalador paso a paso en pestañas XAMPP / WAMP / IIS: descargas en orden, vhost / IIS / php.ini / hosts, base de datos, paquete, comandos en orden y comandos de rescate.
 - Satélite: no pide verificación en 2 pasos, muestra solo sus módulos, sus `.bat` usan el PHP de XAMPP si no está en el PATH, la nube siempre con https y el instalador deja el icono en el escritorio.
@@ -237,11 +243,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **RRHH → Contratos de empleados** muestra ahora los contratos reales: estado de cada uno (vigente, por vencer, vencido, renovado), filtros, clic = el contrato en un modal (el del sistema o el firmado), e icono «Contratos» que abre la pestaña de la persona. En la ficha del empleado, clic en un contrato (o el ojo) también lo muestra.
 - **RRHH → Plantillas de contratos** (nueva): editar el texto de cada contrato como se imprime, insertar datos del empleado, vista previa; en AdminSystem, los modelos generales; con una empresa, sus copias propias.
 - **Turismo:** el rol Manager se muestra como «Administración»; Director y Administración ven los 3 grupos de tableros, Operaciones solo el suyo. El botón **Actualizar** de los tableros recarga también los permisos (sin salir y entrar). Direcciones de las agencias y terminales actualizadas.
-
-### 2026-12-06 (Optimum)
-
-- Los accesos (producción, DreamHost, Jelaf) ya no se guardan en las PCs: están en un archivo comprimido con clave en KT-TOOLS; Jarvis pide descomprimirlo cuando los necesita.
-- DreamHost (muranotech.com): copia de respaldo que se actualiza sola cada hora, base incluida; documentada en las reglas.
 
 
 ## Session protocols

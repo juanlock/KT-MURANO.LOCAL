@@ -167,6 +167,10 @@ class MuranoPaLlevar extends Command
         [, $o] = $this->script('protocol_dev_sync.php', "\$devSyncMode = 'save'; \$pushedToProd = ".($pushed ? 'true' : 'false').';', 600, '4G');
         $this->say('dev version saved:', $this->tail($o, 1));
         $this->script('protocol_answers_file.php', '', 300);
+        // The Jelaf reports production downloaded by itself -> KT-TOOLS before the push (user, 2026-12-09: in Pa Llevar too,
+        // not only in Wake-up). Read only on the server.
+        [, $o] = $this->script('protocol_prod_jelaf.php', '', 900);
+        $this->say('Jelaf files from production:', $this->tail($o, 1));
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'push';", 3600);
         $this->say('KT-TOOLS -> clouds:', $this->tail($o, 3));
 

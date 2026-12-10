@@ -77,7 +77,7 @@ class TransportAuraBoards
             ->selectRaw('COUNT(DISTINCT CASE WHEN LENGTH(client_doc) = 11 THEN client_doc END) ruc, COUNT(DISTINCT CASE WHEN LENGTH(client_doc) = 8 THEN client_doc END) dni,
                 SUM(CASE WHEN LENGTH(client_doc) = 11 THEN income ELSE 0 END) ruc_amount')->first();
 
-        return [
+        $out = [
             'enabled' => true, 'from' => $from, 'to' => $to, 'available' => ['from' => $available->d1, 'to' => $available->d2],
             'totals' => [
                 'docs' => $docs, 'cancelled' => (int) $cancelTotals->n, 'cancelled_amount' => round((float) $cancelTotals->amount, 2),
@@ -91,6 +91,77 @@ class TransportAuraBoards
             'methods' => $methods,
             'clients' => $clients,
         ];
+
+        return self::addJelafCash($out, $cid, $from, $to, $available->d1, $available->d2);
+    }
+
+    /**
+     * The days after the Liquidación Detallada (uploaded by hand, 2026-12-09: only to 24-11) come from Jelaf's Punto de Venta
+     * and Anulados reports (transport_jelaf_cash, JelafSync 'cash'), added to the same figures. They carry no customer
+     * documents, so the Clientes part stays on the Liquidación's days.
+     */
+    private static function addJelafCash(array $out, int $cid, string $from, string $to, ?string $liqStart, ?string $liqEnd): array
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('transport_jelaf_cash')) {
+            return $out;
+        }
+        // Jelaf fills every day the Liquidación does not hold (2026-12-09: the whole year, before and after it).
+        $q = fn (string $kind) => DB::table('transport_jelaf_cash')->where('company_id', $cid)->where('kind', $kind)->whereBetween('day', [$from, $to])
+            ->when($liqStart && $liqEnd, fn ($w) => $w->whereNotBetween('day', [$liqStart, $liqEnd]));
+        $range = DB::table('transport_jelaf_cash')->where('company_id', $cid)->selectRaw('MIN(day) d1, MAX(day) d2')->first();
+        if ($range && $range->d2) {
+            if (! $out['available']['to'] || $range->d2 > $out['available']['to']) {
+                $out['available']['to'] = $range->d2;
+            }
+            if (! $out['available']['from'] || $range->d1 < $out['available']['from']) {
+                $out['available']['from'] = $range->d1;
+            }
+        }
+        $start = $from;
+        $p = $q('point')->selectRaw('SUM(tickets_n) n, SUM(tickets + parcels + excess) sales, SUM(cash) cash, SUM(yape) yape, SUM(cards) cards,
+            SUM(CASE WHEN UPPER(channel) <> \'AURA SOFT\' THEN tickets + parcels + excess ELSE 0 END) online, SUM(cash_out) cash_out')->first();
+        if (! $p || $p->sales === null) {
+            return $out;
+        }
+        $cancel = $q('cancel')->selectRaw('COUNT(*) n, COALESCE(SUM(amount), 0) amount')->first();
+        $t = &$out['totals'];
+        $t['docs'] += (int) $p->n + (int) $cancel->n;
+        $t['cancelled'] += (int) $cancel->n;
+        $t['cancelled_amount'] = round($t['cancelled_amount'] + (float) $cancel->amount, 2);
+        $t['cancelled_pct'] = $t['docs'] ? round($t['cancelled'] * 100 / $t['docs'], 1) : 0;
+        $t['expenses'] = round($t['expenses'] + (float) $p->cash_out, 2);
+        $t['sales'] = round($t['sales'] + (float) $p->sales, 2);
+        $t['cards'] = round($t['cards'] + (float) $p->cards + (float) $p->yape, 2);
+        $t['cash'] = round($t['cash'] + (float) $p->cash, 2);
+        $t['online'] = round($t['online'] + (float) $p->online, 2);
+        unset($t);
+        // Payment methods: cash, Yape, cards, online (keys the board already knows).
+        $add = ['cash' => (float) $p->cash, 'BCP YAPE' => (float) $p->yape, 'CARDS' => (float) $p->cards, 'WEB' => (float) $p->online];
+        $methods = collect($out['methods'])->keyBy('key')->all();
+        foreach ($add as $k => $v) {
+            if ($v > 0) {
+                $methods[$k] = ['key' => $k, 'amount' => round(($methods[$k]['amount'] ?? 0) + $v, 2)] + array_diff_key($methods[$k] ?? [], ['key' => 1, 'amount' => 1]);
+            }
+        }
+        $out['methods'] = array_values($methods);
+        // Cancelled by point / cashier and cash expenses by point, merged with the Liquidación's.
+        $cb = collect($out['cancelled_by'])->map(fn ($r) => (array) $r)
+            ->concat($q('cancel')->groupBy('point', 'cashier')->selectRaw('point, cashier, COUNT(*) n, SUM(amount) amount')->get()
+                ->map(fn ($r) => ['branch' => null, 'point' => $r->point, 'cashier' => $r->cashier, 'n' => (int) $r->n, 'amount' => round((float) $r->amount, 2)]))
+            ->groupBy(fn ($r) => $r['point'].'|'.$r['cashier'])
+            ->map(fn ($g) => ['branch' => $g->first()['branch'], 'point' => $g->first()['point'], 'cashier' => $g->first()['cashier'], 'n' => $g->sum('n'), 'amount' => round($g->sum('amount'), 2)])
+            ->sortByDesc('n')->take(12)->values();
+        $out['cancelled_by'] = $cb;
+        $eb = collect($out['expenses_by'])->map(fn ($r) => (array) $r)
+            ->concat($q('point')->where('cash_out', '>', 0)->groupBy('branch', 'point')->selectRaw('branch, point, COUNT(*) n, SUM(cash_out) amount, MAX(cash_out) biggest')->get()
+                ->map(fn ($r) => ['branch' => $r->branch, 'point' => $r->point, 'n' => (int) $r->n, 'amount' => round((float) $r->amount, 2), 'biggest' => round((float) $r->biggest, 2)]))
+            ->groupBy(fn ($r) => $r['branch'].'|'.$r['point'])
+            ->map(fn ($g) => ['branch' => $g->first()['branch'], 'point' => $g->first()['point'], 'n' => $g->sum('n'), 'amount' => round($g->sum('amount'), 2), 'biggest' => round($g->max('biggest'), 2)])
+            ->sortByDesc('amount')->take(12)->values();
+        $out['expenses_by'] = $eb;
+        $out['jelaf_from'] = $start;
+
+        return $out;
     }
 
     /**

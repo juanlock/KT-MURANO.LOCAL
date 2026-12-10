@@ -61,7 +61,14 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
     }
     [$p, $s] = explode("\t", $line, 2);
     // The server's old folder of the automatic Pasajeros Frecuentes lands in the renamed one here (2026-12-02).
-    $lp = preg_replace('#^05 Pasajeros Frecuentes/Nocturno/#', '05 Pasajeros Frecuentes/Nocturno--AUTOMATICO/', $p);
+    // Every automatic folder ends in --AUTOMATICO (2026-12-09): the server's pre-12-09 paths land in the new names.
+    $lp = $p;
+    foreach (\App\Services\JelafSync::OLD as $old => $to) {
+        if (str_starts_with($lp, $old)) {
+            $lp = $to.substr($lp, strlen($old));
+            break;
+        }
+    }
     $local = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $lp);
     if (is_file($local) && filesize($local) === (int) $s) {
         $same++;
@@ -81,18 +88,55 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
 echo "Jelaf files (server -> KT-TOOLS/files/turismo/JELAF_INTEGRACION): $new downloaded, $same already here",
     ($failed ? ', FAILED '.count($failed).': '.implode(', ', array_slice($failed, 0, 10)) : ''), PHP_EOL;
 
+// ...and straight on to OneDrive and Google Drive (user, 2026-12-09: "quiero tenerlos en mis OneDrive y GDrive"), right after
+// the Wake-up too, not only at the next Pa Llevar / A Dormir push. ADD ONLY: a file the cloud lacks (or holds with another
+// size) is copied; nothing is ever deleted or renamed there -- the next push still makes each cloud equal to this PC.
+$cloudRoots = [];
+$archive = \App\Support\BackupPaths::archive();
+if ($archive !== \App\Support\BackupPaths::latest()) {
+    $cloudRoots['Google Drive'] = dirname($archive).DIRECTORY_SEPARATOR.'KT-TOOLS';
+}
+$od = env('KT_TOOLS_ONEDRIVE') ?: env('ONEDRIVE_TOOLS_DIR') ?: ((getenv('OneDrive') ?: getenv('OneDriveConsumer')) ? rtrim(getenv('OneDrive') ?: getenv('OneDriveConsumer'), '\\/').'\A_WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS' : null);
+if ($od && is_dir($od)) {
+    $cloudRoots['OneDrive'] = $od;
+}
+$rel = 'files'.DIRECTORY_SEPARATOR.'turismo'.DIRECTORY_SEPARATOR.'JELAF_INTEGRACION';
+foreach ($cloudRoots as $cloud => $root) {
+    if (! is_dir($root)) {
+        echo "Jelaf files -> $cloud: folder not on this PC -- skipped.\n";
+        continue;
+    }
+    $copied = 0;
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dest, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) {
+        if (! $f->isFile() || str_ends_with($f->getFilename(), '.part')) {
+            continue;
+        }
+        $to = $root.DIRECTORY_SEPARATOR.$rel.substr($f->getPathname(), strlen($dest));
+        if (is_file($to) && filesize($to) === $f->getSize()) {
+            continue;
+        }
+        @mkdir(dirname($to), 0775, true);
+        if (@copy($f->getPathname(), $to)) {
+            @touch($to, $f->getMTime());
+            $copied++;
+        }
+    }
+    echo "Jelaf files -> $cloud: $copied copied (add only)", PHP_EOL;
+}
+
 // The files people UPLOAD in Murano (user, 2026-12-02: "quiero esos archivos en todas las dev pc, por eso la ruta"): AuraSoft
 // (Integración -> Producción AuraSoft) and Repsol (Combustible Repsol) live in public/files/company_{id}/transport/... --
 // the app serves them from there, so they stay -- and a COPY goes to JELAF_INTEGRACION/<report>/Subidos/ with its
 // original name, so the KT-TOOLS sync carries them to every PC. Runs after the production files reached public/files.
-$folders = ['production' => '01 Produccion por Bus', 'liquidation' => '08 Liquidacion por cajero y punto de venta',
+$folders = ['production' => 'G01 Reporte Produccion Para Bus--AUTOMATICO','liquidation' => '08 Liquidacion por cajero y punto de venta',
     'detail' => '08 Liquidacion por cajero y punto de venta', 'parcels' => '09 Kardex de encomiendas'];
 $copies = [];
 foreach (\Illuminate\Support\Facades\DB::table('transport_aurasoft_imports')->whereNotNull('file')->get(['id', 'kind', 'file', 'original_name']) as $i) {
-    $copies[] = [$i->file, ($folders[$i->kind] ?? '01 Produccion por Bus').'/Subidos', $i->original_name, $i->id];
+    $copies[] = [$i->file, ($folders[$i->kind] ?? 'G01 Reporte Produccion Para Bus--AUTOMATICO').'/'.\App\Services\JelafSync::JUAN, $i->original_name, $i->id];
 }
 foreach (\Illuminate\Support\Facades\DB::table('transport_fuel_imports')->whereNotNull('file')->get(['id', 'file', 'original_name']) as $i) {
-    $copies[] = [$i->file, '10 Combustible Repsol/Subidos', $i->original_name, $i->id];
+    $copies[] = [$i->file, '10 Combustible Repsol/'.\App\Services\JelafSync::JUAN, $i->original_name, $i->id];
 }
 $up = $upSame = 0;
 foreach ($copies as [$rel, $sub, $name, $id]) {
@@ -113,4 +157,7 @@ foreach ($copies as [$rel, $sub, $name, $id]) {
     @mkdir(dirname($to), 0775, true);
     copy($from, $to) ? $up++ : null;
 }
-echo "Uploaded AuraSoft / Repsol files (public/files -> JELAF_INTEGRACION/.../Subidos): $up copied, $upSame already there", PHP_EOL;
+echo "Uploaded AuraSoft / Repsol files (public/files -> JELAF_INTEGRACION/.../Bajados por Juan): $up copied, $upSame already there", PHP_EOL;
+// Every file in its place: Bajados por Juan / Bajados por Jarvis--AUTOMATICO (2026-12-09).
+echo 'JELAF_INTEGRACION organized: '.\App\Services\JelafSync::organizeArchive().' files moved', PHP_EOL;
+echo 'LEEME--AUTOMATICO.txt written: '.\App\Services\JelafSync::writeReadmes(), PHP_EOL;

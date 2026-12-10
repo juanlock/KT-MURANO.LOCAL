@@ -11,8 +11,9 @@
                day of its range); the day is moved with the filter's own "Día" control and its ‹ ›. -->
           <!-- A period in the filter (2026-12-02: "escogí el mes pasado"): the period day by day; a day opens its detail. -->
           <template v-if="periodMode">
-            <b class="ds-date">{{ tr('Period', 'Período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(props.range[1]) }}</b>
-            <span class="ds-per">{{ period.days?.length || 0 }} {{ tr('days with departures · click a day to see its departures', 'días con salidas · haga clic en un día para ver sus salidas') }}</span>
+            <b class="ds-date">{{ tr('Period', 'Período') }} {{ fmtDate(props.range[0]) }} – {{ fmtDate(periodEnd) }}</b>
+            <span class="ds-per">{{ periodRows.length }} {{ tr('days with departures · click a day to see its departures', 'días con salidas · haga clic en un día para ver sus salidas') }}</span>
+            <span v-if="period.ahead?.loaded_at" class="ds-per">· {{ tr('Information updated to', 'Información actualizada hasta el') }} {{ dayjs(period.ahead.loaded_at).format('DD-MM-YYYY') }} {{ tr('at', 'hora') }} {{ dayjs(period.ahead.loaded_at).format('HH:mm') }}</span>
             <span v-if="slowNote" class="ds-slow">{{ slowNote }}</span>
           </template>
           <template v-else>
@@ -42,35 +43,37 @@
           </div>
           <!-- Sales trend (user, 2026-12-04): the period's income day by day. -->
           <div v-if="trend" class="ds-trend">
-            <div class="ds-trend-h">{{ tr('Sales trend', 'Tendencia de ventas') }}</div>
+            <div class="ds-trend-h">{{ tr('Income per day', 'Ingresos por día') }}
+</div>
             <apexchart type="area" height="190" :options="trend.options" :series="trend.series" />
           </div>
-          <!-- Two tables, one per direction (convention, user 2026-12-04): same as the day view, not one wide table. -->
-          <div class="ds-grid" :class="{ single: periodSides.length === 1 }">
-            <div v-for="s in periodSides" :key="s" class="ds-half">
-              <div class="ds-head" :class="'ds-' + s">{{ s === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA' }}
-                <span>{{ (period.days || []).length }} {{ tr('days', 'días') }}</span></div>
+          <!-- ONE table (user, 2026-12-09): one row per date, an Origen column; "Ambos" adds both directions in the same row. -->
+          <div class="ds-grid single">
+            <div class="ds-half">
+              <div class="ds-head" :class="periodSides.length === 1 ? 'ds-' + periodSides[0] : ''">{{ periodOrigin }}
+                <span>{{ periodRows.length }} {{ tr('days', 'días') }}</span></div>
               <div class="ds-pscroll">
-                <table class="ds-table ds-period" :class="'side-' + s">
+                <table class="ds-table ds-period">
                   <thead>
                     <tr>
-                      <th>{{ tr('Day', 'Día') }}</th>
+                      <th>{{ tr('Date', 'Fecha') }}</th><th>{{ tr('Origin', 'Origen') }}</th>
                       <th class="r">{{ tr('Dep.', 'Salidas') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Occ.', 'Ocup.') }}</th>
-                      <th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th class="r">{{ tr('Parcels+exc.', 'Encom.+exc.') }}</th>
+                      <th class="r">{{ tr('Tickets sold (S/)', 'Pasajes vendidos (S/)') }}</th><th class="r">{{ tr('Parcels + excess', 'Encomienda + exceso') }}</th><th class="r">{{ tr('Total income', 'Total ingreso') }}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="(d, i) in period.days || []" :key="d.date" class="ds-prow" :class="{ tint: i % 2 === 0 }" @click="go(d.date)">
-                      <td class="nw"><b>{{ shortDay(d.date) }}</b></td>
-                      <td class="r">{{ d[s].departures }}</td><td class="r">{{ d[s].pax }}</td><td class="r">{{ pct(d[s].pax, d[s].seats) }}</td>
-                      <td class="r">{{ plain(d[s].tickets) }}</td><td class="r">{{ plain(d[s].parcels) }}</td>
+                    <tr v-for="(r, i) in periodRows" :key="r.date" class="ds-prow" :class="{ tint: i % 2 === 0, 'ds-ahead': r.ahead }" @click="!r.ahead && go(r.date)">
+                      <td class="nw"><b>{{ shortDay(r.date) }}</b></td>
+                      <td class="nw">{{ r.ahead ? tr('To travel (may change)', 'Por viajar (puede cambiar)') : periodOrigin }}</td>
+                      <td class="r">{{ r.departures }}</td><td class="r">{{ r.pax }}</td><td class="r">{{ r.ahead ? '—' : pct(r.pax, r.seats) }}</td>
+                      <td class="r">{{ plain(r.tickets) }}</td><td class="r">{{ r.ahead ? '—' : plain(r.parcels) }}</td><td class="r"><b>{{ plain(r.tickets + (r.parcels || 0)) }}</b></td>
                     </tr>
-                    <tr v-if="!(period.days || []).length"><td colspan="6" class="mut">{{ tr('No departures in this period.', 'Sin salidas en este período.') }}</td></tr>
+                    <tr v-if="!periodRows.length"><td colspan="8" class="mut">{{ tr('No departures in this period.', 'Sin salidas en este período.') }}</td></tr>
                   </tbody>
-                  <tfoot v-if="(period.days || []).length">
-                    <tr><td><b>Total</b></td>
-                      <td class="r"><b>{{ period.totals[s].departures }}</b></td><td class="r"><b>{{ period.totals[s].pax }}</b></td><td class="r"><b>{{ pct(period.totals[s].pax, period.totals[s].seats) }}</b></td>
-                      <td class="r"><b>{{ plain(period.totals[s].tickets) }}</b></td><td class="r"><b>{{ plain(period.totals[s].parcels) }}</b></td>
+                  <tfoot v-if="periodRows.length">
+                    <tr><td colspan="2"><b>Total</b></td>
+                      <td class="r"><b>{{ periodTotal.departures }}</b></td><td class="r"><b>{{ periodTotal.pax }}</b></td><td class="r"><b>{{ pct(periodTotal.pax, periodTotal.seats) }}</b></td>
+                      <td class="r"><b>{{ plain(periodTotal.tickets) }}</b></td><td class="r"><b>{{ plain(periodTotal.parcels) }}</b></td><td class="r"><b>{{ plain(periodTotal.tickets + periodTotal.parcels) }}</b></td>
                     </tr>
                   </tfoot>
                 </table>
@@ -257,7 +260,8 @@ import { useFormat } from '../composables/useFormat';
 import TransportStrip from './TransportStrip.vue';
 import { fuelTip } from '../lib/fuelSource';
 
-const props = defineProps({ range: { type: Array, default: null } });
+// fullRange (2026-12-09): the range the user picked; `range` is cut at the last day with production.
+const props = defineProps({ range: { type: Array, default: null }, fullRange: { type: Array, default: null } });
 const { money, tr, ui, base, short, small } = useTransportCharts();
 const { date: fmtDate } = useFormat();
 const lowAmount = 2000; // as Reporte de salidas (TransportDepartures::LOW_AMOUNT)
@@ -280,7 +284,8 @@ async function load() {
     const today = dayjs().format('YYYY-MM-DD');
     if (periodMode.value) {
       const to = props.range[1] < today ? props.range[1] : today;
-      period.value = await http.get('transport/day-sales/period', { from: props.range[0], to });
+      const aheadTo = props.fullRange?.[1] > to ? props.fullRange[1] : undefined;
+      period.value = await http.get('transport/day-sales/period', { from: props.range[0], to, ahead_to: aheadTo });
       data.value = { enabled: period.value.enabled !== false, lima: [], chiclayo: [], channels: {} };
       return;
     }
@@ -304,26 +309,76 @@ const periodTiles = t => (!t ? [] : [
   ] },
 ]);
 
+// The period table (user, 2026-12-09): one row per date, the chosen directions added together.
+const FIELDS = ['departures', 'pax', 'seats', 'tickets', 'parcels'];
+const addSides = src => Object.fromEntries(FIELDS.map(f => [f, periodSides.value.reduce((s, k) => s + Number(src?.[k]?.[f] || 0), 0)]));
+// Days after the last production day (2026-12-09): what Jelaf says is sold so far, whole company (no direction split,
+// no seats, no parcels yet) -- italic rows.
+const aheadRows = computed(() => (periodSides.value.length < 2 ? [] : period.value?.ahead?.days || []).map(a => ({ date: a.date, ahead: true, departures: a.departures, pax: a.pax, seats: 0, tickets: a.tickets, parcels: null })));
+const periodRows = computed(() => [...(period.value?.days || []).map(d => ({ date: d.date, ...addSides(d) })), ...aheadRows.value]);
+const periodTotal = computed(() => {
+  const t = addSides(period.value?.totals);
+  aheadRows.value.forEach(a => { t.departures += a.departures; t.pax += a.pax; t.tickets += a.tickets; });
+  return t;
+});
+const periodEnd = computed(() => (props.fullRange?.[1] > props.range[1] ? props.fullRange[1] : props.range[1]));
+const periodOrigin = computed(() => (periodSides.value.length === 1
+  ? (periodSides.value[0] === 'lima' ? 'LIMA → CHICLAYO' : 'CHICLAYO → LIMA')
+  : tr('Both (Lima + Chiclayo)', 'Ambos (Lima + Chiclayo)')));
+
 // Sales trend over the period (user, 2026-12-04): the day-by-day income as an area line.
 const trend = computed(() => {
   const days = period.value.days || [];
-  if (days.length < 2) return null;
-  const cats = days.map(d => shortDay(d.date));
+  // The future part (user, 2026-12-09): today + coming days with what Jelaf says is sold so far (dashed line).
+  const ahead = period.value.ahead?.days || [];
+  if (days.length + ahead.length < 2) return null;
+  const cats = [...days, ...ahead].map(d => shortDay(d.date));
   const incOf = (d, k) => Number(d[k]?.tickets || 0) + Number(d[k]?.parcels || 0);
   const sides = periodSides.value;
-  const series = [{ name: tr('Income', 'Ingresos'), data: days.map(d => sides.reduce((s, k) => s + incOf(d, k), 0)) }];
+  const real = days.map(d => sides.reduce((s, k) => s + incOf(d, k), 0));
+  // Both lines are income (user, 2026-12-09): blue = already travelled (fixed), orange = sold for trips still to
+  // come (it still changes). The orange one starts on the last real day so the two lines join.
+  const series = [{ name: tr('Income · travelled (final)', 'Ingresos · ya viajados (fijo)'), data: [...real, ...ahead.map(() => null)] }];
+  if (ahead.length) {
+    // No joining point on the last real day (user, 2026-12-09): the tooltip of a travelled day shows no "por viajar".
+    const lead = days.map(() => null);
+    series.push({ name: tr('Income · to travel (sold so far, may change)', 'Ingresos · por viajar (vendido, puede cambiar)'), data: [...lead, ...ahead.map(a => a.tickets)] });
+  }
+  // Break-even points (user, 2026-12-09): the day's costs = the minimum income for a gain. Whole company, so only with
+  // both directions; days to come use the average cost per departure (estimated).
+  const be = period.value.break_even || {};
+  const allDays = [...days, ...ahead];
+  const withBe = sides.length === 2 && allDays.some(d => be[d.date]);
+  if (withBe) series.push({ name: tr('Minimum for a gain (costs)', 'Mínimo para ganancia (costos)'), type: 'line', data: allDays.map(d => be[d.date]?.cost ?? null) });
+  series.forEach((s, i) => { if (i < 2) s.type = 'area'; });
+  const n = series.length;
   const o = base('area');
   return {
     series,
     options: {
       ...o,
-      colors: [BLUE],
-      stroke: { curve: 'smooth', width: 2.4 },
-      fill: { type: 'gradient', gradient: { shadeIntensity: 0.3, opacityFrom: 0.35, opacityTo: 0.05 } },
-      markers: { size: 0, hover: { size: 4 } },
+      colors: withBe && n === 2 ? [BLUE, '#cf1322'] : [BLUE, '#fa8c16', '#cf1322'],
+      stroke: { curve: 'smooth', width: series.map(s => (s.type === 'line' ? 0 : 2.4)), dashArray: series.map((s, i) => (i === 1 && s.type === 'area' ? 5 : 0)) },
+      fill: { type: series.map(s => (s.type === 'line' ? 'solid' : 'gradient')), gradient: { shadeIntensity: 0.3, opacityFrom: 0.3, opacityTo: 0.05 } },
+      // Only the break-even series shows points: a red dot per day; the tooltip marks the estimated ones.
+      markers: { size: series.map(s => (s.type === 'line' ? 5 : 0)), strokeWidth: 1, strokeColors: '#fff', hover: { size: 6 } },
+      // Own tooltip box (user, 2026-12-09): two lines only -- the day's income (travelled, or sold so far for days to
+      // come) and the minimum for a gain.
+      tooltip: { shared: true, custom: ({ dataPointIndex: i }) => {
+        const d = allDays[i];
+        if (!d) return '';
+        const fut = i >= days.length;
+        const inc = fut ? ahead[i - days.length]?.tickets : real[i];
+        const min = be[d.date];
+        const line = (c, l, v) => `<div style="display:flex;gap:8px;align-items:center;padding:2px 0"><span style="width:8px;height:8px;border-radius:50%;background:${c}"></span>${l}: <b>${v == null ? '—' : 'S/ ' + plain(v)}</b></div>`;
+        return `<div style="padding:6px 10px;font-size:12px"><div style="font-weight:700;margin-bottom:4px">${cats[i]}</div>`
+          + line(fut ? '#fa8c16' : BLUE, fut ? tr('Income sold (so far)', 'Ingresos vendidos (hasta el momento)') : tr('Income sold', 'Ingresos vendidos'), inc)
+          + (withBe ? line('#cf1322', tr('Minimum for a gain', 'Mínimo para ganancia') + (min?.estimated ? ' ' + tr('(estimated)', '(estimado)') : ''), min?.cost) : '')
+          + '</div>';
+      } },
       xaxis: { categories: cats, labels: { style: small, rotate: 0, hideOverlappingLabels: true }, axisBorder: { show: false }, axisTicks: { show: false } },
       yaxis: { labels: { style: small, formatter: v => short(v) } },
-      legend: { ...o.legend, show: false },
+      legend: { ...o.legend, show: n > 1 },
     },
   };
 });
@@ -392,7 +447,7 @@ async function exportFile(format, opts = {}) {
   } catch (e) { message.error(tr('The file could not be made.', 'No se pudo generar el archivo.')); } finally { exporting.value = ''; }
 }
 onMounted(load);
-watch(() => [props.range?.[0], props.range?.[1]], () => { day.value = null; load(); });
+watch(() => [props.range?.[0], props.range?.[1], props.fullRange?.[1]], () => { day.value = null; load(); });
 // Each boarding code with its full name on hover (the user, 2026-11-27); codes as in the client's report.
 const POINT_NAMES = { CV: 'Terminal Cavassa (La Victoria, Lima)', PN: 'Terminal Plaza Lima Norte (Independencia, Lima)', TOLIVOS: 'Terminal Los Olivos (Lima)',
   OLIVOS: 'Terminal Los Olivos (Lima)', CIX: 'Terminal Chiclayo', TCIX: 'Terminal Chiclayo', CHEPEN: 'Agencia Chepén', TRUX: 'Agencia Trujillo',
@@ -563,6 +618,8 @@ const tiles = computed(() => {
 /* Sales trend chart (user, 2026-12-04). */
 .ds-trend { border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 8px; padding: 6px 8px 2px; margin-bottom: 10px; }
 .ds-trend-h { font-size: 12.5px; font-weight: 700; color: var(--kt-primary); margin-bottom: 2px; }
+.ds-ahead td { font-style: italic; color: #ad6800; cursor: default; }
+.ds-trend-at { font-weight: 400; font-size: 11.5px; color: #8c8c8c; }
 .ds-tside :deep(.ts) { margin-bottom: 0; gap: 6px; }
 /* The stat cards (Salidas, Pasajeros, Ocupación) are small; the Income card takes the rest and is the headline
    (user, 2026-12-04). Numbers as big as the other tabs, labels readable (no 25%-wide crush). */

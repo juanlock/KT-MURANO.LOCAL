@@ -24,11 +24,9 @@ class TransportJelafBoarding extends Command
         $from = $this->argument('from') ?: now()->subDay()->toDateString();
         $to = $this->argument('to') ?: $from;
         $pause = max(1, (int) $this->option('pause'));
-        $base = is_dir(base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION'))
-            ? base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION/06 Control de Embarque')
-            : storage_path('app/jelaf/archive/embarque');
-        $dirs = ['resumen' => [$base.'/Descargado_Jelaf_ControlEmbarqueResumen', 'ControlEmbarqueResumen_PuntoEmbarque'],
-            'detalle' => [$base.'/Descargado_Jelaf_ControlEmbarqueDetalle', 'ControlEmbarqueDetalle_NombrePasajero']];
+        // Murano downloads it: the --AUTOMATICO folders (2026-12-09).
+        $dirs = ['resumen' => [\App\Services\JelafSync::archiveDir(\App\Services\JelafSync::AUTO['summary']), 'ControlEmbarqueResumen_PuntoEmbarque'],
+            'detalle' => [\App\Services\JelafSync::archiveDir(\App\Services\JelafSync::AUTO['detail']), 'ControlEmbarqueDetalle_NombrePasajero']];
         $logFile = storage_path('logs/jelaf-boarding-'.now()->format('Y-m-d').'.log');
         $log = function (string $m) use ($logFile) {
             $line = now()->format('H:i:s').' '.$m;

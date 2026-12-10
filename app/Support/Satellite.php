@@ -150,12 +150,9 @@ class Satellite
         if (is_file(storage_path('app/satellite/revoked.txt'))) {
             return 'revoked';
         }
-        $p = self::permit();
-        if (! $p) {
-            return 'no_permit';
-        }
-
-        return $p['exp'] + 86400 * (int) config('satellite.grace_days') < time() ? 'expired' : null;
+        // No stop for days without syncing (user, 2026-12-09): the central only emails an alert at 4 days
+        // and the sync screen shows it in red. Only a revoke stops a satellite (a permit, once valid, stays).
+        return self::permit() ? null : 'no_permit';
     }
 
     // ----------------------------------------------------------------- satellite side: triggers + journal
