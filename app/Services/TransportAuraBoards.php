@@ -172,10 +172,24 @@ class TransportAuraBoards
      */
     public static function customers(int $cid, string $from, string $to): array
     {
-        $sale = fn () => DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)
+        // The hand-uploaded Liquidación Detallada, carried on after its last day by Jelaf's Consolidado Pasajes (G08: DNI and
+        // name of every ticket; user 2026-12-10: "Pasajeros filtrado por este mes no sale nada"). Tickets only from Jelaf.
+        $movEnd = DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)->max('sale_date');
+        $src = DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)
+            ->select(['sale_date', 'client_doc', 'client', 'income', 'module', 'status']);
+        if (\Illuminate\Support\Facades\Schema::hasTable('transport_jelaf_items')) {
+            $src->unionAll(DB::table('transport_jelaf_items')->where('company_id', $cid)->where('code', 'G08')
+                ->when($movEnd, fn ($q) => $q->where('day', '>', $movEnd))
+                ->selectRaw("day AS sale_date, JSON_UNQUOTE(JSON_EXTRACT(data, '$.DOCUMENTO')) AS client_doc, JSON_UNQUOTE(JSON_EXTRACT(data, '$.NOMBRE')) AS client,
+                    amount AS income, 'PAS_ING' AS module, CASE WHEN status = 'ACTIVO' THEN NULL ELSE 'ANULADO' END AS status"));
+        }
+        $sale = fn () => DB::query()->fromSub($src, 's')
             ->whereIn('module', self::SALE_MODULES)->whereNotNull('client_doc')->where('client_doc', '!=', '')
+            // Seats blocked by the offices with a made-up DNI (11111111 "UBICACION MODELO BUS... NO VENDER", 22222222,
+            // 12121212...): not passengers (2026-12-10).
+            ->whereRaw("client_doc NOT REGEXP '^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+|(12)+)$'")
             ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '!=', 'ANULADO'));
-        $available = DB::table('transport_aurasoft_movements')->where('company_id', $cid)->where('is_current', 1)->selectRaw('MIN(sale_date) d1, MAX(sale_date) d2')->first();
+        $available = DB::query()->fromSub($src, 's')->selectRaw('MIN(sale_date) d1, MAX(sale_date) d2')->first();
         $first = $sale()->groupBy('client_doc')->selectRaw('client_doc, MIN(sale_date) f');
         $per = DB::query()->fromSub($sale()->whereBetween('sale_date', [$from, $to])->groupBy('client_doc')
             ->selectRaw('client_doc, COUNT(*) n, SUM(income) amount, MAX(sale_date) last, MAX(client) client, '.self::SPLIT), 'p')
