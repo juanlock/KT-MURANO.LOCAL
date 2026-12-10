@@ -68,6 +68,27 @@ class TransportJelafBoards
         }
         unset($c);
         $amount = round($active->sum('amount'), 2);
+        // Alerts (user, 2026-12-10: "déjalo, pero pon abajo una tabla con esas alertas"): seats sold with a made-up DNI
+        // (11111111 "UBICACION MODELO BUS... NO VENDER", 22222222, 12121212...). They stay in the totals above.
+        $blocked = [];
+        foreach ($active as $r) {
+            $doc = (string) $data($r, 'DOCUMENTO');
+            if (! preg_match('/^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+|(12)+)$/', $doc)) {
+                continue;
+            }
+            $b = &$blocked[$doc];
+            $b ??= ['doc' => $doc, 'names' => [], 'tickets' => 0, 'amount' => 0, 'points' => [], 'first' => $r->day, 'last' => $r->day];
+            $b['names'][trim(str_replace(',', ' ', (string) $data($r, 'NOMBRE')))] = true;
+            $b['points'][trim(($r->point ?? '').($r->cashier ? ' ('.$r->cashier.')' : ''))] = true;
+            $b['tickets']++;
+            $b['amount'] += (float) $r->amount;
+            $b['first'] = min($b['first'], $r->day);
+            $b['last'] = max($b['last'], $r->day);
+            unset($b);
+        }
+        $blocked = collect($blocked)->map(fn ($b) => [...$b, 'amount' => round($b['amount'], 2),
+            'names' => implode(' / ', array_slice(array_keys($b['names']), 0, 3)), 'points' => implode(', ', array_slice(array_keys($b['points']), 0, 4)),
+            'points_n' => count($b['points'])])->sortByDesc('amount')->values()->all();
 
         return [
             'enabled' => true,
@@ -76,6 +97,7 @@ class TransportJelafBoards
                 'net' => round($amount - $commission, 2), 'card' => round($active->sum('extra'), 2),
                 'avg' => $active->count() ? round($amount / $active->count(), 2) : 0],
             'channels' => $channels,
+            'blocked' => $blocked,
             'points' => $group($active, fn ($r) => trim(($r->branch ?? '').' · '.($r->point ?? ''), ' ·'), 15),
             'payments' => $group($active, fn ($r) => trim((string) $data($r, 'TIPO PAGO')) ?: 'Sin forma de pago en Jelaf'),
             'services' => $group($active, fn ($r) => $data($r, 'SERVICIO')),

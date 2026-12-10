@@ -42,6 +42,12 @@
             </div>
           </div>
         </div>
+        <!-- Alerts (user, 2026-12-10): seats sold with a made-up DNI; they stay in the totals above. -->
+        <div v-if="data.blocked?.length" class="jc-alert">
+          <h3 class="sec-h">{{ tr('Alerts: seats with a made-up DNI', 'Alertas: asientos con DNI inventado') }}
+            <small>{{ tr(`${blockedTot.tickets} tickets · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % of the sales) -- counted in the totals above`, `${blockedTot.tickets} pasajes · ${money(blockedTot.amount)} (${pct(blockedTot.amount)} % de la venta) -- incluidos en los totales de arriba`) }}</small></h3>
+          <a-table :columns="blkCols" :data-source="data.blocked" row-key="doc" size="small" :pagination="false" class="jc-table" />
+        </div>
         <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
     </a-card>
@@ -108,6 +114,15 @@ const chCols = computed(() => [
   { title: '%', key: 'pct', align: 'right', width: 60, customRender: ({ record }) => `${pct(record.amount)} %` },
 ]);
 
+const blockedTot = computed(() => (data.value.blocked || []).reduce((a, b) => ({ tickets: a.tickets + b.tickets, amount: a.amount + b.amount }), { tickets: 0, amount: 0 }));
+const blkCols = computed(() => [
+  { title: 'DNI', key: 'doc', dataIndex: 'doc', width: 100 },
+  { title: tr('Name in Jelaf', 'Nombre en Jelaf'), key: 'names', dataIndex: 'names', ellipsis: true },
+  num('tickets', tr('Tickets', 'Pasajes'), 75), num('amount', tr('Amount', 'Importe')),
+  { title: tr('From', 'Desde'), key: 'first', dataIndex: 'first', width: 95, customRender: ({ value }) => date(value) },
+  { title: tr('To', 'Hasta'), key: 'last', dataIndex: 'last', width: 95, customRender: ({ value }) => date(value) },
+  { title: tr('Point of sale (user)', 'Punto de venta (usuario)'), key: 'points', ellipsis: true, customRender: ({ record }) => record.points + (record.points_n > 4 ? ` +${record.points_n - 4}` : '') },
+]);
 const tiles = computed(() => {
   const t = data.value.totals || {};
   return [
@@ -124,6 +139,8 @@ const tiles = computed(() => {
 
 <style scoped>
 .j-red-band { margin: 8px 0 0; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
+.jc-alert { margin-top: 10px; }
+.jc-alert .sec-h small { font-weight: 400; color: #cf1322; margin-left: 8px; }
 .jc-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
 .jc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jc-box { min-width: 0; }
