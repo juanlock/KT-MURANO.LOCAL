@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-11 (Optimum)
+- **Logins de acceso iguales en todas las compañías:** IT Admin (el SuperAdmin de la compañía) = `{compañía}-admin@kcoltech.com` con su clave estándar sin pedir cambio; Manager (todos los módulos) = info@ de su dominio (Hordex: hordex@qnet.com.pe); Helpdesk = helpdesk@ de su dominio. Se eliminan los logins y roles Info y Website. Turismo y KcolTech Net reciben su info@; los usuarios personales no cambian.
+- El IT Admin y el Manager de las compañías nuevas entran con su email (Guimac no podía).
+- **Agregar / Editar compañía con los mismos pasos:** en el paso 1 van la clave del Manager, el login y la clave del IT Admin; en Helpdesk, un solo email (recibe los correos y es el login del agente); en Defaults, también la clave de proveedores, vendedores y tienda. Al crear, todo viene lleno con los valores estándar para confirmar o cambiar. El Servidor local salió del modal (botón propio en la lista).
+- **SuperAdmin → Logins Empresas** (nueva): los logins de acceso de todas las compañías con email, usuario, rol (cambiable), acceso, si entra con email, la clave si es estándar y botón para cambiarla.
+- El grupo de menú **SuperAdmin** sale en orden alfabético.
+- **El aspecto del menú es de cada usuario:** color, tipo de menú, contraído y demás se guardan en la cuenta; otro login abierto en el mismo navegador ya no lo cambia.
+- Setup: Optimum tiene ahora Git para Windows instalado.
+
 ### 2026-12-10 (Optimum)
 - **Carpetas de Jelaf ordenadas como su menú:** una carpeta por reporte con el mismo número y nombre (R1, R2, G01…G22; GX24 y GX34 para los que no salen en el menú), cada una con «Bajados por Juan» y «Bajados por Jarvis--AUTOMATICO», y un LEEME con el enlace, las variables y el horario.
 - **Más reportes automáticos de Jelaf:** ventas web, boletos postergados, excesos, liquidación de unidades, informes de caja, tarjetas de crédito y 13 reportes más del menú (fecha abierta, consolidado de pasajes, etc.), uno por uno y con pausas.
@@ -236,17 +245,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **PHP 8.4 en todo Murano:** probado primero en DreamHost (mismos resultados que con 8.2 en las 735 consultas de la API, sin avisos). Hostinger: el sitio web y las tareas programadas (cron nuevo en hPanel) ya corren con 8.4, y el deploy también usa el PHP 8.4 del servidor. DreamHost: sitio y sincronización en 8.4. Thundera: XAMPP con PHP 8.4.
 - Setup: cada PC dev actualiza XAMPP a la versión con PHP 8.4 (guía en `D:\WEBSISTE-DATA\MariaBck\xampp-config\LEEME-XAMPP-8.4.txt`): restaurar la carpeta `crt` y los vhosts, y en php.ini activar gd, intl, zip y sodium, con tiempo máximo 570 s y max_input_vars 5000. MariaDB va aparte y no se toca.
 - Respaldo de todas las bases locales antes del cambio (Thundera).
-
-### 2026-12-07 (Thundera)
-
-- **Jelaf automático con dos pestañas:** AuraSoft (los reportes de siempre) y **Programación** (nueva, el sistema de operación de Jelaf, con su propio usuario).
-- **Rol de salidas (tripulación):** cada noche a las 22:00 Murano trae, por cada salida de 7 días atrás a 14 adelante, el bus y la placa, el piloto y el copiloto con su licencia, la terramoza, la ruta, el servicio, la hora y la hora de taller.
-- **Tiempos entre oficinas:** cada noche, la duración de cada ruta por servicio (por ejemplo, Lima → Chiclayo 14 h), para la hora de llegada esperada.
-- Revisado el menú de Jelaf Programación (solo lectura). La Liquidación General de AuraSoft solo se abre desde la red de Turismo (PC de Mayte): queda pendiente un agente en esa PC.
-- **Pilotos y terramozas de Jelaf** (lista importada, unida a RRHH por DNI) y ayuda «Cómo instalarlo» en Compañías → Servidor local.
-- **RRHH → Contratos de empleados** muestra ahora los contratos reales: estado de cada uno (vigente, por vencer, vencido, renovado), filtros, clic = el contrato en un modal (el del sistema o el firmado), e icono «Contratos» que abre la pestaña de la persona. En la ficha del empleado, clic en un contrato (o el ojo) también lo muestra.
-- **RRHH → Plantillas de contratos** (nueva): editar el texto de cada contrato como se imprime, insertar datos del empleado, vista previa; en AdminSystem, los modelos generales; con una empresa, sus copias propias.
-- **Turismo:** el rol Manager se muestra como «Administración»; Director y Administración ven los 3 grupos de tableros, Operaciones solo el suyo. El botón **Actualizar** de los tableros recarga también los permisos (sin salir y entrar). Direcciones de las agencias y terminales actualizadas.
 
 
 ## Session protocols
