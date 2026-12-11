@@ -21,7 +21,14 @@ class ServeCompanyWebsite
 {
     public function handle(Request $request, Closure $next)
     {
-        if (! $request->isMethod('GET') || ! in_array($request->path(), ['/', 'index.html', 'index.php'], true)) {
+        if (! $request->isMethod('GET')) {
+            return $next($request);
+        }
+        $path = $request->path();
+        $isRoot = in_array($path, ['/', 'index.html', 'index.php'], true);
+        // Another page of an imported site, at a clean address on the own domain (2026-12-10).
+        $isPage = ! $isRoot && preg_match('~^[A-Za-z0-9_\-/]+\.html?$~', $path);
+        if (! $isRoot && ! $isPage) {
             return $next($request);
         }
 
@@ -30,9 +37,13 @@ class ServeCompanyWebsite
             return $next($request);
         }
 
+        if ($isPage) {
+            return \App\Services\FrontPage::importedResponse($companyId, $path, true) ?? $next($request);
+        }
+
         // Store Settings -> Front page: imported page in its original format
         // (with the store bar), served directly at the domain root.
-        if ($imported = \App\Services\FrontPage::importedResponse($companyId)) {
+        if ($imported = \App\Services\FrontPage::importedResponse($companyId, null, true)) {
             return $imported;
         }
 

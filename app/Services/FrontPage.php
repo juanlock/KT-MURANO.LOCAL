@@ -59,7 +59,7 @@ class FrontPage
     }
 
     /** The imported front page as a response, or null (-> section-built page). */
-    public static function importedResponse(int $companyId)
+    public static function importedResponse(int $companyId, ?string $subPage = null, bool $cleanUrls = false)
     {
         $s = StoreSetting::where('company_id', $companyId)->first();
         if (! $s || $s->front_page_mode !== 'imported' || ! $s->front_page_path
@@ -67,7 +67,21 @@ class FrontPage
             return null;
         }
 
-        $html = file_get_contents(public_path($s->front_page_path));
+        // Another page of the imported site on the company's own domain (2026-12-10: www.guimacgardenservices.com/about.html
+        // instead of /files/company_1029/website/sites/.../about.html). Only an .html file inside the site's folder.
+        $file = $s->front_page_path;
+        if ($subPage !== null) {
+            $subPage = ltrim($subPage, '/');
+            if (! preg_match('~^[A-Za-z0-9_\-/]+\.html?$~', $subPage) || str_contains($subPage, '..')) {
+                return null;
+            }
+            $file = dirname($s->front_page_path).'/'.$subPage;
+            if (! is_file(public_path($file))) {
+                return null;
+            }
+        }
+
+        $html = file_get_contents(public_path($file));
         // The Shop / Cart / My Account bar only for a company with the online store on (2026-11-17: Alo Mundo has no store).
         if (! \App\Support\ModuleFlags::enabled($companyId, 'Store')) {
             $html = preg_replace('/'.preg_quote(self::BAR_START, '/').'.*?'.preg_quote(self::BAR_END, '/').'/s', '', $html);
@@ -77,7 +91,11 @@ class FrontPage
         // Served at "/" (or the store path), not from its folder: point the
         // page's relative links (CSS/JS/images/sub-pages) at the copy. Not a
         // <base> tag -- that would also redirect in-page "#anchor" links.
-        $html = self::rebaseRelative($html, '/'.dirname($s->front_page_path).'/');
+        $folder = '/'.dirname($file).'/';
+        $html = self::rebaseRelative($html, $folder);
+        if ($cleanUrls) {
+            $html = self::cleanPageLinks($html, '/'.dirname($s->front_page_path).'/', basename($s->front_page_path));
+        }
         // Store -> Portfolio section, live (after rebasing: its URLs are absolute).
         $html = Portfolio::injectInto($html, $companyId);
         $html = self::withBookingResize($html);
@@ -122,6 +140,19 @@ class FrontPage
             .'if(d.redirect&&/^https?:\/\//i.test(d.redirect)){window.location.href=d.redirect;}});});</script>';
 
         return stripos($html, '</body>') !== false ? preg_replace('~</body>~i', $js.'</body>', $html, 1) : $html.$js;
+    }
+
+    /**
+     * On the company's own domain, links to the site's pages lose the storage folder:
+     * href="/files/company_X/website/sites/s/about.html#x" -> "/about.html#x", the front page -> "/".
+     * Only href (CSS, JS and images keep their real path); absolute links to the same host too.
+     */
+    private static function cleanPageLinks(string $html, string $root, string $front): string
+    {
+        $q = preg_quote($root, '~');
+
+        return preg_replace_callback('~\bhref(\s*=\s*)(["\'])(?:https?://[^/"\']+)?'.$q.'([A-Za-z0-9_\-/]+\.html?)((?:[?#][^"\']*)?)\2~i',
+            fn ($m) => 'href'.$m[1].$m[2].($m[3] === $front ? '/' : '/'.$m[3]).$m[4].$m[2], $html);
     }
 
     /** Prefix relative href/src/srcset/url() references with $prefix. */
