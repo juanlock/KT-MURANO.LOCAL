@@ -67,7 +67,7 @@
  * any role that signs in with the email), their role -- changeable --, what the role reaches, their password when it is
  * still a standard one, and "change password" (no change asked by default). CompanyAccessLoginsController.
  */
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import { KeyOutlined } from '@ant-design/icons-vue';
 import PageHeader from '../../components/PageHeader.vue';
@@ -88,6 +88,8 @@ const crud = useCrudTable('company-access-logins', {
   params: () => ({ only_company: filters.value.company_id || '', role: filters.value.role || '', status: filters.value.status }),
 });
 useListState('company-access-logins', { filters }, crud);
+// The first load (2026-12-11: the list opened empty -- nothing asked for it until a filter changed).
+onMounted(() => crud.fetchRows());
 
 const payload = computed(() => crud.payload.value || {});
 const companyOptions = computed(() => sortByLabel((payload.value.companies || []).map(c => ({ value: c.id, label: c.name }))));
