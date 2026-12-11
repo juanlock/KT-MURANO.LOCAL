@@ -21,9 +21,7 @@
           <a-tag v-if="record.is_live" color="green" class="tg">{{ tx('Production', 'Producción') }}</a-tag>
         </template>
         <template v-else-if="column.key === 'email'">
-          <a-tooltip :title="tx('Username', 'Usuario') + ': ' + record.username + (record.name ? ' · ' + record.name : '')">
-            <span class="nowrap">{{ record.email }}</span>
-          </a-tooltip>
+          <a-tooltip :title="record.name"><span class="nowrap">{{ record.email }}</span></a-tooltip>
         </template>
         <template v-else-if="column.key === 'role'">
           <a-select :value="record.role_id" size="small" style="width: 100%" :dropdown-style="{ minWidth: '260px' }"
@@ -104,6 +102,7 @@ const statusOptions = computed(() => [
 const columns = computed(() => [
   { title: tx('Company', 'Compañía'), key: 'company', dataIndex: 'company', width: 220, sorter: true },
   { title: 'Email', key: 'email', dataIndex: 'email', width: 280, sorter: true },
+  { title: tx('Username', 'Usuario'), key: 'username', dataIndex: 'username', width: 190, sorter: true },
   { title: tx('Role', 'Rol'), key: 'role', dataIndex: 'role', width: 190, sorter: true },
   { title: tx('Access', 'Acceso'), key: 'access', ellipsis: true },
   { title: tx('Signs in with', 'Entra con'), key: 'email_login', width: 110 },
