@@ -85,7 +85,7 @@ const filters = ref({ company_id: undefined, role: undefined, status: 'active' }
 const crud = useCrudTable('company-access-logins', {
   rowsKey: 'logins',
   limit: 50,
-  params: () => ({ company_id: filters.value.company_id || '', role: filters.value.role || '', status: filters.value.status }),
+  params: () => ({ only_company: filters.value.company_id || '', role: filters.value.role || '', status: filters.value.status }),
 });
 useListState('company-access-logins', { filters }, crud);
 

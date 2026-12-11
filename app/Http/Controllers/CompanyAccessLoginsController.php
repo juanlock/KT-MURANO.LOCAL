@@ -49,7 +49,8 @@ class CompanyAccessLoginsController extends Controller
             ->where('u.type', '!=', 'SuperAdmin')
             ->where(fn ($w) => $w->where('u.type', 'admin')->orWhere('r.is_system_user', 1)->orWhere('r.name', 'Helpdesk'))
             ->when($cid, fn ($q) => $q->where('u.company_id', $cid))
-            ->when($request->filled('company_id'), fn ($q) => $q->where('u.company_id', (int) $request->input('company_id')))
+            // "only_company", not company_id: the app adds company_id (the company picked in the top bar) to every request.
+            ->when($request->filled('only_company'), fn ($q) => $q->where('u.company_id', (int) $request->input('only_company')))
             ->when($request->filled('role'), fn ($q) => $q->where('r.name', (string) $request->input('role')))
             ->when($request->input('status') === 'disabled', fn ($q) => $q->where('u.statut', '!=', 1),
                 fn ($q) => $q->when($request->input('status') !== 'all', fn ($s) => $s->where('u.statut', 1)))
