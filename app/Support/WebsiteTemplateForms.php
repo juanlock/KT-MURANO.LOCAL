@@ -134,7 +134,10 @@ class WebsiteTemplateForms
             ];
             $settings = array_merge(FormSchema::defaultSettings(), [
                 'reply_to_field' => 'email',
-                'logo' => 'none',                 // inside the website: its own header is above
+                // The visitor gets a copy of the message (user, 2026-12-11).
+                'confirm_email' => true,
+                'confirm_field' => 'email',
+                'logo' => 'none',                // inside the website: its own header is above
                 'page_background' => '',          // the website shows through around the box
             ], $es ? ['language' => 'es', 'submit_text' => 'Enviar', 'success_message' => '¡Gracias! Recibimos su mensaje.',
                 'notify_subject' => 'Nuevo mensaje desde el sitio web: {form}'] : ['notify_subject' => 'New message from the website: {form}']);
