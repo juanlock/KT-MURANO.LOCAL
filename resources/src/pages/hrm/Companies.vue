@@ -172,7 +172,32 @@
               </span>
             </template>
             <div class="step-legend">{{ st.legend }}</div>
-            <CompanyProfileFields v-if="st.profile" :form="form" :options="options" :section="st.key" />
+            <CompanyProfileFields v-if="st.profile" :form="form" :options="options" :section="st.key">
+              <!-- Same as Create (2026-12-11): the IT Admin's password after the phone (empty = unchanged). -->
+              <template #after-phone>
+                <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('IT Admin password', 'Clave del IT Admin')" name="admin_password"
+                    :extra="L('The company email is the IT Admin\'s login. Empty = unchanged. Min. 8 characters.', 'El email de la compañía es el login del IT Admin. Vacío = no cambia. Mín. 8 caracteres.')">
+                    <a-input-password v-model:value="form.admin_password" autocomplete="new-password" />
+                  </a-form-item>
+                </a-col>
+              </template>
+            </CompanyProfileFields>
+            <!-- Helpdesk agent: same fields as Create (its login = the helpdesk email) -->
+            <a-row v-if="st.key === 'helpdesk'" :gutter="16">
+              <a-col :xs="24" :md="12">
+                <a-form-item :label="$t('Firstname')" name="helpdesk_firstname"><a-input v-model:value="form.helpdesk_firstname" :placeholder="$t('Helpdesk')" /></a-form-item>
+              </a-col>
+              <a-col :xs="24" :md="12">
+                <a-form-item :label="$t('lastname')" name="helpdesk_lastname"><a-input v-model:value="form.helpdesk_lastname" /></a-form-item>
+              </a-col>
+              <a-col :xs="24" :md="12">
+                <a-form-item :label="$t('password')" name="helpdesk_password"
+                  :extra="L('Its login is the helpdesk email above. Empty = unchanged. Min. 8 characters.', 'Su login es el email de helpdesk de arriba. Vacío = no cambia. Mín. 8 caracteres.')">
+                  <a-input-password v-model:value="form.helpdesk_password" autocomplete="new-password" />
+                </a-form-item>
+              </a-col>
+            </a-row>
             <a-form-item v-if="st.key === 'company'" :label="$t('Logo')" name="logo_data" :extra="$t('tx_Optional_choose_a_new_image_to_replace_the_logo_crop_resize__cfed1')">
               <LogoCropper v-model="form.logo_data" :current="form.logo_url" />
             </a-form-item>
@@ -210,20 +235,6 @@
               </a-checkbox-group>
             </template>
             <!-- Admin logins, read-only in step 1 (user, 2026-12-11: the admin step lives in step 1; logins are managed in Users) -->
-            <template v-if="st.key === 'company'">
-              <div class="section-title">{{ L('Admin logins', 'Logins administradores') }} <span class="muted">{{ L('(changed in People -> Users: click the name)', '(se cambian en Personas -> Usuarios: clic en el nombre)') }}</span></div>
-              <a-empty v-if="!form.admins.length" :description="L('No admin login.', 'Sin login de administrador.')" />
-              <a-table v-else :data-source="form.admins" row-key="id" size="small" :pagination="false" :columns="adminCols">
-                <template #bodyCell="{ column, record: u }">
-                  <template v-if="column.key === 'name'">
-                    <PermLink :to="`/users/${u.id}/edit`" permission="users_view">{{ u.firstname }} {{ u.lastname }}</PermLink>
-                  </template>
-                  <template v-else-if="column.key === 'statut'">
-                    <a-tag :color="u.statut ? 'green' : 'default'">{{ u.statut ? L('Active', 'Activo') : L('Inactive', 'Inactivo') }}</a-tag>
-                  </template>
-                </template>
-              </a-table>
-            </template>
           </a-tab-pane>
         </a-tabs>
       </a-form>
@@ -500,6 +511,7 @@ const emptyForm = () => ({
   id: null, ...emptyProfile(), domains: '', logo_data: '', logo_url: '', is_live: false, menu_own: false,
   website_mode: 'default', website_url: '', current_website_mode: 'default',
   modules: [], admins: [],
+  admin_password: '', helpdesk_firstname: '', helpdesk_lastname: '', helpdesk_password: '',
 });
 // "In production" (2026-10-26): production owns its data; the dev -> production push never sends it.
 const liveText = computed(() => (locale.value.startsWith('es')
@@ -544,7 +556,11 @@ async function toggleMenuOwn(record, value) {
 const form = ref(emptyForm());
 const loadingEdit = ref(false);
 const editMissing = ref([]);
-const companyRules = computed(() => profileRules());
+const companyRules = computed(() => ({
+  ...profileRules(),
+  admin_password: [{ min: 8, message: 'Min. 8 characters' }],
+  helpdesk_password: [{ min: 8, message: 'Min. 8 characters' }],
+}));
 
 // Edit loads the whole profile (GET company/{id}): companies + settings + helpdesk.
 async function openEdit(record) {
@@ -571,6 +587,8 @@ async function openEdit(record) {
         return m.defaultOff ? f === true : f !== false;
       }).map(m => m.key),
       admins: res.admins || [],
+      admin_password: '', helpdesk_password: '',
+      helpdesk_firstname: res.helpdesk_user?.firstname || '', helpdesk_lastname: res.helpdesk_user?.lastname || '',
     };
     editMissing.value = res.missing || [];
     // Open on the first step that lacks something.

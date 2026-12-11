@@ -305,10 +305,28 @@ class CompanyController extends Controller
             'options' => CompanyProfile::options(),
             // Edit = same steps as Create (2026-12-11): its modules (SuperAdmin edits them) and its admin logins (read-only).
             'module_flags' => json_decode((string) DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')->value('module_flags'), true) ?: (object) [],
+            'helpdesk_user' => ($hd = $this->helpdeskUser((int) $id)) ? ['firstname' => $hd->firstname, 'lastname' => $hd->lastname] : null,
             'admins' => DB::table('users')->leftJoin('roles', 'roles.id', '=', 'users.role_id')
                 ->where('users.company_id', $id)->where('users.type', 'admin')->whereNull('users.deleted_at')
                 ->orderBy('users.id')->get(['users.id', 'users.firstname', 'users.lastname', 'users.username', 'users.email', 'users.statut', 'roles.name as role']),
         ]);
+    }
+
+    /** The IT Admin login: the admin whose email is the company email, else the first admin. */
+    private function itAdminUser(int $id)
+    {
+        $q = fn () => DB::table('users')->where('company_id', $id)->where('type', 'admin')->whereNull('deleted_at')->orderBy('id');
+        $email = DB::table('companies')->where('id', $id)->value('email');
+
+        return ($email ? $q()->where('email', $email)->first() : null) ?: $q()->first();
+    }
+
+    /** The helpdesk agent login: the user whose email is the helpdesk email. */
+    private function helpdeskUser(int $id)
+    {
+        $email = CompanyProfile::get($id)['helpdesk_email'] ?? null;
+
+        return $email ? DB::table('users')->where('company_id', $id)->where('email', $email)->whereNull('deleted_at')->orderBy('id')->first() : null;
     }
 
     // -----------Update Company --------------\\
@@ -343,7 +361,28 @@ class CompanyController extends Controller
             }
         }
 
+        // Same fields as Create (2026-12-11): IT Admin password (login = company email) and the helpdesk agent (login = helpdesk email).
+        $logins = $request->validate([
+            'admin_password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'helpdesk_firstname' => ['nullable', 'string', 'max:100'],
+            'helpdesk_lastname' => ['nullable', 'string', 'max:100'],
+            'helpdesk_password' => ['nullable', 'string', 'min:8', 'max:100'],
+        ]);
+
         CompanyProfile::save((int) $id, $data);
+        if (! empty($logins['admin_password']) && ($admin = $this->itAdminUser((int) $id))) {
+            DB::table('users')->where('id', $admin->id)->update(['password' => \Illuminate\Support\Facades\Hash::make($logins['admin_password']), 'updated_at' => now()]);
+        }
+        if ($hd = $this->helpdeskUser((int) $id)) {
+            $upd = array_filter([
+                'firstname' => trim((string) ($logins['helpdesk_firstname'] ?? '')) ?: null,
+                'lastname' => trim((string) ($logins['helpdesk_lastname'] ?? '')) ?: null,
+                'password' => ! empty($logins['helpdesk_password']) ? \Illuminate\Support\Facades\Hash::make($logins['helpdesk_password']) : null,
+            ]);
+            if ($upd) {
+                DB::table('users')->where('id', $hd->id)->update($upd + ['updated_at' => now()]);
+            }
+        }
         if ($moduleFlags !== null) {
             DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')
                 ->update(['module_flags' => json_encode($moduleFlags), 'updated_at' => now()]);
