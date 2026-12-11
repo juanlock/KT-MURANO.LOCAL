@@ -208,6 +208,10 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Más reportes automáticos de Jelaf:** ventas web, boletos postergados, excesos, liquidación de unidades, informes de caja, tarjetas de crédito y 13 reportes más del menú (fecha abierta, consolidado de pasajes, etc.), uno por uno y con pausas.
 - Jelaf corre **una sola vez al día, 22:00 hora de Perú**, en producción.
 - La bajada de todo el año (desde el 01-01) corre aparte en DreamHost, sin cargar a producción.
+- Tablero de Turismo → Administración: pestañas nuevas **Canales** (venta por canal, forma de pago, puntos, cajeros, servicio, por día y alertas de asientos con DNI inventado) y **Devoluciones** (notas de crédito, reintegros, fecha abierta, por cobrar, detracciones), vivas: cada tarjeta y fila abre su detalle.
+- **Pasajeros** ya muestra diciembre (pasajes de Jelaf) y carga en ~1 s; el aviso de demora sale desde 3 s.
+- Franja roja abajo cuando faltan datos, con los días que hay y los huecos reales. Grupos de pestañas en una sola línea.
+- Webs importadas en su propio dominio con direcciones cortas (`/about.html`). New Era, Ruba, Guimac y kcoltech.net ya se sirven desde Murano.
 
 ### 2026-12-09 (Thundera)
 - Compañías: icono **Satélite** (solo SuperAdmin, compañías preparadas como servidor local) con el instalador paso a paso en pestañas XAMPP / WAMP / IIS: descargas en orden, vhost / IIS / php.ini / hosts, base de datos, paquete, comandos en orden y comandos de rescate.
