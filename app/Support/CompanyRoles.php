@@ -113,6 +113,8 @@ class CompanyRoles
         $id = DB::table('roles')->insertGetId([
             'company_id' => $companyId, 'name' => $name, 'label' => $src->label ?? $name,
             'description' => $def[0] ?? ($src->description ?? $name), 'home_path' => $def[1] ?? ($src->home_path ?? null),
+            // Sign in with the email (2026-12-11 fix: new companies' IT Admin could not): the template's mark, IT Admin / Manager always.
+            'is_system_user' => in_array($name, [self::ADMIN, self::MANAGER], true) || ! empty($src->is_system_user),
             'status' => 1, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $perms = $def
@@ -141,6 +143,7 @@ class CompanyRoles
             $id = DB::table('roles')->insertGetId([
                 'company_id' => $companyId, 'name' => self::MANAGER, 'label' => self::MANAGER,
                 'description' => 'Runs the business: every main module, no configuration (settings, users, roles, HRM setup, integrations).',
+                'is_system_user' => 1,
                 'status' => 1, 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
