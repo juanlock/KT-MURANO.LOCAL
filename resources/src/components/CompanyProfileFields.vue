@@ -93,6 +93,15 @@
           <a-input-password v-model:value="form.default_password_customer_new" autocomplete="new-password" />
         </a-form-item>
       </a-col>
+      <!-- 2026-12-11: suppliers, sales agents and online store customers (was applied without being shown). -->
+      <a-col :xs="24" :md="12">
+        <a-form-item
+          :label="tr('Default password: suppliers, sales agents, online store', 'Clave por defecto: proveedores, vendedores, tienda online')"
+          name="default_password_others_new" :extra="tr('Empty = keep the current one.', 'Vacío = se mantiene la actual.')"
+        >
+          <a-input-password v-model:value="form.default_password_others_new" autocomplete="new-password" />
+        </a-form-item>
+      </a-col>
     </a-row>
     </template>
   </div>
@@ -105,7 +114,7 @@ export function emptyProfile() {
     name: '', owner_name: '', business_type: undefined, email: '', phone: '', country: '', address: '',
     helpdesk_email: '', helpdesk_name: 'Helpdesk',
     currency_id: undefined, default_language: 'en', sale_prefix: 'INV', public_base_url: '',
-    default_password_employee_new: '', default_password_customer_new: '',
+    default_password_employee_new: '', default_password_customer_new: '', default_password_others_new: '',
     default_password_employee_set: false, default_password_customer_set: false,
   };
 }

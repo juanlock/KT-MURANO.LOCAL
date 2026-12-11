@@ -88,6 +88,8 @@ class CompanyProfile
             'public_base_url' => ['nullable', 'url', 'max:255'],
             'default_password_employee_new' => ['nullable', 'string', 'min:6', 'max:100'],
             'default_password_customer_new' => ['nullable', 'string', 'min:6', 'max:100'],
+            // Supplier / sales agent / online store (2026-12-11: shown in Add Company too).
+            'default_password_others_new' => ['nullable', 'string', 'min:6', 'max:100'],
         ];
     }
 
@@ -135,6 +137,14 @@ class CompanyProfile
             foreach (['employee', 'customer'] as $t) {
                 if (! empty($d["default_password_{$t}_new"])) {
                     $set["default_password_{$t}"] = Hash::make((string) $d["default_password_{$t}_new"]);
+                }
+            }
+            if (! empty($d['default_password_others_new'])) {
+                $h = Hash::make((string) $d['default_password_others_new']);
+                foreach (['supplier', 'sales_agent', 'online_store'] as $t) {
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('settings', "default_password_{$t}")) {
+                        $set["default_password_{$t}"] = $h;
+                    }
                 }
             }
             if ($set) {

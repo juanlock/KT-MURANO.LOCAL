@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page">
     <PageHeader :title="$t('Company')" :breadcrumb="[$t('HRM'), $t('Company')]">
       <template #actions>
@@ -173,11 +173,22 @@
             </template>
             <div class="step-legend">{{ st.legend }}</div>
             <CompanyProfileFields v-if="st.profile" :form="form" :options="options" :section="st.key">
-              <!-- Same as Create (2026-12-11): the IT Admin's password after the phone (empty = unchanged). -->
+              <!-- Same as Create (2026-12-11): the Manager (company email) and the IT Admin; empty = unchanged. -->
               <template #after-phone>
                 <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('Manager password', 'Clave del Manager')" name="manager_password"
+                    :extra="L('Login: the company email. Empty = unchanged.', 'Login: el email de la compañía. Vacío = no cambia.')">
+                    <a-input-password v-model:value="form.manager_password" autocomplete="new-password" />
+                  </a-form-item>
+                </a-col>
+                <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('IT Admin login', 'Login del IT Admin')">
+                    <a-input :value="form.it_admin_email || '—'" disabled />
+                  </a-form-item>
+                </a-col>
+                <a-col :xs="24" :md="12">
                   <a-form-item :label="L('IT Admin password', 'Clave del IT Admin')" name="admin_password"
-                    :extra="L('The company email is the IT Admin\'s login. Empty = unchanged. Min. 8 characters.', 'El email de la compañía es el login del IT Admin. Vacío = no cambia. Mín. 8 caracteres.')">
+                    :extra="L('Empty = unchanged. Min. 8 characters.', 'Vacío = no cambia. Mín. 8 caracteres.')">
                     <a-input-password v-model:value="form.admin_password" autocomplete="new-password" />
                   </a-form-item>
                 </a-col>
@@ -266,11 +277,23 @@
             <div class="step-legend">{{ st.legend }}</div>
 
             <CompanyProfileFields v-if="st.profile" :form="cform" :options="options" :section="st.key">
-              <!-- Step 1 = the IT Admin too (user, 2026-12-11): its login is the company email, its name the owner's. -->
+              <!-- Step 1 = its access logins (user, 2026-12-11), filled with the standard values to confirm or change:
+                   the IT Admin ({slug}-admin@kcoltech.com) and the Manager (the company email). -->
               <template #after-phone>
                 <a-col :xs="24" :md="12">
-                  <a-form-item :label="L('IT Admin password', 'Clave del IT Admin')" name="admin_password"
-                    :extra="L('The company email is the IT Admin\'s login. Min. 8 characters.', 'El email de la compañía es el login del IT Admin. Mín. 8 caracteres.')">
+                  <a-form-item :label="L('Manager password', 'Clave del Manager')" name="manager_password"
+                    :extra="L('The company email is the Manager\'s login (every module).', 'El email de la compañía es el login del Manager (todos los módulos).')">
+                    <a-input-password v-model:value="cform.manager_password" autocomplete="new-password" />
+                  </a-form-item>
+                </a-col>
+                <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('IT Admin login', 'Login del IT Admin')" name="admin_email"
+                    :extra="L('The company\'s SuperAdmin: users, roles, settings.', 'El SuperAdmin de la compañía: usuarios, roles, configuración.')">
+                    <a-input v-model:value="cform.admin_email" autocomplete="off" />
+                  </a-form-item>
+                </a-col>
+                <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('IT Admin password', 'Clave del IT Admin')" name="admin_password" :extra="L('Min. 8 characters.', 'Mín. 8 caracteres.')">
                     <a-input-password v-model:value="cform.admin_password" autocomplete="new-password" />
                   </a-form-item>
                 </a-col>
@@ -512,6 +535,7 @@ const emptyForm = () => ({
   website_mode: 'default', website_url: '', current_website_mode: 'default',
   modules: [], admins: [],
   admin_password: '', helpdesk_firstname: '', helpdesk_lastname: '', helpdesk_password: '',
+  manager_password: '', it_admin_email: '',
 });
 // "In production" (2026-10-26): production owns its data; the dev -> production push never sends it.
 const liveText = computed(() => (locale.value.startsWith('es')
@@ -559,6 +583,7 @@ const editMissing = ref([]);
 const companyRules = computed(() => ({
   ...profileRules(),
   admin_password: [{ min: 8, message: 'Min. 8 characters' }],
+  manager_password: [{ min: 8, message: 'Min. 8 characters' }],
   helpdesk_password: [{ min: 8, message: 'Min. 8 characters' }],
 }));
 
@@ -580,14 +605,14 @@ async function openEdit(record) {
       default_language: p.default_language || 'en',
       domains: p.domains || '',
       logo_url: p.logo_url || '', logo_data: '',
-      default_password_employee_new: '', default_password_customer_new: '',
+      default_password_employee_new: '', default_password_customer_new: '', default_password_others_new: '',
       // Ticked = on, same rule as ModuleFlags (default-off modules need true; the rest are on unless false).
       modules: TOGGLEABLE_MODULES.filter(m => {
         const f = (res.module_flags || {})[m.key];
         return m.defaultOff ? f === true : f !== false;
       }).map(m => m.key),
       admins: res.admins || [],
-      admin_password: '', helpdesk_password: '',
+      admin_password: '', helpdesk_password: '', manager_password: '', it_admin_email: res.it_admin_email || '',
       helpdesk_firstname: res.helpdesk_user?.firstname || '', helpdesk_lastname: res.helpdesk_user?.lastname || '',
     };
     editMissing.value = res.missing || [];
@@ -608,7 +633,7 @@ async function submitEdit() {
   if (!(await validateSteps(editFormRef, editSteps.value, editErrTabs, editTab))) return;
   submitting.value = true;
   try {
-    const { id, website_mode, website_url, current_website_mode, domains, logo_data, logo_url, is_live, menu_own, modules, admins, ...profile } = form.value;
+    const { id, website_mode, website_url, current_website_mode, domains, logo_data, logo_url, is_live, menu_own, modules, admins, it_admin_email, ...profile } = form.value;
     await http.put(`company/${id}`, {
       ...profilePayload(profile),
       ...(isSuperAdmin.value ? { domains, module_flags: Object.fromEntries(TOGGLEABLE_MODULES.map(m => [m.key, modules.includes(m.key)])) } : {}), ...(isSystem.value ? { is_live, menu_own } : {}), ...(logo_data ? { logo_data } : {}),
@@ -647,7 +672,10 @@ const emptyCreate = () => ({
     : (options.value.template_defaults?.default_language || 'en'),
   currency_id: options.value.template_defaults?.currency_id || options.value.currencies?.[0]?.id,
   admin_firstname: '', admin_lastname: '', admin_email: '', admin_password: '', admin_role: 'IT Admin',
+  manager_password: '',
   with_helpdesk: true, helpdesk_firstname: 'Helpdesk', helpdesk_lastname: '', helpdesk_login_email: '', helpdesk_password: '',
+  // The standard passwords, shown to confirm or change (user, 2026-12-11: "no lo muestres en blanco").
+  default_password_employee_new: 'Empleado2020', default_password_customer_new: 'Cliente2024', default_password_others_new: 'C0ntr0l123',
   domains: '', website_mode: 'default', website_url: '',
   demo_data: false,
   modules: [],
@@ -674,13 +702,38 @@ const cform = ref(emptyCreate());
 // cform exists: declared earlier, its getter failed and it never fired --
 // AquaExpress was created with every module off, 2026-10-19.)
 watch(() => cform.value.business_type, v => { if (v) tickTypeModules(); });
+// The standard logins, filled from the name and email (user, 2026-12-11): {slug}-admin@kcoltech.com, C0ntr0l123$ + the
+// first 4 letters of the domain, helpdesk@{domain}. A value the user changed is left alone (it no longer equals the last
+// one filled in).
+const GENERIC = ['kcoltech.com', 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com'];
+const lastAuto = {};
+function autoFill() {
+  const f = cform.value;
+  const slug = String(f.name || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const dom = String(f.email || '').toLowerCase().split('@')[1] || '';
+  const domain = dom && !GENERIC.includes(dom) ? dom : '';
+  const four = (domain || slug).replace(/[^a-z]/g, '').slice(0, 4);
+  const pwd = four ? `C0ntr0l123$${four}` : '';
+  const auto = {
+    admin_email: slug ? `${slug}-admin@kcoltech.com` : '',
+    admin_password: pwd, manager_password: pwd, helpdesk_password: pwd,
+    helpdesk_email: domain ? `helpdesk@${domain}` : '',
+  };
+  for (const [k, v] of Object.entries(auto)) {
+    if (!f[k] || f[k] === lastAuto[k]) f[k] = v;
+    lastAuto[k] = v;
+  }
+}
+watch(() => [cform.value.name, cform.value.email], autoFill);
 // Every company has one admin role now (App\Support\CompanyRoles, 2026-11-01).
 const roleOptions = [{ value: 'IT Admin', label: 'IT Admin' }];
 const createRules = computed(() => ({
   ...profileRules(),
   logo_data: [{ required: true, message: 'Upload the company logo' }],
-  // The IT Admin = the company email + this password (step 1, user 2026-12-11).
+  // Step 1 (2026-12-11): the IT Admin ({slug}-admin@kcoltech.com) and the Manager (the company email).
+  admin_email: [{ required: true, message: t('Field_is_required') }, { type: 'email', message: t('InvalidData') }],
   admin_password: [{ required: true, message: t('Field_is_required') }, { min: 8, message: 'Min. 8 characters' }],
+  manager_password: [{ required: true, message: t('Field_is_required') }, { min: 8, message: 'Min. 8 characters' }],
   ...(cform.value.with_helpdesk ? {
     helpdesk_password: [{ min: 8, message: 'Min. 8 characters' }],
   } : {}),
@@ -712,11 +765,9 @@ async function submitCreate() {
   try {
     const { with_helpdesk: withHd, modules, ...rest } = cform.value;
     const payload = profilePayload(rest);
-    // IT Admin: login = company email, name = owner's (step 1); helpdesk agent: login = the helpdesk email (step 3).
-    const owner = String(rest.owner_name || '').trim().split(/\s+/);
-    payload.admin_email = rest.email;
-    payload.admin_firstname = owner[0] || rest.name;
-    payload.admin_lastname = owner.slice(1).join(' ');
+    // IT Admin ({slug}-admin@kcoltech.com, step 1); helpdesk agent: login = the helpdesk email (step 3).
+    payload.admin_firstname = 'IT Admin';
+    payload.admin_lastname = rest.name;
     payload.admin_role = 'IT Admin';
     payload.helpdesk_login_email = rest.helpdesk_email;
     // Every switchable module, on or off (ticked = on).
@@ -725,7 +776,7 @@ async function submitCreate() {
     const res = await http.post('company', payload);
     result.value = {
       name: cform.value.name,
-      admin_email: cform.value.email,
+      admin_email: cform.value.admin_email,
       admin_username: res.admin_username,
       helpdesk_email: res.helpdesk_email || null,
       helpdesk_username: res.helpdesk_username || null,

@@ -33,17 +33,42 @@ class CompanyLogins
     /** Password of the access logins (admin / helpdesk / info). */
     public const ACCESS_PASSWORD = 'C0ntr0l123$';
 
-    /** access => [role, permissions of the role when it has to be made (null = copy the template's)]. */
+    /**
+     * access => [role, permissions of the role when it has to be made (null = copy the template's)].
+     * User's rule, 2026-12-11: three access logins per company -- the IT Admin (the company's "SuperAdmin",
+     * {slug}-admin@kcoltech.com, the only one at @kcoltech.com), the Manager (every module but the IT Admin's; the
+     * company email, usually info@{domain}) and the Helpdesk (the helpdesk email, helpdesk@{domain}). Info and Website
+     * are gone.
+     */
     public const ACCESS = [
-        // 2026-11-01 (CompanyRoles): Admin-ALL -> Admin Compañía, Info -> Formularios (read only).
         'admin' => [CompanyRoles::ADMIN, null],
-        'helpdesk' => ['Helpdesk', ['helpdesk_view', 'helpdesk_manage', 'intranet_view', 'email_office_view', 'Customers_view']],
-        'info' => [CompanyRoles::FORMS, ['forms_view']],
-        // 2026-11-02: the company's manager (Admin Compañía minus configuration).
         'manager' => [CompanyRoles::MANAGER, null],
-        // 2026-11-03: every role has a user (CompanyDefaultPeople) -- Website too.
-        'website' => [CompanyRoles::WEBSITE, null],
+        'helpdesk' => ['Helpdesk', ['helpdesk_view', 'helpdesk_manage', 'intranet_view', 'email_office_view', 'Customers_view']],
     ];
+
+    /** Free / generic mail domains: never a company's own domain. */
+    private const GENERIC_DOMAINS = ['kcoltech.com', 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com'];
+
+    /** The company's own domain: its first website domain, else its email's (not a generic / example one), else null. */
+    public static function domain(int $companyId): ?string
+    {
+        $c = DB::table('companies')->where('id', $companyId)->first(['domains', 'email']);
+        $first = strtolower(trim(explode(',', (string) ($c->domains ?? ''))[0] ?? ''));
+        if ($first !== '') {
+            return preg_replace('/^www\./', '', $first);
+        }
+        $d = strtolower((string) Str::after((string) ($c->email ?? ''), '@'));
+
+        return $d !== '' && ! in_array($d, self::GENERIC_DOMAINS, true) && ! str_contains($d, 'example') ? $d : null;
+    }
+
+    /** The company's access password: C0ntr0l123$ + the first 4 letters of its domain, else of its slug (2026-12-11). */
+    public static function accessPassword(int $companyId): string
+    {
+        $stem = self::domain($companyId) ?: self::slug($companyId);
+
+        return self::ACCESS_PASSWORD.strtolower(substr(preg_replace('/[^A-Za-z]/', '', $stem), 0, 4));
+    }
 
     /** The company's prefix for its logins: the one its admin login already uses, else its name. */
     public static function slug(int $companyId): string
@@ -58,6 +83,20 @@ class CompanyLogins
 
     public static function email(int $companyId, string $access): string
     {
+        // Manager = the company email (2026-12-11) unless it is a generated / example one; Helpdesk = the helpdesk email.
+        if ($access === 'manager') {
+            $e = strtolower(trim((string) DB::table('companies')->where('id', $companyId)->value('email')));
+            if ($e !== '' && ! str_ends_with($e, '@kcoltech.com') && ! str_contains($e, 'example')) {
+                return $e;
+            }
+        }
+        if ($access === 'helpdesk') {
+            $e = strtolower(trim((string) (CompanyProfile::get($companyId)['helpdesk_email'] ?? '')));
+            if ($e !== '' && ! str_contains($e, 'example')) {
+                return $e;
+            }
+        }
+
         return self::slug($companyId).'-'.$access.'@kcoltech.com';
     }
 
@@ -132,7 +171,7 @@ class CompanyLogins
         if ($user) {
             abort_unless((int) $user->company_id === $companyId, 422, "The login {$email} belongs to another company.");
             if ($resetPasswords) {
-                DB::table('users')->where('id', $user->id)->update(['password' => Hash::make(self::ACCESS_PASSWORD), 'statut' => 1, 'updated_at' => now()]);
+                DB::table('users')->where('id', $user->id)->update(['password' => Hash::make(self::accessPassword($companyId)), 'must_change_password' => 0, 'statut' => 1, 'updated_at' => now()]);
             }
             // Helpdesk / info / manager always carry their own role (the admin keeps its own).
             if ($access !== 'admin') {
@@ -159,7 +198,7 @@ class CompanyLogins
         }
         $id = DB::table('users')->insertGetId([
             'company_id' => $companyId, 'firstname' => ucfirst($access), 'lastname' => $company,
-            'username' => $username, 'email' => $email, 'password' => Hash::make(self::ACCESS_PASSWORD),
+            'username' => $username, 'email' => $email, 'password' => Hash::make(self::accessPassword($companyId)), 'must_change_password' => 0,
             'phone' => '', 'role_id' => $roleId, 'type' => 'admin', 'statut' => 1,
             'is_all_warehouses' => 1, 'record_view' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);

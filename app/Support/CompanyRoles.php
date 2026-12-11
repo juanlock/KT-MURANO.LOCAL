@@ -76,7 +76,8 @@ class CompanyRoles
     /** Names the SuperAdmin role has had: protected / never offered under either. */
     public const SUPERADMIN_NAMES = [self::SUPERADMIN, 'Owner'];
 
-    public const STANDARD = [self::ADMIN, self::MANAGER, 'Helpdesk', self::WEBSITE, self::FORMS, 'Customer', 'Employee'];
+    // 2026-12-11 (user): Info (FORMS) and Website are no longer standard roles.
+    public const STANDARD = [self::ADMIN, self::MANAGER, 'Helpdesk', 'Customer', 'Employee'];
 
     /** The login types' roles (LinkedUserService): in every company (2026-11-03). */
     public const AUTO = ['Supplier', 'Sales Agent', 'Online Store'];

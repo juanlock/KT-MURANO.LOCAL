@@ -130,6 +130,8 @@ class CompanyController extends Controller
             // helpdesk_login_email = this agent's own login)
             'helpdesk_login_email' => ['nullable', 'email', 'max:190', 'different:admin_email', \App\Support\LoginEmails::rule(0)],
             'helpdesk_password' => ['nullable', 'string', 'min:8'],
+            // The Manager login = the company email (2026-12-11), with this password (empty = the company's access one).
+            'manager_password' => ['nullable', 'string', 'min:8'],
             'demo_data' => ['nullable', 'boolean'],
             // Website: import the company's existing site (original design)
             // or use the default online store + its standard pages.
@@ -201,6 +203,12 @@ class CompanyController extends Controller
             // sales agent / store login, so every role has a user (2026-11-03).
             \App\Support\CompanyLogins::applyDefaults($cid);
             \App\Support\CompanyDefaultPeople::ensure($cid);
+            // The Manager's password as typed in step 1 (2026-12-11).
+            if (! empty($data['manager_password'])) {
+                DB::table('users')->where('company_id', $cid)->whereNull('deleted_at')
+                    ->where('email', \App\Support\CompanyLogins::email($cid, 'manager'))
+                    ->update(['password' => \Illuminate\Support\Facades\Hash::make($data['manager_password']), 'must_change_password' => 0, 'updated_at' => now()]);
+            }
         }));
         $this->storeLogo((int) $result['company']->id, $logoBytes);
 
@@ -305,20 +313,28 @@ class CompanyController extends Controller
             'options' => CompanyProfile::options(),
             // Edit = same steps as Create (2026-12-11): its modules (SuperAdmin edits them) and its admin logins (read-only).
             'module_flags' => json_decode((string) DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')->value('module_flags'), true) ?: (object) [],
-            'helpdesk_user' => ($hd = $this->helpdeskUser((int) $id)) ? ['firstname' => $hd->firstname, 'lastname' => $hd->lastname] : null,
+            'it_admin_email' => optional($this->itAdminUser((int) $id))->email,
+            'helpdesk_user' => ($hd =$this->helpdeskUser((int) $id)) ? ['firstname' => $hd->firstname, 'lastname' => $hd->lastname] : null,
             'admins' => DB::table('users')->leftJoin('roles', 'roles.id', '=', 'users.role_id')
                 ->where('users.company_id', $id)->where('users.type', 'admin')->whereNull('users.deleted_at')
                 ->orderBy('users.id')->get(['users.id', 'users.firstname', 'users.lastname', 'users.username', 'users.email', 'users.statut', 'roles.name as role']),
         ]);
     }
 
-    /** The IT Admin login: the admin whose email is the company email, else the first admin. */
+    /** The IT Admin login (2026-12-11): {slug}-admin@kcoltech.com with the IT Admin role, else the first IT Admin. */
     private function itAdminUser(int $id)
     {
-        $q = fn () => DB::table('users')->where('company_id', $id)->where('type', 'admin')->whereNull('deleted_at')->orderBy('id');
-        $email = DB::table('companies')->where('id', $id)->value('email');
+        $q = fn () => DB::table('users as u')->join('roles as r', 'r.id', '=', 'u.role_id')->where('u.company_id', $id)
+            ->where('r.name', \App\Support\CompanyRoles::ADMIN)->whereNull('u.deleted_at')->orderBy('u.id')->select('u.*');
 
-        return ($email ? $q()->where('email', $email)->first() : null) ?: $q()->first();
+        return $q()->where('u.email', 'like', '%-admin@kcoltech.com')->first() ?: $q()->first();
+    }
+
+    /** The Manager login: the one whose email is the company email (CompanyLogins::email). */
+    private function managerUser(int $id)
+    {
+        return DB::table('users')->where('company_id', $id)->whereNull('deleted_at')
+            ->where('email', \App\Support\CompanyLogins::email($id, 'manager'))->first();
     }
 
     /** The helpdesk agent login: the user whose email is the helpdesk email. */
@@ -364,6 +380,7 @@ class CompanyController extends Controller
         // Same fields as Create (2026-12-11): IT Admin password (login = company email) and the helpdesk agent (login = helpdesk email).
         $logins = $request->validate([
             'admin_password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'manager_password' => ['nullable', 'string', 'min:8', 'max:100'],
             'helpdesk_firstname' => ['nullable', 'string', 'max:100'],
             'helpdesk_lastname' => ['nullable', 'string', 'max:100'],
             'helpdesk_password' => ['nullable', 'string', 'min:8', 'max:100'],
@@ -371,7 +388,10 @@ class CompanyController extends Controller
 
         CompanyProfile::save((int) $id, $data);
         if (! empty($logins['admin_password']) && ($admin = $this->itAdminUser((int) $id))) {
-            DB::table('users')->where('id', $admin->id)->update(['password' => \Illuminate\Support\Facades\Hash::make($logins['admin_password']), 'updated_at' => now()]);
+            DB::table('users')->where('id', $admin->id)->update(['password' => \Illuminate\Support\Facades\Hash::make($logins['admin_password']), 'must_change_password' => 0, 'updated_at' => now()]);
+        }
+        if (! empty($logins['manager_password']) && ($mgr = $this->managerUser((int) $id))) {
+            DB::table('users')->where('id', $mgr->id)->update(['password' => \Illuminate\Support\Facades\Hash::make($logins['manager_password']), 'must_change_password' => 0, 'updated_at' => now()]);
         }
         if ($hd = $this->helpdeskUser((int) $id)) {
             $upd = array_filter([

@@ -150,15 +150,21 @@ class CompanyAccessLoginsController extends Controller
      */
     private function standardPasswords(object $u): array
     {
-        $domain = trim(explode(',', (string) $u->domains)[0] ?? '');
-        $stem = $domain !== '' ? $domain : (string) (explode('-', (string) $u->username)[0] ?? '');
-        $four = mb_strtolower(substr(preg_replace('/[^A-Za-z]/', '', $stem), 0, 4));
+        static $byCompany = [];
+        if (! isset($byCompany[$u->company_id])) {
+            // From its domain (CompanyLogins::domain), from the company email's domain and from its slug (the IT Admin's prefix).
+            $stems = array_filter([
+                CompanyLogins::domain((int) $u->company_id),
+                \Illuminate\Support\Str::after((string) DB::table('companies')->where('id', $u->company_id)->value('email'), '@'),
+                CompanyLogins::slug((int) $u->company_id),
+            ]);
+            $byCompany[$u->company_id] = array_values(array_unique(array_filter(array_merge(
+                [CompanyLogins::ACCESS_PASSWORD, CompanyLogins::PASSWORDS['supplier'] ?? null],
+                array_map(fn ($s) => ($f = strtolower(substr(preg_replace('/[^A-Za-z]/', '', $s), 0, 4))) !== '' ? 'C0ntr0l123$'.$f : null, $stems)
+            ))));
+        }
 
-        return array_values(array_unique(array_filter([
-            CompanyLogins::ACCESS_PASSWORD,
-            CompanyLogins::PASSWORDS['supplier'] ?? null,
-            $four !== '' ? 'C0ntr0l123$'.$four : null,
-        ])));
+        return $byCompany[$u->company_id];
     }
 
     /** bcrypt check, remembered per hash (as CompanyLoginsController). */
