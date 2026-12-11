@@ -1,6 +1,16 @@
-import { defineStore } from 'pinia';
+﻿import { defineStore } from 'pinia';
 import { loadLocale, storedLocale, isRtlLocale } from '../i18n';
 import http from '../lib/http';
+import { setUserPref } from '../lib/userPrefs';
+
+/*
+ * The menu look is the USER's (user, 2026-12-11: "mi menú tiene el color y el layout de Hordex... ya lo había cambiado
+ * MUCHAS veces"). It lived only in this browser's localStorage, one slot for whoever signs in here, so another login
+ * opened in the same browser (a Hordex one, "Entrar como") overwrote the SuperAdmin's. Now every change is also saved on
+ * the user's account (users.ui_preferences, key "menu_look") and applied after sign-in, on any PC.
+ */
+const LOOK_PREF = 'menu_look';
+let applyingLook = false;
 
 const DARK_KEY = 'next_dark_mode';
 const THEME_KEY = 'next_theme_mode';
@@ -113,6 +123,7 @@ export const useUiStore = defineStore('ui', {
         setThemeMode(mode) {
             this.themeMode = THEME_MODES.includes(mode) ? mode : 'light';
             save(THEME_KEY, this.themeMode);
+            this.persistLook();
             this.dark = modeIsDark(this.themeMode);
             // Legacy boolean key stays in sync for anything still reading it.
             save(DARK_KEY, this.dark ? '1' : '0');
@@ -145,6 +156,7 @@ export const useUiStore = defineStore('ui', {
                 window.localStorage.setItem('primary_color_explicit', '1');
                 window.localStorage.setItem('primary_color_explicit_user_id', String(userId ?? ''));
             } catch (e) { /* ignore */ }
+            this.persistLook();
         },
         // "Reset" means stop personally overriding it -- go back to
         // following the company's own Appearance Settings color (or the
@@ -156,6 +168,7 @@ export const useUiStore = defineStore('ui', {
             } catch (e) { /* ignore */ }
             this.primaryColor = this.companyPrimaryColor || DEFAULT_COLOR;
             save(COLOR_KEY, this.primaryColor);
+            this.persistLook();
         },
         /**
          * Applies the company's Appearance Settings color WITHOUT stamping
@@ -182,6 +195,7 @@ export const useUiStore = defineStore('ui', {
         setSidebarCollapsed(on) {
             this.sidebarCollapsed = !!on;
             save(SIDEBAR_KEY, this.sidebarCollapsed ? '1' : '0');
+            this.persistLook();
         },
         toggleSidebar() {
             this.setSidebarCollapsed(!this.sidebarCollapsed);
@@ -189,14 +203,17 @@ export const useUiStore = defineStore('ui', {
         setSidebarRail(on) {
             this.sidebarRail = !!on;
             save(RAIL_KEY, this.sidebarRail ? '1' : '0');
+            this.persistLook();
         },
         setSidebarLayout(layout) {
             this.sidebarLayout = SIDEBAR_LAYOUTS.includes(layout) ? layout : 'default';
             save(LAYOUT_KEY, this.sidebarLayout);
+            this.persistLook();
         },
         setSidebarTextMode(mode) {
             this.sidebarTextMode = TEXT_MODES.includes(mode) ? mode : 'auto';
             save(TEXT_MODE_KEY, this.sidebarTextMode);
+            this.persistLook();
         },
         setSidebarFontSize(size) {
             const n = Number(size);
@@ -204,10 +221,40 @@ export const useUiStore = defineStore('ui', {
                 ? Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, n))
                 : DEFAULT_FONT_SIZE;
             save(FONT_SIZE_KEY, String(this.sidebarFontSize));
+            this.persistLook();
         },
         setSidebarBold(on) {
             this.sidebarBold = !!on;
             save(BOLD_KEY, this.sidebarBold ? '1' : '0');
+            this.persistLook();
+        },
+        /** Saves the whole menu look on the user's account (not while one is being applied). */
+        persistLook() {
+            if (applyingLook) return;
+            let explicitColor = false;
+            try { explicitColor = window.localStorage.getItem('primary_color_explicit') === '1'; } catch (e) { /* ignore */ }
+            setUserPref(LOOK_PREF, {
+                themeMode: this.themeMode, layout: this.sidebarLayout, collapsed: this.sidebarCollapsed, rail: this.sidebarRail,
+                textMode: this.sidebarTextMode, fontSize: this.sidebarFontSize, bold: this.sidebarBold,
+                color: explicitColor ? this.primaryColor : null,
+            });
+        },
+        /** After sign-in: the look saved on the account wins over whatever this browser kept (another login's). */
+        applyUserLook(look, userId) {
+            if (!look || typeof look !== 'object') return;
+            applyingLook = true;
+            try {
+                if (look.themeMode) this.setThemeMode(look.themeMode);
+                if (look.layout) this.setSidebarLayout(look.layout);
+                if (look.collapsed !== undefined) this.setSidebarCollapsed(look.collapsed);
+                if (look.rail !== undefined) this.setSidebarRail(look.rail);
+                if (look.textMode) this.setSidebarTextMode(look.textMode);
+                if (look.fontSize) this.setSidebarFontSize(look.fontSize);
+                if (look.bold !== undefined) this.setSidebarBold(look.bold);
+                if (look.color) this.setPrimaryColor(look.color, userId);
+            } finally {
+                applyingLook = false;
+            }
         },
         toggleCustomizer() {
             this.customizerOpen = !this.customizerOpen;

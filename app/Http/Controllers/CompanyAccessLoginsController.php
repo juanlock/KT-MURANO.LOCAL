@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Hash;
  * SuperAdmin -> Logins Empresas (user, 2026-12-11: "un form llamado Logins Empresas, que te muestre esta tabla y la opción
  * de cambiar el pwd y rol; solo debe ser visto por superadmin"). The access logins of EVERY company -- type admin, roles
  * that sign in with the email (roles.is_system_user) and Helpdesk -- with their role, what the role reaches, whether
- * they sign in with the email and their password when it is still a standard one (hashes can't be read back). A company
- * picked in the top bar narrows it to that one (ScopesToCompany rule); AdminSystem = all.
+ * they sign in with the email and their password when it is still a standard one (hashes can't be read back). Every
+ * company always (companyFilter).
  */
 class CompanyAccessLoginsController extends Controller
 {
@@ -27,12 +27,13 @@ class CompanyAccessLoginsController extends Controller
         return $user;
     }
 
-    /** The acting company (null = every company: AdminSystem or nothing picked). */
+    /**
+     * ALWAYS every company, whatever is picked in the top bar (user, 2026-12-11: "¿por qué no veo los logins de todas
+     * las compañías?" -- as Satellite sync); the Company filter of the screen narrows it.
+     */
     private function companyFilter(Request $request): ?int
     {
-        $cid = (int) \App\Support\CompanyFiles::actingCompanyId($request);
-
-        return $cid && $cid !== 999 ? $cid : null;
+        return null;
     }
 
     public function index(Request $request)

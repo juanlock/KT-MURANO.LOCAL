@@ -192,6 +192,9 @@ export const useAuthStore = defineStore('auth', {
                 try {
                     const ui = useUiStore();
                     ui.applyServerPrimaryColor(this.user && this.user.primary_color, this.user && this.user.id);
+                    // The user's own menu look, saved on the account (2026-12-11): wins over what this browser kept.
+                    const look = this.user && this.user.ui_preferences && this.user.ui_preferences.menu_look;
+                    if (look) ui.applyUserLook(look, this.user.id);
                 } catch (e) { /* best effort -- never block auth on this */ }
                 // Snapshot for offline boots: a POS refresh with no network must
                 // keep the real user + permissions instead of failing open.
