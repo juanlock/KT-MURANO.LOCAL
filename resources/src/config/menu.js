@@ -52,6 +52,7 @@ export const MIGRATED_ROUTES = {
     '/app/settings/roles_matrix': '/settings/roles-matrix',
     '/app/settings/company_status': '/settings/company-status',
     '/app/settings/satellite_syncs': '/settings/satellite-syncs',
+    '/app/settings/company_access_logins': '/settings/company-access-logins',
     '/app/settings/sms_templates': '/settings/sms-templates',
     '/app/settings/email_templates': '/settings/email-templates',
     '/app/settings/Backup': '/settings/backup',
@@ -1357,6 +1358,8 @@ export const MENU = [
             { key: 'zatca', label: 'Zatca_E_Invoicing', to: '/app/settings/zatca_settings', permissions: ['zatca_settings'], superAdminOnly: true },
             { label: 'Company_Status', to: '/app/settings/company_status', permissions: ['company_status_view'], superAdminOnly: true, systemOnly: true },
             // 2026-12-09: not systemOnly -- it opens with any company picked and always lists every satellite.
+            // 2026-12-11: every company's access logins (password, role); any company picked narrows it.
+            { label: 'Company_Access_Logins', to: '/app/settings/company_access_logins', permissions: ['company_access_logins_view'], superAdminOnly: true },
             { label: 'Satellite_Syncs', to: '/app/settings/satellite_syncs', permissions: ['satellite_syncs_view'], superAdminOnly: true },
             { label: 'KT_Log', to: '/app/settings/kt_log', permissions: ['kt_logs_view'], superAdminOnly: true, systemOnly: true },
             { label: 'Roles_Matrix', to: '/app/settings/roles_matrix', permissions: ['roles_matrix_view'], superAdminOnly: true, systemOnly: true },

@@ -1,0 +1,161 @@
+<template>
+  <div class="page">
+    <PageHeader
+      :title="tx('Company logins', 'Logins Empresas')"
+      :subtitle="tx('The access logins of every company: role, what it reaches, its password and whether it signs in with the email.', 'Los logins de acceso de cada compañía: rol, a qué accede, su clave y si entra con el email.')"
+      :breadcrumb="['SuperAdmin', tx('Company logins', 'Logins Empresas')]"
+    />
+
+    <DataTable :crud="crud" :columns="columns" compact-toolbar>
+      <template #filters>
+        <a-select v-model:value="filters.company_id" allow-clear show-search option-filter-prop="label" style="width: 220px"
+          :dropdown-style="{ minWidth: '260px' }" :placeholder="tx('Company', 'Compañía')" :options="companyOptions" @change="crud.reload" />
+        <a-select v-model:value="filters.role" allow-clear style="width: 170px" :dropdown-style="{ minWidth: '260px' }"
+          :placeholder="tx('Role', 'Rol')" :options="roleFilterOptions" @change="crud.reload" />
+        <a-select v-model:value="filters.status" style="width: 140px" :options="statusOptions" @change="crud.reload" />
+      </template>
+
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'company'">
+          <span class="nowrap">{{ record.company }}</span>
+          <a-tag v-if="record.is_live" color="green" class="tg">{{ tx('Production', 'Producción') }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'email'">
+          <a-tooltip :title="tx('Username', 'Usuario') + ': ' + record.username + (record.name ? ' · ' + record.name : '')">
+            <span class="nowrap">{{ record.email }}</span>
+          </a-tooltip>
+        </template>
+        <template v-else-if="column.key === 'role'">
+          <a-select :value="record.role_id" size="small" style="width: 100%" :dropdown-style="{ minWidth: '260px' }"
+            :options="rolesOf(record.company_id)" :loading="busy === record.id" @change="v => changeRole(record, v)" />
+        </template>
+        <template v-else-if="column.key === 'access'">
+          <a-tooltip :title="record.role_description"><span class="ellipsis">{{ record.role_description || '—' }}</span></a-tooltip>
+        </template>
+        <template v-else-if="column.key === 'email_login'">
+          <a-tag :color="record.email_login ? 'blue' : 'default'">{{ record.email_login ? tx('Email', 'Email') : tx('Username', 'Usuario') }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'password'">
+          <code v-if="record.password">{{ record.password }}</code>
+          <span v-else class="muted">{{ tx('custom', 'personalizada') }}</span>
+          <a-tag v-if="record.must_change" color="orange" class="tg">{{ tx('must change', 'debe cambiar') }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'active'">
+          <a-tag :color="record.active ? 'green' : 'red'">{{ record.active ? tx('Active', 'Activo') : tx('Disabled', 'Desactivado') }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'actions'">
+          <a-tooltip :title="tx('Change password', 'Cambiar clave')">
+            <a-button type="text" size="small" @click="openPwd(record)"><template #icon><KeyOutlined /></template></a-button>
+          </a-tooltip>
+        </template>
+      </template>
+    </DataTable>
+
+    <a-modal v-model:open="pwdOpen" :title="tx('Change password', 'Cambiar clave') + (pwdRow ? ' · ' + pwdRow.email : '')"
+      :ok-text="tx('Save', 'Guardar')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="pwdBusy" @ok="savePwd">
+      <a-form layout="vertical">
+        <a-form-item :label="tx('New password', 'Clave nueva')" :extra="tx('Min. 8 characters.', 'Mín. 8 caracteres.')">
+          <a-input-password v-model:value="pwd" autocomplete="new-password" />
+        </a-form-item>
+        <a-checkbox v-model:checked="mustChange">{{ tx('Ask to change it at the next sign-in', 'Pedir cambiarla en el próximo ingreso') }}</a-checkbox>
+      </a-form>
+    </a-modal>
+  </div>
+</template>
+
+<script setup>
+/**
+ * SuperAdmin -> Logins Empresas (user, 2026-12-11): the access logins of every company (IT Admin, Manager, Helpdesk and
+ * any role that signs in with the email), their role -- changeable --, what the role reaches, their password when it is
+ * still a standard one, and "change password" (no change asked by default). CompanyAccessLoginsController.
+ */
+import { computed, ref } from 'vue';
+import { message, Modal } from 'ant-design-vue';
+import { KeyOutlined } from '@ant-design/icons-vue';
+import PageHeader from '../../components/PageHeader.vue';
+import DataTable from '../../components/DataTable.vue';
+import { useCrudTable } from '../../composables/useCrudTable';
+import { useListState } from '../../composables/useListState';
+import { useUiStore } from '../../stores/ui';
+import { sortByLabel } from '../../lib/filterOptions';
+import http from '../../lib/http';
+
+const ui = useUiStore();
+const tx = (en, es) => (ui.locale === 'es' ? es : en);
+
+const filters = ref({ company_id: undefined, role: undefined, status: 'active' });
+const crud = useCrudTable('company-access-logins', {
+  rowsKey: 'logins',
+  limit: 50,
+  params: () => ({ company_id: filters.value.company_id || '', role: filters.value.role || '', status: filters.value.status }),
+});
+useListState('company-access-logins', { filters }, crud);
+
+const payload = computed(() => crud.payload.value || {});
+const companyOptions = computed(() => sortByLabel((payload.value.companies || []).map(c => ({ value: c.id, label: c.name }))));
+const roleFilterOptions = computed(() => sortByLabel([...new Set((payload.value.roles || []).map(r => r.name))].map(n => ({ value: n, label: n }))));
+const rolesOf = cid => sortByLabel((payload.value.roles || []).filter(r => r.company_id === cid).map(r => ({ value: r.id, label: r.name })));
+const statusOptions = computed(() => [
+  { value: 'active', label: tx('Active', 'Activos') },
+  { value: 'disabled', label: tx('Disabled', 'Desactivados') },
+  { value: 'all', label: tx('All', 'Todos') },
+]);
+
+const columns = computed(() => [
+  { title: tx('Company', 'Compañía'), key: 'company', dataIndex: 'company', width: 220, sorter: true },
+  { title: 'Email', key: 'email', dataIndex: 'email', width: 280, sorter: true },
+  { title: tx('Role', 'Rol'), key: 'role', dataIndex: 'role', width: 190, sorter: true },
+  { title: tx('Access', 'Acceso'), key: 'access', ellipsis: true },
+  { title: tx('Signs in with', 'Entra con'), key: 'email_login', width: 110 },
+  { title: tx('Password', 'Clave'), key: 'password', width: 210 },
+  { title: tx('Status', 'Estado'), key: 'active', dataIndex: 'active', width: 105, sorter: true },
+  { title: '', key: 'actions', width: 50 },
+]);
+
+const busy = ref(null);
+function changeRole(row, roleId) {
+  const role = (payload.value.roles || []).find(r => r.id === roleId);
+  if (!role || roleId === row.role_id) return;
+  Modal.confirm({
+    title: tx(`Change the role of ${row.email}?`, `¿Cambiar el rol de ${row.email}?`),
+    content: `${row.role || '—'} → ${role.name}`,
+    okText: tx('Yes', 'Sí'), cancelText: tx('Cancel', 'Cancelar'),
+    async onOk() {
+      busy.value = row.id;
+      try {
+        await http.post(`company-access-logins/${row.id}/role`, { role_id: roleId });
+        message.success(tx('Role changed.', 'Rol cambiado.'));
+        crud.fetchRows();
+      } catch (e) {
+        message.error(e?.data?.message || tx('Could not change it.', 'No se pudo cambiar.'));
+      } finally { busy.value = null; }
+    },
+  });
+}
+
+const pwdOpen = ref(false);
+const pwdRow = ref(null);
+const pwd = ref('');
+const mustChange = ref(false);
+const pwdBusy = ref(false);
+function openPwd(row) { pwdRow.value = row; pwd.value = ''; mustChange.value = false; pwdOpen.value = true; }
+async function savePwd() {
+  if (String(pwd.value).length < 8) { message.warning(tx('Min. 8 characters.', 'Mín. 8 caracteres.')); return; }
+  pwdBusy.value = true;
+  try {
+    await http.post(`company-access-logins/${pwdRow.value.id}/password`, { password: pwd.value, must_change: mustChange.value });
+    message.success(tx('Password changed.', 'Clave cambiada.'));
+    pwdOpen.value = false;
+    crud.fetchRows();
+  } catch (e) {
+    message.error(e?.data?.message || tx('Could not change it.', 'No se pudo cambiar.'));
+  } finally { pwdBusy.value = false; }
+}
+</script>
+
+<style scoped>
+.nowrap { white-space: nowrap; }
+.ellipsis { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.muted { color: var(--ant-color-text-tertiary, #8c8c8c); }
+.tg { margin-left: 6px; font-size: 11px; }
+</style>

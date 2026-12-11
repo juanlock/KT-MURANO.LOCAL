@@ -1908,6 +1908,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Satellite sync (SuperAdmin)"
             },
             {
+                "v": "company_access_logins_view",
+                "l": "Company_Access_Logins",
+                "f": "Company logins (SuperAdmin)"
+            },
+            {
                 "v": "appearance_settings",
                 "l": "appearance_settings",
                 "f": "Dynamic Appearance"

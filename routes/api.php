@@ -796,6 +796,10 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     // SuperAdmin -> Satellite sync (2026-12-09): one tab per satellite, its state and its syncs.
     Route::get('satellite-syncs', [\App\Http\Controllers\SatelliteSyncsController::class, 'index']);
     Route::get('satellite-syncs/{id}', [\App\Http\Controllers\SatelliteSyncsController::class, 'syncs'])->whereNumber('id');
+    // SuperAdmin -> Logins Empresas (2026-12-11): every company's access logins, password and role.
+    Route::get('company-access-logins', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'index']);
+    Route::post('company-access-logins/{id}/password', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setPassword'])->whereNumber('id');
+    Route::post('company-access-logins/{id}/role', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setRole'])->whereNumber('id');
     // Transport (2026-11-01): locations, routes, trips with their crew, active staff.
     Route::prefix('transport')->controller(\App\Http\Controllers\TransportController::class)->group(function () {
         Route::get('/meta', 'meta');

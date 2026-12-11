@@ -13,6 +13,7 @@ import { markSuperAdminOnly } from '../lib/superAdminMenu';
 import { useAuthStore } from './auth';
 import { NOT_IN_CLINIC } from '../pages/hospital/hospitalNav';
 import http from '../lib/http';
+import { i18n, looseTranslation, t } from '../i18n';
 
 /**
  * The navigation actually rendered by the sidebars: the default MENU arranged
@@ -91,7 +92,14 @@ export const useMenuStore = defineStore('menu', {
                     ? { ...entry, children: dropDisabled(entry.children) }
                     : entry));
             // Items marked "Solo SuperAdmin" in Manage Menu (2026-11-23): superAdminOnly, so only the SuperAdmin sees them.
-            return markSuperAdminOnly(dropDisabled(arranged), auth.user?.superadmin_only_menu);
+            // The SuperAdmin group in alphabetical order, by the label shown in the user's language (user, 2026-12-11);
+            // whatever order a company's saved menu has. i18n.global.locale is read so a language switch re-sorts.
+            void i18n.global.locale.value;
+            const shown = e => String((e.raw ? looseTranslation(String(e.label ?? '')) : null) ?? t(e.label, e.label) ?? e.label ?? '');
+            const sortSuper = entries => entries.map(e => (e.key === 'superadmin' && e.children
+                ? { ...e, children: [...e.children].sort((a, b) => shown(a).localeCompare(shown(b), undefined, { sensitivity: 'base' })) }
+                : e));
+            return markSuperAdminOnly(sortSuper(dropDisabled(arranged)), auth.user?.superadmin_only_menu);
         },
     },
 });

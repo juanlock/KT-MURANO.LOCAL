@@ -1032,6 +1032,7 @@ const routes = [
             // Company manuals (2026-11-01): each company's flyer and text manual -- superadmin/AdminSystem only.
             { path: 'settings/company-manuals', name: 'company-manuals', component: () => import('../pages/settings/CompanyManuals.vue'), meta: { title: 'Company manuals', permission: 'company_manuals_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/satellite-syncs', name: 'satellite-syncs', component: () => import('../pages/settings/SatelliteSyncs.vue'), meta: { title: 'Satellite sync', permission: 'satellite_syncs_view', superAdminOnly: true } },
+            { path: 'settings/company-access-logins', name: 'company-access-logins', component: () => import('../pages/settings/CompanyAccessLogins.vue'), meta: { title: 'Logins Empresas', permission: 'company_access_logins_view', superAdminOnly: true } },
             { path: 'settings/company-status', name: 'company-status', component: () => import('../pages/settings/CompanyStatus.vue'), meta: { title: 'Company status', permission: 'company_status_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/roles-matrix', name: 'roles-matrix', component: () => import('../pages/settings/RolesMatrix.vue'), meta: { title: 'Roles by company', permission: 'roles_matrix_view', superAdminOnly: true, systemOnly: true } },
             { path: 'settings/audit-log', name: 'audit-log', component: () => import('../pages/settings/AuditLog.vue'), meta: { title: 'Change history', permission: 'audit_log_view', superAdminOnly: true } },
