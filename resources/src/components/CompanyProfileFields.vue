@@ -30,6 +30,8 @@
       <a-col :xs="24" :md="12">
         <a-form-item :label="$t('Phone')" name="phone"><PhoneInput v-model:value="form.phone" :country="form.country" /></a-form-item>
       </a-col>
+      <!-- After the phone (2026-12-11): Add Company puts the IT Admin's password here (its login = the company email). -->
+      <slot name="after-phone" />
       <a-col :span="24">
         <a-form-item :label="$t('Address')" name="address" :extra="$t('tx_Street_city_state_ZIP_printed_on_invoices_and_quotes_e10c1')">
           <a-input v-model:value="form.address" />

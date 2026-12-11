@@ -303,6 +303,11 @@ class CompanyController extends Controller
             ],
             'missing' => CompanyProfile::missing((int) $id),
             'options' => CompanyProfile::options(),
+            // Edit = same steps as Create (2026-12-11): its modules (SuperAdmin edits them) and its admin logins (read-only).
+            'module_flags' => json_decode((string) DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')->value('module_flags'), true) ?: (object) [],
+            'admins' => DB::table('users')->leftJoin('roles', 'roles.id', '=', 'users.role_id')
+                ->where('users.company_id', $id)->where('users.type', 'admin')->whereNull('users.deleted_at')
+                ->orderBy('users.id')->get(['users.id', 'users.firstname', 'users.lastname', 'users.username', 'users.email', 'users.statut', 'roles.name as role']),
         ]);
     }
 
@@ -323,7 +328,27 @@ class CompanyController extends Controller
         // A new logo (optional on Edit), checked before anything is saved.
         $logoBytes = $this->decodeLogo($request->input('logo_data'));
 
+        // Modules (step Modules, 2026-12-11): SuperAdmin only, same rule as Create (sector lock kept).
+        $moduleFlags = null;
+        if ($this->isSuperAdmin($request) && $request->has('module_flags')) {
+            $mf = $request->validate(['module_flags' => ['array'], 'module_flags.*' => ['boolean']])['module_flags'] ?? [];
+            $cType = \App\Support\BusinessTypes::of((int) $id);
+            $raw = DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')->value('module_flags');
+            $moduleFlags = json_decode((string) $raw, true) ?: [];
+            foreach ($mf as $key => $on) {
+                if (is_string($key) && preg_match('/^[A-Za-z_]{1,60}$/', $key)) {
+                    $locked = \App\Support\ModuleFlags::RUBRO_LOCKED[$key] ?? null;
+                    $moduleFlags[$key] = $locked && ! in_array($cType, $locked, true) ? false : (bool) $on;
+                }
+            }
+        }
+
         CompanyProfile::save((int) $id, $data);
+        if ($moduleFlags !== null) {
+            DB::table('settings')->where('company_id', $id)->whereNull('deleted_at')
+                ->update(['module_flags' => json_encode($moduleFlags), 'updated_at' => now()]);
+            \App\Support\SettingsAccess::trimRoles((int) $id);
+        }
         if ($logoBytes !== null) {
             $this->storeLogo((int) $id, $logoBytes);
         }

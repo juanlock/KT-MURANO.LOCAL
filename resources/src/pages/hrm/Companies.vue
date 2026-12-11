@@ -85,7 +85,7 @@
             </span>
             <span v-if="isSuperAdmin" class="act-slot">
               <!-- SATÉLITE (2026-12-09): the local server installation, only for companies already prepared as one. -->
-              <a-tooltip v-if="record.satellite_status" :title="L('Satellite: install the local server', 'Satélite: instalar el servidor local')">
+              <a-tooltip v-if="record.id !== 999" :title="L('Satellite: install the local server', 'Satélite: instalar el servidor local')">
                 <a-button type="text" size="small" @click="openSatellite(record)">
                   <template #icon><CloudServerOutlined :style="{ color: record.satellite_status === 'active' ? '#722ed1' : '#8c8c8c' }" /></template>
                 </a-button>
@@ -191,7 +191,39 @@
               </a-form-item>
               <WebsiteChoice v-model:mode="form.website_mode" v-model:url="form.website_url" :current="form.current_website_mode" />
             </template>
-            <CompanySatellite v-if="st.key === 'satellite' && editTab === 'satellite'" :company-id="form.id" />
+            <!-- Modules (same step as Create, 2026-12-11) -->
+            <template v-if="st.key === 'modules'">
+              <a-alert type="info" show-icon style="margin-bottom: 12px" :description="$t('tx_Always_on_not_switchable_sales_POS_purchases_products_custom_cdbad')"
+                :message="L('Tick the modules this company uses.', 'Marca los módulos que usa esta compañía.')" />
+              <div class="mod-tools">
+                <a-space>
+                  <a-button size="small" :disabled="!form.business_type" @click="form.modules = [...typeModules(form.business_type)]">{{ $t('tx_Modules_of_the_business_type_b9b4e') }}</a-button>
+                  <a-button size="small" @click="form.modules = []">{{ $t('clear') }}</a-button>
+                </a-space>
+                <span class="muted">{{ form.modules.length }} / {{ moduleChoices.length }}</span>
+              </div>
+              <a-checkbox-group v-model:value="form.modules" class="mod-grid">
+                <a-checkbox v-for="m in moduleChoices" :key="m.key" :value="m.key">
+                  <a-tooltip :title="m.description"><span>{{ m.label }}</span></a-tooltip>
+                  <a-tag v-if="typeModules(form.business_type).includes(m.key)" color="purple" class="mod-tag">type</a-tag>
+                </a-checkbox>
+              </a-checkbox-group>
+            </template>
+            <!-- Admin logins, read-only in step 1 (user, 2026-12-11: the admin step lives in step 1; logins are managed in Users) -->
+            <template v-if="st.key === 'company'">
+              <div class="section-title">{{ L('Admin logins', 'Logins administradores') }} <span class="muted">{{ L('(changed in People -> Users: click the name)', '(se cambian en Personas -> Usuarios: clic en el nombre)') }}</span></div>
+              <a-empty v-if="!form.admins.length" :description="L('No admin login.', 'Sin login de administrador.')" />
+              <a-table v-else :data-source="form.admins" row-key="id" size="small" :pagination="false" :columns="adminCols">
+                <template #bodyCell="{ column, record: u }">
+                  <template v-if="column.key === 'name'">
+                    <PermLink :to="`/users/${u.id}/edit`" permission="users_view">{{ u.firstname }} {{ u.lastname }}</PermLink>
+                  </template>
+                  <template v-else-if="column.key === 'statut'">
+                    <a-tag :color="u.statut ? 'green' : 'default'">{{ u.statut ? L('Active', 'Activo') : L('Inactive', 'Inactivo') }}</a-tag>
+                  </template>
+                </template>
+              </a-table>
+            </template>
           </a-tab-pane>
         </a-tabs>
       </a-form>
@@ -222,7 +254,17 @@
             </template>
             <div class="step-legend">{{ st.legend }}</div>
 
-            <CompanyProfileFields v-if="st.profile" :form="cform" :options="options" :section="st.key" />
+            <CompanyProfileFields v-if="st.profile" :form="cform" :options="options" :section="st.key">
+              <!-- Step 1 = the IT Admin too (user, 2026-12-11): its login is the company email, its name the owner's. -->
+              <template #after-phone>
+                <a-col :xs="24" :md="12">
+                  <a-form-item :label="L('IT Admin password', 'Clave del IT Admin')" name="admin_password"
+                    :extra="L('The company email is the IT Admin\'s login. Min. 8 characters.', 'El email de la compañía es el login del IT Admin. Mín. 8 caracteres.')">
+                    <a-input-password v-model:value="cform.admin_password" autocomplete="new-password" />
+                  </a-form-item>
+                </a-col>
+              </template>
+            </CompanyProfileFields>
             <a-form-item v-if="st.key === 'company'" :label="$t('Logo')" name="logo_data" :extra="$t('tx_Required_on_invoices_the_menu_the_customer_portal_and_the_we_ed5e7')">
               <LogoCropper v-model="cform.logo_data" />
             </a-form-item>
@@ -241,12 +283,8 @@
                   <a-form-item :label="$t('lastname')" name="helpdesk_lastname"><a-input v-model:value="cform.helpdesk_lastname" /></a-form-item>
                 </a-col>
                 <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('Email') + ' (login)'" name="helpdesk_login_email" :extra="$t('tx_This_agent_s_own_login_can_be_the_same_as_the_helpdesk_email_5640f')">
-                    <a-input v-model:value="cform.helpdesk_login_email" type="email" autocomplete="off" />
-                  </a-form-item>
-                </a-col>
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('password')" name="helpdesk_password" extra="Empty = the standard password of new companies. Min. 8 characters.">
+                  <a-form-item :label="$t('password')" name="helpdesk_password"
+                    :extra="L('Its login is the helpdesk email above. Empty = the standard password of new companies. Min. 8 characters.', 'Su login es el email de helpdesk de arriba. Vacío = la clave estándar de las compañías nuevas. Mín. 8 caracteres.')">
                     <a-input-password v-model:value="cform.helpdesk_password" autocomplete="new-password" />
                   </a-form-item>
                 </a-col>
@@ -275,31 +313,6 @@
               </a-checkbox-group>
             </template>
 
-            <template v-else-if="st.key === 'admin'">
-              <a-row :gutter="16">
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('Firstname')" name="admin_firstname"><a-input v-model:value="cform.admin_firstname" /></a-form-item>
-                </a-col>
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('lastname')" name="admin_lastname"><a-input v-model:value="cform.admin_lastname" /></a-form-item>
-                </a-col>
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('Email') + ' (login)'" name="admin_email">
-                    <a-input v-model:value="cform.admin_email" type="email" autocomplete="off" />
-                  </a-form-item>
-                </a-col>
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('password')" name="admin_password" extra="Empty = the standard password of new companies (also given to the -info and -helpdesk logins). Min. 8 characters.">
-                    <a-input-password v-model:value="cform.admin_password" autocomplete="new-password" />
-                  </a-form-item>
-                </a-col>
-                <a-col :xs="24" :md="12">
-                  <a-form-item :label="$t('RoleName')" name="admin_role">
-                    <a-select v-model:value="cform.admin_role" :options="roleOptions" />
-                  </a-form-item>
-                </a-col>
-              </a-row>
-            </template>
 
             <template v-else-if="st.key === 'website'">
               <a-form-item
@@ -366,13 +379,13 @@ import { message, Modal } from 'ant-design-vue';
 import { useI18n } from 'vue-i18n';
 import { PlusOutlined, EditOutlined, DeleteOutlined, ExclamationCircleOutlined, FontColorsOutlined, CloudServerOutlined } from '@ant-design/icons-vue';
 import SatelliteWizard from '../../components/SatelliteWizard.vue';
+import PermLink from '../../components/PermLink.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import DataTable from '../../components/DataTable.vue';
 import WebsiteChoice from '../../components/WebsiteChoice.vue';
 import CompanyProfileFields, { emptyProfile, profileRules, profilePayload, PROFILE_SECTIONS } from '../../components/CompanyProfileFields.vue';
 import StepFooter from '../../components/StepFooter.vue';
 import LogoCropper from '../../components/LogoCropper.vue';
-import CompanySatellite from '../../components/CompanySatellite.vue';
 import { useCrudTable } from '../../composables/useCrudTable';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
@@ -423,22 +436,33 @@ const STEP = {
   admin: { key: 'admin', title: tEs('tx_Admin_user_2825b', 'Admin user'), legend: 'The company\'s first login: it manages everything else (also created as an employee).' },
   website: { key: 'website', title: tEs('tx_Website_15bbb', 'Website'), legend: 'The company\'s own domain and website: import the existing site or use the default online store.' },
 };
-const editSteps = computed(() => [STEP.company, { ...STEP.helpdesk, legend: STEP.helpdesk.legend + '.' }, STEP.defaults, ...(isSuperAdmin.value ? [STEP.website] : []),
-  // Local server (satellite, 2026-12-04): SuperAdmin only; saved and downloaded from its own buttons.
-  ...(isSuperAdmin.value && form.value.id && form.value.id !== 999 ? [{ key: 'satellite', title: L('Local server', 'Servidor local'),
-    legend: L('The company\'s own Murano on its PC: works without internet and sends its changes here every hour.', 'El Murano propio de la compañía en su PC: funciona sin internet y envía sus cambios aquí cada hora.') }] : [])]);
+// Edit = the same steps, in the same order, as Create (user, 2026-12-11). Modules: SuperAdmin only (as in Settings -> Modules).
+// The admin step is read-only (logins live in Users). The local server (satellite) has its own button in the list, not here.
+const editSteps = computed(() => [
+  STEP.company,
+  ...(isSuperAdmin.value ? [STEP.modules] : []),
+  { ...STEP.helpdesk, legend: STEP.helpdesk.legend + '.' },
+  STEP.defaults,
+  ...(isSuperAdmin.value ? [STEP.website] : []),
+]);
+const adminCols = computed(() => [
+  { title: L('Name', 'Nombre'), key: 'name' },
+  { title: L('Username', 'Usuario'), dataIndex: 'username' },
+  { title: 'Email', dataIndex: 'email' },
+  { title: L('Role', 'Rol'), dataIndex: 'role' },
+  { title: L('Status', 'Estado'), key: 'statut' },
+]);
 const createSteps = computed(() => [
   STEP.company,
   STEP.modules,
   { ...STEP.helpdesk, legend: STEP.helpdesk.legend + ', and optionally a helpdesk agent login.' },
   STEP.defaults,
-  STEP.admin,
   { ...STEP.website, title: tEs('tx_Website_demo_546fb', 'Website & demo'), legend: STEP.website.legend + ' Optionally fill it with demo data to explore it.' },
 ]);
 // Field -> step, to open the step with the first error and mark the steps that have one.
 const FIELD_STEP = {
   ...Object.fromEntries(Object.entries(PROFILE_SECTIONS).flatMap(([k, fields]) => fields.map(f => [f, k]))),
-  admin_firstname: 'admin', admin_lastname: 'admin', admin_email: 'admin', admin_password: 'admin', admin_role: 'admin',
+  admin_firstname: 'company', admin_lastname: 'company', admin_email: 'company', admin_password: 'company', admin_role: 'company',
   helpdesk_firstname: 'helpdesk', helpdesk_lastname: 'helpdesk', helpdesk_login_email: 'helpdesk', helpdesk_password: 'helpdesk',
   domains: 'website', website_url: 'website', module_flags: 'modules', logo_data: 'company',
 };
@@ -475,6 +499,7 @@ const editFormRef = ref();
 const emptyForm = () => ({
   id: null, ...emptyProfile(), domains: '', logo_data: '', logo_url: '', is_live: false, menu_own: false,
   website_mode: 'default', website_url: '', current_website_mode: 'default',
+  modules: [], admins: [],
 });
 // "In production" (2026-10-26): production owns its data; the dev -> production push never sends it.
 const liveText = computed(() => (locale.value.startsWith('es')
@@ -540,6 +565,12 @@ async function openEdit(record) {
       domains: p.domains || '',
       logo_url: p.logo_url || '', logo_data: '',
       default_password_employee_new: '', default_password_customer_new: '',
+      // Ticked = on, same rule as ModuleFlags (default-off modules need true; the rest are on unless false).
+      modules: TOGGLEABLE_MODULES.filter(m => {
+        const f = (res.module_flags || {})[m.key];
+        return m.defaultOff ? f === true : f !== false;
+      }).map(m => m.key),
+      admins: res.admins || [],
     };
     editMissing.value = res.missing || [];
     // Open on the first step that lacks something.
@@ -559,9 +590,10 @@ async function submitEdit() {
   if (!(await validateSteps(editFormRef, editSteps.value, editErrTabs, editTab))) return;
   submitting.value = true;
   try {
-    const { id, website_mode, website_url, current_website_mode, domains, logo_data, logo_url, is_live, menu_own, ...profile } = form.value;
+    const { id, website_mode, website_url, current_website_mode, domains, logo_data, logo_url, is_live, menu_own, modules, admins, ...profile } = form.value;
     await http.put(`company/${id}`, {
-      ...profilePayload(profile), ...(isSuperAdmin.value ? { domains } : {}), ...(isSystem.value ? { is_live, menu_own } : {}), ...(logo_data ? { logo_data } : {}),
+      ...profilePayload(profile),
+      ...(isSuperAdmin.value ? { domains, module_flags: Object.fromEntries(TOGGLEABLE_MODULES.map(m => [m.key, modules.includes(m.key)])) } : {}), ...(isSystem.value ? { is_live, menu_own } : {}), ...(logo_data ? { logo_data } : {}),
     });
     // Website: re-import when a URL is given, or switch mode when changed.
     if (isSuperAdmin.value && ((website_mode === 'import' && website_url) || website_mode !== current_website_mode)) {
@@ -629,11 +661,9 @@ const roleOptions = [{ value: 'IT Admin', label: 'IT Admin' }];
 const createRules = computed(() => ({
   ...profileRules(),
   logo_data: [{ required: true, message: 'Upload the company logo' }],
-  admin_firstname: [{ required: true, message: t('Field_is_required') }],
-  admin_email: [{ required: true, message: t('Field_is_required') }, { type: 'email', message: t('InvalidData') }],
-  admin_password: [{ min: 8, message: 'Min. 8 characters' }],
+  // The IT Admin = the company email + this password (step 1, user 2026-12-11).
+  admin_password: [{ required: true, message: t('Field_is_required') }, { min: 8, message: 'Min. 8 characters' }],
   ...(cform.value.with_helpdesk ? {
-    helpdesk_login_email: [{ required: true, message: t('Field_is_required') }, { type: 'email', message: t('InvalidData') }],
     helpdesk_password: [{ min: 8, message: 'Min. 8 characters' }],
   } : {}),
 }));
@@ -664,13 +694,20 @@ async function submitCreate() {
   try {
     const { with_helpdesk: withHd, modules, ...rest } = cform.value;
     const payload = profilePayload(rest);
+    // IT Admin: login = company email, name = owner's (step 1); helpdesk agent: login = the helpdesk email (step 3).
+    const owner = String(rest.owner_name || '').trim().split(/\s+/);
+    payload.admin_email = rest.email;
+    payload.admin_firstname = owner[0] || rest.name;
+    payload.admin_lastname = owner.slice(1).join(' ');
+    payload.admin_role = 'IT Admin';
+    payload.helpdesk_login_email = rest.helpdesk_email;
     // Every switchable module, on or off (ticked = on).
     payload.module_flags = Object.fromEntries(TOGGLEABLE_MODULES.map(m => [m.key, modules.includes(m.key)]));
     if (!withHd) ['helpdesk_firstname', 'helpdesk_lastname', 'helpdesk_login_email', 'helpdesk_password'].forEach(k => delete payload[k]);
     const res = await http.post('company', payload);
     result.value = {
       name: cform.value.name,
-      admin_email: cform.value.admin_email,
+      admin_email: cform.value.email,
       admin_username: res.admin_username,
       helpdesk_email: res.helpdesk_email || null,
       helpdesk_username: res.helpdesk_username || null,
