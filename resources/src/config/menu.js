@@ -1118,6 +1118,9 @@ export const MENU = [
         label: 'IT_Admin',
         permissions: ['itadmin_view'],
         children: [
+                    // HTD-IT's quick buttons at the top of the group: [IT Proc] teal, [Apps] purple.
+                    { label: 'IT Proc', to: '/app/itadmin/knowledge-base?q=proc', color: '#038387', permissions: ['itadmin_view'] },
+                    { label: 'Apps', to: '/app/itadmin/applications?q=apps', color: '#8764b8', permissions: ['itadmin_view'] },
                     { label: 'IT_Dashboard', to: '/app/itadmin/dashboard', permissions: ['itadmin_view'] },
                     { label: 'IT_KnowledgeBase', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
                     { label: 'IT_Applications', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },

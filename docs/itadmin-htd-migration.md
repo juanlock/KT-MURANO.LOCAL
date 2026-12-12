@@ -19,7 +19,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
 
 ## 0. Base
 - [x] Menú con el árbol de HTD-IT al 09-12 (commit 46628c562).
-- [ ] Botones rápidos [IT Proc] (teal) y [Apps] (purple) arriba del grupo; íconos de HTD-IT por opción.
+- [x] Botones rápidos [IT Proc] (teal) y [Apps] (purple) arriba del grupo; íconos de HTD-IT por opción.
 - [ ] Quitar la pantalla Ubicaciones (extra de Murano). Las ubicaciones de IT se editan desde la Location summary, como en HTD.
 
 ## 1. Estándar de UI (afecta a todas las pantallas)

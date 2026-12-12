@@ -213,6 +213,8 @@ function topLevelIcon(group) {
  */
 function labelNode(entry) {
   const text = label(entry);
+  // Quick button (IT Admin's [IT Proc] / [Apps], as HTD-IT): a colored pill at the top of its group.
+  if (entry.color) return h('span', { class: 'sb-quick', style: { background: entry.color } }, text);
   // `items` is a computed, so the badge updates by itself as the counts
   // refresh — and disappears once the work is processed.
   const count = entry.badge ? (pending.byKey[entry.badge] || 0) : 0;
@@ -593,6 +595,10 @@ watch(openKeys, (nv, ov) => {
    collapsed sidebar's Teleported flyout), where the scoped attribute never
    lands; without it the badge was unstyled and read as part of the name
    ("Online Orders3"). */
+.sidebar-menu :deep(.sb-quick),
+:global(.ant-menu-submenu-popup .sb-quick) {
+  color: #fff; border-radius: 4px; padding: 2px 10px; font-weight: 600; font-size: 12px;
+}
 .sidebar-menu :deep(.sb-row),
 :global(.ant-menu-submenu-popup .sb-row) {
   display: flex;
