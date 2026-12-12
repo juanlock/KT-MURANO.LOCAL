@@ -19,7 +19,7 @@
  */
 
 // Bump this when deploying changes so old caches are purged.
-const VERSION = 'murano-pwa-v11'; // v11 (2026-11-10): KcolTech app icon and favicon
+const VERSION = 'murano-pwa-v12'; // v12 (2026-12-12): offline page heals itself when online
 
 // Configurable storefront base path, passed on the registration URL as
 // ?store_base=/shop (or '/' when the store runs from the root domain).

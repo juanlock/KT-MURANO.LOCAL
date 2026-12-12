@@ -29,7 +29,7 @@
       <p>Queued sales (if any) are safely stored and will sync automatically once the connection returns.</p>
       <span id="netStatus" class="status offline">Offline</span>
       <div>
-        <button onclick="location.reload()">Try again</button>
+        <button onclick="window.healSw ? healSw(true) : location.reload()">Try again</button>
       </div>
       <p class="hint">Tip: open the POS at least once online so the app shell is cached for future offline use.</p>
     </div>
@@ -47,6 +47,21 @@
         }
       }
       update();
+      // Self-heal (2026-12-12, www.vanclem.com stuck on this page while online): the device IS online, so the
+      // worker that answered with this page is stale (a domain that moved, a cached failure). Remove it and its
+      // caches and load the real page from the network -- once per 5 minutes, so a real outage doesn't loop.
+      function heal(force) {
+        if (!navigator.onLine || !('serviceWorker' in navigator)) return location.reload();
+        var k = 'sw_heal_at', last = +(sessionStorage.getItem(k) || 0);
+        if (!force && Date.now() - last < 300000) return;
+        sessionStorage.setItem(k, Date.now());
+        Promise.all([
+          navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }),
+          window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (c) { return caches.delete(c); })); }) : null,
+        ]).catch(function () {}).then(function () { location.reload(); });
+      }
+      window.healSw = heal;
+      heal(false);
       window.addEventListener('online', update);
       window.addEventListener('offline', update);
     })();
