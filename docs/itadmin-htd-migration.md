@@ -87,10 +87,10 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
   servicios, licencias, baúl, KB, escaneos, FloorMap. Generada por el DemoData de Murano.
 
 ## 7. Errores del módulo actual (arreglar)
-- [ ] Compras: filtro de estado sobre `state`; `is_device` en el formulario.
-- [ ] Baúl: ver el secreto y las claves adicionales.
-- [ ] Filtro de ubicación ignorado en applications / purchases / vpn-users; "Expired" en licencias.
-- [ ] Compras ordenadas por fecha descendente; columnas sin UI (provider del equipo, etc.); URLs clickeables.
+- [x] Compras: filtro de estado sobre `state`; `is_device` en el formulario.
+- [x] Baúl: ver el secreto y las claves adicionales.
+- [x] Filtro de ubicación ignorado en applications / purchases / vpn-users; "Expired" en licencias.
+- [~] Compras ordenadas por fecha descendente; columnas sin UI (provider del equipo, etc.); URLs clickeables.
 
 ## 8. Verificación
 - [ ] Pantalla por pantalla: captura de HTD-IT y de Murano lado a lado, lista de diferencias = 0.

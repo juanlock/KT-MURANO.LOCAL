@@ -66,7 +66,10 @@ class ItCatalogController extends ItAdminController
         // Purchases keep their status in `state` (the old filter read a column that does not exist).
         $statusCol = isset($k['fields']['status']) ? 'status' : (isset($k['fields']['state']) ? 'state' : null);
         $q = DB::table("$t as r")->where('r.company_id', $cid)
-            ->when($request->filled('status') && $statusCol, fn ($q) => $q->where("r.$statusCol", $request->status))
+            // Licenses: "Expired" also means an expiration date already past.
+            ->when($request->filled('status') && $statusCol && ! ($kind === 'licenses' && $request->status === 'Expired'), fn ($q) => $q->where("r.$statusCol", $request->status))
+            ->when($kind === 'licenses' && $request->status === 'Expired', fn ($q) => $q->where(fn ($w) => $w->where('r.status', 'Expired')
+                ->orWhere(fn ($x) => $x->whereNotNull('r.expiration_date')->where('r.expiration_date', '<', now()->toDateString()))))
             ->when($request->filled('search'), fn ($q) => $q->where(function ($w) use ($k, $request) {
                 foreach ($k['search'] as $c) {
                     $w->orWhere("r.$c", 'like', "%{$request->search}%");
@@ -74,8 +77,21 @@ class ItCatalogController extends ItAdminController
             }));
         if ($request->filled('location_id')) {
             $loc = (int) $request->location_id;
-            $kind === 'vpn' ? $q->where(fn ($w) => $w->where('r.a_location_id', $loc)->orWhere('r.b_location_id', $loc))
-                : (isset($k['fields']['location_id']) ? $q->where('r.location_id', $loc) : null);
+            if ($kind === 'vpn') {
+                $q->where(fn ($w) => $w->where('r.a_location_id', $loc)->orWhere('r.b_location_id', $loc));
+            } elseif ($kind === 'vpn-users') {
+                // A VPN user belongs to the location of its firewall.
+                $q->whereIn('r.firewall_asset_id', DB::table('it_assets')->where('company_id', $cid)->where('location_id', $loc)->select('id'));
+            } elseif ($kind === 'purchases') {
+                // A purchase belongs to the locations of the devices it bought.
+                $q->whereIn('r.id', DB::table('it_purchase_assets as pa')->join('it_assets as a', 'a.id', '=', 'pa.asset_id')
+                    ->where('a.company_id', $cid)->where('a.location_id', $loc)->select('pa.purchase_id'));
+            } elseif ($kind === 'applications') {
+                // An application belongs to a location through its licenses there.
+                $q->whereIn('r.id', DB::table('it_licenses')->where('company_id', $cid)->where('location_id', $loc)->whereNotNull('application_id')->select('application_id'));
+            } elseif (isset($k['fields']['location_id'])) {
+                $q->where('r.location_id', $loc);
+            }
         }
         if ($kind === 'services' && $request->filled('area')) {
             $q->where('r.area', $request->area);

@@ -28,6 +28,10 @@
                   <a-tooltip :title="L('Reveal (logged)', 'Revelar (queda registrado)')"><a @click="reveal(record)"><EyeOutlined /></a></a-tooltip>
                   <a-tooltip v-if="shown[record.id]?.password" :title="L('Copy', 'Copiar')"><a @click="copy(shown[record.id].password)"><CopyOutlined /></a></a-tooltip>
                 </a-space>
+                <template v-if="shown[record.id]">
+                  <div v-if="shown[record.id].secret" class="vt-mono vt-shown">{{ L('Secret', 'Secreto') }}: {{ shown[record.id].secret }} <a @click="copy(shown[record.id].secret)"><CopyOutlined /></a></div>
+                  <div v-for="(x, i) in (shown[record.id].extra || [])" :key="i" class="vt-mono vt-shown">{{ x.label || '—' }}: {{ x.value }} <a @click="copy(x.value)"><CopyOutlined /></a></div>
+                </template>
               </template>
               <template v-else-if="column.key === 'linked'">{{ [record.location, record.asset, record.provider, record.employee].filter(Boolean).join(' · ') }}</template>
               <template v-else-if="column.key === 'updated_at'">{{ dateTime(record.updated_at) }}</template>

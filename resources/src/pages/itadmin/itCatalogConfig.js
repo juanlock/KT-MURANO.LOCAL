@@ -114,7 +114,7 @@ export const KINDS = {
         { key: 'title', label: ['Item', 'Artículo'], required: true, span: 24 }, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
         { key: 'order_id', label: ['Order #', 'N.º de pedido'], span: 8 }, { key: 'order_date', label: ['Ordered', 'Pedido'], type: 'date', span: 8 },
         { key: 'brand', label: ['Brand', 'Marca'], span: 6 }, { key: 'model', label: ['Model', 'Modelo'], span: 6 }, { key: 'part_number', label: ['Part #', 'N.º de parte'], span: 6 },
-        { key: 'category', label: ['Category', 'Categoría'], span: 6 }, { key: 'quantity', label: ['Quantity', 'Cantidad'], type: 'number', span: 6 },
+        { key: 'category', label: ['Category', 'Categoría'], span: 6 }, { key: 'is_device', label: ['Is a device', 'Es un equipo'], type: 'switch', span: 6 }, { key: 'quantity', label: ['Quantity', 'Cantidad'], type: 'number', span: 6 },
         { key: 'unit_price', label: ['Unit price', 'Precio unitario'], type: 'money', span: 6 }, { key: 'total', label: ['Total', 'Total'], type: 'money', span: 6 },
         { key: 'buyer', label: ['Bought by', 'Comprado por'], span: 6 }, { key: 'received_date', label: ['Received', 'Recibido'], type: 'date', span: 6 },
         { key: 'state', label: ['State', 'Estado'], type: 'select', options: [['pending', ['To review', 'Por revisar']], ['assets', ['Devices', 'Equipos']], ['non_inventory', ['Non-inventory', 'No inventariable']]], span: 6 },
