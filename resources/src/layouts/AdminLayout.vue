@@ -106,6 +106,8 @@
 
     <!-- Theme customizer (left drawer + floating handle), like legacy. -->
     <Customizer v-if="!bare" />
+    <!-- IT Admin's frame modal (2026-12-12): only in the top window. -->
+    <FrameModal v-if="route.query.embed !== '1'" />
   </a-layout>
 </template>
 
@@ -118,6 +120,7 @@ import SidebarFlat from '../components/SidebarFlat.vue';
 import AppTopbar from '../components/AppTopbar.vue';
 import { SearchOutlined, PushpinOutlined, PushpinFilled } from '@ant-design/icons-vue';
 import Customizer from '../components/Customizer.vue';
+import FrameModal from '../pages/itadmin/components/FrameModal.vue';
 import HospitalQuickNav from '../pages/hospital/HospitalQuickNav.vue';
 import { useUiStore } from '../stores/ui';
 import { useAuthStore } from '../stores/auth';
@@ -132,7 +135,8 @@ const ui = useUiStore();
 const auth = useAuthStore();
 const route = useRoute();
 // A screen alone, without the menu, top bar or footer (2026-12-01: Julio's phone board -- only the boards there).
-const bare = computed(() => !!route.meta?.bare);
+// ?embed=1 (2026-12-12, IT Admin's frame modal as in HTD-IT): the page alone, inside the modal's iframe.
+const bare = computed(() => !!route.meta?.bare || route.query.embed === '1');
 const router = useRouter();
 
 // Sidebar layout lives in the ui store so the customizer and the topbar

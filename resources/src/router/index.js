@@ -1100,7 +1100,11 @@ const router = createRouter({
 // Back / Forward detection for lists that restore their filters (useListState).
 installNavKind(router);
 
-router.beforeEach(async to => {
+router.beforeEach(async (to, from) => {
+    // IT Admin's frame modal (2026-12-12): a page shown inside the modal keeps embed=1 on every link it follows.
+    if (from.query?.embed === '1' && to.query?.embed !== '1') {
+        return { ...to, query: { ...to.query, embed: '1' } };
+    }
     progressStart();
     if (to.meta.title) setPageTitle(to.meta.title);
     if (to.meta.skipAuth) return true;

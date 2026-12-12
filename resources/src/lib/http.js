@@ -117,6 +117,11 @@ async function request(method, url, { params, body, formData, raw } = {}) {
         try { err.data = await res.json(); } catch (e) { /* not JSON */ }
         throw err;
     }
+    // IT Admin's frame modal (2026-12-12): any successful write inside an embedded page marks the modal "saved",
+    // so the page behind reloads its lists when it closes (HTD-IT's rule).
+    if (method !== 'GET' && window.top !== window) {
+        try { window.top.__itFrame && window.top.__itFrame.saved(); } catch (e) { /* not our frame */ }
+    }
     if (res.status === 204) return raw ? { status: 204, data: null } : null;
     const data = await res.json();
     return raw ? { status: res.status, data } : data;

@@ -1,0 +1,405 @@
+<template>
+  <!-- HTD-IT's list standard (2026-12-12; htd-table.js / htd-table.css / components/data-table.blade.php). -->
+  <div class="itl" :class="{ 'itl--fit': autosize }">
+    <div class="itl-title">
+      <span class="itl-name">{{ title }}</span>
+      <span class="itl-count">({{ total }})</span>
+      <slot name="title-extra" />
+    </div>
+
+    <div ref="toolbarEl" class="itl-toolbar" :class="{ 'is-compact': compact }">
+      <div class="itl-left">
+        <slot name="add" />
+        <button class="itl-btn" :class="{ on: showFilters }" @click="showFilters = !showFilters">
+          <i class="fa fa-filter" /><span class="itl-txt">{{ tr('Filters', 'Filtros') }}</span>
+          <b v-if="activeFilterCount" class="itl-badge">{{ activeFilterCount }}</b>
+        </button>
+        <button v-if="isFiltered" class="itl-btn itl-btn--green" @click="resetAll">
+          <i class="fa fa-rotate-left" /><span class="itl-txt">{{ tr('Reset', 'Restablecer') }}</span>
+        </button>
+        <a-dropdown :trigger="['click']">
+          <button class="itl-btn" :class="{ on: groups.length }"><i class="fa fa-layer-group" /><span class="itl-txt">{{ tr('Group', 'Agrupar') }}</span></button>
+          <template #overlay>
+            <div class="itl-pop" @click.stop>
+              <div v-for="n in 2" :key="n" class="itl-pop-row">
+                <span>{{ n }}.</span>
+                <a-select :value="groups[n - 1]" allow-clear size="small" style="width: 200px" :dropdown-style="{ minWidth: '260px' }"
+                  :options="groupOptions" :placeholder="tr('Column', 'Columna')" @change="v => setGroup(n - 1, v)" />
+              </div>
+            </div>
+          </template>
+        </a-dropdown>
+        <a-dropdown :trigger="['click']">
+          <button class="itl-btn" :class="{ on: sorts.length }"><i class="fa fa-arrow-down-wide-short" /><span class="itl-txt">{{ tr('Sort', 'Ordenar') }}</span></button>
+          <template #overlay>
+            <div class="itl-pop" @click.stop>
+              <div v-for="(s, i) in sortRows" :key="i" class="itl-pop-row">
+                <a-select :value="s[0]" allow-clear size="small" style="width: 190px" :dropdown-style="{ minWidth: '260px' }"
+                  :options="sortOptions" :placeholder="tr('Column', 'Columna')" @change="v => setSort(i, v, s[1])" />
+                <a-select :value="s[1]" size="small" style="width: 90px" :options="dirOptions" @change="v => setSort(i, s[0], v)" />
+              </div>
+            </div>
+          </template>
+        </a-dropdown>
+        <a-dropdown :trigger="['click']">
+          <button class="itl-btn"><i class="fa fa-file-export" /><span class="itl-txt">{{ tr('Export', 'Exportar') }} ▾</span></button>
+          <template #overlay>
+            <a-menu @click="({ key }) => doExport(key)">
+              <a-menu-item key="pdf">{{ tr('PDF (as the table looks)', 'PDF (como se ve la tabla)') }}</a-menu-item>
+              <a-menu-item key="xlsx">{{ tr('Excel (.xlsx)', 'Excel (.xlsx)') }}</a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
+        <slot name="toolbar" />
+      </div>
+      <div class="itl-right">
+        <a-input v-if="showSearch" ref="searchEl" v-model:value="search" size="small" allow-clear class="itl-search"
+          :placeholder="tr('Search…', 'Buscar…')" @press-enter="reload" @change="onSearchChange" />
+        <button class="itl-ibtn" :class="{ on: showSearch }" :title="tr('Search', 'Buscar')" @click="toggleSearch"><i class="fa fa-magnifying-glass" /></button>
+        <button class="itl-ibtn" :class="{ on: autosize }" :title="tr('Fit columns to the width', 'Ajustar columnas al ancho')" @click="autosize = !autosize"><i class="fa fa-arrows-left-right-to-line" /></button>
+        <a-popover trigger="click" placement="bottomRight">
+          <button class="itl-ibtn" :title="tr('Show / hide columns', 'Mostrar / ocultar columnas')">
+            <i class="fa fa-table-columns" /><b v-if="hiddenCount" class="itl-badge">{{ hiddenCount }}</b>
+          </button>
+          <template #content>
+            <div class="itl-cols">
+              <div class="itl-cols-btns">
+                <a @click="showAll">{{ tr('Show all', 'Mostrar todas') }}</a> ·
+                <a @click="hideAll">{{ tr('Hide all', 'Ocultar todas') }}</a> ·
+                <a @click="resetCols">{{ tr('Reset', 'Restablecer') }}</a>
+              </div>
+              <label v-for="c in columns.filter(c => !c.system)" :key="c.key" class="itl-col">
+                <a-checkbox :checked="!hidden.includes(c.key)" :disabled="!!c.lockedReason" @change="e => toggleCol(c.key, e.target.checked)" />
+                <span>{{ c.title }}</span>
+                <small v-if="c.lockedReason" class="itl-muted"> · {{ c.lockedReason }}</small>
+              </label>
+            </div>
+          </template>
+        </a-popover>
+      </div>
+    </div>
+
+    <!-- Filters = columns: one field per shown column; the only extra control is Show inactive. -->
+    <div v-if="showFilters" class="itl-filters">
+      <div v-for="c in filterColumns" :key="c.key" class="itl-f">
+        <label>{{ c.title }}</label>
+        <a-auto-complete v-model:value="colFilters[c.key]" size="small" allow-clear :options="suggestions[c.key] || []"
+          :dropdown-style="{ minWidth: '260px' }" :placeholder="c.type === 'date' ? 'YYYY-MM-DD..YYYY-MM-DD' : ''"
+          @focus="loadValues(c.key)" @select="reload" @change="onFilterChange" />
+      </div>
+      <div class="itl-f-end">
+        <button class="itl-btn itl-btn--green" @click="clearFilters"><i class="fa fa-broom" />{{ tr('Clear', 'Limpiar') }}</button>
+        <button v-if="hasStatus" class="itl-btn" :class="showInactive ? 'itl-btn--red' : 'itl-btn--orange'" @click="showInactive = !showInactive; reload()">
+          {{ showInactive ? tr('Hide inactive', 'Ocultar inactivos') : tr('Show inactive', 'Mostrar inactivos') }}
+        </button>
+      </div>
+    </div>
+
+    <a-table
+      class="itl-table"
+      size="small"
+      :row-key="r => r.__group ? r.__key : r[rowKey]"
+      :columns="tableColumns"
+      :data-source="displayRows"
+      :loading="loading"
+      :pagination="{ current: page, pageSize: limit, total, showSizeChanger: true, pageSizeOptions: ['25', '50', '100', '500'], size: 'small',
+        showTotal: t => `${t}` }"
+      :scroll="{ x: autosize ? undefined : 'max-content' }"
+      :row-class-name="r => (r.__group ? 'itl-grp' : '')"
+      @change="onTableChange"
+    >
+      <template #bodyCell="slotProps">
+        <template v-if="slotProps.record.__group">
+          <span v-if="slotProps.column.key === firstDataKey" class="itl-grp-label">
+            <b>{{ slotProps.record.__label }}</b> <span class="itl-muted">({{ slotProps.record.__count }})</span>
+          </span>
+        </template>
+        <template v-else-if="slotProps.column.key === '__status'">
+          <a-switch size="small" :checked="isActive(slotProps.record)" :loading="busyId === slotProps.record[rowKey]"
+            @click="(v, e) => { e.stopPropagation(); toggleStatus(slotProps.record, v); }" />
+        </template>
+        <template v-else-if="slotProps.column.key === '__actions'">
+          <span class="itl-actions" @click.stop><slot name="actions" :record="slotProps.record" /></span>
+        </template>
+        <template v-else>
+          <slot name="cell" v-bind="slotProps">
+            <span
+              class="itl-cell"
+              :class="{ 'itl-first': slotProps.column.key === firstDataKey && quickView }"
+              :title="cellText(slotProps.record, slotProps.column)"
+              @click="slotProps.column.key === firstDataKey && quickView && quickView(slotProps.record)"
+            >{{ cellText(slotProps.record, slotProps.column) }}</span>
+          </slot>
+        </template>
+      </template>
+    </a-table>
+  </div>
+</template>
+
+<script setup>
+import '@fortawesome/fontawesome-free/css/all.min.css';
+/**
+ * <ItTable endpoint="itadmin/networks" storage-id="networks" title="IP Networks" :columns="cols" :params="() => ({ location })"
+ *          :status-field="'status'" :status-toggle="row => http.post(...)" :quick-view="row => openFrame(...)">
+ *   <template #add>…</template>
+ *   <template #actions="{ record }">…</template>
+ *   <template #cell="{ column, record }">…custom cells (fall back to <ItCell> text)…</template>
+ * </ItTable>
+ *
+ * columns: { key, title, dataIndex?, hidden (starts hidden = HTD's "~"), type: text|num|date|bool|phone, code (keeps its
+ *            natural width: tags, IPs, MACs, dates), width, sorter (default true), filter (default true), core,
+ *            lockedReason, format(row) }.
+ * Server: App\Support\ItAdmin\ItTable (colFilters, showInactive, sorts, _colValues).
+ * Per list (localStorage itt:{storageId}): hidden columns, sorts, groups, autosize, page size.
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, nextTick } from 'vue';
+import { message } from 'ant-design-vue';
+import http from '../../../lib/http';
+import { useTr } from '../../../lib/useTr';
+
+const props = defineProps({
+  endpoint: { type: String, required: true },
+  storageId: { type: String, required: true },
+  title: { type: String, default: '' },
+  columns: { type: Array, required: true },
+  rowKey: { type: String, default: 'id' },
+  params: { type: Function, default: null },
+  statusField: { type: String, default: 'status' },
+  activeValues: { type: Array, default: () => ['Active', 'active', 1, true, '1'] },
+  statusToggle: { type: Function, default: null },
+  quickView: { type: Function, default: null },
+  hasActions: { type: Boolean, default: true },
+  hasStatus: { type: Boolean, default: true },
+  exportName: { type: String, default: '' },
+});
+const emit = defineEmits(['loaded']);
+const tr = useTr();
+
+const store = JSON.parse(localStorage.getItem('itt:' + props.storageId) || '{}');
+const defaultHidden = () => props.columns.filter(c => c.hidden).map(c => c.key);
+const hidden = ref(store.hidden || defaultHidden());
+const sorts = ref(store.sorts || []);
+const groups = ref(store.groups || []);
+const autosize = ref(store.autosize !== false);
+const limit = ref(store.limit || 50);
+watch([hidden, sorts, groups, autosize, limit], () => localStorage.setItem('itt:' + props.storageId, JSON.stringify({
+  hidden: hidden.value, sorts: sorts.value, groups: groups.value, autosize: autosize.value, limit: limit.value,
+})), { deep: true });
+
+const rows = ref([]);
+const total = ref(0);
+const loading = ref(false);
+const page = ref(1);
+const search = ref('');
+const showSearch = ref(false);
+const showFilters = ref(false);
+const showInactive = ref(false);
+const colFilters = reactive({});
+const suggestions = reactive({});
+const busyId = ref(null);
+
+const shownColumns = computed(() => props.columns.filter(c => !hidden.value.includes(c.key)));
+const firstDataKey = computed(() => shownColumns.value[0]?.key);
+const hiddenCount = computed(() => hidden.value.length);
+const filterColumns = computed(() => shownColumns.value.filter(c => c.filter !== false));
+const activeFilterCount = computed(() => Object.entries(colFilters).filter(([k, v]) => v && String(v).trim() && !hidden.value.includes(k)).length);
+const isFiltered = computed(() => activeFilterCount.value > 0 || !!search.value || showInactive.value);
+
+function serverParams(extra = {}) {
+  const cf = {};
+  for (const [k, v] of Object.entries(colFilters)) if (v && String(v).trim() && !hidden.value.includes(k)) cf[`colFilters[${k}]`] = v;
+  return {
+    page: page.value, limit: limit.value, search: search.value || '', showInactive: showInactive.value ? 1 : 0,
+    sorts: sorts.value.length ? JSON.stringify(sorts.value) : '', ...cf, ...(props.params ? props.params() : {}), ...extra,
+  };
+}
+async function reload() {
+  loading.value = true;
+  try {
+    const p = await http.get(props.endpoint, serverParams());
+    rows.value = p.rows || [];
+    total.value = p.totalRows || 0;
+    emit('loaded', p);
+  } catch (e) {
+    message.error(e?.data?.message || tr('Could not load the list.', 'No se pudo cargar la lista.'));
+  } finally { loading.value = false; }
+}
+let tmr = null;
+const debounced = () => { clearTimeout(tmr); tmr = setTimeout(() => { page.value = 1; reload(); }, 350); };
+const onSearchChange = debounced;
+const onFilterChange = debounced;
+async function loadValues(key) {
+  if (suggestions[key]) return;
+  try {
+    const p = await http.get(props.endpoint, serverParams({ _colValues: key, [`colFilters[${key}]`]: '' }));
+    suggestions[key] = (p.values || []).map(v => ({ value: String(v) }));
+  } catch (e) { suggestions[key] = []; }
+}
+function clearFilters() { Object.keys(colFilters).forEach(k => delete colFilters[k]); page.value = 1; reload(); }
+function resetAll() { search.value = ''; showInactive.value = false; clearFilters(); }
+function toggleSearch() { showSearch.value = !showSearch.value; if (!showSearch.value && search.value) { search.value = ''; reload(); } }
+
+function toggleCol(key, show) { hidden.value = show ? hidden.value.filter(k => k !== key) : [...hidden.value, key]; }
+function showAll() { hidden.value = props.columns.filter(c => c.lockedReason).map(c => c.key); }
+function hideAll() { hidden.value = props.columns.filter(c => !c.core).map(c => c.key); }
+function resetCols() { hidden.value = defaultHidden(); }
+// A filter on a column that gets hidden stops applying (syncFilterVisibility).
+watch(hidden, () => reload());
+
+const groupOptions = computed(() => shownColumns.value.map(c => ({ value: c.key, label: c.title })));
+const sortOptions = groupOptions;
+const dirOptions = computed(() => [{ value: 'asc', label: 'A→Z' }, { value: 'desc', label: 'Z→A' }]);
+const sortRows = computed(() => [...sorts.value, ['', 'asc']].slice(0, 3));
+function setGroup(i, v) { const g = [...groups.value]; g[i] = v; groups.value = g.filter(Boolean); }
+function setSort(i, key, dir) {
+  const s = [...sorts.value]; if (key) s[i] = [key, dir || 'asc']; else s.splice(i, 1); sorts.value = s.filter(x => x && x[0]); reload();
+}
+
+function rawValue(row, col) { return col.format ? col.format(row) : row[col.dataIndex || col.key]; }
+function cellText(row, col) {
+  const v = rawValue(row, col);
+  if (v === null || v === undefined || v === '') return '';
+  if (col.type === 'bool') return v && v !== '0' ? tr('Yes', 'Sí') : tr('No', 'No');
+  return String(v);
+}
+function isActive(row) { return props.activeValues.includes(row[props.statusField]); }
+async function toggleStatus(row, on) {
+  if (!props.statusToggle) return;
+  busyId.value = row[props.rowKey];
+  try { await props.statusToggle(row, on); await reload(); } catch (e) { message.error(e?.data?.message || tr('Could not change it.', 'No se pudo cambiar.')); }
+  finally { busyId.value = null; }
+}
+
+const tableColumns = computed(() => {
+  const cols = [];
+  if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64, fixed: 'left' });
+  if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: 84, fixed: 'left' });
+  for (const c of shownColumns.value) {
+    const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
+    cols.push({
+      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width,
+      ellipsis: true, className: c.code ? 'itl-code' : '',
+      sorter: c.sorter === false ? false : { multiple: 1 },
+      sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null,
+    });
+  }
+  return cols;
+});
+function onTableChange(pag, _f, sorter) {
+  page.value = pag.current; limit.value = pag.pageSize;
+  const list = (Array.isArray(sorter) ? sorter : [sorter]).filter(s => s && s.order);
+  if (list.length || sorter) sorts.value = list.map(s => [s.columnKey, s.order === 'descend' ? 'desc' : 'asc']);
+  reload();
+}
+
+// Group by 1–2 columns: group header rows over the loaded page.
+const displayRows = computed(() => {
+  if (!groups.value.length) return rows.value;
+  const colOf = k => props.columns.find(c => c.key === k);
+  const keyOf = r => groups.value.map(g => cellText(r, colOf(g)) || tr('(empty)', '(vacío)')).join(' · ');
+  const map = new Map();
+  for (const r of rows.value) { const k = keyOf(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
+  const out = [];
+  for (const [k, list] of [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    out.push({ __group: true, __key: 'g:' + k, __label: k, __count: list.length });
+    out.push(...list);
+  }
+  return out;
+});
+
+// Export: every row with the current filters, the shown columns as they look.
+async function fetchAll() {
+  const p = await http.get(props.endpoint, serverParams({ page: 1, limit: 100000 }));
+  return p.rows || [];
+}
+async function doExport(kind) {
+  try {
+    const all = await fetchAll();
+    const cols = shownColumns.value;
+    const head = cols.map(c => c.title);
+    const body = all.map(r => cols.map(c => cellText(r, c)));
+    const name = (props.exportName || props.title || 'list').replace(/[^\w\- ]+/g, '').trim() || 'list';
+    if (kind === 'xlsx') {
+      const XLSX = await import('xlsx');
+      const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
+      ws['!cols'] = cols.map((c, i) => ({ wch: Math.min(50, Math.max(c.title.length, ...body.map(b => (b[i] || '').length)) + 2) }));
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: body.length, c: cols.length - 1 } }) };
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+      XLSX.writeFile(wb, `${name}.xlsx`);
+    } else {
+      const { jsPDF } = await import('jspdf');
+      const autoTable = (await import('jspdf-autotable')).default;
+      const doc = new jsPDF({ orientation: cols.length > 6 ? 'landscape' : 'portrait', unit: 'pt', format: 'letter' });
+      doc.setFontSize(12); doc.text(`${props.title} (${all.length})`, 30, 28);
+      autoTable(doc, { head: [head], body, startY: 38, styles: { fontSize: 7, cellPadding: 2, overflow: 'ellipsize' },
+        headStyles: { fillColor: [0, 120, 212] }, alternateRowStyles: { fillColor: [245, 248, 252] }, margin: { left: 20, right: 20 } });
+      doc.save(`${name}.pdf`);
+    }
+  } catch (e) { message.error(tr('Could not export.', 'No se pudo exportar.')); }
+}
+
+// The toolbar never scrolls: icons only when it does not fit (fitToolbar).
+const toolbarEl = ref(null);
+const compact = ref(false);
+let ro = null;
+function fit() {
+  const el = toolbarEl.value; if (!el) return;
+  compact.value = false;
+  nextTick(() => { if (el.scrollWidth > el.clientWidth + 2) compact.value = true; });
+}
+const onFrameSaved = () => reload();
+onMounted(() => {
+  reload();
+  if (window.ResizeObserver && toolbarEl.value) { ro = new ResizeObserver(fit); ro.observe(toolbarEl.value); }
+  window.addEventListener('it:frame-saved', onFrameSaved);
+});
+onBeforeUnmount(() => { ro && ro.disconnect(); window.removeEventListener('it:frame-saved', onFrameSaved); });
+
+defineExpose({ reload, rows, total, colFilters });
+</script>
+
+<style scoped>
+.itl-title { display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px; white-space: nowrap; }
+.itl-name { font-size: 18px; font-weight: 600; color: #0f172a; }
+.itl-count { color: #64748b; }
+.itl-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; overflow: hidden; }
+.itl-left, .itl-right { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.itl-right { margin-left: auto; }
+.itl-btn, .itl-ibtn {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d0d7de; background: #fff; color: #1f2937;
+  border-radius: 4px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; white-space: nowrap; position: relative;
+}
+.itl-ibtn { padding: 3px 8px; }
+.itl-btn:hover, .itl-ibtn:hover { border-color: #0078d4; color: #0078d4; }
+.itl-btn.on, .itl-ibtn.on { border-color: #0078d4; color: #0078d4; background: #eff6fc; }
+.itl-btn--green { border-color: #107c10; color: #107c10; }
+.itl-btn--orange { border-color: #ca5010; color: #ca5010; }
+.itl-btn--red { border-color: #d13438; color: #d13438; }
+.itl-badge { background: #0078d4; color: #fff; border-radius: 9px; font-size: 10px; padding: 0 5px; line-height: 15px; }
+.is-compact .itl-txt { display: none; }
+.itl-search { width: 200px; }
+.itl-pop { background: #fff; padding: 8px; border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, .12); display: grid; gap: 6px; }
+.itl-pop-row { display: flex; gap: 6px; align-items: center; }
+.itl-cols { max-height: 60vh; overflow: auto; min-width: 240px; }
+.itl-cols-btns { margin-bottom: 6px; }
+.itl-col { display: flex; gap: 6px; align-items: center; padding: 2px 0; white-space: nowrap; }
+.itl-muted { color: #94a3b8; }
+.itl-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 10px; padding: 8px; margin-bottom: 6px;
+  background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; }
+.itl-f label { display: block; font-size: 11px; color: #475569; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.itl-f :deep(.ant-select) { width: 100%; }
+.itl-f-end { display: flex; gap: 6px; align-items: flex-end; }
+
+/* Rows are ONE line; code columns keep their natural width; the first data column is bold blue (quick view). */
+.itl-table :deep(td) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.itl-table :deep(th) { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; white-space: normal; word-break: keep-all; font-size: 12px; }
+.itl-table :deep(.ant-table-column-sorter) { color: #cbd5e1; }
+.itl-table :deep(td.itl-code) { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.itl-table :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: #f8fafc; }
+.itl--fit .itl-table :deep(table) { table-layout: fixed; }
+.itl-cell { display: block; overflow: hidden; text-overflow: ellipsis; }
+.itl-first { color: #0078d4; font-weight: 600; cursor: pointer; }
+.itl-actions { display: inline-flex; gap: 2px; }
+.itl-table :deep(tr.itl-grp > td) { background: #e8f1fb !important; border-top: 1px solid #b6d4f2; }
+.itl-grp-label { color: #0f172a; }
+</style>

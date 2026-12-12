@@ -1,0 +1,138 @@
+<?php
+
+namespace App\Support\ItAdmin;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * IT Admin lists as HTD-IT (2026-12-12, `TableFilter::apply` + `applyColumnFilters`): "filters = columns".
+ *
+ *   return ItTable::respond($request, $query, [
+ *       'name'     => ['sql' => 'n.name'],
+ *       'location' => ['sql' => 'l.name'],
+ *       'cidr'     => ['sql' => 'n.cidr', 'type' => 'num'],
+ *       'dhcp'     => ['sql' => 'n.dhcp_enabled', 'type' => 'bool'],
+ *       'phone'    => ['sql' => 'p.phone', 'type' => 'phone'],
+ *       'end'      => ['sql' => 'p.contract_end', 'type' => 'date'],
+ *   ], ['status' => "n.status = 'Active'", 'select' => [...], 'map' => fn ($row) => [...]]);
+ *
+ * Request:
+ *  - search                       every text column (LIKE)
+ *  - colFilters[key]=value        per column: text LIKE; num = / >n / <n / a-b; bool yes|no; phone digits;
+ *                                 date YYYY-MM-DD or from..to; "(empty)" = empty / null
+ *  - showInactive=1               include inactive rows (default: only `status` expression)
+ *  - sorts=[["key","asc"],...]    several columns (JSON), else SortField / SortType
+ *  - _colValues=key               answer the column's distinct values (suggestions), max 200
+ *  - page, limit
+ * Answer: { rows, totalRows } (or { values } for _colValues).
+ */
+class ItTable
+{
+    public static function respond(Request $request, Builder $query, array $cols, array $opts = [])
+    {
+        if (! empty($opts['status']) && ! $request->boolean('showInactive')) {
+            $query->whereRaw($opts['status']);
+        }
+        self::applySearch($query, (string) $request->input('search', ''), $cols);
+        foreach ((array) $request->input('colFilters', []) as $key => $value) {
+            if (isset($cols[$key]) && trim((string) $value) !== '') {
+                self::applyFilter($query, $cols[$key], trim((string) $value));
+            }
+        }
+
+        if ($key = $request->input('_colValues')) {
+            abort_unless(isset($cols[$key]), 422);
+            $sql = $cols[$key]['sql'];
+
+            return response()->json(['values' => (clone $query)->selectRaw("DISTINCT $sql AS v")->whereRaw("$sql IS NOT NULL AND $sql <> ''")
+                ->orderByRaw($sql)->limit(200)->pluck('v')->values()]);
+        }
+
+        $total = (clone $query)->count(DB::raw('DISTINCT '.($opts['countKey'] ?? 'id')));
+        self::applySorts($query, $request, $cols, $opts['defaultSort'] ?? null);
+        $limit = max(1, min(100000, (int) $request->input('limit', 50)));
+        $page = max(1, (int) $request->input('page', 1));
+        if (! empty($opts['select'])) {
+            $query->select($opts['select']);
+        }
+        $rows = $query->forPage($page, $limit)->get();
+        if (isset($opts['map'])) {
+            $rows = $rows->map($opts['map']);
+        }
+
+        return response()->json(['rows' => $rows->values(), 'totalRows' => $total]);
+    }
+
+    private static function applySearch(Builder $q, string $search, array $cols): void
+    {
+        if ($search === '') {
+            return;
+        }
+        $q->where(function ($w) use ($search, $cols) {
+            foreach ($cols as $c) {
+                if (($c['search'] ?? true) && in_array($c['type'] ?? 'text', ['text', 'phone'], true)) {
+                    $w->orWhereRaw("{$c['sql']} LIKE ?", ['%'.$search.'%']);
+                }
+            }
+        });
+    }
+
+    private static function applyFilter(Builder $q, array $c, string $v): void
+    {
+        $sql = $c['sql'];
+        if ($v === '(empty)') {
+            $q->whereRaw("($sql IS NULL OR $sql = '')");
+
+            return;
+        }
+        switch ($c['type'] ?? 'text') {
+            case 'bool':
+                $yes = in_array(strtolower($v), ['1', 'yes', 'si', 'sí', 'true', 'on'], true);
+                $q->whereRaw($yes ? "COALESCE($sql,0) <> 0" : "COALESCE($sql,0) = 0");
+                break;
+            case 'num':
+                if (preg_match('/^([<>]=?)\s*(-?[\d.]+)$/', $v, $m)) {
+                    $q->whereRaw("$sql {$m[1]} ?", [(float) $m[2]]);
+                } elseif (preg_match('/^(-?[\d.]+)\s*-\s*(-?[\d.]+)$/', $v, $m)) {
+                    $q->whereRaw("$sql BETWEEN ? AND ?", [(float) $m[1], (float) $m[2]]);
+                } else {
+                    $q->whereRaw("$sql = ?", [$v]);
+                }
+                break;
+            case 'date':
+                if (preg_match('/^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/', $v, $m)) {
+                    if (! empty($m[1])) $q->whereRaw("DATE($sql) >= ?", [$m[1]]);
+                    if (! empty($m[2])) $q->whereRaw("DATE($sql) <= ?", [$m[2]]);
+                } else {
+                    $q->whereRaw("DATE($sql) = ?", [$v]);
+                }
+                break;
+            case 'phone':
+                $digits = preg_replace('/\D/', '', $v);
+                $q->whereRaw("REGEXP_REPLACE($sql, '[^0-9]', '') LIKE ?", ['%'.$digits.'%']);
+                break;
+            case 'exact':
+                $q->whereRaw("$sql = ?", [$v]);
+                break;
+            default:
+                $q->whereRaw("$sql LIKE ?", ['%'.$v.'%']);
+        }
+    }
+
+    private static function applySorts(Builder $q, Request $request, array $cols, ?array $default): void
+    {
+        $sorts = json_decode((string) $request->input('sorts', ''), true);
+        if (! is_array($sorts) || ! $sorts) {
+            $f = (string) $request->input('SortField', '');
+            $sorts = isset($cols[$f]) ? [[$f, $request->input('SortType', 'asc')]] : ($default ? [$default] : []);
+        }
+        foreach ($sorts as $s) {
+            [$key, $dir] = [$s[0] ?? '', strtolower($s[1] ?? 'asc') === 'desc' ? 'desc' : 'asc'];
+            if (isset($cols[$key])) {
+                $q->orderByRaw("{$cols[$key]['sql']} $dir");
+            }
+        }
+    }
+}
