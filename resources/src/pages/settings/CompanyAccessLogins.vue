@@ -2,7 +2,7 @@
   <div class="page">
     <PageHeader
       :title="tx('Company logins', 'Logins Empresas')"
-      :subtitle="tx('The access logins of every company: role, what it reaches, its password and whether it signs in with the email.', 'Los logins de acceso de cada compañía: rol, a qué accede, su clave y si entra con el email.')"
+      :subtitle="tx('Every login of every company: type, role, password, customer portal and status.', 'Todos los logins de cada compañía: tipo, rol, clave, portal del cliente y estado.')"
       :breadcrumb="['SuperAdmin', tx('Company logins', 'Logins Empresas')]"
     />
 
@@ -10,7 +10,10 @@
       <template #filters>
         <a-select v-model:value="filters.company_id" allow-clear show-search option-filter-prop="label" style="width: 220px"
           :dropdown-style="{ minWidth: '260px' }" :placeholder="tx('Company', 'Compañía')" :options="companyOptions" @change="crud.reload" />
-        <a-select v-model:value="filters.role" allow-clear style="width: 170px" :dropdown-style="{ minWidth: '260px' }"
+        <a-select v-model:value="filters.scope" style="width: 150px" :options="scopeOptions" @change="crud.reload" />
+        <a-select v-model:value="filters.type" allow-clear style="width: 150px" :dropdown-style="{ minWidth: '260px' }"
+          :placeholder="tx('Type', 'Tipo')" :options="typeOptions" @change="crud.reload" />
+        <a-select v-model:value="filters.role" allow-clear show-search style="width: 170px" :dropdown-style="{ minWidth: '260px' }"
           :placeholder="tx('Role', 'Rol')" :options="roleFilterOptions" @change="crud.reload" />
         <a-select v-model:value="filters.status" style="width: 140px" :options="statusOptions" @change="crud.reload" />
       </template>
@@ -38,8 +41,17 @@
           <span v-else class="muted">{{ tx('custom', 'personalizada') }}</span>
           <a-tag v-if="record.must_change" color="orange" class="tg">{{ tx('must change', 'debe cambiar') }}</a-tag>
         </template>
+        <template v-else-if="column.key === 'type'">
+          <span class="nowrap">{{ typeLabel(record.type) }}</span>
+        </template>
+        <template v-else-if="column.key === 'portal'">
+          <a-switch v-if="record.portal !== null" size="small" :checked="record.portal" :loading="busy === 'p' + record.id"
+            @change="v => toggle(record, 'portal', { enabled: v })" />
+        </template>
         <template v-else-if="column.key === 'active'">
-          <a-tag :color="record.active ? 'green' : 'red'">{{ record.active ? tx('Active', 'Activo') : tx('Disabled', 'Desactivado') }}</a-tag>
+          <a-switch size="small" :checked="record.active" :loading="busy === 'a' + record.id"
+            :checked-children="tx('Active', 'Activo')" :un-checked-children="tx('Off', 'No')"
+            @change="v => toggle(record, 'active', { active: v })" />
         </template>
         <template v-else-if="column.key === 'actions'">
           <a-tooltip :title="tx('Change password', 'Cambiar clave')">
@@ -81,11 +93,12 @@ import http from '../../lib/http';
 const ui = useUiStore();
 const tx = (en, es) => (ui.locale === 'es' ? es : en);
 
-const filters = ref({ company_id: undefined, role: undefined, status: 'active' });
+const filters = ref({ company_id: undefined, scope: 'all', type: undefined, role: undefined, status: 'active' });
 const crud = useCrudTable('company-access-logins', {
   rowsKey: 'logins',
   limit: 50,
-  params: () => ({ only_company: filters.value.company_id || '', role: filters.value.role || '', status: filters.value.status }),
+  params: () => ({ only_company: filters.value.company_id || '', scope: filters.value.scope, type: filters.value.type || '',
+    role: filters.value.role || '', status: filters.value.status }),
 });
 useListState('company-access-logins', { filters }, crud);
 // The first load (2026-12-11: the list opened empty -- nothing asked for it until a filter changed).
@@ -101,14 +114,38 @@ const statusOptions = computed(() => [
   { value: 'all', label: tx('All', 'Todos') },
 ]);
 
+const scopeOptions = computed(() => [
+  { value: 'all', label: tx('Every login', 'Todos los logins') },
+  { value: 'access', label: tx('Access logins', 'Logins de acceso') },
+]);
+const TYPES = {
+  admin: ['Admin', 'Admin'], employee: ['Employee', 'Empleado'], customer: ['Customer', 'Cliente'],
+  supplier: ['Supplier', 'Proveedor'], sales_agent: ['Sales agent', 'Vendedor'], online_store: ['Online store', 'Tienda online'],
+};
+const typeLabel = t => { const k = TYPES[String(t || '').toLowerCase()]; return k ? tx(k[0], k[1]) : t; };
+const typeOptions = computed(() => sortByLabel(Object.keys(TYPES).map(k => ({ value: k, label: typeLabel(k) }))));
+
+async function toggle(row, what, body) {
+  busy.value = (what === 'portal' ? 'p' : 'a') + row.id;
+  try {
+    await http.post(`company-access-logins/${row.id}/${what}`, body);
+    message.success(tx('Saved.', 'Guardado.'));
+    crud.fetchRows();
+  } catch (e) {
+    message.error(e?.data?.message || tx('Could not change it.', 'No se pudo cambiar.'));
+  } finally { busy.value = null; }
+}
+
 const columns = computed(() => [
   { title: tx('Company', 'Compañía'), key: 'company', dataIndex: 'company', width: 220, sorter: true },
   { title: 'Email', key: 'email', dataIndex: 'email', width: 280, sorter: true },
   { title: tx('Username', 'Usuario'), key: 'username', dataIndex: 'username', width: 190, sorter: true },
+  { title: tx('Type', 'Tipo'), key: 'type', dataIndex: 'type', width: 120, sorter: true },
   { title: tx('Role', 'Rol'), key: 'role', dataIndex: 'role', width: 190, sorter: true },
   { title: tx('Access', 'Acceso'), key: 'access', ellipsis: true },
   { title: tx('Signs in with', 'Entra con'), key: 'email_login', width: 110 },
   { title: tx('Password', 'Clave'), key: 'password', width: 210 },
+  { title: tx('Portal', 'Portal'), key: 'portal', dataIndex: 'portal', width: 80, sorter: true },
   { title: tx('Status', 'Estado'), key: 'active', dataIndex: 'active', width: 105, sorter: true },
   { title: '', key: 'actions', width: 50 },
 ]);

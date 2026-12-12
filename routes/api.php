@@ -800,6 +800,8 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
     Route::get('company-access-logins', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'index']);
     Route::post('company-access-logins/{id}/password', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setPassword'])->whereNumber('id');
     Route::post('company-access-logins/{id}/role', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setRole'])->whereNumber('id');
+    Route::post('company-access-logins/{id}/portal', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setPortal'])->whereNumber('id');
+    Route::post('company-access-logins/{id}/active', [\App\Http\Controllers\CompanyAccessLoginsController::class, 'setActive'])->whereNumber('id');
     // Transport (2026-11-01): locations, routes, trips with their crew, active staff.
     Route::prefix('transport')->controller(\App\Http\Controllers\TransportController::class)->group(function () {
         Route::get('/meta', 'meta');

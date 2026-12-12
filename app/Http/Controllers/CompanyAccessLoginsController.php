@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Hash;
  */
 class CompanyAccessLoginsController extends Controller
 {
-    private const SORTABLE = ['company', 'email', 'username', 'role', 'active'];
+    private const SORTABLE = ['company', 'email', 'username', 'role', 'active', 'type', 'portal'];
 
     private function superAdmin(Request $request): object
     {
@@ -47,7 +47,10 @@ class CompanyAccessLoginsController extends Controller
             ->leftJoin('roles as r', 'r.id', '=', 'u.role_id')
             ->whereNull('u.deleted_at')->whereNull('c.deleted_at')->where('u.company_id', '!=', 999)
             ->where('u.type', '!=', 'SuperAdmin')
-            ->where(fn ($w) => $w->where('u.type', 'admin')->orWhere('r.is_system_user', 1)->orWhere('r.name', 'Helpdesk'))
+            // scope=access: only the access logins; anything else (default) = EVERY login of Murano (user, 2026-12-11: "debe
+            // mostrar todos los logins (pilotos, clientes...) y permitir habilitar el portal de cliente").
+            ->when($request->input('scope') === 'access', fn ($q) => $q->where(fn ($w) => $w->where('u.type', 'admin')->orWhere('r.is_system_user', 1)->orWhere('r.name', 'Helpdesk')))
+            ->when($request->filled('type'), fn ($q) => $q->whereRaw('LOWER(u.type) = ?', [strtolower((string) $request->input('type'))]))
             ->when($cid, fn ($q) => $q->where('u.company_id', $cid))
             // "only_company", not company_id: the app adds company_id (the company picked in the top bar) to every request.
             ->when($request->filled('only_company'), fn ($q) => $q->where('u.company_id', (int) $request->input('only_company')))
@@ -58,18 +61,17 @@ class CompanyAccessLoginsController extends Controller
                 ->orWhere('u.firstname', 'like', "%$search%")->orWhere('u.lastname', 'like', "%$search%")->orWhere('c.name', 'like', "%$search%")))
             ->get(['u.id', 'u.company_id', 'c.name as company', 'c.is_live', 'c.domains', 'u.firstname', 'u.lastname', 'u.username', 'u.email',
                 'u.type', 'u.statut', 'u.password', 'u.must_change_password', 'u.role_id', 'r.name as role', 'r.description as role_description',
-                'r.is_system_user']);
+                'r.is_system_user', 'u.portal_enabled']);
 
         $out = $rows->map(function ($u) {
-            $std = collect($this->standardPasswords($u))->first(fn ($pw) => $this->matches($u->password, $pw));
-
             return [
+                'portal' => strtolower((string) $u->type) === 'customer' ? (int) $u->portal_enabled === 1 : null,
+                'hash' => $u->password,
                 'id' => $u->id, 'company_id' => $u->company_id, 'company' => $u->company, 'is_live' => (bool) $u->is_live,
                 'name' => trim($u->firstname.' '.$u->lastname), 'username' => $u->username, 'email' => $u->email, 'type' => $u->type,
                 'active' => (int) $u->statut === 1, 'must_change' => (bool) $u->must_change_password,
                 'role_id' => $u->role_id, 'role' => $u->role, 'role_description' => $u->role_description,
                 'email_login' => (int) $u->is_system_user === 1,
-                'password' => $std,
             ];
         });
 
@@ -87,8 +89,16 @@ class CompanyAccessLoginsController extends Controller
         $limit = max(1, (int) $request->input('limit', 50));
         $page = max(1, (int) $request->input('page', 1));
 
+        // The standard-password check (bcrypt) only for the page shown: every login of Murano is hundreds of hashes.
+        $pageRows = $out->slice(($page - 1) * $limit, $limit)->values()->map(function ($r) {
+            $r['password'] = collect($this->standardPasswords((object) $r))->first(fn ($pw) => $this->matches($r['hash'], $pw));
+            unset($r['hash']);
+
+            return $r;
+        });
+
         return response()->json([
-            'logins' => $out->slice(($page - 1) * $limit, $limit)->values(),
+            'logins' => $pageRows,
             'totalRows' => $out->count(),
             'companies' => DB::table('companies')->whereNull('deleted_at')->where('id', '!=', 999)->when($cid, fn ($q) => $q->where('id', $cid))
                 ->orderBy('name')->get(['id', 'name']),
@@ -137,6 +147,33 @@ class CompanyAccessLoginsController extends Controller
         return response()->json(['ok' => true, 'role' => $role->name, 'email_login' => (int) $role->is_system_user === 1]);
     }
 
+    /** POST company-access-logins/{id}/portal {enabled}: turn a customer's portal on / off. */
+    public function setPortal(Request $request, $id)
+    {
+        $me = $this->superAdmin($request);
+        $target = $this->target((int) $id);
+        abort_unless(strtolower((string) $target->type) === 'customer', 422, __('Only a customer has a portal.'));
+        $on = $request->boolean('enabled');
+        DB::table('users')->where('id', $target->id)->update(['portal_enabled' => $on ? 1 : 0, 'updated_at' => now()]);
+        \App\Support\LoginSecurity::event($target, $target->email, 'web', $on ? 'portal_on' : 'portal_off', $request,
+            'by '.trim($me->firstname.' '.$me->lastname).' (Logins Empresas)');
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** POST company-access-logins/{id}/active {active}: enable / disable a login (users.statut). */
+    public function setActive(Request $request, $id)
+    {
+        $me = $this->superAdmin($request);
+        $target = $this->target((int) $id);
+        $on = $request->boolean('active');
+        DB::table('users')->where('id', $target->id)->update(['statut' => $on ? 1 : 0, 'updated_at' => now()]);
+        \App\Support\LoginSecurity::event($target, $target->email, 'web', $on ? 'enabled' : 'disabled', $request,
+            'by '.trim($me->firstname.' '.$me->lastname).' (Logins Empresas)');
+
+        return response()->json(['ok' => true]);
+    }
+
     private function target(int $id): object
     {
         $t = DB::table('users')->where('id', $id)->whereNull('deleted_at')->first();
@@ -161,7 +198,7 @@ class CompanyAccessLoginsController extends Controller
                 CompanyLogins::slug((int) $u->company_id),
             ]);
             $byCompany[$u->company_id] = array_values(array_unique(array_filter(array_merge(
-                [CompanyLogins::ACCESS_PASSWORD, CompanyLogins::PASSWORDS['supplier'] ?? null],
+                [CompanyLogins::ACCESS_PASSWORD], array_values(CompanyLogins::PASSWORDS),
                 array_map(fn ($s) => ($f = strtolower(substr(preg_replace('/[^A-Za-z]/', '', $s), 0, 4))) !== '' ? 'C0ntr0l123$'.$f : null, $stems)
             ))));
         }
