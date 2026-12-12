@@ -49,8 +49,13 @@ class ServeCompanyWebsite
 
         // The company's website at its own address (Website Management -> Website URL, e.g. /vanclem): the domain's
         // root opens it (user, 2026-12-11: www.vanclem.com sent to /online_store, a 404 for that company).
+        // Served AT the root, the address stays www.vanclem.com (user, 2026-12-12: "quiero que se muestre www.vanclem.com").
         if ($sitePath = \App\Support\WebsitePaths::pathOf($companyId)) {
-            return redirect('/'.trim($sitePath, '/'));
+            $sub = \Illuminate\Http\Request::create('/'.trim($sitePath, '/'), 'GET', $request->query->all(),
+                $request->cookies->all(), [], $request->server->all());
+            $sub->server->set('REQUEST_URI', '/'.trim($sitePath, '/'));
+
+            return app(\Illuminate\Contracts\Http\Kernel::class)->handle($sub);
         }
 
         // Default online store (store at the domain root already? then let
