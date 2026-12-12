@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-12 (Optimum)
+- **Logins Empresas muestra todos los logins** de Murano (empleados, pilotos, clientes, proveedores, vendedores, tienda): filtro por tipo, interruptor del portal del cliente y de activo / desactivado.
+- **El dominio propio de una compañía abre su website** en la raíz (www.vanclem.com), sin pasar por la tienda online.
+- La página "You're offline" del POS se repara sola cuando el equipo tiene internet.
+- Vanclem y Giselle Dulces con su dominio en Murano; giselledulces.com servido como website importado.
+
 ### 2026-12-11 (Optimum)
 - **Logins de acceso iguales en todas las compañías:** IT Admin (el SuperAdmin de la compañía) = `{compañía}-admin@kcoltech.com` con su clave estándar sin pedir cambio; Manager (todos los módulos) = info@ de su dominio (Hordex: hordex@qnet.com.pe); Helpdesk = helpdesk@ de su dominio. Se eliminan los logins y roles Info y Website. Turismo y KcolTech Net reciben su info@; los usuarios personales no cambian.
 - El IT Admin y el Manager de las compañías nuevas entran con su email (Guimac no podía).
@@ -239,12 +245,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 
 - **Entrar con correo según el rol:** en Roles hay una casilla nueva, "Usuario de sistema" (marcada en IT Admin, Manager, Director, Operaciones y Supervisor Call Center). Esos usuarios entran con usuario o correo; el resto (empleados, pilotos, clientes, proveedores…) solo con usuario, y el correo les sirve para "olvidé mi contraseña". El interruptor "con correo" de Logins de compañía se reemplaza por la etiqueta "Sistema".
 - KcolTech tiene un segundo IT Admin (juanlock@kcoltech.com); KcolTech Net entra con juanlock@kcoltech.net.
-
-### 2026-12-08 (Thundera)
-
-- **PHP 8.4 en todo Murano:** probado primero en DreamHost (mismos resultados que con 8.2 en las 735 consultas de la API, sin avisos). Hostinger: el sitio web y las tareas programadas (cron nuevo en hPanel) ya corren con 8.4, y el deploy también usa el PHP 8.4 del servidor. DreamHost: sitio y sincronización en 8.4. Thundera: XAMPP con PHP 8.4.
-- Setup: cada PC dev actualiza XAMPP a la versión con PHP 8.4 (guía en `D:\WEBSISTE-DATA\MariaBck\xampp-config\LEEME-XAMPP-8.4.txt`): restaurar la carpeta `crt` y los vhosts, y en php.ini activar gd, intl, zip y sodium, con tiempo máximo 570 s y max_input_vars 5000. MariaDB va aparte y no se toca.
-- Respaldo de todas las bases locales antes del cambio (Thundera).
 
 
 ## Session protocols
