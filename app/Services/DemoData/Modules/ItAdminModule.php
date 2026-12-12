@@ -210,6 +210,61 @@ class ItAdminModule extends DemoModule
             $this->ins('it_vpn_users', ['firewall_asset_id' => $fw, 'employee_id' => $emp($i), 'username' => $user, 'ip_mode' => 'dhcp', 'status' => 'Active']);
         }
 
+        // ---- more branches (HTD's shape: ~8 locations), each with its LAN, firewall, switch, AP, PCs, printer, ISP line and a VPN to Main
+        $branches = [
+            ['South', $this->t('South branch', 'Sucursal Sur'), 40, 'Fiber', 300],
+            ['East', $this->t('East branch', 'Sucursal Este'), 50, 'Cable', 200],
+            ['West', $this->t('West branch', 'Sucursal Oeste'), 60, 'Fiber', 300],
+            ['WH', $this->t('Warehouse', 'Almacén central'), 70, 'Cable', 100],
+            ['Lab', $this->t('Service lab', 'Laboratorio de servicio'), 80, 'Fiber', 500],
+            ['DT', $this->t('Downtown store', 'Tienda Centro'), 90, 'Air / 5G', 150],
+        ];
+        $extraLocs = 0;
+        foreach ($branches as $b => [$code, $name, $oct, $ctype, $bw]) {
+            $loc = $this->ins('it_locations', ['name' => $name, 'code' => $code, 'address' => (100 + $b * 37) . ' ' . $this->ctx->street(), 'phone' => $this->ctx->phone(),
+                'manager_employee_id' => $emp(3 + $b), 'sort_order' => 30 + $b * 10, 'status' => 'Active']);
+            $extraLocs++;
+            $rack = $this->ins('it_rooms', ['location_id' => $loc, 'name' => $this->t('Rack closet', 'Gabinete de rack'), 'kind' => 'it', 'status' => 'Active']);
+            $lan = $net("lan-$code", $loc, ['name' => "LAN $code", 'network_address' => "192.168.$oct.0", 'cidr' => 24, 'type' => 'LAN', 'gateway' => "192.168.$oct.1",
+                'dns1' => '192.168.10.10', 'dhcp_enabled' => true, 'dhcp_start' => "192.168.$oct.100", 'dhcp_end' => "192.168.$oct.200", 'is_wifi' => true,
+                'wifi24_enabled' => true, 'wifi24_ssid' => strtoupper($code), 'wifi24_password' => $enc("Demo-Wifi-$code")]);
+            $bfw = $dev("FW-$code", 'Firewall', $loc, ['manufacturer' => 'Fortinet', 'model' => 'FortiGate 40F', 'ip_address' => "192.168.$oct.1", 'ip_network_id' => $lan,
+                'room_id' => $rack, 'provider_id' => $prov['net'], '_details' => ['hostname' => strtolower("fw-$code"), 'firmware_os' => 'FortiOS 7.4']], '00090F');
+            DB::table('it_networks')->where('id', $lan)->update(['linked_asset_id' => $bfw]);
+            $bsw = $dev("SW-$code", 'Switch', $loc, ['manufacturer' => 'Aruba', 'model' => '1930 24G PoE', 'mgmt_ip_address' => "192.168.$oct.2", 'mgmt_network_id' => $lan,
+                'uplink_asset_id' => $bfw, 'uplink_medium' => 'Copper', 'room_id' => $rack, '_details' => ['hostname' => strtolower("sw-$code"), 'eth_ports' => 24]], '000B86', 'MGMT');
+            $dev("AP-$code", 'Access Point', $loc, ['manufacturer' => 'Ubiquiti', 'model' => 'U6 Lite', 'ip_address' => "192.168.$oct.5", 'ip_network_id' => $lan,
+                'uplink_asset_id' => $bsw, 'uplink_medium' => 'Copper'], '245A4C');
+            foreach (range(1, 3) as $k) {
+                $dev("PC-$code-0$k", 'Computer', $loc, ['manufacturer' => $k % 2 ? 'Dell' : 'Lenovo', 'model' => $k % 2 ? 'OptiPlex 3000' : 'ThinkCentre M70q',
+                    'serial_number' => 'SN' . (81000 + $b * 10 + $k), 'ip_address' => "192.168.$oct." . (20 + $k), 'ip_network_id' => $lan, 'employee_id' => $emp($b * 3 + $k),
+                    'uplink_asset_id' => $bsw, '_details' => ['subtype' => 'Desktop', 'hostname' => strtolower("pc-$code-0$k"), 'cpu' => 'Intel Core i5', 'ram_gb' => 16,
+                        'os' => 'Windows 11 Pro', 'ip_type' => 'DHCP', 'antivirus' => 'ESET']], $k % 2 ? 'B8CEF6' : '6C4B90');
+            }
+            $dev("PRN-$code", 'Printer', $loc, ['manufacturer' => 'Brother', 'model' => 'HL-L5100DN', 'ip_address' => "192.168.$oct.40", 'ip_network_id' => $lan], '3C2AF4');
+            $bisp = $this->ins('it_isp_connections', ['location_id' => $loc, 'provider_id' => $ctype === 'Air / 5G' ? $prov['isp2'] : $prov['isp1'], 'firewall_asset_id' => $bfw,
+                'name' => ($ctype === 'Air / 5G' ? $this->t('MobileAir', 'MóvilAire') : $this->t('FiberNet', 'FibraNet')) . " $bw", 'role' => 'Primary', 'connection_type' => $ctype,
+                'account_number' => 'FN-3' . str_pad((string) ($b + 1), 4, '0', STR_PAD_LEFT), 'bandwidth_down' => $bw, 'bandwidth_up' => $ctype === 'Cable' ? 20 : $bw,
+                'public_ip' => '190.12.' . (41 + $b) . '.5', 'dynamic_ip' => $ctype === 'Air / 5G', 'monthly_cost' => 90 + $bw / 5,
+                'contract_end' => $now->copy()->addMonths(2 + $b * 3)->toDateString(), 'status' => 'Active']);
+            $this->ins('it_vpn_tunnels', ['name' => $this->t('Main', 'Principal') . " ⇄ $code", 'status' => 'Active', 'tunnel_type' => 'IPsec IKEv2 — route-based (VTI)',
+                'a_location_id' => $main, 'a_firewall_asset_id' => $fw, 'a_isp_id' => $isp1, 'a_public_ip' => '200.48.10.10', 'a_network_ids' => json_encode([$nets['lan']]),
+                'b_location_id' => $loc, 'b_firewall_asset_id' => $bfw, 'b_isp_id' => $bisp, 'b_public_ip' => '190.12.' . (41 + $b) . '.5', 'b_network_ids' => json_encode([$lan]),
+                'p1_encryption' => 'AES-256', 'p1_hash' => 'SHA-256', 'p1_dh_group' => 'Group 14', 'p1_lifetime' => '28800',
+                'p2_encryption' => 'AES-256', 'p2_hash' => 'SHA-256', 'p2_pfs' => 'Group 14', 'p2_lifetime' => '3600']);
+            $this->ins('it_provider_branches', ['provider_id' => $ctype === 'Air / 5G' ? $prov['isp2'] : $prov['isp1'], 'location_id' => $loc,
+                'account_number' => 'FN-3' . str_pad((string) ($b + 1), 4, '0', STR_PAD_LEFT), 'bandwidth' => "$bw Mbps", 'monthly_cost' => 90 + $bw / 5]);
+        }
+        // IP history of the branch devices (the main / north ones are written above).
+        foreach (DB::table('it_assets')->whereIn('id', array_values($devices))->whereNotIn('id', DB::table('it_ip_history')->whereNotNull('asset_id')->pluck('asset_id'))->get() as $a) {
+            foreach (['lan' => ['ip_address', 'ip_network_id'], 'mgmt' => ['mgmt_ip_address', 'mgmt_network_id']] as $iface => [$ipc, $nc]) {
+                if ($a->$ipc) {
+                    $this->ins('it_ip_history', ['ip' => $a->$ipc, 'network_id' => $a->$nc, 'asset_id' => $a->id, 'asset_tag' => $a->asset_tag, 'event' => 'assigned', 'interface' => $iface,
+                        'source' => 'Demo', 'first_at' => $a->purchase_date ?: $now, 'last_at' => $a->purchase_date ?: $now, 'times_seen' => 1]);
+                }
+            }
+        }
+
         // ---- IT services in the 4 areas
         $svc = [
             [$this->t('Cloud PBX', 'Central telefónica en la nube'), 'Phone system', 'telephony', 'voip', 150, 'Monthly'],
@@ -313,7 +368,7 @@ class ItAdminModule extends DemoModule
         DB::table('it_network_scans')->where('id', $scan)->update(['found_count' => count($found)]);
 
         return [
-            'Locations' => 2, 'Networks' => count($nets), 'Devices' => count($devices), 'Providers' => count($prov), 'ISP lines' => 3, 'IT services' => count($svc),
+            'Locations' => 2 + $extraLocs, 'Networks' => count($nets), 'Devices' => count($devices), 'Providers' => count($prov), 'ISP lines' => 3 + $extraLocs,'IT services' => count($svc),
             'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1,
         ];
     }

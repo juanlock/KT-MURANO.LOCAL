@@ -83,8 +83,10 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
   Alerts en el dashboard; pestaña Alerts en la ubicación.
 
 ## 6. Datos demo
-- [ ] Compañía ficticia con la misma forma que HTD: 2 empresas / ~8 ubicaciones, redes, equipos, ISP, VPN, proveedores,
-  servicios, licencias, baúl, KB, escaneos, FloorMap. Generada por el DemoData de Murano.
+- [x] Compañía ficticia "Altamira Logistics (IT demo)" (#1031 en dev): `php artisan itadmin:demo-company` (se puede correr
+  dos veces). 8 ubicaciones, 12 redes, 66 equipos, 9 líneas ISP, 7 VPN, proveedores, servicios, licencias, baúl, KB, un
+  escaneo. Admin `itdemo-admin@demo.test`.
+- [ ] FloorMap de demo (cuando exista `it_floor_maps`, sección 4) y Nagios de demo (sección 5).
 
 ## 7. Errores del módulo actual (arreglar)
 - [x] Compras: filtro de estado sobre `state`; `is_device` en el formulario.
