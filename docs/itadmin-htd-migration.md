@@ -1,0 +1,96 @@
+# IT Admin ← HTD-IT (2026-12-09): migración completa
+
+Pedido del usuario (2026-12-12): que el módulo `itadmin` quede **idéntico** a HTD-IT (`D:\WEBSITES-LOCAL\HTD-IT.LOCAL`)
+con todo lo que cambió después del 28-11 (v223–v281), con verificación exhaustiva, sin paradas por fase.
+
+**Decisiones del usuario:**
+- Datos demo = una compañía **ficticia**, no los datos reales de HTD.
+- Quitar lo que Murano agregó y HTD-IT no tiene.
+- Arreglar los errores que ya tiene el módulo de Murano.
+- Hacer todo y mostrarlo al final.
+- **Nagios = módulo propio `nagios`**, que hace lo mismo que el de HTD-IT. El usuario lo configura después desde una PC
+  dentro de la red del cliente.
+
+**Fuente de la especificación:** el inventario de HTD-IT de esta sesión, secciones 0–8: menú, pantallas, convenciones de
+UI, Nagios, scan v2, FloorMap, IT Dashboard, tablas y cambios v223–v281. Para los formularios campo por campo, la fuente es
+`resources/views/admin/<module>/_form.blade.php` de HTD-IT.
+
+Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
+
+## 0. Base
+- [x] Menú con el árbol de HTD-IT al 09-12 (commit 46628c562).
+- [ ] Botones rápidos [IT Proc] (teal) y [Apps] (purple) arriba del grupo; íconos de HTD-IT por opción.
+- [ ] Quitar la pantalla Ubicaciones (extra de Murano). Las ubicaciones de IT se editan desde la Location summary, como en HTD.
+
+## 1. Estándar de UI (afecta a todas las pantallas)
+- [ ] **Frame modal**: el registro relacionado se abre en un modal con iframe-like (componente Vue). Cerrar vuelve a la
+  lista si se navegó dentro; si se guardó, recarga la tabla de atrás; ⤢ pantalla completa (recordado).
+- [ ] **Folder tabs**: componente de pestañas con banda tintada al 10 %, la pestaña abierta blanca con marco de su color,
+  sub-pestañas chicas solo texto, pestaña en el hash de la URL.
+- [ ] **Tabla HTD**: Status (switch) + Actions primero; primera columna de datos en azul negrita (abre vista rápida); filas
+  de una línea con autosize (3 pasos); tooltips flotantes; título "Título (N)"; toolbar texto a la izquierda / íconos a la
+  derecha, compacta sin scroll; **filtros = columnas** con sugerencias; "Show inactive"; columnas ocultas `~`;
+  show/hide (Show all · Hide all · Reset); agrupar por 1–2 columnas; ordenar por varias; edición en línea;
+  **Export ▾ PDF / Excel**; `?linked=ids`.
+- [ ] Tablas dentro de modales y pestañas con el look de "Networks IP".
+- [ ] Paleta Fluent (blue #0078d4, green #107c10, red #d13438, orange #ca5010, purple #8764b8, teal #038387…).
+
+## 2. Pantallas (lista + formulario idénticos)
+Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y formulario con sus pestañas y secciones.
+- [ ] Branch Locations (página de red de la ubicación = Location summary con pestañas General · NetMap · FloorMap ·
+  1·Internet · 2·Telephony · 3·Network & Systems · 4·Services/Providers · Employees · Home Networks · Alerts).
+- [ ] Location General: foto principal, grilla (Office, Manager, teléfonos, Address + Maps, Billing, foto de fachada),
+  teléfonos de la gente, **tiles** (Overview solo, luego A→Z con conteo), "Who to call when something fails".
+- [ ] Area rows ("services format") para dispositivos, redes, teléfonos y servicios; Services N / Providers N con link.
+- [ ] ISP Connections (2 pestañas, modal de Service / Equipment Service, "+ Service ▾").
+- [ ] VPN tunnels + Firewall VPN users.
+- [ ] Assets por categoría (8 categorías, columnas por tipo `d_{key}`, pestañas Details · Photos & files · Antivirus ·
+  Remote access · Nagios; login "Local administrator" por defecto en computadoras nuevas).
+- [ ] IP Networks (7 secciones del formulario, path, Wi-Fi por banda, export de IPs a Excel / PDF).
+- [ ] **IP Address** (nueva): una pestaña por red de la ubicación, la IP y quién la tiene, Assign / Remove, "Hide free".
+- [ ] Home Networks / home offices (10 pestañas).
+- [ ] Licenses (columnas y filtros nuevos, revisión de personas).
+- [ ] Passwords (filtros, columnas, Username y Password lado a lado, `?ctx=1`).
+- [ ] Services = it_services ∪ ISP (6 secciones, People, provider card, logins en el lugar).
+- [ ] Providers (Code PRV-####, pestañas General / ubicación / sucursales, vista rápida) + **Providers Multi-Location**.
+- [ ] Applications (Cards ⇄ List, modal info: General · Tickets · Logins · Procedures · Application page).
+- [ ] Knowledge Base (Picker / Table mode, Expand / Collapse, galería).
+- [ ] Rooms · Gallery · Purchases (filtros state / kind, import CSV de Amazon).
+- [ ] Employee modal: Contact · Home address · Devices · Licenses · Home office · Passwords · Attendance.
+- [ ] WIFI por ubicación.
+
+## 3. Escaneo v2
+- [ ] Comando cmd de una línea → batch (PowerShell en línea, tarjetas `#IF`, ping sweep, `#PUBLIC`, tracert, arp),
+  cola offline `C:\<APP>-SCAN\pending|sent`, subida multipart.
+- [ ] Ingesta v2: elegir red por tarjeta, red nueva inactiva + ALERTA, alerta de "otra ubicación", `pcInfo`.
+- [ ] Agente semanal / diario (tarea programada SYSTEM, run.cmd que funciona offline, revocar).
+- [ ] Página de escaneo de la ubicación (comando, estado cada 4 s, aviso con pitido, caja de escaneo automático).
+- [ ] Bandeja de Scan imports (columnas nuevas) y Review con multi-selección y tipos de conflicto.
+
+## 4. FloorMap y IT Dashboard
+- [ ] Tabla `it_floor_maps`; editor completo (Desk / Room / Block / Label / Printer / Legend, fondo, zoom, panel lateral,
+  teclado, View / Edit, guardar JSON); pestaña FloorMap en la ubicación.
+- [ ] IT Dashboard igual a HTD: botones por ubicación, KPIs (incluido Nagios), Internet por ubicación, Renewals 12 meses,
+  Health por ubicación (matriz), Devices per location, Indicators.
+
+## 5. Módulo `nagios` (propio, se activa por compañía)
+- [ ] Servidores por compañía (nombre, URL, usuario y clave en el baúl).
+- [ ] Lectura igual que HTD-IT (statusjson / objectjson / archivejson, nunca cmd.cgi, caché 60 s / 600 s, último estado
+  conocido), con dos caminos: directo (si Murano llega al servidor) o **agente local** en una PC de la red del cliente que
+  lee Nagios y sube el estado a Murano.
+- [ ] Pantalla Monitoring: pills por servidor, pestañas Status (7 tiles) · Services · Alerts (rango) · Charts.
+- [ ] Vínculo host → equipo / línea ISP / persona; pestaña Nagios en el equipo; popup de alertas con pitido; KPI y columna
+  Alerts en el dashboard; pestaña Alerts en la ubicación.
+
+## 6. Datos demo
+- [ ] Compañía ficticia con la misma forma que HTD: 2 empresas / ~8 ubicaciones, redes, equipos, ISP, VPN, proveedores,
+  servicios, licencias, baúl, KB, escaneos, FloorMap. Generada por el DemoData de Murano.
+
+## 7. Errores del módulo actual (arreglar)
+- [ ] Compras: filtro de estado sobre `state`; `is_device` en el formulario.
+- [ ] Baúl: ver el secreto y las claves adicionales.
+- [ ] Filtro de ubicación ignorado en applications / purchases / vpn-users; "Expired" en licencias.
+- [ ] Compras ordenadas por fecha descendente; columnas sin UI (provider del equipo, etc.); URLs clickeables.
+
+## 8. Verificación
+- [ ] Pantalla por pantalla: captura de HTD-IT y de Murano lado a lado, lista de diferencias = 0.
