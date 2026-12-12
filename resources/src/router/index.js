@@ -851,6 +851,11 @@ const routes = [
             { path: 'itadmin/dashboard', name: 'itadmin-dashboard', component: () => import('../pages/itadmin/ItDashboard.vue'), meta: { title: 'IT_Dashboard', permission: 'itadmin_view' } },
             { path: 'itadmin/knowledge-base', name: 'itadmin-kb', component: () => import('../pages/itadmin/ItKb.vue'), meta: { title: 'IT_KnowledgeBase', permission: 'itadmin_view' } },
             { path: 'itadmin/applications', name: 'itadmin-applications', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Applications', permission: 'itadmin_view', kind: 'applications' } },
+            // 2026-12-12: HTD-IT screens still being migrated (IP Address, Nagios alerts, Providers Multi-Location) open the
+            // "coming" page until each one is built.
+            { path: 'itadmin/ip-addresses', name: 'itadmin-ip-addresses', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_IpAddress', permission: 'itadmin_view' } },
+            { path: 'itadmin/monitoring', name: 'itadmin-monitoring', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_AlertsPcs', permission: 'itadmin_view' } },
+            { path: 'itadmin/providers-multi', name: 'itadmin-providers-multi', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_ProvidersMulti', permission: 'itadmin_view' } },
             { path: 'itadmin/soon/:key', name: 'itadmin-soon', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_Admin', permission: 'itadmin_view' } },
             { path: 'b2b/dashboard', name: 'b2b-dashboard', component: () => import('../pages/b2b/B2bDashboard.vue'), meta: { title: 'B2B_Board', permission: 'b2b_view' } },
             { path: 'b2b/guides', name: 'b2b-guides', component: () => import('../pages/b2b/B2bGuides.vue'), meta: { title: 'B2B_Menu_Guides', permission: ['b2b_guides', 'b2b_invoice'] } },
