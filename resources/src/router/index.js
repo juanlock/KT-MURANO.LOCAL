@@ -841,7 +841,8 @@ const routes = [
             { path: 'itadmin/vpn-users', name: 'itadmin-vpn-users', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_VPN', permission: 'itadmin_view', kind: 'vpn-users' } },
             { path: 'itadmin/services/:area(internet|telephony|systems|building)?', name: 'itadmin-services', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_AllServices', permission: 'itadmin_view', kind: 'services' } },
             { path: 'itadmin/gallery', name: 'itadmin-gallery', component: () => import('../pages/itadmin/ItGallery.vue'), meta: { title: 'IT_Gallery', permission: 'itadmin_view' } },
-            { path: 'itadmin/network-map', name: 'itadmin-network-map', component: () => import('../pages/itadmin/ItNetworkMap.vue'), meta: { title: 'IT_NetworkMap', permission: 'itadmin_view' } },
+            { path: 'itadmin/locations/:id(\\d+)', name: 'itadmin-location', component: () => import('../pages/itadmin/ItLocation.vue'), meta: { title: 'IT_Locations', permission: 'itadmin_view' } },
+            { path: 'itadmin/network-map',name: 'itadmin-network-map', component: () => import('../pages/itadmin/ItNetworkMap.vue'), meta: { title: 'IT_NetworkMap', permission: 'itadmin_view' } },
             { path: 'itadmin/home-networks', name: 'itadmin-home-networks', component: () => import('../pages/itadmin/ItNetworks.vue'), meta: { title: 'IT_HomeNetworks', permission: 'itadmin_view', home: true } },
             // Phase 3 (2026-11-29): licenses, purchases (ItCatalog) and the passwords vault.
             { path: 'itadmin/licenses', name: 'itadmin-licenses', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Licenses', permission: 'itadmin_view', kind: 'licenses' } },

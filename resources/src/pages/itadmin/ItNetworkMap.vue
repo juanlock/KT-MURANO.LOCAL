@@ -4,6 +4,7 @@
          Internet (ISP lines) -> Firewalls -> Networks -> Network devices (by uplink) -> what is on each network. -->
     <div class="nm-bar">
       <a-select v-model:value="locationId" :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 240px" @change="load" />
+      <router-link v-if="locationId" :to="`/itadmin/locations/${locationId}`">{{ L('Location summary', 'Resumen de la ubicación') }} →</router-link>
       <a-tag v-if="data?.unlinked" color="red">{{ data.unlinked }} {{ L('devices with an IP outside every network', 'equipos con IP fuera de toda red') }}</a-tag>
       <a-button v-if="can.scan && locationId" @click="openScan"><ScanOutlined /> {{ L('Scan the whole location', 'Escanear toda la ubicación') }}</a-button>
     </div>

@@ -508,4 +508,53 @@ class ItCatalogController extends ItAdminController
             'unlinked' => $assets->filter(fn ($a) => $a->ip_address && ! $a->ip_network_id)->count(),
         ]);
     }
+
+    /**
+     * Location summary (HTD-IT's location page): General + the 4 areas (1 Internet, 2 Telephony, 3 Network & Systems,
+     * 4 Services / Providers) + Employees, everything of one location in one answer.
+     */
+    public function locationSummary(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $l = DB::table('it_locations as l')->leftJoin('employees as e', 'e.id', '=', 'l.manager_employee_id')
+            ->where('l.company_id', $cid)->where('l.id', $id)->first(['l.*', DB::raw("TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) as manager")]);
+        abort_unless($l, 404);
+        $live = fn ($q, $col = 'status', $off = 'Inactive') => $q->where(fn ($w) => $w->whereNull($col)->orWhere($col, '<>', $off));
+        $assets = $live(DB::table('it_assets as a')->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
+            ->where('a.company_id', $cid)->where('a.location_id', $id), 'a.status', 'Retired')
+            ->orderBy('a.type')->orderBy('a.asset_tag')
+            ->get(['a.id', 'a.asset_tag', 'a.type', 'a.manufacturer', 'a.model', 'a.ip_address', 'a.mgmt_ip_address', 'a.employee_id', 'a.status',
+                DB::raw("TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) as employee")]);
+        $area = ['Firewall' => 'internet', 'Router' => 'internet', 'Modem' => 'internet', 'Phone' => 'telephony', 'Mobile' => 'telephony'];
+        $isps = $live(DB::table('it_isp_connections as i')->leftJoin('it_providers as p', 'p.id', '=', 'i.provider_id')
+            ->where('i.company_id', $cid)->where('i.location_id', $id), 'i.status')->orderByRaw("FIELD(i.role, 'Primary', 'Backup', 'Failover')")
+            ->get(['i.id', 'i.name', 'i.role', 'i.connection_type', 'i.bandwidth_down', 'i.bandwidth_up', 'i.public_ip', 'i.account_number', 'i.monthly_cost', 'i.contract_end', 'p.name as provider', 'p.id as provider_id']);
+        $services = $live(DB::table('it_services as s')->leftJoin('it_providers as p', 'p.id', '=', 's.provider_id')
+            ->where('s.company_id', $cid)->where('s.location_id', $id), 's.status')->orderBy('s.name')
+            ->get(['s.id', 's.name', 's.category', 's.area', 's.support_phone', 's.account_number', 's.cost', 's.contract_end', 'p.name as provider', 'p.id as provider_id']);
+        $providerIds = $isps->pluck('provider_id')->merge($services->pluck('provider_id'))
+            ->merge(DB::table('it_provider_branches')->where('location_id', $id)->pluck('provider_id'))->filter()->unique();
+        $providers = DB::table('it_providers')->where('company_id', $cid)->whereIn('id', $providerIds)->orderBy('name')
+            ->get(['id', 'name', 'service_type', 'phone', 'email', 'account_number']);
+        $networks = $live(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $id))
+            ->orderByRaw("FIELD(type, 'WAN', 'LAN', 'GUEST', 'VPN', 'LAN-HOME')")->orderBy('name')
+            ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'is_wifi']);
+
+        return response()->json([
+            'location' => $l,
+            'areas' => [
+                'internet' => ['isps' => $isps, 'devices' => $assets->filter(fn ($a) => ($area[$a->type] ?? null) === 'internet')->values(),
+                    'services' => $services->where('area', 'internet')->values()],
+                'telephony' => ['devices' => $assets->filter(fn ($a) => ($area[$a->type] ?? null) === 'telephony')->values(),
+                    'services' => $services->where('area', 'telephony')->values()],
+                'systems' => ['networks' => $networks, 'devices' => $assets->filter(fn ($a) => ! isset($area[$a->type]))->values(),
+                    'services' => $services->where('area', 'systems')->values()],
+                'services' => ['services' => $services->values(), 'providers' => $providers],
+            ],
+            'employees' => $assets->whereNotNull('employee_id')->groupBy('employee_id')
+                ->map(fn ($g) => ['id' => $g[0]->employee_id, 'name' => $g[0]->employee, 'devices' => $g->pluck('asset_tag')->filter()->values()])->values(),
+            'tiles' => $assets->groupBy('type')->map->count(),
+        ]);
+    }
 }

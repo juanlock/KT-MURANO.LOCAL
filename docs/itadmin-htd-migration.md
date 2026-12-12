@@ -37,7 +37,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
 
 ## 2. Pantallas (lista + formulario idénticos)
 Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y formulario con sus pestañas y secciones.
-- [ ] Branch Locations (página de red de la ubicación = Location summary con pestañas General · NetMap · FloorMap ·
+- [~] Branch Locations (página de red de la ubicación = Location summary con pestañas General · NetMap · FloorMap ·
   1·Internet · 2·Telephony · 3·Network & Systems · 4·Services/Providers · Employees · Home Networks · Alerts).
 - [ ] Location General: foto principal, grilla (Office, Manager, teléfonos, Address + Maps, Billing, foto de fachada),
   teléfonos de la gente, **tiles** (Overview solo, luego A→Z con conteo), "Who to call when something fails".
