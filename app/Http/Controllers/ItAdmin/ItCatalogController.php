@@ -63,8 +63,10 @@ class ItCatalogController extends ItAdminController
         $cid = $this->company($request);
         $k = $this->kind($kind);
         $t = $k['table'];
+        // Purchases keep their status in `state` (the old filter read a column that does not exist).
+        $statusCol = isset($k['fields']['status']) ? 'status' : (isset($k['fields']['state']) ? 'state' : null);
         $q = DB::table("$t as r")->where('r.company_id', $cid)
-            ->when($request->filled('status'), fn ($q) => $q->where('r.status', $request->status))
+            ->when($request->filled('status') && $statusCol, fn ($q) => $q->where("r.$statusCol", $request->status))
             ->when($request->filled('search'), fn ($q) => $q->where(function ($w) use ($k, $request) {
                 foreach ($k['search'] as $c) {
                     $w->orWhere("r.$c", 'like', "%{$request->search}%");
@@ -80,6 +82,28 @@ class ItCatalogController extends ItAdminController
         }
         if ($kind === 'vpn-users' && $request->filled('firewall_asset_id')) {
             $q->where('r.firewall_asset_id', (int) $request->firewall_asset_id);
+        }
+        // HTD-IT table standard (ItTable.vue): filters = columns, several sorts, column suggestions.
+        if ($request->has('colFilters') || $request->has('sorts') || $request->filled('_colValues')) {
+            $cols = [];
+            foreach ($k['fields'] as $f => $rule) {
+                if (in_array($f, $k['encrypted'] ?? [], true)) {
+                    continue;
+                }
+                $type = str_contains($rule, 'date') ? 'date' : (str_contains($rule, 'boolean') ? 'bool'
+                    : (str_contains($rule, 'numeric') || str_contains($rule, 'integer') ? 'num' : 'text'));
+                $cols[$f] = ['sql' => "r.$f", 'type' => $type];
+            }
+            if (isset($k['fields']['location_id'])) {
+                $q->leftJoin('it_locations as l', 'l.id', '=', 'r.location_id');
+                $cols['location'] = ['sql' => 'l.name'];
+            }
+            $cols['id'] = ['sql' => 'r.id', 'type' => 'num'];
+
+            return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
+                'select' => ['r.*'], 'countKey' => 'r.id', 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
+                'after' => fn ($rows) => $this->labels($cid, $kind, $rows),
+            ]);
         }
         $total = (clone $q)->count();
         $sortable = array_merge(array_keys($k['fields']), ['id']);

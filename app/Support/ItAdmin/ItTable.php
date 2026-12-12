@@ -61,6 +61,9 @@ class ItTable
         if (isset($opts['map'])) {
             $rows = $rows->map($opts['map']);
         }
+        if (isset($opts['after'])) {
+            ($opts['after'])($rows);   // fills extra fields on the page's rows (names for ids...)
+        }
 
         return response()->json(['rows' => $rows->values(), 'totalRows' => $total]);
     }
