@@ -47,6 +47,12 @@ class ServeCompanyWebsite
             return $imported;
         }
 
+        // The company's website at its own address (Website Management -> Website URL, e.g. /vanclem): the domain's
+        // root opens it (user, 2026-12-11: www.vanclem.com sent to /online_store, a 404 for that company).
+        if ($sitePath = \App\Support\WebsitePaths::pathOf($companyId)) {
+            return redirect('/'.trim($sitePath, '/'));
+        }
+
         // Default online store (store at the domain root already? then let
         // the store's own "/" route handle it).
         if (store_path() === '') {
