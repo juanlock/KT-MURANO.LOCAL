@@ -87,6 +87,9 @@ Route::post('/itadmin-scan/upload', [\App\Http\Controllers\ItAdmin\NetworkScanCo
 // Whole-location scans (2026-11-29): the one-use command / nightly task upload, and the task's batch download (token in a header).
 Route::post('/itadmin-scan/location-upload', [\App\Http\Controllers\ItAdmin\NetworkScanController::class, 'locationUpload'])->middleware('throttle:20,1');
 Route::get('/itadmin-scan/agent', [\App\Http\Controllers\ItAdmin\NetworkScanController::class, 'agentScript'])->middleware('throttle:20,1');
+// IT Admin monitoring (2026-12-13): the local agent's script download and its results. Public; the agent token (X-Monitor-Token) is the permission.
+Route::get('/itadmin-monitor/agent', [\App\Http\Controllers\ItAdmin\ItMonitorController::class, 'agentScript'])->middleware('throttle:60,1');
+Route::post('/itadmin-monitor/results', [\App\Http\Controllers\ItAdmin\ItMonitorController::class, 'agentResults'])->middleware('throttle:60,1');
 
 // --------------------------- Reset Password  ---------------------------
 
@@ -1335,6 +1338,20 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('kb/secrets/{sid}/reveal', [$kb, 'revealSecret'])->whereNumber('sid');
         Route::post('c/applications/{id}/logo', [$ct, 'appLogo'])->whereNumber('id');
         Route::get('dashboard', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'index']);
+        // Monitoring (2026-12-13): Murano's own Nagios-like monitor.
+        $mo = \App\Http\Controllers\ItAdmin\ItMonitorController::class;
+        Route::get('monitoring', [$mo, 'index']);
+        Route::get('monitoring/events', [$mo, 'events']);
+        Route::get('monitoring/poll', [$mo, 'poll']);
+        Route::get('monitoring/assets', [$mo, 'assets']);
+        Route::post('monitoring/seed', [$mo, 'seed']);
+        Route::post('monitoring/checks', [$mo, 'store']);
+        Route::get('monitoring/checks/{id}/chart', [$mo, 'chart'])->whereNumber('id');
+        Route::post('monitoring/checks/{id}', [$mo, 'update'])->whereNumber('id');
+        Route::delete('monitoring/checks/{id}', [$mo, 'destroy'])->whereNumber('id');
+        Route::post('monitoring/checks/{id}/{action}', [$mo, 'act'])->whereNumber('id')->whereIn('action', ['ack', 'unack', 'downtime', 'run']);
+        Route::post('monitoring/agents/{locationId}/install', [$mo, 'agentInstall'])->whereNumber('locationId');
+        Route::post('monitoring/agents/{locationId}/revoke', [$mo, 'agentRevoke'])->whereNumber('locationId');
         Route::get('locations/{id}/scan', [$sc, 'locationInfo'])->whereNumber('id');
         Route::post('locations/{id}/scan', [$sc, 'locationStart'])->whereNumber('id');
         Route::get('location-scans/{id}/status', [$sc, 'locationStatus'])->whereNumber('id');

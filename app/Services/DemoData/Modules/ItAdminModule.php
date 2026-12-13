@@ -445,9 +445,55 @@ class ItAdminModule extends DemoModule
             'port' => '', 'text' => '', 'fontSize' => 12, 'assetIDs' => [], 'employeeID' => null];
         $this->ins('it_floor_maps', ['location_id' => $main, 'name' => $this->t('Floor 3', 'Piso 3'), 'width' => 1300, 'height' => 560, 'items' => json_encode($fm),
             'sort_order' => 1, 'status' => 'Active', 'created_by' => $ctx->userId]);
-        return [
+
+        // ---- Monitoring (2026-12-13, Murano's own Nagios-like monitor): ping of the main office's network devices by the agent,
+        // the website by the server; 24 h of results every 15 minutes; AP-02 down now (hard CRITICAL), the printer slow (WARNING).
+        $this->ins('it_monitor_agents', ['location_id' => $main, 'every_min' => 5, 'status' => 'active', 'computer' => 'ALT-SRV01', 'last_ip' => '203.0.113.10',
+            'last_seen_at' => now()->subMinutes(2), 'created_by' => $ctx->userId]);
+        $monAssets = DB::table('it_assets')->where('company_id', $ctx->companyId)->where('location_id', $main)->whereNotNull('ip_address')
+            ->whereIn('type', ['Firewall', 'Switch', 'Access Point', 'Server', 'Printer'])->orderBy('asset_tag')->get(['id', 'asset_tag', 'type', 'ip_address']);
+        $monChecks = [];
+        foreach ($monAssets as $a) {
+            $monChecks[] = ['asset' => $a, 'id' => $this->ins('it_monitor_checks', ['location_id' => $main, 'asset_id' => $a->id, 'name' => $a->asset_tag . ' - PING', 'type' => 'ping',
+                'target' => $a->ip_address, 'warn_ms' => 100, 'crit_ms' => 500, 'runner' => 'agent', 'interval_min' => 5, 'max_attempts' => 3, 'enabled' => 1, 'notify' => 0, 'created_by' => $ctx->userId])];
+        }
+        $monChecks[] = ['asset' => null, 'id' => $this->ins('it_monitor_checks', ['location_id' => $main, 'name' => $this->t('Website', 'Sitio web'), 'type' => 'http',
+            'target' => 'https://www.example.com', 'warn_ms' => 1500, 'crit_ms' => 5000, 'runner' => 'server', 'interval_min' => 10, 'max_attempts' => 2, 'enabled' => 1, 'notify' => 0, 'created_by' => $ctx->userId])];
+        $rows = [];
+        foreach ($monChecks as $k => $mc) {
+            $a = $mc['asset'];
+            $down = $a && $a->type === 'Access Point' && str_ends_with((string) $a->asset_tag, '02');
+            $slow = $a && $a->type === 'Printer';
+            $base = $a ? ($a->type === 'Printer' ? 40 : 2 + $k) : 320;
+            for ($m = 24 * 60; $m >= 0; $m -= 15) {
+                $at = now()->subMinutes($m);
+                $isDown = $down && $m <= 50;
+                $ms = $isDown ? null : ($slow && $m <= 90 ? 140 + ($m % 7) * 9 : $base + ($m % 11));
+                $st = $isDown ? 2 : ($slow && $m <= 90 ? 1 : 0);
+                $rows[] = ['check_id' => $mc['id'], 'checked_at' => $at, 'state' => $st, 'ms' => $ms];
+            }
+            $last = end($rows);
+            $u = ['state' => $last['state'], 'hard_state' => $last['state'], 'state_type' => 'hard', 'attempt' => $last['state'] ? 3 : 0, 'last_check_at' => $last['checked_at'], 'last_ms' => $last['ms'],
+                'last_output' => $down ? "PING CRITICAL - {$a->ip_address} no answer (3/3 lost)" : ($slow ? "PING WARNING - {$a->ip_address} rta {$last['ms']} ms, lost 0/3"
+                    : ($a ? "PING OK - {$a->ip_address} rta {$last['ms']} ms, lost 0/3" : "HTTP 200 OK - 1256 bytes in {$last['ms']} ms")),
+                'last_change_at' => $down ? now()->subMinutes(50) : ($slow ? now()->subMinutes(90) : now()->subDay())];
+            DB::table('it_monitor_checks')->where('id', $mc['id'])->update($u);
+            if ($down || $slow) {
+                $this->ins('it_monitor_events', ['check_id' => $mc['id'], 'location_id' => $main, 'state' => $u['state'], 'prev_state' => 0, 'state_type' => 'hard', 'kind' => 'alert',
+                    'output' => $u['last_output'], 'notified' => 0, 'created_at' => $u['last_change_at']]);
+            }
+            if ($a && $a->type === 'Firewall') {   // last night's short outage of the firewall, recovered
+                $this->ins('it_monitor_events', ['check_id' => $mc['id'], 'location_id' => $main, 'state' => 2, 'prev_state' => 0, 'state_type' => 'hard', 'kind' => 'alert',
+                    'output' => "PING CRITICAL - {$a->ip_address} no answer (3/3 lost)", 'notified' => 0, 'created_at' => now()->subHours(9)]);
+                $this->ins('it_monitor_events', ['check_id' => $mc['id'], 'location_id' => $main, 'state' => 0, 'prev_state' => 2, 'state_type' => 'hard', 'kind' => 'recovery',
+                    'output' => "PING OK - {$a->ip_address} rta 3 ms, lost 0/3", 'notified' => 0, 'created_at' => now()->subHours(8)->subMinutes(40)]);
+            }
+        }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('it_monitor_results')->insert($chunk);
+        }        return [
             'Locations' => 2 + $extraLocs, 'Networks' => count($nets), 'Devices' => count($devices), 'Providers' => count($prov), 'ISP lines' => 3 + $extraLocs,'IT services' => count($svc),
-            'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1, 'Floor maps' => 1,
+            'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1, 'Floor maps' => 1, 'Monitoring checks' => count($monChecks),
         ];
     }
 
@@ -466,6 +512,7 @@ class ItAdminModule extends DemoModule
             ['table' => 'it_application_contacts', 'parent' => ['application_id', 'it_applications']], ['table' => 'it_applications'],
             ['table' => 'it_service_contacts', 'parent' => ['service_id', 'it_services']], ['table' => 'it_services'],
             ['table' => 'it_vpn_users'], ['table' => 'it_vpn_tunnels'], ['table' => 'it_isp_ips', 'parent' => ['isp_id', 'it_isp_connections']], ['table' => 'it_isp_connections'],
+            ['table' => 'it_monitor_results', 'parent' => ['check_id', 'it_monitor_checks']], ['table' => 'it_monitor_events'], ['table' => 'it_monitor_checks'], ['table' => 'it_monitor_agents'],
             ['table' => 'it_floor_maps'], ['table' => 'it_photos'], ['table' => 'it_assets'], ['table' => 'it_networks'], ['table' => 'it_rooms'],
             ['table' => 'it_provider_contacts', 'parent' => ['provider_id', 'it_providers']], ['table' => 'it_provider_branches', 'parent' => ['provider_id', 'it_providers']],
             ['table' => 'it_providers'], ['table' => 'it_locations'],

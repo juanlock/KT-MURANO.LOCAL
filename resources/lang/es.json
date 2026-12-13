@@ -396,5 +396,10 @@
     "This image format cannot be rotated.": "Este formato de imagen no se puede girar.",
     "Could not save the rotated photo.": "No se pudo guardar la foto girada.",
     "A video cannot be the main photo.": "Un video no puede ser la foto principal.",
-    "Only JPG, PNG or WEBP images can be the main photo.": "Solo imágenes JPG, PNG o WEBP pueden ser la foto principal."
+    "Only JPG, PNG or WEBP images can be the main photo.": "Solo imágenes JPG, PNG o WEBP pueden ser la foto principal.",
+    "A TCP check needs a port.": "Un chequeo TCP necesita un puerto.",
+    "Ping runs only on the local agent: the server cannot send ICMP.": "El ping solo lo corre el agente local: el servidor no puede enviar ICMP.",
+    "A check run by the local agent needs a location.": "Un chequeo que corre el agente local necesita una ubicación.",
+    "Only a problem can be acknowledged.": "Solo se puede reconocer un problema.",
+    "This check runs on the local agent: it is checked again on the agent's next run.": "Este chequeo lo corre el agente local: se revisa de nuevo en la próxima corrida del agente."
 }

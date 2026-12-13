@@ -1411,6 +1411,7 @@ export const PERMISSION_GROUPS = [
             { "v": "itadmin_manage", "l": "Perm_ITAdmin_Manage", "f": "Add, edit and delete" },
             { "v": "itadmin_scan", "l": "Perm_ITAdmin_Scan", "f": "Scan networks and apply the scans" },
             { "v": "itadmin_passwords", "l": "Perm_ITAdmin_Passwords", "f": "Passwords vault: see, reveal and edit credentials" },
+            { "v": "itadmin_monitor", "l": "Perm_ITAdmin_Monitor", "f": "Monitoring: acknowledge alerts, downtime, alert e-mails" },
         ]
     },
     {

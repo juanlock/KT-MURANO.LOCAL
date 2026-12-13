@@ -92,6 +92,9 @@
         <template #floormap>
           <ItFloorMap :location-id="l.id" />
         </template>
+        <template #monitoring>
+          <ItMonitoring :location-id="l.id" />
+        </template>
 
         <!-- 1 · Internet: each ISP line in columns (data · IPs · notes), then firewalls, VPN tunnels, services -->
         <template #internet>
@@ -168,6 +171,7 @@ import { useTr } from '../../lib/useTr';
 import ItTabs from './components/ItTabs.vue';
 import ItNetworkMap from './ItNetworkMap.vue';
 import ItFloorMap from './ItFloorMap.vue';
+import ItMonitoring from './ItMonitoring.vue';
 import { openFrame } from './components/frameModal';
 
 const L = useTr();
@@ -187,6 +191,7 @@ const tabs = computed(() => [
   { key: 'general', label: 'General', icon: 'fa-solid fa-building', color: '#0078d4' },
   { key: 'netmap', label: 'NetMap', icon: 'fa-solid fa-diagram-project', color: '#038387' },
   { key: 'floormap', label: 'FloorMap', icon: 'fa-solid fa-table-cells-large', color: '#8764b8' },
+  { key: 'monitoring', label: L('Monitoring', 'Monitoreo'), icon: 'fa-solid fa-heart-pulse', color: '#d13438' },
   { key: 'internet', label: L('1·Internet', '1·Internet'), icon: 'fa-solid fa-globe', color: '#0078d4', badge: d.value?.areas.internet.isps.length },
   { key: 'telephony', label: L('2·Telephony', '2·Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
   { key: 'systems', label: L('3·Network & Systems', '3·Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },

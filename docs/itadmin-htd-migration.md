@@ -78,20 +78,23 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
   Renewals 12 meses, Health por ubicación (cada celda abre en el frame modal), Devices per location, Indicators (Licenses,
   Contracts). Las listas aceptan los filtros de la URL. Falta: KPI / columna de Nagios (sección 5) y Open tickets (no hay tickets).
 
-## 5. Módulo `nagios` (propio, se activa por compañía)
-- [ ] Servidores por compañía (nombre, URL, usuario y clave en el baúl).
-- [ ] Lectura igual que HTD-IT (statusjson / objectjson / archivejson, nunca cmd.cgi, caché 60 s / 600 s, último estado
-  conocido), con dos caminos: directo (si Murano llega al servidor) o **agente local** en una PC de la red del cliente que
-  lee Nagios y sube el estado a Murano.
-- [ ] Pantalla Monitoring: pills por servidor, pestañas Status (7 tiles) · Services · Alerts (rango) · Charts.
-- [ ] Vínculo host → equipo / línea ISP / persona; pestaña Nagios en el equipo; popup de alertas con pitido; KPI y columna
-  Alerts en el dashboard; pestaña Alerts en la ubicación.
-
+## 5. Monitoreo propio (como Nagios, NO lee un Nagios) -- decisión del usuario 2026-12-13
+- [x] (2026-12-13) Chequeos ping / puerto TCP / HTTP(S) con texto esperado / certificado SSL / DNS, por equipo, línea ISP o destino libre;
+  umbrales warning / crítico en ms, intervalo, reintentos (soft -> hard como Nagios), activo, correo.
+- [x] Estados OK / WARNING / CRITICAL / UNKNOWN / PENDING; alertas = cambios hard + recuperaciones; reconocer (ack con nota);
+  mantenimiento programado (sin correo); correo a los usuarios con `itadmin_monitor` (permiso nuevo, IT Admin y Manager).
+- [x] Dos caminos: el **servidor** (`itadmin:monitor` cada 10 min: HTTP / TCP / SSL / DNS públicos; Hostinger no hace ICMP) y el
+  **agente local** (tarea `ITAdmin-Monitoring` como SYSTEM cada 1-15 min, `C:\MURANO-MONITOR`, baja su script con los chequeos y
+  sube resultados; detenido = MURANO-REVOKED borra su tarea). Agente 20 min callado -> sus chequeos UNKNOWN + alerta.
+- [x] Pantalla `/itadmin/monitoring`: pills por ubicación con contadores, pestañas Estado (9 tiles + problemas actuales) ·
+  Servicios · Alertas (rango) · Gráficos (ms + franja de estado, 24 h / 7 / 30 días, disponibilidad) · Configuración (agente,
+  crear pings desde los equipos). Popup + pitido de alertas nuevas. Pestaña Monitoreo en la ubicación. Resultados 45 días.
+- [ ] Pestaña Monitoreo en el equipo (el componente ya acepta `assetId`); KPI / columna de alertas en el IT Dashboard.
 ## 6. Datos demo
 - [x] Compañía ficticia "Altamira Logistics (IT demo)" (#1031 en dev): `php artisan itadmin:demo-company` (se puede correr
   dos veces). 8 ubicaciones, 12 redes, 66 equipos, 9 líneas ISP, 7 VPN, proveedores, servicios, licencias, baúl, KB, un
   escaneo. Admin `itdemo-admin@demo.test`.
-- [~] FloorMap de demo hecho (Piso 3 de Main office, 2026-12-13); falta Nagios de demo (sección 5).
+- [x] FloorMap de demo (Piso 3 de Main office) y Monitoreo de demo (7 chequeos, AP-02 caído, impresora lenta, 24 h) -- 2026-12-13.
 
 ## 7. Errores del módulo actual (arreglar)
 - [x] Compras: filtro de estado sobre `state`; `is_device` en el formulario.
