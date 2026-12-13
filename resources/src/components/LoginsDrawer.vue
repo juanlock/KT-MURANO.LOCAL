@@ -130,6 +130,10 @@
                   {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[l.state] }}
                 </a-tag>
               </a-tooltip>
+              <!-- Remove right after the tag (user, 2026-12-13): with several icons the last one was cut off by the column. -->
+              <a-tooltip :title="tx('Remove link', 'Quitar link')">
+                <a-button size="small" type="text" danger @click="removeLink(record, l)"><template #icon><DeleteOutlined /></template></a-button>
+              </a-tooltip>
               <!-- Sending the link only makes sense while it is still pending (a bound link already claimed its device). -->
               <template v-if="l.url && l.state !== 'bound'">
                 <a-tooltip :title="tx('Send by WhatsApp', 'Enviar por WhatsApp')">
@@ -142,9 +146,6 @@
                   <a-button size="small" type="text" @click="askEmail(record, l)"><template #icon><MailOutlined /></template></a-button>
                 </a-tooltip>
               </template>
-              <a-tooltip :title="tx('Remove link', 'Quitar link')">
-                <a-button size="small" type="text" danger @click="removeLink(record, l)"><template #icon><DeleteOutlined /></template></a-button>
-              </a-tooltip>
             </div>
             <a-tooltip :title="linksOf(record, column.key).length
               ? (column.key === 'tablet' ? tx('Add another tablet', 'Agregar otra tablet') : tx('Add another phone', 'Agregar otro celular'))
@@ -287,8 +288,8 @@ const columns = computed(() => [
   { title: tx('Password', 'Contraseña'), key: 'password', width: 110 },
   { title: tx('Web', 'Web'), key: 'web', width: 48 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 104 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 104 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 150 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 150 },
   ] : []),
   { title: '', key: 'open', width: 44 },
 ]);
