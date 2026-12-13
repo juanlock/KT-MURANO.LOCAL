@@ -145,7 +145,7 @@
         </template>
 
         <template #employees>
-          <ItlRows :title="L('Employees', 'Empleados')" icon="fa-users" :rows="d.employees.map(p => ({ open: `/itadmin/employees?open=${p.id}`, name: p.name, sub: [p.title, p.email, p.ext ? 'ext ' + p.ext : null].filter(Boolean).join(' · '), right: p.devices.map(x => x.tag).join(', ') }))" @open="r => frame(r.open, r.name)" />
+          <ItlRows :title="L('Employees', 'Empleados')" icon="fa-users" :rows="d.employees.map(p => ({ open: `/itadmin/employees/${p.id}`, name: p.name, sub: [p.title, p.email, p.ext ? 'ext ' + p.ext : null].filter(Boolean).join(' · '), right: p.devices.map(x => x.tag).join(', ') }))" @open="r => frame(r.open, r.name)" />
         </template>
       </ItTabs>
     </a-spin>

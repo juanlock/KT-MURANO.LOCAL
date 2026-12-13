@@ -215,7 +215,7 @@ const data = ref({ devices: [], firewalls: [] });
 const emp = computed(() => data.value.employee);
 const blankIsp = () => ({ provider_id: null, connection_type: null, status: 'Active', account_number: '', account_phone: '', account_email: '', bandwidth_down: null, bandwidth_up: null,
   dynamic_ip: true, public_ip: '', wan_cidr: null, wan_gateway: '', dns1: '', dns2: '', portal_url: '', login_user: '', login_password: '', login_secret: '', monthly_cost: null, contract_end: null, notes: '' });
-const f = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : null, employee_id: null, name: '', emp_phone: '', emp_copy_address: false,
+const f = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : null, employee_id: route.query.employee_id ? Number(route.query.employee_id) : null, name: '', emp_phone: '', emp_copy_address: false,
   home_address: '', home_phone: '', home_billing_address: '', network_address: '192.168.1.0', cidr: 24, gateway: '192.168.1.1', router_model: '',
   new_firewall: false, firewall_model: '', devices: [], new_printer: false, new_phone: false, vpn: 'no', firewall_id: null, vpn_username: '', vpn_password: '',
   wifi: { 24: { ssid: '', password: '' }, 5: { ssid: '', password: '' }, 6: { ssid: '', password: '' } }, isp: blankIsp(), notes: '' });

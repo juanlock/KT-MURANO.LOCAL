@@ -1277,6 +1277,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('photos/{id}', [$ct, 'updatePhoto'])->whereNumber('id');
         Route::delete('photos/{id}', [$ct, 'deletePhoto'])->whereNumber('id');
         Route::get('photos/{id}/file', [$ct, 'photoFile'])->whereNumber('id');
+        $em = \App\Http\Controllers\ItAdmin\ItEmployeeController::class;
+        Route::get('employees/{id}/summary', [$em, 'show'])->whereNumber('id');
+        Route::post('employees/{id}/summary/{section}', [$em, 'save'])->whereNumber('id');
         Route::get('gallery', [$ct, 'galleryLocations']);
         Route::get('gallery/assets', [$ct, 'galleryAssets']);
         Route::post('photos/assign', [$ct, 'assignPhotos']);
