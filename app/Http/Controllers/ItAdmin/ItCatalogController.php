@@ -147,6 +147,8 @@ class ItCatalogController extends ItAdminController
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
                 'select' => ['r.*'], 'countKey' => 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
                 'after' => fn ($rows) => $this->labels($cid, $kind, $rows),
+                'extra' => $kind === 'services' ? ['area_counts' => DB::table('it_services')->where('company_id', $cid)
+                    ->select('area', DB::raw('count(*) c'))->groupBy('area')->pluck('c', 'area')] : [],
             ]);
         }
         $total = (clone $q)->count();

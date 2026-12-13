@@ -1,0 +1,45 @@
+<template>
+  <!-- One field of an IT Admin catalog form (itCatalogConfig.js `sections[].fields[]`), shared by ItCatalog and ItIspForm. -->
+  <a-form-item v-if="f.type !== 'children'" :label="L(...f.label)" :required="f.required">
+    <a-textarea v-if="f.type === 'textarea'" v-model:value="d[f.key]" :rows="f.rows || 2" />
+    <a-switch v-else-if="f.type === 'switch'" v-model:checked="d[f.key]" />
+    <a-input-number v-else-if="f.type === 'number' || f.type === 'money'" v-model:value="d[f.key]" :min="0" :precision="f.type === 'money' ? 2 : 0" style="width: 100%" />
+    <a-date-picker v-else-if="f.type === 'date'" v-model:value="d[f.key]" value-format="YYYY-MM-DD" style="width: 100%" />
+    <a-select v-else-if="f.type === 'multinet'" v-model:value="d[f.key]" mode="multiple" :options="netOptions(f)" />
+    <a-auto-complete v-else-if="f.type === 'select' && f.free" v-model:value="d[f.key]" :options="optionsFor(f).map(o => ({ value: o.label }))" style="width: 100%" />
+    <a-select v-else-if="f.type === 'select'" v-model:value="d[f.key]" allow-clear show-search option-filter-prop="label" :options="optionsFor(f)" :dropdown-style="{ minWidth: '260px' }" />
+    <a-input-password v-else-if="f.type === 'secret'" v-model:value="d[f.key]" :placeholder="has[f.key] && !d[f.key] ? L('(saved — leave empty to keep)', '(guardada — vacío = no cambia)') : ''" />
+    <a-input v-else v-model:value="d[f.key]" :class="{ 'itf-mono': f.type === 'ip' }" />
+  </a-form-item>
+  <template v-else>
+    <div class="itf-sub">{{ L(...f.label) }} <a v-if="canManage" @click="d[f.key].push({})">+</a></div>
+    <a-row v-for="(row, ri) in d[f.key]" :key="ri" :gutter="6" class="itf-child">
+      <a-col v-for="cf in f.fields" :key="cf.key" :span="cf.span || 6">
+        <a-select v-if="cf.type === 'select'" v-model:value="row[cf.key]" allow-clear show-search option-filter-prop="label" :options="optionsFor(cf)" :placeholder="L(...cf.label)" style="width: 100%" />
+        <a-input v-else v-model:value="row[cf.key]" :placeholder="L(...cf.label)" :class="{ 'itf-mono': cf.type === 'ip' }" />
+      </a-col>
+      <a-col :span="1"><a @click="d[f.key].splice(ri, 1)">✕</a></a-col>
+    </a-row>
+  </template>
+</template>
+
+<script setup>
+import { useTr } from '../../../lib/useTr';
+
+defineProps({
+  f: { type: Object, required: true },
+  d: { type: Object, required: true },
+  has: { type: Object, default: () => ({}) },
+  optionsFor: { type: Function, required: true },
+  netOptions: { type: Function, default: () => [] },
+  canManage: { type: Boolean, default: false },
+});
+const L = useTr();
+</script>
+
+<style scoped>
+.itf-mono :deep(input), .itf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.itf-sub { font-weight: 700; margin: 6px 0 4px; font-size: 13px; }
+.itf-sub a { margin-left: 6px; }
+.itf-child { margin-bottom: 4px; }
+</style>

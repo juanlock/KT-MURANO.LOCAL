@@ -393,6 +393,7 @@ defineExpose({ reload, rows, total, colFilters });
 .itl-f-end { display: flex; gap: 6px; align-items: flex-end; }
 
 /* Rows are ONE line; code columns keep their natural width; the first data column is bold blue (quick view). */
+.itl-table :deep(th), .itl-table :deep(.ant-table-column-title) { white-space: nowrap; }
 .itl-table :deep(td) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .itl-table :deep(th) { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; white-space: normal; word-break: keep-all; font-size: 12px; }
 .itl-table :deep(.ant-table-column-sorter) { color: #cbd5e1; }

@@ -27,7 +27,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
   lista si se navegó dentro; si se guardó, recarga la tabla de atrás; ⤢ pantalla completa (recordado).
 - [x] **Folder tabs**: componente de pestañas con banda tintada al 10 %, la pestaña abierta blanca con marco de su color,
   sub-pestañas chicas solo texto, pestaña en el hash de la URL.
-- [~] **Tabla HTD** (12-12: ItTable en todos los catálogos de ItCatalog con switch de Status, Acciones, columnas ocultas, filtros = columnas, Export; falta edición en línea, `?linked=`, y pasar Assets / Networks / Vault / Locations): Status (switch) + Actions primero; primera columna de datos en azul negrita (abre vista rápida); filas
+- [~] **Tabla HTD** (12-12: el registro se abre en modal sobre la lista a todo el ancho; ItTable en todos los catálogos de ItCatalog con switch de Status, Acciones, columnas ocultas, filtros = columnas, Export; falta edición en línea, `?linked=`, y pasar Assets / Networks / Vault / Locations): Status (switch) + Actions primero; primera columna de datos en azul negrita (abre vista rápida); filas
   de una línea con autosize (3 pasos); tooltips flotantes; título "Título (N)"; toolbar texto a la izquierda / íconos a la
   derecha, compacta sin scroll; **filtros = columnas** con sugerencias; "Show inactive"; columnas ocultas `~`;
   show/hide (Show all · Hide all · Reset); agrupar por 1–2 columnas; ordenar por varias; edición en línea;
@@ -43,7 +43,7 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [x] Location General (salvo foto principal / de fachada: llega con Gallery): foto principal, grilla (Office, Manager, teléfonos, Address + Maps, Billing, foto de fachada),
   teléfonos de la gente, **tiles** (Overview solo, luego A→Z con conteo), "Who to call when something fails".
 - [ ] Area rows ("services format") para dispositivos, redes, teléfonos y servicios; Services N / Providers N con link.
-- [~] ISP Connections (12-12: lista con las columnas de HTD-IT y su orden, compuestas Bandwidth / ISP range / Static block / Networks, 20 ocultas `~`; sin Office (Murano no tiene oficinas por línea); falta el formulario: 2 pestañas, modal de Service / Equipment Service, "+ Service ▾").
+- [x] ISP Connections (12-12: lista con las columnas de HTD-IT y 20 ocultas `~`; formulario 1·General Info (tarjeta del proveedor: soporte, cuenta en la ubicación, contactos, ✎) + 2·Services Provided (tarjeta de la línea → modal Service [Providers · Account · Service · Contract] / Equipment Service [WAN addressing · Equipment], otras líneas y servicios del proveedor en la ubicación en frame modal, "+ Service ▾" con Internet / Air 5G / Voz / Cable TV / Otro precargados). Sin Office, Photos ni Tickets (Murano no tiene oficina por línea; fotos con Gallery; tickets no existen)
 - [ ] VPN tunnels + Firewall VPN users.
 - [ ] Assets por categoría (8 categorías, columnas por tipo `d_{key}`, pestañas Details · Photos & files · Antivirus ·
   Remote access · Nagios; login "Local administrator" por defecto en computadoras nuevas).

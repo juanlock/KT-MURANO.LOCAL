@@ -15,9 +15,13 @@
  */
 import { reactive } from 'vue';
 
-export const frameState = reactive({ stack: [] });
+// One stack per window even if this module ends up in two build chunks (seen 2026-12-12: the ISP form's frames never showed).
+export const frameState = window.__itFrameState || (window.__itFrameState = reactive({ stack: [] }));
 
 function withEmbed(url) {
+    // The SPA lives under /next/ (router base): a bare /itadmin/... would be redirected there and the frame would take it
+    // for "left its page" and close at once.
+    if (url.startsWith('/') && !url.startsWith('/next/')) url = '/next' + url;
     const u = new URL(url, window.location.origin);
     u.searchParams.set('embed', '1');
     const loc = localStorage.getItem('itCurrentLocation');

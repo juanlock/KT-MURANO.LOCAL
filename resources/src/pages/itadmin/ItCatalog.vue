@@ -11,7 +11,7 @@
       <router-link to="/itadmin/vpn-users" class="ct-area" :class="{ on: kind === 'vpn-users' }">{{ L('Client VPN users', 'Usuarios de VPN') }}</router-link>
     </div>
     <a-row :gutter="12">
-      <a-col :xs="24" :xl="form.open && !isPhone ? 12 : 24">
+      <a-col :span="24">
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}`" :title="L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
@@ -30,7 +30,8 @@
         </ItTable>
       </a-col>
 
-      <DetailPanel v-if="form.open" :open="form.open" :xs="24" :xl="12" @close="form.open = false">
+      <!-- The record opens in a modal over the full-width list (HTD-IT: the list never shrinks). -->
+      <a-modal v-model:open="form.open" :width="isPhone ? '100%' : 980" :footer="null" :closable="false" destroy-on-close :body-style="{ padding: 0 }">
         <div class="ct-panel">
           <div class="ct-ptitle">
             <b>{{ form.id ? (form.d.name || form.d.username || form.d.product || form.d.title) : L('New', 'Nuevo') + ' · ' + L(...cfg.title) }}</b>
@@ -46,38 +47,19 @@
               <a-button size="small">{{ form.logo ? L('Change logo', 'Cambiar logo') : L('Upload logo', 'Subir logo') }}</a-button>
             </a-upload>
           </div>
-          <a-form layout="vertical" class="ct-form" :disabled="!opts.can?.manage">
+          <ItIspForm v-if="kind === 'isp'" :cfg="cfg" :form="form" :opts="opts" :options-for="optionsFor" :can-manage="!!opts.can?.manage" @save="save" />
+          <a-form v-else layout="vertical" class="ct-form" :disabled="!opts.can?.manage">
             <template v-for="(sec, si) in cfg.sections" :key="si">
               <div v-if="sec.title" class="ct-sub">{{ L(...sec.title) }}</div>
               <a-row :gutter="10">
                 <a-col v-for="f in sec.fields" :key="f.key" :xs="24" :md="f.span || 8">
-                  <a-form-item v-if="f.type !== 'children'" :label="L(...f.label)" :required="f.required">
-                    <a-textarea v-if="f.type === 'textarea'" v-model:value="form.d[f.key]" :rows="2" />
-                    <a-switch v-else-if="f.type === 'switch'" v-model:checked="form.d[f.key]" />
-                    <a-input-number v-else-if="f.type === 'number' || f.type === 'money'" v-model:value="form.d[f.key]" :min="0" :precision="f.type === 'money' ? 2 : 0" style="width: 100%" />
-                    <a-date-picker v-else-if="f.type === 'date'" v-model:value="form.d[f.key]" value-format="YYYY-MM-DD" style="width: 100%" />
-                    <a-select v-else-if="f.type === 'multinet'" v-model:value="form.d[f.key]" mode="multiple" :options="netOptions(f)" />
-                    <a-auto-complete v-else-if="f.type === 'select' && f.free" v-model:value="form.d[f.key]" :options="optionsFor(f).map(o => ({ value: o.label }))" style="width: 100%" />
-                    <a-select v-else-if="f.type === 'select'" v-model:value="form.d[f.key]" allow-clear show-search option-filter-prop="label" :options="optionsFor(f)" />
-                    <a-input-password v-else-if="f.type === 'secret'" v-model:value="form.d[f.key]" :placeholder="form.has[f.key] && !form.d[f.key] ? L('(saved — leave empty to keep)', '(guardada — vacío = no cambia)') : ''" />
-                    <a-input v-else v-model:value="form.d[f.key]" :class="{ 'ct-mono': f.type === 'ip' }" />
-                  </a-form-item>
-                  <template v-else>
-                    <div class="ct-sub">{{ L(...f.label) }} <a v-if="opts.can?.manage" @click="form.d[f.key].push({})">+</a></div>
-                    <a-row v-for="(row, ri) in form.d[f.key]" :key="ri" :gutter="6" class="ct-child">
-                      <a-col v-for="cf in f.fields" :key="cf.key" :span="cf.span || 6">
-                        <a-select v-if="cf.type === 'select'" v-model:value="row[cf.key]" allow-clear show-search option-filter-prop="label" :options="optionsFor(cf)" :placeholder="L(...cf.label)" style="width: 100%" />
-                        <a-input v-else v-model:value="row[cf.key]" :placeholder="L(...cf.label)" :class="{ 'ct-mono': cf.type === 'ip' }" />
-                      </a-col>
-                      <a-col :span="1"><a @click="form.d[f.key].splice(ri, 1)">✕</a></a-col>
-                    </a-row>
-                  </template>
+                  <ItField :f="f" :d="form.d" :has="form.has" :options-for="optionsFor" :net-options="netOptions" :can-manage="!!opts.can?.manage" />
                 </a-col>
               </a-row>
             </template>
           </a-form>
         </div>
-      </DetailPanel>
+      </a-modal>
     </a-row>
   </div>
 </template>
@@ -89,7 +71,9 @@ import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
-import DetailPanel from '../../components/DetailPanel.vue';
+import ItField from './components/ItField.vue';
+import ItIspForm from './components/ItIspForm.vue';
+import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -225,6 +209,7 @@ async function save() {
     const res = form.id ? await http.put(`itadmin/c/${kind.value}/${form.id}`, form.d) : await http.post(`itadmin/c/${kind.value}`, form.d);
     message.success(L('Saved', 'Guardado'));
     form.id = res.id;
+    markFrameSaved();
     reloadTable();
     loadOptions();
   } catch (e) { message.error(errorOf(e)); } finally { form.saving = false; }
@@ -239,7 +224,15 @@ async function loadOptions() { try { opts.value = await http.get('itadmin/option
 
 watch([kind, area], () => { form.open = false; });
 // ?open=<id>: a record opened from another screen (Location summary, dashboard) shows its form straight away.
-onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
+onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) });
+  // ?new=1&field=value…: a new record started from another screen (ISP "+ Service ▾"), with those fields filled in.
+  else if (route.query.new) {
+    await openForm();
+    for (const [k, v] of Object.entries(route.query)) {
+      if (k in form.d && v !== '' && v != null) form.d[k] = /_id$/.test(k) && /^\d+$/.test(v) ? Number(v) : v;
+    }
+  }
+});
 </script>
 
 <style scoped>
@@ -250,7 +243,7 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
 .ct-del { margin-left: 8px; color: #d13438; }
 .ct-muted { color: #6b7280; font-size: 12px; }
 .ct-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.ct-panel { padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.ct-panel { padding: 2px 4px; max-height: calc(100vh - 160px); overflow-y: auto; }
 .ct-ptitle { display: flex; justify-content: space-between; align-items: center; font-size: 16px; margin-bottom: 8px; }
 .ct-sub { font-weight: 700; margin: 6px 0 4px; font-size: 13px; }
 .ct-sub a { margin-left: 6px; }

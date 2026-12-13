@@ -65,7 +65,7 @@ class ItTable
             ($opts['after'])($rows);   // fills extra fields on the page's rows (names for ids...)
         }
 
-        return response()->json(['rows' => $rows->values(), 'totalRows' => $total]);
+        return response()->json(['rows' => $rows->values(), 'totalRows' => $total] + ($opts['extra'] ?? []));
     }
 
     private static function applySearch(Builder $q, string $search, array $cols): void
