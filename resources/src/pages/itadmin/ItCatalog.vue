@@ -129,9 +129,11 @@ const cfg = computed(() => KINDS[kind.value]);
 useBarTitle(() => (kind.value === 'services' && area.value ? areaName(area.value) : L(...cfg.value.title)));
 
 const opts = ref({});
-const filters = reactive({ location_id: undefined, status: undefined });
+// Links from the IT Dashboard come filtered: ?location_id / status / expires (licenses) / contract_end (ISP, providers, services).
+const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, status: route.query.status || undefined });
+const urlFilter = { expires: route.query.expires || undefined, contract_end: route.query.contract_end || undefined };
 const crud = useCrudTable(() => `itadmin/c/${kind.value}`, { rowsKey: 'rows', sortField: 'name', sortType: 'asc',
-  params: () => ({ ...filters, area: kind.value === 'services' ? area.value || undefined : undefined }) });
+  params: () => ({ ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined }) });
 
 const areaName = a => L((opts.value.areas || {})[a] || a || '—', AREA_ES[a] || a || '—');
 const areaTabs = computed(() => {

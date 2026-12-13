@@ -139,8 +139,10 @@ useBarTitle(() => (category.value ? L((opts.value.categories || []).find(c => c.
 
 const opts = ref({});
 const networks = computed(() => opts.value.networks || []);
-const filters = reactive({ location_id: undefined, status: undefined });
-const crud = useCrudTable('itadmin/assets', { rowsKey: 'assets', sortField: 'asset_tag', sortType: 'asc', params: () => ({ ...filters, category: category.value || undefined }) });
+// Links from the IT Dashboard come filtered: ?location_id, ?warranty=expired, ?linked=ids (exactly those devices).
+const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, status: undefined });
+const urlFilter = { warranty: route.query.warranty || undefined, linked: route.query.linked || undefined };
+const crud = useCrudTable('itadmin/assets', { rowsKey: 'assets', sortField: 'asset_tag', sortType: 'asc', params: () => ({ ...filters, ...urlFilter, category: category.value || undefined }) });
 const allAssets = ref([]);
 
 const cats = computed(() => {

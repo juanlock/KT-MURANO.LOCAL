@@ -70,6 +70,20 @@ class ItCatalogController extends ItAdminController
             ->when($request->filled('status') && $statusCol && ! ($kind === 'licenses' && $request->status === 'Expired'), fn ($q) => $q->where("r.$statusCol", $request->status))
             ->when($kind === 'licenses' && $request->status === 'Expired', fn ($q) => $q->where(fn ($w) => $w->where('r.status', 'Expired')
                 ->orWhere(fn ($x) => $x->whereNotNull('r.expiration_date')->where('r.expiration_date', '<', now()->toDateString()))))
+            // IT Dashboard indicators (as HTD's ?filters[expires] / [contractEnd]): licenses expired / within 60 days; contracts by end date (90 d).
+            ->when($kind === 'licenses' && in_array($request->expires, ['expired', '60'], true), fn ($q) => $request->expires === 'expired'
+                ? $q->where('r.expiration_date', '<', now()->toDateString())
+                : $q->whereBetween('r.expiration_date', [now()->toDateString(), now()->addDays(60)->toDateString()]))
+            ->when(isset($k['fields']['contract_end']) && in_array($request->contract_end, ['active', 'expiring', 'expired', 'none'], true), function ($q) use ($request) {
+                $t = now()->toDateString();
+                $lim = now()->addDays(90)->toDateString();
+                match ($request->contract_end) {
+                    'none' => $q->whereNull('r.contract_end'),
+                    'expired' => $q->where('r.contract_end', '<', $t),
+                    'expiring' => $q->whereBetween('r.contract_end', [$t, $lim]),
+                    default => $q->where('r.contract_end', '>', $lim),
+                };
+            })
             ->when($request->filled('search'), fn ($q) => $q->where(function ($w) use ($k, $request) {
                 foreach ($k['search'] as $c) {
                     $w->orWhere("r.$c", 'like', "%{$request->search}%");

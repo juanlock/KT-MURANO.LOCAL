@@ -2,147 +2,204 @@
 
 namespace App\Http\Controllers\ItAdmin;
 
-use App\Support\ItAdmin\ItAssetTypes;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * IT Admin -> IT Dashboard (2026-11-29, from HTD-IT's command board): everything of the acting company, active records only.
- *   kpis       big numbers on top
- *   devices    devices per location by category (stacked bars)
- *   bandwidth  internet download per location, primary vs backup
- *   renewals   what ends in each of the next 12 months, by kind (licenses, IT services, ISP lines, providers, warranties)
- *   health     per location, a few checks as good / warning / critical
+ * IT Admin -> IT Dashboard, identical to HTD-IT's (App\Support\ItDashboard + LocationsController::dashboardIndicators,
+ * 2026-12-09; rebuilt here 2026-12-12). Active records of the acting company:
+ *   rows        one per location: color, devices by kind, primary / backup Mbps, health checks with the link each opens
+ *   kpis        [key, value, link, status, note] -- devices, employees, internet lines, renewals <= 60 d, warranties, monthly cost
+ *   months      renewals of the next 12 months by kind (isp, providers, services, licenses, warranties)
+ *   indicators  licenses tiles + contracts (ISP / providers / services: not ended, ends <= 90 d, ended, no end)
+ * Not here yet (HTD has them): Open tickets (no tickets in IT Admin) and Nagios alerts (module `nagios`, plan section 5).
  *
  *  GET itadmin/dashboard
  */
 class ItDashboardController extends ItAdminController
 {
-    private const CATS = ['computers' => ['Computers', ['Computer']], 'phones' => ['Phones', ['Phone']], 'printers' => ['Printers', ['Printer']],
-        'network' => ['Network & firewalls', ['Firewall', 'Router', 'Switch', 'Access Point']], 'servers' => ['Servers', ['Server']],
-        'mobiles' => ['Mobiles', ['Tablet', 'Mobile Phone']], 'devices' => ['Other devices', null]];
+    public const DEVICE_SERIES = [
+        'computers' => ['Computers', ['Computer']],
+        'phones' => ['Phones', ['Phone']],
+        'printers' => ['Printers', ['Printer']],
+        'network' => ['Network & firewalls', ['Firewall', 'Router', 'Switch', 'Access Point']],
+        'servers' => ['Servers', ['Server']],
+        'mobiles' => ['Mobiles', ['Tablet', 'Mobile Phone']],
+        'devices' => ['Other devices', null],
+    ];
+
+    public const RENEWAL_SERIES = ['isp' => 'Internet contracts', 'providers' => 'Provider contracts', 'services' => 'Service contracts',
+        'licenses' => 'Licenses', 'warranties' => 'Warranties'];
+
+    /** HTD-IT's location palette (CompanyScope::LOCATION_PALETTES['HTD']), by button order. */
+    private const PALETTE = ['#0078d4', '#d13438', '#8764b8', '#107c10', '#038387', '#e3008c', '#5c2d91', '#65a30d'];
+
+    private const CONTRACT_DAYS = 90;
 
     public function index(Request $request)
     {
         $this->allow($request, 'itadmin_view');
         $cid = $this->company($request);
         $today = Carbon::today();
-        $active = fn ($q) => $q->where(fn ($w) => $w->whereNull('status')->orWhereNotIn('status', ['Inactive', 'Retired', 'Expired']));
-        $locations = DB::table('it_locations')->where('company_id', $cid)->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))
-            ->orderBy('sort_order')->orderBy('name')->get(['id', 'name']);
-        $assets = DB::table('it_assets')->where('company_id', $cid)->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Retired'))
-            ->get(['id', 'type', 'location_id', 'warranty_end', 'ip_address', 'ip_network_id']);
-        $isps = $active(DB::table('it_isp_connections')->where('company_id', $cid))->get(['id', 'location_id', 'role', 'bandwidth_down', 'contract_end', 'monthly_cost', 'name']);
-        $listed = collect(self::CATS)->pluck(1)->filter()->flatten()->all();
-        $catOf = function ($type) use ($listed) {
-            foreach (self::CATS as $k => [, $types]) {
-                if ($types && in_array($type, $types, true)) {
-                    return $k;
+        $notOff = fn ($q, $col = 'status') => $q->where(fn ($w) => $w->whereNull($col)->orWhere($col, '<>', 'Inactive'));
+        $locations = $notOff(DB::table('it_locations')->where('company_id', $cid))->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'code']);
+        $locIds = $locations->pluck('id')->all() ?: [0];
+        $assetsOn = fn () => DB::table('it_assets')->where('company_id', $cid)->whereIn('location_id', $locIds)
+            ->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', ['Retired', 'Inactive']));
+        $homeNets = DB::table('it_networks')->where('company_id', $cid)->where('type', 'LAN-HOME')->pluck('id')->all();
+        $assets = $assetsOn()->get(['id', 'type', 'location_id', 'warranty_end', 'ip_address', 'ip_network_id', 'details'])
+            ->reject(fn ($a) => $a->ip_network_id && in_array($a->ip_network_id, $homeNets, false))->values();
+        $isps = $notOff(DB::table('it_isp_connections')->where('company_id', $cid))->get(['id', 'location_id', 'role', 'bandwidth_down', 'contract_end', 'monthly_cost']);
+        $services = $notOff(DB::table('it_services')->where('company_id', $cid))->get(['id', 'location_id', 'contract_end', 'cost', 'billing_frequency']);
+        $branches = DB::table('it_provider_branches as b')->join('it_providers as p', 'p.id', '=', 'b.provider_id')->where('p.company_id', $cid)->get(['b.location_id', 'b.contract_end']);
+        $listed = collect(self::DEVICE_SERIES)->pluck(1)->filter()->flatten()->all();
+
+        // ---------- per location ----------
+        $rows = [];
+        foreach ($locations as $i => $l) {
+            $mine = $assets->where('location_id', $l->id);
+            $dev = [];
+            foreach (self::DEVICE_SERIES as $k => [, $types]) {
+                $dev[$k] = $types === null ? $mine->whereNotIn('type', $listed)->count() : $mine->whereIn('type', $types)->count();
+            }
+            $lines = $isps->where('location_id', $l->id);
+            $firewalls = $mine->where('type', 'Firewall');
+            $ha = $firewalls->contains(fn ($f) => (json_decode((string) $f->details, true)['ha_role'] ?? null) === 'Primary');
+            $ends = $lines->pluck('contract_end')->merge($services->where('location_id', $l->id)->pluck('contract_end'))
+                ->merge($branches->where('location_id', $l->id)->pluck('contract_end'))->filter()->map(fn ($d) => Carbon::parse($d));
+            $netIds = $notOff(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $l->id))->where('type', '<>', 'LAN-HOME')->pluck('id');
+            $lastScan = $netIds->isEmpty() ? null : DB::table('it_network_scans')->whereIn('network_id', $netIds)->whereNotNull('scanned_at')->max('scanned_at');
+            $withIp = $mine->filter(fn ($a) => (string) $a->ip_address !== '');
+            $ipTotal = $withIp->count();
+            $ipLinked = $withIp->whereNotNull('ip_network_id')->count();
+            $ipUnlinked = $withIp->whereNull('ip_network_id')->pluck('id')->all();
+            $q = '?location_id=' . $l->id;
+            $expired = $ends->filter(fn ($d) => $d->lt($today))->count();
+            $p = $ipTotal ? (int) floor($ipLinked * 100 / $ipTotal) : 100;
+            $scanAt = $lastScan ? Carbon::parse($lastScan) : null;
+            $rows[] = [
+                'id' => $l->id, 'name' => $l->name, 'slug' => $l->code ?: $l->name, 'color' => self::PALETTE[$i % count(self::PALETTE)],
+                'devices' => $dev, 'deviceTotal' => array_sum($dev),
+                'primaryMbps' => (int) $lines->filter(fn ($x) => ($x->role ?: 'Primary') === 'Primary')->sum('bandwidth_down'),
+                'backupMbps' => (int) $lines->whereIn('role', ['Backup', 'Failover'])->sum('bandwidth_down'),
+                'links' => [
+                    'backup' => '/itadmin/isp' . $q, 'firewall' => '/itadmin/assets/firewalls' . $q, 'ha' => '/itadmin/assets/firewalls' . $q,
+                    'contracts' => '/itadmin/services' . $q, 'scan' => '/itadmin/scans' . $q,
+                    'ipnet' => $ipUnlinked ? '/itadmin/assets?linked=' . implode(',', $ipUnlinked) : '/itadmin/assets' . $q,
+                ],
+                'health' => [
+                    'backup' => $lines->count() >= 2 ? ['good', $lines->count() . ' lines'] : ($lines->count() === 1 ? ['warning', 'only 1 line'] : ['critical', 'no line']),
+                    'firewall' => $firewalls->isNotEmpty() ? ['good', $firewalls->count() . ' active'] : ['critical', 'none'],
+                    'ha' => $ha ? ['good', 'HA pair'] : ($firewalls->isNotEmpty() ? ['warning', 'single'] : ['critical', 'none']),
+                    'contracts' => $expired ? ['critical', $expired . ' expired']
+                        : ($ends->contains(fn ($d) => $d->lte($today->copy()->addDays(60))) ? ['warning', 'ends ≤ 60 d'] : ['good', $ends->isEmpty() ? 'none dated' : 'current']),
+                    'scan' => $scanAt === null ? ['warning', 'never']
+                        : ($scanAt->gte($today->copy()->subDays(30)) ? ['good', $scanAt->format('m/d')]
+                            : ($scanAt->gte($today->copy()->subDays(90)) ? ['warning', $scanAt->format('m/d')] : ['critical', $scanAt->format('m/d/y')])),
+                    'ipnet' => $ipTotal === 0 ? ['good', '—'] : ($p >= 95 ? ['good', "$p%"] : ($p >= 80 ? ['warning', "$p%"] : ['critical', "$p%"])),
+                ],
+            ];
+        }
+
+        // ---------- renewals: next 12 months ----------
+        $from = $today->copy()->startOfMonth();
+        $to = $from->copy()->addMonths(12);
+        $months = [];
+        for ($m = $from->copy(); $m->lt($to); $m->addMonth()) {
+            $months[$m->format('Y-m')] = ['label' => $m->format('M'), 'year' => $m->format('Y'), 'n' => array_fill_keys(array_keys(self::RENEWAL_SERIES), 0)];
+        }
+        $add = function ($kind, $dates) use (&$months) {
+            foreach ($dates as $d) {
+                if ($d && isset($months[$k = Carbon::parse($d)->format('Y-m')])) {
+                    $months[$k]['n'][$kind]++;
                 }
             }
-
-            return 'devices';
         };
+        $providers = $notOff(DB::table('it_providers')->where('company_id', $cid))->get(['contract_end']);
+        $licenses = DB::table('it_licenses')->where('company_id', $cid)->get(['status', 'expiration_date', 'monthly_cost']);
+        $licOn = $licenses->filter(fn ($x) => $x->status !== 'Inactive');
+        $add('isp', $isps->pluck('contract_end'));
+        $add('providers', $providers->pluck('contract_end')->merge($branches->pluck('contract_end')));
+        $add('services', $services->pluck('contract_end'));
+        $add('licenses', $licOn->pluck('expiration_date'));
+        $add('warranties', $assets->pluck('warranty_end'));
 
-        // ---- devices per location by category
-        $devices = [];
-        foreach ($locations as $l) {
-            $row = ['location' => $l->name];
-            foreach (self::CATS as $k => $c) {
-                $row[$k] = 0;
-            }
-            foreach ($assets->where('location_id', $l->id) as $a) {
-                $row[$catOf($a->type)]++;
-            }
-            $devices[] = $row;
-        }
-
-        // ---- bandwidth per location
-        $bandwidth = $locations->map(fn ($l) => ['location' => $l->name,
-            'primary' => (int) $isps->where('location_id', $l->id)->where('role', 'Primary')->sum('bandwidth_down'),
-            'backup' => (int) $isps->where('location_id', $l->id)->whereIn('role', ['Backup', 'Failover'])->sum('bandwidth_down')])->values();
-
-        // ---- renewals: next 12 months
-        $from = $today->copy()->startOfMonth();
-        $to = $from->copy()->addMonths(12)->subDay();
-        $months = [];
-        for ($m = $from->copy(); $m->lte($to); $m->addMonth()) {
-            $months[$m->format('Y-m')] = ['month' => $m->format('Y-m'), 'licenses' => 0, 'services' => 0, 'isp' => 0, 'providers' => 0, 'warranties' => 0];
-        }
-        $items = [];
-        $add = function ($kind, $date, $name, $link) use (&$months, &$items, $from, $to) {
-            if (! $date) {
-                return;
-            }
-            $d = Carbon::parse($date);
-            if ($d->lt($from) || $d->gt($to)) {
-                return;
-            }
-            $months[$d->format('Y-m')][$kind]++;
-            $items[] = ['kind' => $kind, 'date' => $d->toDateString(), 'name' => $name, 'link' => $link];
-        };
-        foreach ($active(DB::table('it_licenses')->where('company_id', $cid))->get(['product', 'expiration_date']) as $x) {
-            $add('licenses', $x->expiration_date, $x->product, '/itadmin/licenses');
-        }
-        foreach ($active(DB::table('it_services')->where('company_id', $cid))->get(['name', 'contract_end']) as $x) {
-            $add('services', $x->contract_end, $x->name, '/itadmin/services');
-        }
-        foreach ($isps as $x) {
-            $add('isp', $x->contract_end, $x->name, '/itadmin/isp');
-        }
-        foreach ($active(DB::table('it_providers')->where('company_id', $cid))->get(['name', 'contract_end']) as $x) {
-            $add('providers', $x->contract_end, $x->name, '/itadmin/providers');
-        }
-        $tags = DB::table('it_assets')->where('company_id', $cid)->pluck('asset_tag', 'id');
-        foreach ($assets as $a) {
-            $add('warranties', $a->warranty_end, $tags[$a->id] ?? '', '/itadmin/assets?open=' . $a->id);
-        }
-        usort($items, fn ($a, $b) => $a['date'] <=> $b['date']);
-
-        // ---- health per location
-        $scans = DB::table('it_network_scans as s')->join('it_networks as n', 'n.id', '=', 's.network_id')->where('s.company_id', $cid)->whereNotNull('s.uploaded_at')
-            ->select('n.location_id', DB::raw('MAX(s.uploaded_at) as last'), DB::raw("SUM(s.status = 'uploaded') as pending"))->groupBy('n.location_id')->get()->keyBy('location_id');
-        $dups = [];
-        foreach (DB::table('it_assets')->where('company_id', $cid)->whereNotNull('ip_address')->select('location_id', 'ip_address', DB::raw('count(*) c'))
-            ->groupBy('location_id', 'ip_address')->having('c', '>', 1)->get() as $d) {
-            $dups[$d->location_id] = ($dups[$d->location_id] ?? 0) + 1;
-        }
-        $health = $locations->map(function ($l) use ($assets, $isps, $scans, $dups, $today) {
-            $mine = $assets->where('location_id', $l->id);
-            $s = $scans[$l->id] ?? null;
-            $age = $s ? Carbon::parse($s->last)->diffInDays($today) : null;
-            $noNet = $mine->filter(fn ($a) => $a->ip_address && ! $a->ip_network_id)->count();
-            $warranty = $mine->filter(fn ($a) => $a->warranty_end && Carbon::parse($a->warranty_end)->lt($today))->count();
-            $lines = $isps->where('location_id', $l->id);
-            $lvl = fn ($bad, $warn) => $bad ? 'critical' : ($warn ? 'warning' : 'good');
-
-            return ['location' => $l->name, 'location_id' => $l->id, 'checks' => [
-                'scan' => ['level' => $age === null ? 'warning' : ($age > 30 ? 'critical' : ($age > 7 ? 'warning' : 'good')), 'value' => $age === null ? null : $age,
-                    'link' => '/itadmin/scans'],
-                'pending' => ['level' => $lvl(false, ($s->pending ?? 0) > 0), 'value' => (int) ($s->pending ?? 0), 'link' => '/itadmin/scans'],
-                'duplicates' => ['level' => $lvl(($dups[$l->id] ?? 0) > 0, false), 'value' => (int) ($dups[$l->id] ?? 0), 'link' => '/itadmin/networks?location_id=' . $l->id],
-                'no_network' => ['level' => $lvl(false, $noNet > 0), 'value' => $noNet, 'link' => '/itadmin/assets'],
-                'warranty' => ['level' => $lvl(false, $warranty > 0), 'value' => $warranty, 'link' => '/itadmin/assets'],
-                'backup_line' => ['level' => $lines->isEmpty() ? 'critical' : ($lines->whereIn('role', ['Backup', 'Failover'])->isEmpty() ? 'warning' : 'good'),
-                    'value' => $lines->count(), 'link' => '/itadmin/isp'],
-            ]];
-        })->values();
-
-        // ---- KPIs
+        // ---------- KPIs ----------
+        $in60 = fn ($d) => $d && Carbon::parse($d)->between($today, $today->copy()->addDays(60));
+        $renew60 = $isps->filter(fn ($x) => $in60($x->contract_end))->count() + $providers->filter(fn ($x) => $in60($x->contract_end))->count()
+            + $branches->filter(fn ($x) => $in60($x->contract_end))->count() + $services->filter(fn ($x) => $in60($x->contract_end))->count()
+            + $licOn->filter(fn ($x) => $in60($x->expiration_date))->count();
+        $costIsp = (float) $isps->sum('monthly_cost');
+        $costLic = (float) $licOn->sum('monthly_cost');
+        $costSvc = (float) $services->whereNotNull('cost')->sum(fn ($s) => self::perMonth((float) $s->cost, (string) $s->billing_frequency));
+        $empCount = DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')
+            ->where(fn ($q) => $q->whereNull('leaving_date')->orWhere('leaving_date', '>', $today->toDateString()))->count();
+        $warrantyGone = $assets->whereIn('type', ['Computer', 'Server', 'Firewall', 'Switch', 'Router', 'Access Point', 'Printer'])
+            ->filter(fn ($a) => $a->warranty_end && $a->warranty_end < $today->toDateString())->count();
         $kpis = [
-            ['key' => 'devices', 'value' => $assets->count(), 'link' => '/itadmin/assets'],
-            ['key' => 'locations', 'value' => $locations->count(), 'link' => '/itadmin/locations'],
-            ['key' => 'networks', 'value' => DB::table('it_networks')->where('company_id', $cid)->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))->count(), 'link' => '/itadmin/networks'],
-            ['key' => 'isp', 'value' => $isps->count(), 'link' => '/itadmin/isp'],
-            ['key' => 'licenses', 'value' => $active(DB::table('it_licenses')->where('company_id', $cid))->count(), 'link' => '/itadmin/licenses'],
-            ['key' => 'services', 'value' => $active(DB::table('it_services')->where('company_id', $cid))->count(), 'link' => '/itadmin/services'],
-            ['key' => 'warranty', 'value' => $assets->filter(fn ($a) => $a->warranty_end && Carbon::parse($a->warranty_end)->lt($today))->count(), 'link' => '/itadmin/assets', 'bad' => true],
-            ['key' => 'renewals90', 'value' => count(array_filter($items, fn ($i) => Carbon::parse($i['date'])->lte($today->copy()->addDays(90)))), 'link' => null, 'warn' => true],
-            ['key' => 'monthly', 'value' => round((float) $isps->sum('monthly_cost') + (float) $active(DB::table('it_licenses')->where('company_id', $cid))->sum('monthly_cost'), 2), 'money' => true],
+            ['key' => 'devices', 'value' => $assets->count(), 'link' => '/itadmin/assets', 'status' => null, 'note' => ['computers, phones, network…', 'computadoras, teléfonos, red…']],
+            ['key' => 'people', 'value' => $empCount, 'link' => '/itadmin/employees', 'status' => null, 'note' => ['active', 'activos']],
+            ['key' => 'isp', 'value' => $isps->count(), 'link' => '/itadmin/isp', 'status' => null, 'mbps' => (int) $isps->sum('bandwidth_down')],
+            ['key' => 'renew', 'value' => $renew60, 'link' => null, 'status' => $renew60 ? 'warning' : 'good', 'note' => ['contracts & licenses', 'contratos y licencias']],
+            ['key' => 'warranty', 'value' => $warrantyGone, 'link' => '/itadmin/assets?warranty=expired', 'status' => $warrantyGone ? 'serious' : 'good',
+                'note' => ['computers, servers, network, printers', 'computadoras, servidores, red, impresoras']],
+            ['key' => 'cost', 'value' => round($costIsp + $costLic + $costSvc), 'link' => null, 'status' => null, 'money' => true,
+                'parts' => ['licenses' => round($costLic), 'internet' => round($costIsp), 'services' => round($costSvc)]],
         ];
 
-        return response()->json(['kpis' => $kpis, 'devices' => $devices, 'categories' => collect(self::CATS)->map(fn ($c, $k) => ['key' => $k, 'label' => $c[0]])->values(),
-            'bandwidth' => $bandwidth, 'renewals' => array_values($months), 'renewal_items' => array_slice($items, 0, 40), 'health' => $health]);
+        return response()->json([
+            'kpis' => $kpis, 'rows' => $rows, 'months' => array_values($months), 'indicators' => $this->indicators($cid, $licenses, $isps, $providers, $services, $today),
+            'deviceSeries' => collect(self::DEVICE_SERIES)->map(fn ($s, $k) => ['key' => $k, 'label' => $s[0]])->values(),
+            'renewalSeries' => collect(self::RENEWAL_SERIES)->map(fn ($l, $k) => ['key' => $k, 'label' => $l])->values(),
+        ]);
+    }
+
+    /** HTD's Indicators: Licenses (5 tiles) and Contracts (ISP / Providers / Services x not ended / ends <= 90 d / ended / no end). */
+    private function indicators(int $cid, $licenses, $isps, $providers, $services, Carbon $today): array
+    {
+        $t = $today->toDateString();
+        $d60 = $today->copy()->addDays(60)->toDateString();
+        $out = ['licenses' => ['total' => $licenses->count(), 'link' => '/itadmin/licenses', 'tiles' => [
+            ['assigned', $licenses->where('status', 'Active')->count(), '/itadmin/licenses?status=Active', 'green'],
+            ['available', $licenses->where('status', 'Available')->count(), '/itadmin/licenses?status=Available', 'blue'],
+            ['expired', $licenses->filter(fn ($x) => $x->expiration_date && $x->expiration_date < $t)->count(), '/itadmin/licenses?expires=expired', 'red'],
+            ['exp60', $licenses->filter(fn ($x) => $x->expiration_date && $x->expiration_date >= $t && $x->expiration_date <= $d60)->count(), '/itadmin/licenses?expires=60', 'amber'],
+            ['inactive', $licenses->where('status', 'Inactive')->count(), '/itadmin/licenses?status=Inactive', 'gray'],
+        ]]];
+        $limit = $today->copy()->addDays(self::CONTRACT_DAYS)->toDateString();
+        $state = fn ($d) => ! $d ? 'none' : ($d < $t ? 'expired' : ($d <= $limit ? 'expiring' : 'active'));
+        $rows = [];
+        foreach (['isp' => [$isps, '/itadmin/isp'], 'providers' => [$providers, '/itadmin/providers'], 'services' => [$services, '/itadmin/services']] as $key => [$list, $url]) {
+            $c = array_fill_keys(['active', 'expiring', 'expired', 'none'], 0);
+            foreach ($list as $x) {
+                $c[$state($x->contract_end)]++;
+            }
+            $rows[] = ['key' => $key, 'cells' => [['active', $c['active'], "$url?contract_end=active", 'green'], ['expiring', $c['expiring'], "$url?contract_end=expiring", 'amber'],
+                ['expired', $c['expired'], "$url?contract_end=expired", 'red'], ['none', $c['none'], "$url?contract_end=none", 'gray']]];
+        }
+        $out['contracts'] = ['total' => collect($rows)->sum(fn ($r) => $r['cells'][0][1] + $r['cells'][2][1]), 'days' => self::CONTRACT_DAYS, 'rows' => $rows];
+
+        return $out;
+    }
+
+    /** A cost in its billing frequency -> per month (HTD's ItDashboard::perMonth). */
+    public static function perMonth(float $cost, string $freq): float
+    {
+        $f = strtolower($freq);
+        if (str_contains($f, 'year') || str_contains($f, 'annual')) {
+            return $cost / 12;
+        }
+        if (str_contains($f, 'quarter')) {
+            return $cost / 3;
+        }
+        if (str_contains($f, 'week')) {
+            return $cost * 52 / 12;
+        }
+        if (str_contains($f, 'one') || str_contains($f, 'once')) {
+            return 0;
+        }
+
+        return $cost;
     }
 }

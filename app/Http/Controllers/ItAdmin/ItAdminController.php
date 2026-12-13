@@ -404,6 +404,9 @@ class ItAdminController extends Controller
             ->where('a.company_id', $cid)
             ->when($request->filled('location_id'), fn ($q) => $q->where('a.location_id', (int) $request->location_id))
             ->when($request->filled('status'), fn ($q) => $q->where('a.status', $request->status))
+            // IT Dashboard links: warranties already ended / exactly the listed devices (HTD's ?linked=).
+            ->when($request->warranty === 'expired', fn ($q) => $q->whereNotNull('a.warranty_end')->where('a.warranty_end', '<', now()->toDateString()))
+            ->when($request->filled('linked'), fn ($q) => $q->whereIn('a.id', array_map('intval', explode(',', (string) $request->linked))))
             ->when($request->filled('type'), fn ($q) => $q->where('a.type', $request->type))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $s = "%{$request->search}%";

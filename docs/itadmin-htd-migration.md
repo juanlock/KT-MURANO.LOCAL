@@ -20,7 +20,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
 ## 0. Base
 - [x] Menú con el árbol de HTD-IT al 09-12 (commit 46628c562).
 - [x] Botones rápidos [IT Proc] (teal) y [Apps] (purple) arriba del grupo; íconos de HTD-IT por opción.
-- [ ] Quitar la pantalla Ubicaciones (extra de Murano). Las ubicaciones de IT se editan desde la Location summary, como en HTD.
+- [x] ~~Quitar la pantalla Ubicaciones~~: HTD-IT SÍ la tiene ("Locations table", botón en la cabecera del IT Dashboard). Se queda.
 
 ## 1. Estándar de UI (afecta a todas las pantallas)
 - [ ] **Frame modal**: el registro relacionado se abre en un modal con iframe-like (componente Vue). Cerrar vuelve a la
@@ -70,8 +70,9 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 ## 4. FloorMap y IT Dashboard
 - [ ] Tabla `it_floor_maps`; editor completo (Desk / Room / Block / Label / Printer / Legend, fondo, zoom, panel lateral,
   teclado, View / Edit, guardar JSON); pestaña FloorMap en la ubicación.
-- [ ] IT Dashboard igual a HTD: botones por ubicación, KPIs (incluido Nagios), Internet por ubicación, Renewals 12 meses,
-  Health por ubicación (matriz), Devices per location, Indicators.
+- [x] IT Dashboard igual a HTD (12-12): cabecera + "Locations table", botones por ubicación, KPIs, Internet por ubicación,
+  Renewals 12 meses, Health por ubicación (cada celda abre en el frame modal), Devices per location, Indicators (Licenses,
+  Contracts). Las listas aceptan los filtros de la URL. Falta: KPI / columna de Nagios (sección 5) y Open tickets (no hay tickets).
 
 ## 5. Módulo `nagios` (propio, se activa por compañía)
 - [ ] Servidores por compañía (nombre, URL, usuario y clave en el baúl).
