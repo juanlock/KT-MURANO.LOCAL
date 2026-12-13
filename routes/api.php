@@ -1297,6 +1297,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         $kb = \App\Http\Controllers\ItAdmin\ItKbController::class;
         Route::get('kb', [$kb, 'index']);
         Route::get('kb/{id}', [$kb, 'show'])->whereNumber('id');
+        Route::get('kb/picker', [$kb, 'picker']);
+        Route::get('kb/search', [$kb, 'search']);
+        Route::post('kb/{id}/status', [$kb, 'status'])->whereNumber('id');
         Route::post('kb', [$kb, 'save']);
         Route::put('kb/{id}', [$kb, 'save'])->whereNumber('id');
         Route::delete('kb/{id}', [$kb, 'destroy'])->whereNumber('id');

@@ -50,7 +50,7 @@
         </template>
         <template #procedures>
           <div v-for="p in info.procedures" :key="p.id" class="ac-proc">
-            <a @click="openFrame(`/itadmin/knowledge-base?open=${p.id}`, { title: p.title })"><b>{{ p.number }}</b> {{ p.title }}</a>
+            <a @click="openFrame(`/itadmin/knowledge-base?open=${p.id}&only=1`, { title: p.title })"><b>{{ p.number }}</b> {{ p.title }}</a>
             <span v-if="p.subtitle" class="ac-muted"> — {{ p.subtitle }}</span>
           </div>
           <div v-if="!info.procedures.length" class="ac-muted">{{ L('No procedures for this application.', 'Sin procedimientos para esta aplicación.') }}</div>

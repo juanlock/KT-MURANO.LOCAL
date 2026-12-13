@@ -667,7 +667,9 @@ class ItCatalogController extends ItAdminController
                 ->orderByRaw("c.status = 'Inactive'")->orderBy('l.name')->orderBy('c.name')
                 ->get(['c.id', 'c.name', 'c.username', 'c.url', 'c.status', 'l.name as location', DB::raw('c.password IS NOT NULL as has_password')])
             : null;
-        $procedures = DB::table('it_kb_articles')->where('company_id', $cid)->where('application_id', $id)->orderBy('number')->get(['id', 'number', 'title', 'subtitle', 'category']);
+        $procedures = DB::table('it_kb_articles')->where('company_id', $cid)->where('status', 'Active')   // a procedure can be about several apps (it_kb_article_applications)
+            ->whereIn('id', DB::table('it_kb_article_applications')->where('application_id', $id)->select('article_id'))
+            ->orderBy('number')->get(['id', 'number', 'title', 'subtitle', 'category']);
 
         return response()->json(['app' => $app, 'logins' => $logins, 'procedures' => $procedures]);
     }

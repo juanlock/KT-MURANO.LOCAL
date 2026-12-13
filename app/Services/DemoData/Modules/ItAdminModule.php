@@ -318,31 +318,89 @@ class ItAdminModule extends DemoModule
             $this->ins('it_credential_logs', ['credential_id' => $cr, 'credential_name' => $name, 'user_id' => $ctx->userId, 'action' => 'Created (demo)', 'created_at' => $now]);
         }
 
-        // ---- knowledge base
+        // ---- knowledge base (as HTD-IT, 2026-12-13): UPPERCASE groups; FIREWALL / PCS / SERVERS have 5+ so they are main groups in
+        // the picker, the rest go to "Other". Steps take basic HTML; a password is a [[kb-secret:N]] code (shown as ******).
+        $S = fn (string $en, string $es, ?string $nen = null, ?string $nes = null) => [$this->t($en, $es), $nen ? $this->t($nen, $nes) : null];
         $articles = [
-            [$this->t('Restart the main firewall', 'Reiniciar el firewall principal'), 'Network', $this->t('On demand', 'A pedido'), [
-                [$this->t('Tell everyone the internet will be down for 5 minutes.', 'Avisa a todos que el internet se cortará 5 minutos.'), null],
-                [$this->t('Open https://192.168.10.1 and sign in (vault: "Firewall admin").', 'Abre https://192.168.10.1 e ingresa (bóveda: "Administrador del firewall").'), null],
-                [$this->t('System > Reboot. Wait until the WAN light is green.', 'Sistema > Reiniciar. Espera a que la luz WAN esté verde.'), $this->t('If it takes over 10 minutes call SecureNet.', 'Si tarda más de 10 minutos llama a Redes Seguras.')],
+            ['FIREWALL', $this->t('Restart the main firewall', 'Reiniciar el firewall principal'), $this->t('Downtime 5 minutes', 'Corte de 5 minutos'), $this->t('As needed', 'Cuando se necesite'), 'red', [], [
+                $S('Tell everyone the internet will be down for <b>5 minutes</b>.', 'Avisa a todos que el internet se cortará <b>5 minutos</b>.'),
+                $S('Open https://192.168.10.1 and sign in as <b>admin</b> / [[secret]].', 'Abre https://192.168.10.1 e ingresa como <b>admin</b> / [[secret]].'),
+                $S('System &gt; Reboot. Wait until the WAN light is green.', 'Sistema &gt; Reiniciar. Espera a que la luz WAN esté verde.', 'If it takes over 10 minutes call SecureNet.', 'Si tarda más de 10 minutos llama a Redes Seguras.'),
             ]],
-            [$this->t('New employee: computer and accounts', 'Empleado nuevo: computadora y cuentas'), 'Onboarding', $this->t('On demand', 'A pedido'), [
-                [$this->t('Create the Microsoft 365 user and assign a license.', 'Crea el usuario de Microsoft 365 y asígnale una licencia.'), null],
-                [$this->t('Prepare a PC: Windows updates, antivirus, printer.', 'Prepara una PC: actualizaciones de Windows, antivirus, impresora.'), null],
-                [$this->t('Register the PC in IT Admin -> Assets and assign it.', 'Registra la PC en IT Admin -> Equipos y asígnala.'), null],
+            ['FIREWALL', $this->t('Add a VPN user', 'Agregar un usuario VPN'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('IT Admin &gt; Firewall VPN users &gt; Add: firewall, person, username.', 'IT Admin &gt; Usuarios VPN del firewall &gt; Agregar: firewall, persona, usuario.'),
+                $S('Give the next free IP of the VPN pool.', 'Asigna la siguiente IP libre del pool VPN.'),
+                $S('Send the user the client installer and the steps.', 'Envía al usuario el instalador del cliente y los pasos.'),
             ]],
-            [$this->t('Monthly backup check', 'Revisión mensual de respaldos'), 'Backup', $this->t('Monthly', 'Mensual'), [
-                [$this->t('Open the NAS (192.168.10.11) and check the last backup job.', 'Abre el NAS (192.168.10.11) y revisa el último respaldo.'), null],
-                [$this->t('Restore one test file to confirm it works.', 'Restaura un archivo de prueba para confirmar que funciona.'), null],
+            ['FIREWALL', $this->t('Block a website for everyone', 'Bloquear un sitio web para todos'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Web filter &gt; Blocked domains &gt; Add the domain.', 'Filtro web &gt; Dominios bloqueados &gt; Agrega el dominio.'),
+                $S('Apply and test from a PC.', 'Aplica y prueba desde una PC.'),
+            ]],
+            ['FIREWALL', $this->t('Firmware update', 'Actualizar el firmware'), $this->t('Only after hours', 'Solo fuera de horario'), $this->t('Quarterly', 'Trimestral'), 'red', [], [
+                $S('Download the backup of the configuration first.', 'Descarga primero el respaldo de la configuración.'),
+                $S('System &gt; Firmware &gt; Upload and install.', 'Sistema &gt; Firmware &gt; Subir e instalar.'),
+                $S('Check the VPN tunnels come back up.', 'Revisa que los túneles VPN vuelvan a levantar.'),
+            ]],
+            ['FIREWALL', $this->t('Open a port to a server', 'Abrir un puerto hacia un servidor'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('NAT &gt; Port forward: public port, inside IP, inside port.', 'NAT &gt; Port forward: puerto público, IP interna, puerto interno.'),
+                $S('Add the matching rule on WAN, only from the allowed IPs.', 'Agrega la regla en WAN, solo desde las IPs permitidas.'),
+            ]],
+            ['PCS', $this->t('New employee: computer and accounts', 'Empleado nuevo: computadora y cuentas'), null, $this->t('As needed', 'Cuando se necesite'), 'green', [0], [
+                $S('Create the Microsoft 365 user and assign a license.', 'Crea el usuario de Microsoft 365 y asígnale una licencia.'),
+                $S('Prepare a PC: Windows updates, antivirus, printer.', 'Prepara una PC: actualizaciones de Windows, antivirus, impresora.'),
+                $S('Register the PC in IT Admin &gt; Assets and assign it.', 'Registra la PC en IT Admin &gt; Equipos y asígnala.'),
+            ]],
+            ['PCS', $this->t('Join a PC to the domain', 'Unir una PC al dominio'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('System &gt; About &gt; Rename this PC (advanced) &gt; Domain.', 'Sistema &gt; Acerca de &gt; Cambiar nombre (avanzado) &gt; Dominio.'),
+                $S('Sign in with the domain admin account.', 'Ingresa con la cuenta de administrador del dominio.', 'Restart after joining.', 'Reinicia al terminar.'),
+            ]],
+            ['PCS', $this->t('Install the antivirus agent', 'Instalar el agente antivirus'), null, $this->t('As needed', 'Cuando se necesite'), null, [2], [
+                $S('Download the agent from the antivirus console.', 'Descarga el agente desde la consola antivirus.'),
+                $S('Run it as administrator and check it shows in the console.', 'Ejecútalo como administrador y revisa que aparezca en la consola.'),
+            ]],
+            ['PCS', $this->t('Map the shared drives', 'Mapear las unidades compartidas'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Open \\\\nas01 and map <b>Shared</b> as S: and <b>Scans</b> as T:.', 'Abre \\\\nas01 y mapea <b>Shared</b> como S: y <b>Scans</b> como T:.'),
+            ]],
+            ['PCS', $this->t('Retire an old computer', 'Dar de baja una computadora'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Copy the user files to the NAS.', 'Copia los archivos del usuario al NAS.'),
+                $S('Wipe the disk and set the asset to Retired.', 'Borra el disco y pon el equipo como Retirado.'),
+            ]],
+            ['SERVERS', $this->t('Monthly backup check', 'Revisión mensual de respaldos'), null, $this->t('Monthly', 'Mensual'), null, [], [
+                $S('Open the NAS (192.168.10.11) and check the last backup job.', 'Abre el NAS (192.168.10.11) y revisa el último respaldo.'),
+                $S('Restore one test file to confirm it works.', 'Restaura un archivo de prueba para confirmar que funciona.'),
+            ]],
+            ['SERVERS', $this->t('Restart the file server', 'Reiniciar el servidor de archivos'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Check nobody has files open (Computer Management &gt; Shared Folders).', 'Revisa que nadie tenga archivos abiertos (Administración de equipos &gt; Carpetas compartidas).'),
+                $S('Restart and check the shares again.', 'Reinicia y revisa de nuevo los recursos compartidos.'),
+            ]],
+            ['SERVERS', $this->t('Windows updates on the servers', 'Actualizaciones de Windows en los servidores'), null, $this->t('Monthly', 'Mensual'), null, [], [
+                $S('Second Tuesday, after 8 pm.', 'Segundo martes, después de las 8 pm.'),
+                $S('One server at a time; check its services after the restart.', 'Un servidor a la vez; revisa sus servicios después del reinicio.'),
+            ]],
+            ['SERVERS', $this->t('Add disk space to a virtual machine', 'Ampliar el disco de una máquina virtual'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Grow the virtual disk in the hypervisor.', 'Amplía el disco virtual en el hipervisor.'),
+                $S('Disk Management &gt; Extend volume.', 'Administración de discos &gt; Extender volumen.'),
+            ]],
+            ['SERVERS', $this->t('ERP database backup', 'Respaldo de la base del ERP'), null, $this->t('Daily', 'Diario'), null, [1], [
+                $S('The scheduled job runs at 11 pm; check the e-mail it sends.', 'La tarea programada corre a las 11 pm; revisa el correo que envía.'),
+            ]],
+            ['PRINTERS', $this->t('Add the office printer', 'Agregar la impresora de la oficina'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Settings &gt; Printers &gt; Add &gt; by IP 192.168.10.30.', 'Configuración &gt; Impresoras &gt; Agregar &gt; por IP 192.168.10.30.'),
+            ]],
+            ['PHONES', $this->t('Reset a voicemail PIN', 'Restablecer el PIN del buzón de voz'), null, $this->t('As needed', 'Cuando se necesite'), null, [], [
+                $S('Phone system admin &gt; Users &gt; Voicemail &gt; Reset PIN.', 'Administración de la central &gt; Usuarios &gt; Buzón &gt; Restablecer PIN.'),
             ]],
         ];
-        foreach ($articles as $i => [$title, $cat, $freq, $steps]) {
-            $aid = $this->ins('it_kb_articles', ['number' => $i + 1, 'title' => $title, 'category' => $cat, 'frequency' => $freq, 'highlight' => $i === 0,
-                'last_reviewed' => $now->copy()->subDays(20 + $i * 15)->toDateString(), 'application_id' => $i === 1 ? $apps[0] : null, 'status' => 'Active', 'created_by' => $ctx->userId]);
-            foreach ($steps as $k => [$desc, $note]) {
-                $this->ins('it_kb_steps', ['article_id' => $aid, 'sort_order' => $k, 'description' => $desc, 'notes' => $note]);
+        foreach ($articles as $i => [$cat, $title, $sub, $freq, $hl, $appIdx, $steps]) {
+            $aid = $this->ins('it_kb_articles', ['number' => $i + 1, 'title' => $title, 'subtitle' => $sub, 'category' => $cat, 'frequency' => $freq, 'highlight' => $hl,
+                'last_reviewed' => $now->copy()->subDays(20 + $i * 9)->toDateString(), 'application_id' => $appIdx ? $apps[$appIdx[0]] : null, 'status' => 'Active',
+                'source' => 'Demo', 'created_by' => $ctx->userId]);
+            foreach ($appIdx as $ax) {
+                DB::table('it_kb_article_applications')->insertOrIgnore(['article_id' => $aid, 'application_id' => $apps[$ax]]);
             }
-            if ($i === 0) {
-                $this->ins('it_kb_secrets', ['article_id' => $aid, 'label' => $this->t('Console PIN', 'PIN de consola'), 'secret' => $enc('Demo-4321')]);
+            $sec = $i === 0 ? $this->ins('it_kb_secrets', ['article_id' => $aid, 'label' => $this->t('Firewall admin', 'Administrador del firewall'), 'secret' => $enc('Demo-4321')]) : null;
+            foreach ($steps as $k => [$desc, $note]) {
+                $this->ins('it_kb_steps', ['article_id' => $aid, 'sort_order' => $k, 'description' => str_replace('[[secret]]', "[[kb-secret:$sec]]", $desc), 'notes' => $note]);
             }
         }
 
@@ -383,7 +441,7 @@ class ItAdminModule extends DemoModule
             ['table' => 'it_license_people', 'parent' => ['license_id', 'it_licenses']], ['table' => 'it_licenses'],
             ['table' => 'it_credential_history', 'parent' => ['credential_id', 'it_credentials']], ['table' => 'it_credential_files', 'parent' => ['credential_id', 'it_credentials']],
             ['table' => 'it_credential_logs'], ['table' => 'it_credentials'],
-            ['table' => 'it_kb_steps', 'parent' => ['article_id', 'it_kb_articles']], ['table' => 'it_kb_files', 'parent' => ['article_id', 'it_kb_articles']],
+            ['table' => 'it_kb_article_applications', 'parent' => ['article_id', 'it_kb_articles']], ['table' => 'it_kb_steps', 'parent' => ['article_id', 'it_kb_articles']], ['table' => 'it_kb_files', 'parent' => ['article_id', 'it_kb_articles']],
             ['table' => 'it_kb_secrets', 'parent' => ['article_id', 'it_kb_articles']], ['table' => 'it_kb_articles'],
             ['table' => 'it_application_contacts', 'parent' => ['application_id', 'it_applications']], ['table' => 'it_applications'],
             ['table' => 'it_service_contacts', 'parent' => ['service_id', 'it_services']], ['table' => 'it_services'],
