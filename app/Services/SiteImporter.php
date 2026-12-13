@@ -123,6 +123,10 @@ class SiteImporter
         // subfolder (e.g. https://www.rubagardenlandscape.com/ -> /www/).
         $first = Http::timeout(30)->withOptions(['verify' => false])->get($url);
         $effective = (string) ($first->effectiveUri() ?? $url);
+        // A bare domain ("https://www.x.com", no path) cut at its last "/" left only "https://" (2026-12-13, abequitiesgroup.com).
+        if (parse_url($effective, PHP_URL_PATH) === null || parse_url($effective, PHP_URL_PATH) === '') {
+            $effective = rtrim(strtok($effective, '?#'), '/') . '/';
+        }
         $root = preg_replace('#/[^/]*$#', '/', $effective);
         $prefix = parse_url($root, PHP_URL_PATH) ?: '/';
         $host = strtolower(parse_url($root, PHP_URL_HOST));
