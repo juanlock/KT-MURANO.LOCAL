@@ -113,7 +113,7 @@ class ItAdminController extends Controller
         $this->allow($request, 'itadmin_manage');
         $cid = $this->company($request);
         $d = $request->validate(['name' => 'required|string|max:191', 'code' => 'nullable|string|max:20|regex:/^[A-Za-z0-9.\-]*$/',
-            'address' => 'nullable|string', 'phone' => 'nullable|string|max:40', 'manager_employee_id' => 'nullable|integer', 'warehouse_id' => 'nullable|integer',
+            'address' => 'nullable|string', 'billing_address' => 'nullable|string', 'phone' => 'nullable|string|max:40', 'main_phone' => 'nullable|string|max:40', 'manager_employee_id' => 'nullable|integer', 'warehouse_id' => 'nullable|integer',
             'sort_order' => 'nullable|integer|min:0|max:65000', 'status' => 'nullable|in:Active,Inactive', 'notes' => 'nullable|string']);
         if (! empty($d['manager_employee_id']) && ! DB::table('employees')->where('company_id', $cid)->where('id', $d['manager_employee_id'])->exists()) {
             $this->fail('manager_employee_id', __('Employee not found in this company.'));

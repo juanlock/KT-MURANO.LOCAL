@@ -25,7 +25,9 @@
           <a-col :span="16"><a-form-item :label="L('Name', 'Nombre')" required><a-input v-model:value="form.d.name" /></a-form-item></a-col>
           <a-col :span="8"><a-form-item :label="L('Short code', 'Código corto')"><a-input v-model:value="form.d.code" :placeholder="L('e.g. Lima (scan files)', 'ej. Lima (archivos de escaneo)')" /></a-form-item></a-col>
           <a-col :span="24"><a-form-item :label="L('Address', 'Dirección')"><a-textarea v-model:value="form.d.address" :rows="2" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item :label="L('Phone', 'Teléfono')"><PhoneInput v-model:value="form.d.phone" /></a-form-item></a-col>
+          <a-col :span="24"><a-form-item :label="L('Billing address', 'Dirección de facturación')"><a-textarea v-model:value="form.d.billing_address" :rows="2" /></a-form-item></a-col>
+          <a-col :span="12"><a-form-item :label="L('Main phone', 'Teléfono principal')"><PhoneInput v-model:value="form.d.main_phone" /></a-form-item></a-col>
+          <a-col :span="12"><a-form-item :label="L('Other phone', 'Otro teléfono')"><PhoneInput v-model:value="form.d.phone" /></a-form-item></a-col>
           <a-col :span="12"><a-form-item :label="L('Manager', 'Responsable')"><a-select v-model:value="form.d.manager_employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" /></a-form-item></a-col>
           <a-col :span="12"><a-form-item :label="L('Murano location (optional)', 'Local de Murano (opcional)')"><a-select v-model:value="form.d.warehouse_id" allow-clear :options="warehouseOptions" /></a-form-item></a-col>
           <a-col :span="6"><a-form-item :label="L('Order', 'Orden')"><a-input-number v-model:value="form.d.sort_order" :min="0" style="width: 100%" /></a-form-item></a-col>
@@ -46,9 +48,11 @@ import { useCrudTable } from '../../composables/useCrudTable';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
 import http from '../../lib/http';
+import { useRoute } from 'vue-router';
 import { useTr } from '../../lib/useTr';
 
 const L = useTr();
+const route = useRoute();
 useBarTitle(() => L('Locations', 'Ubicaciones'));
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
 const crud = useCrudTable('itadmin/locations', { rowsKey: 'locations' });
@@ -65,7 +69,7 @@ const columns = computed(() => [
 ]);
 const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
 const warehouseOptions = computed(() => sortByLabel((opts.value.warehouses || []).map(w => ({ value: w.id, label: w.name }))));
-const blank = () => ({ name: '', code: '', address: '', phone: '', manager_employee_id: null, warehouse_id: null, sort_order: 100, status: 'Active', notes: '' });
+const blank = () => ({ name: '', code: '', address: '', billing_address: '', main_phone: '', phone: '', manager_employee_id: null, warehouse_id: null, sort_order: 100, status: 'Active', notes: '' });
 const form = reactive({ open: false, id: null, saving: false, d: blank() });
 function openForm(r) {
   form.id = r?.id || null;
@@ -84,7 +88,10 @@ async function save() {
 }
 onMounted(async () => {
   try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); }
-  crud.fetchRows();
+  await crud.fetchRows();
+  // ?open=<id>: the Location summary's [Edit] opens the form straight away (HTD's frame form).
+  const want = Number(route.query.open);
+  if (want) { const r = (crud.rows.value || []).find(x => x.id === want); if (r) openForm(r); }
 });
 </script>
 

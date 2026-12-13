@@ -538,37 +538,83 @@ class ItCatalogController extends ItAdminController
         $assets = $live(DB::table('it_assets as a')->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
             ->where('a.company_id', $cid)->where('a.location_id', $id), 'a.status', 'Retired')
             ->orderBy('a.type')->orderBy('a.asset_tag')
-            ->get(['a.id', 'a.asset_tag', 'a.type', 'a.manufacturer', 'a.model', 'a.ip_address', 'a.mgmt_ip_address', 'a.employee_id', 'a.status',
+            ->get(['a.id', 'a.asset_tag', 'a.type', 'a.manufacturer', 'a.model', 'a.ip_address', 'a.mgmt_ip_address', 'a.employee_id', 'a.status', 'a.details', 'a.serial_number',
                 DB::raw("TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) as employee")]);
-        $area = ['Firewall' => 'internet', 'Router' => 'internet', 'Modem' => 'internet', 'Phone' => 'telephony', 'Mobile' => 'telephony'];
+        $area = ['Firewall' => 'internet', 'Router' => 'internet', 'Modem' => 'internet', 'Phone' => 'telephony', 'Mobile Phone' => 'telephony', 'Tablet' => 'telephony'];
         $isps = $live(DB::table('it_isp_connections as i')->leftJoin('it_providers as p', 'p.id', '=', 'i.provider_id')
             ->where('i.company_id', $cid)->where('i.location_id', $id), 'i.status')->orderByRaw("FIELD(i.role, 'Primary', 'Backup', 'Failover')")
-            ->get(['i.id', 'i.name', 'i.role', 'i.connection_type', 'i.bandwidth_down', 'i.bandwidth_up', 'i.public_ip', 'i.account_number', 'i.monthly_cost', 'i.contract_end', 'p.name as provider', 'p.id as provider_id']);
+            ->get(['i.id', 'i.name', 'i.role', 'i.connection_type', 'i.bandwidth_down', 'i.bandwidth_up', 'i.public_ip', 'i.wan_ip', 'i.wan_gateway', 'i.dns1', 'i.dns2',
+                'i.account_number', 'i.account_phone', 'i.circuit_id', 'i.portal_url', 'i.monthly_cost', 'i.contract_end', 'i.notes', 'i.firewall_asset_id',
+                'p.name as provider', 'p.id as provider_id', 'p.support_phone']);
+        // The location's own services first, then the shared ones (no location) -- as HTD-IT (deptID null = every office).
         $services = $live(DB::table('it_services as s')->leftJoin('it_providers as p', 'p.id', '=', 's.provider_id')
-            ->where('s.company_id', $cid)->where('s.location_id', $id), 's.status')->orderBy('s.name')
-            ->get(['s.id', 's.name', 's.category', 's.area', 's.support_phone', 's.account_number', 's.cost', 's.contract_end', 'p.name as provider', 'p.id as provider_id']);
+            ->where('s.company_id', $cid)->where(fn ($w) => $w->where('s.location_id', $id)->orWhereNull('s.location_id')), 's.status')
+            ->orderByRaw('s.location_id IS NULL')->orderBy('s.name')
+            ->get(['s.id', 's.name', 's.category', 's.area', 's.location_id', 's.account_number', 's.cost', 's.billing_frequency', 's.contract_end', 's.portal_url', 's.ticket_url',
+                DB::raw('COALESCE(s.support_phone, p.support_phone) as support_phone'), 'p.name as provider', 'p.id as provider_id']);
         $providerIds = $isps->pluck('provider_id')->merge($services->pluck('provider_id'))
             ->merge(DB::table('it_provider_branches')->where('location_id', $id)->pluck('provider_id'))->filter()->unique();
-        $providers = DB::table('it_providers')->where('company_id', $cid)->whereIn('id', $providerIds)->orderBy('name')
-            ->get(['id', 'name', 'service_type', 'phone', 'email', 'account_number']);
-        $networks = $live(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $id))
+        $providers = DB::table('it_providers')->where('company_id', $cid)->where(fn ($w) => $w->whereIn('id', $providerIds)->orWhere('all_locations', 1))->orderBy('name')
+            ->get(['id', 'name', 'service_type', 'phone', 'support_phone', 'email', 'account_number', 'website']);
+        $allNets = $live(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $id))
             ->orderByRaw("FIELD(type, 'WAN', 'LAN', 'GUEST', 'VPN', 'LAN-HOME')")->orderBy('name')
-            ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'is_wifi']);
+            ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'is_wifi', 'wifi24_ssid', 'wifi5_ssid', 'dhcp_enabled', 'home_employee_id', 'home_address', 'home_isp', 'linked_asset_id']);
+        $networks = $allNets->where('type', '<>', 'LAN-HOME')->values();
+        $homes = $allNets->where('type', 'LAN-HOME')->values()->map(function ($n) {
+            $e = $n->home_employee_id ? DB::table('employees')->where('id', $n->home_employee_id)->first(['firstname', 'lastname', 'phone']) : null;
+            $n->person = $e ? trim($e->firstname . ' ' . $e->lastname) : null;
+            $n->person_phone = $e?->phone;
+            $n->devices = DB::table('it_assets')->where('ip_network_id', $n->id)->pluck('asset_tag');
+
+            return $n;
+        });
+        $vpns = $live(DB::table('it_vpn_tunnels')->where('company_id', $cid)->where(fn ($w) => $w->where('a_location_id', $id)->orWhere('b_location_id', $id)))
+            ->orderBy('name')->get(['id', 'name', 'tunnel_type', 'a_location_id', 'b_location_id', 'a_public_ip', 'b_public_ip', 'status']);
+        $locNames = DB::table('it_locations')->where('company_id', $cid)->pluck('name', 'id');
+        $vpns->each(fn ($v) => $v->other = $locNames[(int) $v->a_location_id === $id ? $v->b_location_id : $v->a_location_id] ?? null);
+        // People of the location: whoever has a device here; their ext = the Phone assigned to them (details.extension).
+        $people = $assets->whereNotNull('employee_id')->groupBy('employee_id')->map(function ($g) {
+            $phone = $g->firstWhere('type', 'Phone');
+            $e = DB::table('employees')->where('id', $g[0]->employee_id)->first(['email', 'phone', 'position_title']);
+
+            return ['id' => $g[0]->employee_id, 'name' => $g[0]->employee, 'ext' => $phone ? (json_decode((string) ($phone->details ?? ''), true)['extension'] ?? null) : null,
+                'email' => $e?->email, 'phone' => $e?->phone, 'title' => $e?->position_title,
+                'devices' => $g->map(fn ($a) => ['id' => $a->id, 'tag' => $a->asset_tag, 'type' => $a->type])->values()];
+        })->sortBy(fn ($p) => mb_strtolower((string) $p['name']))->values();
+        $q = '?location_id=' . $id;
+        $count = fn (string $t, string $col = 'location_id') => $live(DB::table($t)->where('company_id', $cid)->where($col, $id))->count();
+        // General's tiles (HTD's quick links): label, icon, color, link (opens in the frame modal), active count -- shown A->Z.
+        $tiles = [
+            ['Computers', 'fa-desktop', '#0078d4', "/itadmin/assets/computers$q", $assets->where('type', 'Computer')->count()],
+            ['Firewalls', 'fa-shield-halved', '#d13438', "/itadmin/assets/firewalls$q", $assets->where('type', 'Firewall')->count()],
+            ['Network devices', 'fa-network-wired', '#ca5010', "/itadmin/assets/network$q", $assets->whereIn('type', ['Switch', 'Access Point', 'Router'])->count()],
+            ['Servers', 'fa-server', '#5c2d91', "/itadmin/assets/servers$q", $assets->where('type', 'Server')->count()],
+            ['Printers', 'fa-print', '#038387', "/itadmin/assets/printers$q", $assets->where('type', 'Printer')->count()],
+            ['Phones', 'fa-phone', '#107c10', "/itadmin/assets/phones$q", $assets->where('type', 'Phone')->count()],
+            ['Mobiles', 'fa-mobile-screen', '#107c10', "/itadmin/assets/mobiles$q", $assets->whereIn('type', ['Mobile Phone', 'Tablet'])->count()],
+            ['IP networks', 'fa-sitemap', '#0078d4', "/itadmin/networks$q", $networks->count()],
+            ['ISP connections', 'fa-globe', '#0078d4', "/itadmin/isp$q", $isps->count()],
+            ['IT services', 'fa-handshake', '#8764b8', "/itadmin/services$q", $services->where('location_id', $id)->count()],
+            ['Providers', 'fa-truck-field', '#8764b8', '/itadmin/providers', $providers->count()],
+            ['Licenses', 'fa-key', '#5c2d91', "/itadmin/licenses$q", $count('it_licenses')],
+            ['Rooms', 'fa-door-open', '#038387', "/itadmin/rooms$q", $count('it_rooms')],
+            ['VPN tunnels', 'fa-route', '#ca5010', "/itadmin/vpn$q", $vpns->count()],
+            ['Gallery', 'fa-images', '#e3008c', "/itadmin/gallery$q", DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id)->count()],
+        ];
 
         return response()->json([
             'location' => $l,
             'areas' => [
                 'internet' => ['isps' => $isps, 'devices' => $assets->filter(fn ($a) => ($area[$a->type] ?? null) === 'internet')->values(),
-                    'services' => $services->where('area', 'internet')->values()],
-                'telephony' => ['devices' => $assets->filter(fn ($a) => ($area[$a->type] ?? null) === 'telephony')->values(),
+                    'services' => $services->where('area', 'internet')->values(), 'vpns' => $vpns],
+                'telephony' => ['devices' => $assets->where('type', 'Phone')->values(), 'mobiles' => $assets->whereIn('type', ['Mobile Phone', 'Tablet'])->values(),
                     'services' => $services->where('area', 'telephony')->values()],
                 'systems' => ['networks' => $networks, 'devices' => $assets->filter(fn ($a) => ! isset($area[$a->type]))->values(),
                     'services' => $services->where('area', 'systems')->values()],
+                'building' => ['services' => $services->where('area', 'building')->values()],
                 'services' => ['services' => $services->values(), 'providers' => $providers],
             ],
-            'employees' => $assets->whereNotNull('employee_id')->groupBy('employee_id')
-                ->map(fn ($g) => ['id' => $g[0]->employee_id, 'name' => $g[0]->employee, 'devices' => $g->pluck('asset_tag')->filter()->values()])->values(),
-            'tiles' => $assets->groupBy('type')->map->count(),
+            'employees' => $people, 'homes' => $homes, 'tiles' => $tiles,
         ]);
     }
 }

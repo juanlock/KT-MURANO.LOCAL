@@ -227,7 +227,8 @@ function remove() {
 async function loadOptions() { try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); } }
 
 watch([kind, area], () => { form.open = false; crud.reload(); });
-onMounted(async () => { await loadOptions(); crud.fetchRows(); });
+// ?open=<id>: a record opened from another screen (Location summary, dashboard) shows its form straight away.
+onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
 </script>
 
 <style scoped>

@@ -301,7 +301,7 @@ const scan = reactive({ open: false, network: null });
 function openScan(r) { scan.network = r; scan.open = true; }
 
 watch(home, () => crud.reload());
-onMounted(() => { loadOptions(); crud.fetchRows(); });
+onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
 </script>
 
 <style scoped>

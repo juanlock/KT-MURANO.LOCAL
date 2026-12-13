@@ -1,61 +1,131 @@
 <template>
-  <!-- IT Admin -> Location summary (2026-12-12, HTD-IT's admin/locations/_summary): General · NetMap · 1 Internet ·
-       2 Telephony · 3 Network & Systems · 4 Services/Providers · Employees. FloorMap / Home Networks / Alerts come with
-       their own sections of the migration (docs/itadmin-htd-migration.md). -->
+  <!-- IT Admin -> Location summary, as HTD-IT's admin/locations/_summary (2026-12-09): General · NetMap · 1·Internet ·
+       2·Telephony · 3·Network & Systems · 4·Building / Services · Home Networks · Employees. Every record opens in the
+       frame modal (one record = one form). FloorMap and Alerts (Nagios) arrive with plan sections 4 and 5. -->
   <div class="itl">
     <a-spin :spinning="loading">
-      <div v-if="d" class="itl-head">
-        <h2>{{ d.location.name }} <small v-if="d.location.code">{{ d.location.code }}</small></h2>
-        <a @click="goBack(router, '/itadmin/network-map')">← {{ L('Back', 'Volver') }}</a>
-      </div>
       <ItTabs v-if="d" id="ls" :tabs="tabs">
+        <!-- General: the location, its main phone + people's ext, tiles A→Z, who to call -->
         <template #general>
-          <div class="itl-grid">
-            <div><b>{{ L('Office', 'Oficina') }}</b>{{ d.location.name }}</div>
-            <div><b>{{ L('Manager', 'Encargado') }}</b>{{ d.location.manager || '—' }}</div>
-            <div><b>{{ L('Phone', 'Teléfono') }}</b>{{ d.location.phone || '—' }}</div>
-            <div><b>{{ L('Address', 'Dirección') }}</b>{{ d.location.address || '—' }}
-              <a v-if="d.location.address" :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.location.address)}`" target="_blank" rel="noopener">Maps</a></div>
+          <div class="itl-panebar">
+            <b class="itl-name"><i class="fa-solid fa-building"></i> {{ l.name }} <small v-if="l.code">{{ l.code }}</small></b>
+            <span class="itl-right">
+              <button type="button" class="itl-open" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-regular fa-pen-to-square"></i> {{ L('Edit', 'Editar') }}</button>
+            </span>
+          </div>
+          <div class="itl-gen">
+            <div class="itl-gen-grid">
+              <div><small>{{ L('Manager', 'Encargado') }}</small>
+                <span v-if="l.manager">{{ l.manager }}</span><span v-else class="itl-add" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-solid fa-plus"></i> {{ L('not set — add', 'sin dato — agregar') }}</span></div>
+              <div v-if="l.phone"><small>{{ L('Other phone', 'Otro teléfono') }}</small><span class="itl-copy" @click="copy(l.phone)">{{ l.phone }}</span></div>
+              <div class="is-wide"><small>{{ L('Address', 'Dirección') }}</small>
+                <template v-if="addr"><span class="itl-copy" @click="copy(addr)">{{ addr }}</span>
+                  <a class="itl-open itl-maps" :href="mapsUrl" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> Google Maps</a></template>
+                <span v-else class="itl-add" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-solid fa-plus"></i> {{ L('not set — add', 'sin dato — agregar') }}</span>
+              </div>
+              <div v-if="bill && bill !== addr" class="is-wide"><small>{{ L('Billing address', 'Dirección de facturación') }}</small><span class="itl-copy" @click="copy(bill)">{{ bill }}</span></div>
+              <div v-if="addr" class="is-wide itl-map">
+                <iframe :src="`https://maps.google.com/maps?q=${encodeURIComponent(addr)}&z=15&output=embed`" loading="lazy" referrerpolicy="no-referrer-when-downgrade" :title="l.name"></iframe>
+              </div>
+            </div>
+            <div class="itl-phone">
+              <small>{{ L('Main phone', 'Teléfono principal') }}</small>
+              <div class="itl-phone-no">
+                <span v-if="l.main_phone" class="itl-copy" @click="copy(l.main_phone)">{{ l.main_phone }}</span>
+                <span v-else class="itl-add" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-solid fa-plus"></i> {{ L('not set — add', 'sin dato — agregar') }}</span>
+              </div>
+              <div v-if="d.employees.length" class="itl-exts">
+                <div v-for="p in d.employees" :key="p.id" class="itl-ext">
+                  <span :title="p.title || ''">{{ p.name }}</span>
+                  <b v-if="p.ext" class="itl-copy" @click="copy(p.ext)">{{ p.ext }}</b><span v-else class="itl-none">—</span>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="itl-tiles">
-            <div v-for="t in tiles" :key="t[0]" class="itl-tile"><span>{{ t[1] }}</span>{{ t[0] }}</div>
+            <button type="button" class="itl-tile" style="--q: #b45309" @click="tabTo('homes')">
+              <i class="fa-solid fa-house-laptop"></i><span>{{ L('Home offices', 'Trabajo en casa') }}</span><b>{{ d.homes.length }}</b>
+            </button>
+            <button v-for="t in tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="frame(t[3], `${tileName(t[0])} — ${l.name}`)">
+              <i class="fa-solid" :class="t[1]"></i><span>{{ tileName(t[0]) }}</span><b>{{ t[4] }}</b>
+            </button>
           </div>
-          <h3 class="sec-h">{{ L('Who to call when something fails', 'A quién llamar cuando algo falla') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.services.providers" :columns="provCols" />
+          <template v-if="callAreas.length">
+            <h5 class="itl-subh"><i class="fa-solid fa-headset"></i> {{ L('Who to call', 'A quién llamar') }}</h5>
+            <div class="itl-call">
+              <div v-for="a in callAreas" :key="a.key" class="itl-call-area" :style="{ '--a': AREAS[a.key][3] }">
+                <div class="itl-call-head"><i class="fa-solid" :class="AREAS[a.key][2]"></i> {{ L(AREAS[a.key][0], AREAS[a.key][1]) }}</div>
+                <div v-for="c in a.rows" :key="c.open" class="itl-call-row">
+                  <span class="itl-call-name"><span class="itl-link" @click="frame(c.open, c.name, true)">{{ c.name }}</span><small v-if="c.sub">{{ c.sub }}</small></span>
+                  <span class="itl-call-phone"><span v-if="c.phone" class="itl-copy" @click="copy(c.phone)">{{ c.phone }}</span><span v-else class="itl-none">—</span></span>
+                </div>
+              </div>
+            </div>
+          </template>
         </template>
+
+        <!-- NetMap: the location's connection map, inside the tab -->
         <template #netmap>
-          <a @click="router.push({ path: '/itadmin/network-map', query: { location_id: d.location.id } })">{{ L('Open the network map', 'Abrir el mapa de red') }} →</a>
+          <ItNetworkMap :embed-location="l.id" />
         </template>
+
+        <!-- 1 · Internet: each ISP line in columns (data · IPs · notes), then firewalls, VPN tunnels, services -->
         <template #internet>
-          <h3 class="sec-h">{{ L('Internet lines', 'Líneas de Internet') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.internet.isps" :columns="ispCols" />
-          <h3 class="sec-h">{{ L('Devices', 'Equipos') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.internet.devices" :columns="devCols" />
-          <h3 class="sec-h">{{ L('Services', 'Servicios') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.internet.services" :columns="svcCols" />
+          <div v-for="i in d.areas.internet.isps" :key="i.id" class="itl-isp">
+            <div class="itl-row-head">
+              <span class="itl-link" @click="frame(`/itadmin/isp?open=${i.id}`, i.name, true)"><i class="fa-solid fa-globe"></i> {{ i.name }}</span>
+              <small>{{ [i.provider, i.role, i.connection_type].filter(Boolean).join(' · ') }}</small>
+            </div>
+            <div class="itl-isp-cols">
+              <dl>
+                <dt>{{ L('Provider', 'Proveedor') }}</dt><dd>{{ i.provider || '—' }}</dd>
+                <dt>{{ L('Support', 'Soporte') }}</dt><dd><span v-if="i.support_phone" class="itl-copy" @click="copy(i.support_phone)">{{ i.support_phone }}</span><template v-else>—</template></dd>
+                <dt>{{ L('Account', 'Cuenta') }}</dt><dd>{{ i.account_number || '—' }}</dd>
+                <dt>{{ L('Circuit', 'Circuito') }}</dt><dd>{{ i.circuit_id || '—' }}</dd>
+                <dt>{{ L('Speed', 'Velocidad') }}</dt><dd>{{ i.bandwidth_down ?? '—' }} / {{ i.bandwidth_up ?? '—' }} Mbps</dd>
+                <dt>{{ L('Contract end', 'Fin de contrato') }}</dt><dd>{{ i.contract_end ? date(i.contract_end) : '—' }}</dd>
+              </dl>
+              <dl>
+                <dt>{{ L('Public IP', 'IP pública') }}</dt><dd class="mono">{{ i.public_ip || '—' }}</dd>
+                <dt>WAN IP</dt><dd class="mono">{{ i.wan_ip || '—' }}</dd>
+                <dt>Gateway</dt><dd class="mono">{{ i.wan_gateway || '—' }}</dd>
+                <dt>DNS</dt><dd class="mono">{{ [i.dns1, i.dns2].filter(Boolean).join(' · ') || '—' }}</dd>
+                <dt>Portal</dt><dd><a v-if="i.portal_url" :href="i.portal_url" target="_blank" rel="noopener">{{ i.portal_url }}</a><template v-else>—</template></dd>
+              </dl>
+              <div class="itl-notes">{{ i.notes || L('No notes', 'Sin notas') }}</div>
+            </div>
+          </div>
+          <p v-if="!d.areas.internet.isps.length" class="itl-none">{{ L('No internet line recorded', 'Sin líneas de internet registradas') }}</p>
+          <ItlRows :title="L('Firewalls / routers', 'Firewalls / routers')" icon="fa-shield-halved" :rows="devRows(d.areas.internet.devices)" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('VPN tunnels', 'Túneles VPN')" icon="fa-route" :rows="d.areas.internet.vpns.map(v => ({ open: `/itadmin/vpn?open=${v.id}`, name: v.name, sub: [v.tunnel_type, v.other].filter(Boolean).join(' · '), right: [v.a_public_ip, v.b_public_ip].filter(Boolean).join(' ⇄ ') }))" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Services', 'Servicios')" icon="fa-handshake" :rows="svcRows(d.areas.internet.services)" @open="r => frame(r.open, r.name, true)" />
         </template>
+
         <template #telephony>
-          <h3 class="sec-h">{{ L('Phones', 'Teléfonos') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.telephony.devices" :columns="devCols" />
-          <h3 class="sec-h">{{ L('Services', 'Servicios') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.telephony.services" :columns="svcCols" />
+          <ItlRows :title="L('Services', 'Servicios')" icon="fa-phone-volume" :rows="svcRows(d.areas.telephony.services)" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Desk phones', 'Teléfonos de escritorio')" icon="fa-phone" :rows="devRows(d.areas.telephony.devices)" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Mobiles', 'Móviles')" icon="fa-mobile-screen" :rows="devRows(d.areas.telephony.mobiles)" @open="r => frame(r.open, r.name, true)" />
         </template>
+
         <template #systems>
-          <h3 class="sec-h">{{ L('Networks', 'Redes') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.systems.networks" :columns="netCols" />
-          <h3 class="sec-h">{{ L('Devices', 'Equipos') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.systems.devices" :columns="devCols" />
-          <h3 class="sec-h">{{ L('Services', 'Servicios') }}</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.systems.services" :columns="svcCols" />
+          <ItlRows :title="L('Networks IP', 'Redes IP')" icon="fa-sitemap" :rows="d.areas.systems.networks.map(n => ({ open: `/itadmin/networks?open=${n.id}`, name: n.name, sub: [n.type, n.vlan ? 'VLAN ' + n.vlan : null, n.wifi24_ssid || n.wifi5_ssid ? 'Wi-Fi ' + [n.wifi24_ssid, n.wifi5_ssid].filter(Boolean).join(' / ') : null].filter(Boolean).join(' · '), right: `${n.network_address}/${n.cidr}`, mono: true }))" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Network devices & servers', 'Equipos de red y servidores')" icon="fa-network-wired" :rows="devRows(d.areas.systems.devices.filter(a => a.type !== 'Computer' && a.type !== 'Printer'))" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Computers & printers', 'Computadoras e impresoras')" icon="fa-desktop" :rows="devRows(d.areas.systems.devices.filter(a => a.type === 'Computer' || a.type === 'Printer'))" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Services', 'Servicios')" icon="fa-server" :rows="svcRows(d.areas.systems.services)" @open="r => frame(r.open, r.name, true)" />
         </template>
-        <template #services>
-          <h3 class="sec-h">{{ L('Services', 'Servicios') }} ({{ d.areas.services.services.length }})</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.services.services" :columns="svcCols" />
-          <h3 class="sec-h">{{ L('Providers', 'Proveedores') }} ({{ d.areas.services.providers.length }})</h3>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.areas.services.providers" :columns="provCols" />
+
+        <template #building>
+          <ItlRows :title="L('Services', 'Servicios')" icon="fa-building-circle-check" :rows="svcRows(d.areas.building.services)" @open="r => frame(r.open, r.name, true)" />
+          <ItlRows :title="L('Providers', 'Proveedores')" icon="fa-truck-field" :rows="d.areas.services.providers.map(p => ({ open: `/itadmin/providers?open=${p.id}`, name: p.name, sub: p.service_type, right: p.support_phone || p.phone, phone: true }))" @open="r => frame(r.open, r.name, true)" @copy="copy" />
         </template>
+
+        <!-- Home Networks: one row per person working from home -->
+        <template #homes>
+          <ItlRows :title="L('Home offices', 'Trabajo en casa')" icon="fa-house-laptop" :rows="d.homes.map(h => ({ open: `/itadmin/home-networks?open=${h.id}`, name: h.person || h.name, sub: [h.home_address, h.home_isp, `${h.network_address}/${h.cidr}`].filter(Boolean).join(' · '), right: h.devices.join(', ') }))" @open="r => frame(r.open, r.name, true)" />
+        </template>
+
         <template #employees>
-          <a-table size="small" :pagination="false" row-key="id" :data-source="d.employees" :columns="empCols" />
+          <ItlRows :title="L('Employees', 'Empleados')" icon="fa-users" :rows="d.employees.map(p => ({ open: `/itadmin/employees?open=${p.id}`, name: p.name, sub: [p.title, p.email, p.ext ? 'ext ' + p.ext : null].filter(Boolean).join(' · '), right: p.devices.map(x => x.tag).join(', ') }))" @open="r => frame(r.open, r.name)" />
         </template>
       </ItTabs>
     </a-spin>
@@ -63,71 +133,138 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, defineComponent, h, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
 import http from '../../lib/http';
 import { useBarTitle } from '../../composables/useBarTitle';
+import { useFormat } from '../../composables/useFormat';
 import { useTr } from '../../lib/useTr';
-import { goBack } from '../../lib/goBack';
 import ItTabs from './components/ItTabs.vue';
+import ItNetworkMap from './ItNetworkMap.vue';
+import { openFrame } from './components/frameModal';
 
 const L = useTr();
 const route = useRoute();
-const router = useRouter();
+const { date } = useFormat();
 const d = ref(null);
 const loading = ref(false);
-useBarTitle(() => d.value?.location?.name || L('Location', 'Ubicación'));
+const l = computed(() => d.value?.location || {});
+useBarTitle(() => l.value.name || L('Location', 'Ubicación'));
 
+// HTD's 4 IT areas: label EN, ES, icon, color
+const AREAS = {
+  internet: ['1 · Internet', '1 · Internet', 'fa-globe', '#0078d4'], telephony: ['2 · Telephony', '2 · Telefonía', 'fa-phone', '#107c10'],
+  systems: ['3 · Network & Systems', '3 · Red y sistemas', 'fa-network-wired', '#ca5010'], building: ['4 · Building / Location', '4 · Edificio / Local', 'fa-building', '#8764b8'],
+};
 const tabs = computed(() => [
-  { key: 'general', label: L('General', 'General'), icon: 'fa-solid fa-building', color: '#0078d4' },
+  { key: 'general', label: 'General', icon: 'fa-solid fa-building', color: '#0078d4' },
   { key: 'netmap', label: 'NetMap', icon: 'fa-solid fa-diagram-project', color: '#038387' },
-  { key: 'internet', label: L('1·Internet', '1·Internet'), icon: 'fa-solid fa-globe', color: '#0078d4' },
+  { key: 'internet', label: L('1·Internet', '1·Internet'), icon: 'fa-solid fa-globe', color: '#0078d4', badge: d.value?.areas.internet.isps.length },
   { key: 'telephony', label: L('2·Telephony', '2·Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
   { key: 'systems', label: L('3·Network & Systems', '3·Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },
-  { key: 'services', label: L('4·Services/Providers', '4·Servicios/Proveedores'), icon: 'fa-solid fa-handshake', color: '#8764b8' },
-  { key: 'employees', label: L('Employees', 'Empleados'), icon: 'fa-solid fa-users', color: '#d13438', badge: d.value?.employees?.length },
+  { key: 'building', label: L('4·Building / Services', '4·Edificio / Servicios'), icon: 'fa-solid fa-handshake', color: '#8764b8' },
+  { key: 'homes', label: L('Home Networks', 'Redes de casa'), icon: 'fa-solid fa-house-laptop', color: '#b45309', badge: d.value?.homes.length },
+  { key: 'employees', label: L('Employees', 'Empleados'), icon: 'fa-solid fa-users', color: '#d13438', badge: d.value?.employees.length },
 ]);
-// Overview first, then A→Z with its count (HTD-IT's tiles).
-const tiles = computed(() => Object.entries(d.value?.tiles || {}).sort((a, b) => a[0].localeCompare(b[0])));
+const oneLine = v => String(v || '').replace(/\s*\n\s*/g, ', ').trim();
+const addr = computed(() => oneLine(l.value.address));
+const bill = computed(() => oneLine(l.value.billing_address));
+const mapsUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr.value)}`);
+const TILE_ES = { Computers: 'Computadoras', Firewalls: 'Firewalls', 'Network devices': 'Equipos de red', Servers: 'Servidores', Printers: 'Impresoras', Phones: 'Teléfonos',
+  Mobiles: 'Móviles', 'IP networks': 'Redes IP', 'ISP connections': 'Conexiones ISP', 'IT services': 'Servicios IT', Providers: 'Proveedores', Licenses: 'Licencias',
+  Rooms: 'Salas', 'VPN tunnels': 'Túneles VPN', Gallery: 'Galería' };
+const tileName = t => L(t, TILE_ES[t] || t);
+// Home offices first is HTD's "Overview" slot; the rest A→Z in the screen's language.
+const tiles = computed(() => [...(d.value?.tiles || [])].sort((a, b) => tileName(a[0]).localeCompare(tileName(b[0]))));
 
-const devCols = [
-  { title: L('Tag', 'Etiqueta'), dataIndex: 'asset_tag' }, { title: L('Type', 'Tipo'), dataIndex: 'type' },
-  { title: L('Model', 'Modelo'), dataIndex: 'model' }, { title: 'IP', dataIndex: 'ip_address' }, { title: L('Assigned to', 'Asignado a'), dataIndex: 'employee' },
-];
-const ispCols = [
-  { title: L('Line', 'Línea'), dataIndex: 'name' }, { title: L('Role', 'Rol'), dataIndex: 'role' }, { title: L('Provider', 'Proveedor'), dataIndex: 'provider' },
-  { title: L('Type', 'Tipo'), dataIndex: 'connection_type' }, { title: L('Down/Up', 'Bajada/Subida'), customRender: ({ record }) => `${record.bandwidth_down ?? '—'}/${record.bandwidth_up ?? '—'}` },
-  { title: L('Public IP', 'IP pública'), dataIndex: 'public_ip' }, { title: L('Account', 'Cuenta'), dataIndex: 'account_number' },
-];
-const svcCols = [
-  { title: L('Service', 'Servicio'), dataIndex: 'name' }, { title: L('Category', 'Categoría'), dataIndex: 'category' },
-  { title: L('Provider', 'Proveedor'), dataIndex: 'provider' }, { title: L('Support', 'Soporte'), dataIndex: 'support_phone' }, { title: L('Account', 'Cuenta'), dataIndex: 'account_number' },
-];
-const provCols = [
-  { title: L('Provider', 'Proveedor'), dataIndex: 'name' }, { title: L('Service', 'Servicio'), dataIndex: 'service_type' },
-  { title: L('Phone', 'Teléfono'), dataIndex: 'phone' }, { title: 'Email', dataIndex: 'email' }, { title: L('Account', 'Cuenta'), dataIndex: 'account_number' },
-];
-const netCols = [
-  { title: L('Network', 'Red'), dataIndex: 'name' }, { title: L('Type', 'Tipo'), dataIndex: 'type' },
-  { title: 'CIDR', customRender: ({ record }) => `${record.network_address}/${record.cidr}` }, { title: 'VLAN', dataIndex: 'vlan' }, { title: 'Gateway', dataIndex: 'gateway' },
-];
-const empCols = [
-  { title: L('Employee', 'Empleado'), dataIndex: 'name' }, { title: L('Devices', 'Equipos'), customRender: ({ record }) => record.devices.join(', ') },
-];
+const svcRows = list => list.map(s => ({ open: `/itadmin/services?open=${s.id}`, name: s.name, sub: [s.provider, s.category, s.location_id ? null : L('shared', 'compartido')].filter(Boolean).join(' · '),
+  right: s.support_phone, phone: true }));
+const devRows = list => list.map(a => ({ open: `/itadmin/assets?open=${a.id}`, name: a.asset_tag, sub: [a.type, [a.manufacturer, a.model].filter(Boolean).join(' '), a.employee].filter(Boolean).join(' · '),
+  right: a.ip_address || a.mgmt_ip_address, mono: true }));
+// Who to call: the first 3 internet lines, then each area's services that have a support number (own first, then shared).
+const callAreas = computed(() => {
+  if (!d.value) return [];
+  const A = d.value.areas;
+  const out = { internet: A.internet.isps.slice(0, 3).map(i => ({ open: `/itadmin/isp?open=${i.id}`, name: i.name, sub: [i.provider, i.role].filter(Boolean).join(' · '), phone: i.support_phone })) };
+  for (const k of ['internet', 'telephony', 'systems', 'building']) {
+    out[k] = (out[k] || []).concat(A[k].services.filter(s => s.support_phone).slice(0, 4).map(s => ({ open: `/itadmin/services?open=${s.id}`, name: s.name, sub: [s.provider, s.category].filter(Boolean).join(' · '), phone: s.support_phone })));
+  }
+  return Object.keys(AREAS).filter(k => out[k].length).map(k => ({ key: k, rows: out[k] }));
+});
 
-onMounted(async () => {
+const frame = (url, title, form = false) => openFrame(url, { title, form, onSaved: load });
+const copy = async v => { try { await navigator.clipboard.writeText(String(v)); message.success(L('Copied', 'Copiado')); } catch { /* no clipboard */ } };
+const tabTo = key => { location.hash = `ls=${key}`; };
+
+// Rows in HTD's "services format": icon title, then one line per record (name · sub · right value), no table.
+const ItlRows = defineComponent({
+  props: { title: String, icon: String, rows: Array },
+  emits: ['open', 'copy'],
+  setup(p, { emit }) {
+    return () => (p.rows && p.rows.length ? h('div', { class: 'itl-rows' }, [
+      h('h5', { class: 'itl-subh' }, [h('i', { class: `fa-solid ${p.icon}` }), ` ${p.title} `, h('small', `(${p.rows.length})`)]),
+      ...p.rows.map(r => h('div', { class: 'itl-r' }, [
+        h('span', { class: 'itl-link', onClick: () => emit('open', r) }, r.name),
+        h('small', { class: 'itl-r-sub' }, r.sub || ''),
+        h('span', { class: ['itl-r-right', { mono: r.mono }] }, r.right || ''),
+      ])),
+    ]) : null);
+  },
+});
+
+async function load() {
   loading.value = true;
   try { d.value = await http.get(`itadmin/locations/${route.params.id}/summary`); } catch (e) { message.error(e?.data?.message || e.message); } finally { loading.value = false; }
-});
+}
+onMounted(load);
 </script>
 
 <style scoped>
-.itl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-.itl-head h2 { margin: 0; } .itl-head small { color: #888; font-weight: 400; margin-left: 6px; }
-.itl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin-bottom: 12px; }
-.itl-grid b { display: inline-block; min-width: 90px; color: #555; }
-.itl-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.itl-tile { border: 1px solid #e5e5e5; border-radius: 6px; padding: 6px 12px; min-width: 110px; }
-.itl-tile span { display: block; font-size: 20px; font-weight: 600; color: #0078d4; }
+.itl-panebar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.itl-name { font-size: 16px; } .itl-name i { color: #0078d4; } .itl-name small { color: #888; font-weight: 500; margin-left: 4px; }
+.itl-right { margin-left: auto; }
+.itl-open { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid #0078d4; border-radius: 6px; background: #fff; color: #0078d4; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.itl-open:hover { background: #0078d4; color: #fff; }
+.itl-gen { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+@media (max-width: 900px) { .itl-gen { grid-template-columns: 1fr; } }
+.itl-gen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; align-content: start; }
+.itl-gen-grid > div { min-width: 0; } .itl-gen-grid .is-wide { grid-column: 1 / -1; }
+.itl-gen-grid small, .itl-phone small { display: block; font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .03em; }
+.itl-maps { margin-left: 8px; padding: 1px 8px; font-size: 11.5px; }
+.itl-map iframe { width: 100%; height: 190px; border: 1px solid #e5e7eb; border-radius: 8px; }
+.itl-phone { border-left: 1px solid #e5e7eb; padding-left: 14px; }
+.itl-phone-no { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.itl-exts { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.itl-ext { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; border-bottom: 1px dashed #eee; padding: 2px 0; }
+.itl-copy { cursor: copy; } .itl-copy:hover { text-decoration: underline dotted; }
+.itl-add { color: #0078d4; cursor: pointer; font-size: 12.5px; }
+.itl-none { color: #9ca3af; font-style: italic; }
+.itl-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.itl-tile { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--q) 35%, #fff); border-radius: 8px;
+  background: color-mix(in srgb, var(--q) 8%, #fff); color: #222; font-size: 12.5px; cursor: pointer; }
+.itl-tile i { color: var(--q); } .itl-tile b { color: var(--q); }
+.itl-tile:hover { border-color: var(--q); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+.itl-tile:first-child { margin-right: 10px; }
+:deep(.itl-subh) { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 6px; font-size: 13px; font-weight: 800; color: #333; }
+:deep(.itl-subh i) { color: #0078d4; } :deep(.itl-subh small) { color: #888; font-weight: 500; }
+.itl-call { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.itl-call-area { border: 1px solid #e5e7eb; border-top: 3px solid var(--a); border-radius: 8px; padding: 6px 10px; }
+.itl-call-head { font-weight: 800; font-size: 12.5px; color: var(--a); margin-bottom: 4px; }
+.itl-call-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #eee; font-size: 12.5px; }
+.itl-call-name small { display: block; color: #6b7280; font-size: 11px; }
+.itl-call-phone { white-space: nowrap; font-weight: 700; }
+:deep(.itl-link) { color: #0078d4; font-weight: 700; cursor: pointer; } :deep(.itl-link:hover) { text-decoration: underline; }
+.itl-isp { border: 1px solid #e5e7eb; border-left: 4px solid #0078d4; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.itl-row-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; } .itl-row-head small { color: #6b7280; }
+.itl-isp-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; font-size: 12.5px; }
+@media (max-width: 900px) { .itl-isp-cols { grid-template-columns: 1fr; } }
+.itl-isp-cols dl { display: grid; grid-template-columns: 100px 1fr; gap: 2px 8px; margin: 0; }
+.itl-isp-cols dt { color: #6b7280; } .itl-isp-cols dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itl-notes { white-space: pre-line; color: #444; background: #fafafa; border-radius: 6px; padding: 6px 8px; }
+.mono, :deep(.mono) { font-family: Consolas, monospace; }
+:deep(.itl-r) { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(0, 3fr) auto; gap: 10px; align-items: baseline; padding: 4px 8px; border-bottom: 1px solid #f0f0f0; font-size: 12.5px; white-space: nowrap; }
+:deep(.itl-r:hover) { background: #f5f9ff; }
+:deep(.itl-r-sub) { color: #6b7280; overflow: hidden; text-overflow: ellipsis; }
+:deep(.itl-r-right) { font-weight: 600; }
 </style>

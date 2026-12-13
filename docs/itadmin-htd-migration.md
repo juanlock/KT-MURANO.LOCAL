@@ -37,9 +37,10 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
 
 ## 2. Pantallas (lista + formulario idénticos)
 Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y formulario con sus pestañas y secciones.
-- [~] Branch Locations (página de red de la ubicación = Location summary con pestañas General · NetMap · FloorMap ·
+- [x] Branch Locations (12-12: General con mapa, teléfono principal + anexos, mosaicos A→Z, A quién llamar; NetMap incrustado;
+  áreas en formato de filas; Home Networks; registros en frame modal; faltan FloorMap y Alerts = secciones 4 y 5) (página de red de la ubicación = Location summary con pestañas General · NetMap · FloorMap ·
   1·Internet · 2·Telephony · 3·Network & Systems · 4·Services/Providers · Employees · Home Networks · Alerts).
-- [ ] Location General: foto principal, grilla (Office, Manager, teléfonos, Address + Maps, Billing, foto de fachada),
+- [x] Location General (salvo foto principal / de fachada: llega con Gallery): foto principal, grilla (Office, Manager, teléfonos, Address + Maps, Billing, foto de fachada),
   teléfonos de la gente, **tiles** (Overview solo, luego A→Z con conteo), "Who to call when something fails".
 - [ ] Area rows ("services format") para dispositivos, redes, teléfonos y servicios; Services N / Providers N con link.
 - [ ] ISP Connections (2 pestañas, modal de Service / Equipment Service, "+ Service ▾").
