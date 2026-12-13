@@ -133,7 +133,7 @@
               </template>
             </a-dropdown>
           </div>
-          <a-table :data-source="ipRows" :columns="ipCols" size="small" row-key="ip" :pagination="{ pageSize: 50, size: 'small' }">
+          <a-table class="it-tbl" :data-source="ipRows" :columns="ipCols" size="small" row-key="ip" :pagination="{ pageSize: 50, size: 'small' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'ip'">
                 <span class="it-mono">{{ record.ip }}</span>
@@ -164,7 +164,7 @@
     </a-modal>
 
     <a-modal v-model:open="hist.open" :title="L('History of ', 'Historial de ') + hist.ip" :footer="null" width="760px">
-      <a-table :data-source="hist.rows" :columns="histCols" size="small" :pagination="false" row-key="first_at">
+      <a-table class="it-tbl" :data-source="hist.rows" :columns="histCols" size="small" :pagination="false" row-key="first_at">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'event'"><a-tag :color="{ assigned: 'green', removed: 'red', seen: 'blue' }[record.event]">{{ eventName(record.event) }}</a-tag></template>
           <template v-else-if="column.key === 'when'">{{ dateTime(record.last_at) }}<span v-if="record.times_seen > 1" class="it-muted"> · {{ record.times_seen }}×</span></template>
@@ -177,6 +177,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /**
  * Networks IP (itadmin/networks, ItAdminController): list, form with the live subnet calculator, the IP list (assign / take off,
  * each IP's history) and the scan (ItScanModal). The acting company only.

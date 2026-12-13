@@ -32,7 +32,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
   derecha, compacta sin scroll; **filtros = columnas** con sugerencias; "Show inactive"; columnas ocultas `~`;
   show/hide (Show all · Hide all · Reset); agrupar por 1–2 columnas; ordenar por varias; edición en línea;
   **Export ▾ PDF / Excel**; `?linked=ids`.
-- [ ] Tablas dentro de modales y pestañas con el look de "Networks IP".
+- [x] Tablas dentro de modales y pestañas con el look de "Networks IP" (12-13: clase it-tbl en itLook.css para las 11 a-table sueltas de IP Addresses, Monitoring, Networks, Scans y Vault; quedan las <table> a mano de Dashboard, Employee, KB, WIFI y AppCards).
 - [x] Paleta Fluent (12-13: los últimos rojos / ámbar / verdes / azul / violeta Tailwind de 11 pantallas pasados a Fluent) (blue #0078d4, green #107c10, red #d13438, orange #ca5010, purple #8764b8, teal #038387…).
 
 ## 2. Pantallas (lista + formulario idénticos)

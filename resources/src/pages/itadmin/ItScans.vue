@@ -60,7 +60,7 @@
           <a-button size="small" :disabled="!picked.length" @click="many('ignore')">{{ L('Ignore', 'Ignorar') }}</a-button>
           <a-button size="small" :disabled="!picked.length" @click="many('restore')">{{ L('Back to the review', 'Volver a la revisión') }}</a-button>
         </div>
-        <a-table :data-source="rows" :columns="rowCols" size="small" :pagination="{ pageSize: 100, size: 'small' }" :row-key="rowKey"
+        <a-table class="it-tbl" :data-source="rows" :columns="rowCols" size="small" :pagination="{ pageSize: 100, size: 'small' }" :row-key="rowKey"
           :row-selection="can.scan && data.scan.status !== 'discarded' ? { selectedRowKeys: picked.map(id => rows.find(r => r.id === id)).filter(Boolean).map(rowKey), onChange: (k, sel) => (picked = sel.filter(r => r.id).map(r => r.id)), getCheckboxProps: r => ({ disabled: !r.id }) } : null">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'ip'"><span class="sc-mono">{{ record.ip }}</span></template>
@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /** Scan imports (itadmin/scans, NetworkScanController): the list and one scan's review (apply / use new / ignore / create device). */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

@@ -101,14 +101,14 @@
             <template v-if="form.id">
               <section class="it-sec" style="--c: #ca5010">
                 <h3><i class="fa-solid fa-key" /> {{ L('Password history', 'Historial de contraseñas') }} <small>{{ hist.history.length }} {{ L('previous value(s)', 'valor(es) anterior(es)') }}</small></h3>
-                <a-table :data-source="hist.history" :columns="histCols" size="small" :pagination="false" row-key="at">
+                <a-table class="it-tbl" :data-source="hist.history" :columns="histCols" size="small" :pagination="false" row-key="at">
                   <template #bodyCell="{ column, record }"><template v-if="column.key === 'value'"><span class="vt-mono">{{ record.value }}</span></template>
                     <template v-else-if="column.key === 'at'">{{ dateTime(record.at) }}</template></template>
                 </a-table>
               </section>
               <section class="it-sec" style="--c: #038387">
                 <h3><i class="fa-solid fa-clock-rotate-left" /> {{ L('Access log', 'Registro de accesos') }} <small>{{ L('last 15', 'últimos 15') }}</small></h3>
-                <a-table :data-source="hist.logs.slice(0, 15)" :columns="logCols.filter(c => c.key !== 'entry')" size="small" :pagination="false" row-key="created_at">
+                <a-table class="it-tbl" :data-source="hist.logs.slice(0, 15)" :columns="logCols.filter(c => c.key !== 'entry')" size="small" :pagination="false" row-key="created_at">
                   <template #bodyCell="{ column, record }"><template v-if="column.key === 'when'">{{ dateTime(record.created_at) }}</template></template>
                 </a-table>
               </section>
@@ -116,7 +116,7 @@
           </a-form>
         </div>
       </a-modal>
-      <a-table v-if="tab === 'log'" :data-source="log" :columns="logCols" size="small" row-key="created_at" :pagination="{ pageSize: 50 }">
+      <a-table class="it-tbl" v-if="tab === 'log'" :data-source="log" :columns="logCols" size="small" row-key="created_at" :pagination="{ pageSize: 50 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'when'">{{ dateTime(record.created_at) }}</template>
         </template>
@@ -127,6 +127,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /** The passwords vault (itadmin/vault, ItVaultController; permission itadmin_passwords). */
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { computed, onMounted, reactive, ref } from 'vue';

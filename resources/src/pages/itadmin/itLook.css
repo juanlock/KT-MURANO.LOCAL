@@ -1,0 +1,9 @@
+/* "Networks IP" look for the tables inside modals and tabs (IT Admin checklist, section 1, 2026-12-13): the same header,
+   stripes and font as ItTable, for the plain <a-table class="it-tbl">. Content is never cut here (user, 2026-12-13);
+   the width of any column can be changed by hand (lib/tableResize.js). */
+.it-tbl .ant-table-thead > tr > th { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; font-size: 12px; white-space: nowrap; }
+.it-tbl .ant-table-thead > tr > th::before { background-color: rgba(255,255,255,.25) !important; }
+.it-tbl .ant-table-column-sorter { color: #cbd5e1; }
+.it-tbl .ant-table-tbody > tr > td { white-space: nowrap; font-size: 13px; }
+.it-tbl .ant-table-tbody > tr:nth-child(even) > td { background: #f8fafc; }
+.it-tbl .ant-table-tbody > tr:hover > td { background: #eff6fc !important; }

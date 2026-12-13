@@ -22,7 +22,7 @@
           </div>
         </div>
         <h3 class="sec-h">{{ L('Current problems', 'Problemas actuales') }}</h3>
-        <a-table size="small" :data-source="problems" :columns="svcCols" :pagination="false" row-key="id" :loading="loading"
+        <a-table class="it-tbl" size="small" :data-source="problems" :columns="svcCols" :pagination="false" row-key="id" :loading="loading"
                  :locale="{ emptyText: L('No problems: everything is OK', 'Sin problemas: todo está OK') }">
           <template #bodyCell="{ column, record }"><component :is="cell(column, record)" /></template>
         </a-table>
@@ -34,7 +34,7 @@
           <a-input v-model:value="search" :placeholder="L('Search check, target, device', 'Buscar chequeo, destino, equipo')" allow-clear style="width: 260px" />
           <a-button v-if="can.manage" type="primary" @click="edit(null)">+ {{ L('Add check', 'Agregar chequeo') }}</a-button>
         </div>
-        <a-table size="small" :data-source="services" :columns="svcCols" :pagination="{ pageSize: 50, size: 'small' }" row-key="id" :loading="loading"
+        <a-table class="it-tbl" size="small" :data-source="services" :columns="svcCols" :pagination="{ pageSize: 50, size: 'small' }" row-key="id" :loading="loading"
                  :locale="{ emptyText: L('No checks yet: add one or create them from the devices (Setup)', 'Aún no hay chequeos: agrega uno o créalos desde los equipos (Configuración)') }">
           <template #bodyCell="{ column, record }"><component :is="cell(column, record)" /></template>
         </a-table>
@@ -45,7 +45,7 @@
           <DateRangePicker v-model:value="range" value-format="YYYY-MM-DD" :allow-clear="false" @change="loadEvents" />
           <a-select v-model:value="kind" style="width: 170px" :options="kindOpts" @change="loadEvents" />
         </div>
-        <a-table size="small" :data-source="events" :columns="evCols" :pagination="{ pageSize: 50, size: 'small' }" row-key="id" :loading="evLoading">
+        <a-table class="it-tbl" size="small" :data-source="events" :columns="evCols" :pagination="{ pageSize: 50, size: 'small' }" row-key="id" :loading="evLoading">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'when'">{{ dateTime(record.created_at) }}</template>
             <template v-else-if="column.key === 'kind'"><span :class="['kind', record.kind]">{{ kindLabel(record.kind) }}</span></template>
@@ -139,6 +139,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue';
 import { message, notification } from 'ant-design-vue';
 import { useRoute } from 'vue-router';

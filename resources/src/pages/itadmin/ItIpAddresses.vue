@@ -23,7 +23,7 @@
       <a-input v-model:value="search" size="small" allow-clear :placeholder="L('Find: IP, device, hostname…', 'Buscar: IP, equipo, hostname…')" style="width: 230px; margin-left: auto" />
     </div>
 
-    <a-table v-if="current" class="ipa-table" size="small" :columns="columns" :data-source="shownRows" :loading="loading" row-key="key"
+    <a-table v-if="current" class="ipa-table it-tbl" size="small" :columns="columns" :data-source="shownRows" :loading="loading" row-key="key"
       :pagination="{ pageSize: 100, size: 'small', showSizeChanger: true, pageSizeOptions: ['50', '100', '256', '500'] }" :row-class-name="r => 'ipa-' + r.state">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'actions'">
@@ -53,7 +53,7 @@
     </a-modal>
 
     <a-modal v-model:open="hist.open" :title="L('History of ', 'Historial de ') + hist.ip" :footer="null" width="760px">
-      <a-table :data-source="hist.rows" :columns="histCols" size="small" :pagination="false" row-key="first_at">
+      <a-table class="it-tbl" :data-source="hist.rows" :columns="histCols" size="small" :pagination="false" row-key="first_at">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'when'">{{ dateTime(record.last_at) }}<span v-if="record.times_seen > 1" class="ipa-muted"> · {{ record.times_seen }}×</span></template>
         </template>
@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /** IP Address (itadmin/ip-addresses): the IPs of each network of a location and who has them; same source as a network's IP list. */
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
