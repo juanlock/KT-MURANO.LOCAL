@@ -144,20 +144,30 @@ export const KINDS = {
   },
   purchases: {
     title: ['Purchases', 'Compras'],
+    // HTD-IT's list (2026-12-13): Date · Brand · Model · Item · Qty · Unit price · Assets · Bought by · State, the rest hidden.
+    noStatus: true,
     columns: [
-      { key: 'title', label: ['Item', 'Artículo'], main: true, sub: 'order_id' }, { key: 'provider', label: ['Provider', 'Proveedor'] },
-      { key: 'order_date', label: ['Ordered', 'Pedido'], date: true, sort: true }, { key: 'quantity', label: ['Qty', 'Cant.'], align: 'center' },
-      { key: 'total', label: ['Total', 'Total'], money: true, align: 'right' }, { key: 'linked', label: ['Devices', 'Equipos'] }, { key: 'state', label: ['State', 'Estado'], tag: true },
+      { key: 'order_date', label: ['Date', 'Fecha'], date: true, sort: true, main: true }, { key: 'brand', label: ['Brand', 'Marca'] }, { key: 'model', label: ['Model', 'Modelo'] },
+      { key: 'title', label: ['Item', 'Artículo'] }, { key: 'quantity', label: ['Qty', 'Cant.'], num: true, align: 'center' },
+      { key: 'unit_price', label: ['Unit price', 'Precio unitario'], money: true, align: 'right' }, { key: 'total', label: ['Total', 'Total'], money: true, align: 'right', hidden: true },
+      { key: 'linked', label: ['Assets', 'Equipos'], mono: true }, { key: 'buyer', label: ['Bought by', 'Comprado por'] },
+      { key: 'class', label: ['Category', 'Categoría'], hidden: true }, { key: 'order_id', label: ['Order #', 'N.º de pedido'], hidden: true },
+      { key: 'source', label: ['Source', 'Origen'], hidden: true }, { key: 'provider', label: ['Provider', 'Proveedor'], hidden: true },
+      { key: 'asin', label: ['ASIN', 'ASIN'], hidden: true }, { key: 'part_number', label: ['Part #', 'N.º de parte'], hidden: true },
+      { key: 'category', label: ['Product category', 'Categoría del producto'], hidden: true }, { key: 'is_device', label: ['Device', 'Equipo'], bool: true, hidden: true },
+      { key: 'received_date', label: ['Received', 'Recibido'], date: true, hidden: true }, { key: 'handled_by', label: ['Handled by', 'Atendido por'], hidden: true },
+      { key: 'handled_at', label: ['Handled at', 'Atendido el'], date: true, hidden: true }, { key: 'created_at', label: ['Created', 'Creado'], date: true, hidden: true },
+      { key: 'state', label: ['State', 'Estado'], tag: true },
     ],
     sections: [
       { fields: [
         { key: 'title', label: ['Item', 'Artículo'], required: true, span: 24 }, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
         { key: 'order_id', label: ['Order #', 'N.º de pedido'], span: 8 }, { key: 'order_date', label: ['Ordered', 'Pedido'], type: 'date', span: 8 },
         { key: 'brand', label: ['Brand', 'Marca'], span: 6 }, { key: 'model', label: ['Model', 'Modelo'], span: 6 }, { key: 'part_number', label: ['Part #', 'N.º de parte'], span: 6 },
-        { key: 'category', label: ['Category', 'Categoría'], span: 6 }, { key: 'is_device', label: ['Is a device', 'Es un equipo'], type: 'switch', span: 6 }, { key: 'quantity', label: ['Quantity', 'Cantidad'], type: 'number', span: 6 },
+        { key: 'class', label: ['Category', 'Categoría'], span: 6 }, { key: 'is_device', label: ['Is a device', 'Es un equipo'], type: 'switch', span: 6 }, { key: 'quantity', label: ['Quantity', 'Cantidad'], type: 'number', span: 6 },
         { key: 'unit_price', label: ['Unit price', 'Precio unitario'], type: 'money', span: 6 }, { key: 'total', label: ['Total', 'Total'], type: 'money', span: 6 },
         { key: 'buyer', label: ['Bought by', 'Comprado por'], span: 6 }, { key: 'received_date', label: ['Received', 'Recibido'], type: 'date', span: 6 },
-        { key: 'state', label: ['State', 'Estado'], type: 'select', options: [['pending', ['To review', 'Por revisar']], ['assets', ['Devices', 'Equipos']], ['non_inventory', ['Non-inventory', 'No inventariable']]], span: 6 },
+        { key: 'state', label: ['State', 'Estado'], type: 'select', options: [['pending', ['Pending', 'Pendiente']], ['assets', ['Assets', 'Equipos']], ['non_inventory', ['Non-inventory', 'No inventariable']]], span: 6 },
       ] },
       { title: ['Devices it bought', 'Equipos que compró'], fields: [
         { key: 'assets', label: ['Linked devices (fill their purchase date and provider)', 'Equipos ligados (completa su fecha de compra y proveedor)'], type: 'children', span: 24,
@@ -169,8 +179,10 @@ export const KINDS = {
   rooms: {
     title: ['Rooms', 'Salas'],
     columns: [
-      { key: 'name', label: ['Room', 'Sala'], sort: true, main: true }, { key: 'location', label: ['Location', 'Ubicación'] },
-      { key: 'kind', label: ['Kind', 'Tipo'], map: 'room_kinds' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      // HTD-IT's list: Room · Kind · Location · Devices (+ Notes, Created hidden); Status = the switch
+      { key: 'name', label: ['Room', 'Sala'], sort: true, main: true }, { key: 'kind', label: ['Kind', 'Tipo'], map: 'room_kinds' },
+      { key: 'location', label: ['Location', 'Ubicación'] }, { key: 'assets_count', label: ['Devices', 'Equipos'], num: true },
+      { key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'created_at', label: ['Created', 'Creado'], date: true, hidden: true },
     ],
     sections: [{ fields: [location(), { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 },
       { key: 'kind', label: ['Kind', 'Tipo'], type: 'select', options: 'room_kinds', span: 6 }, status, notes] }],

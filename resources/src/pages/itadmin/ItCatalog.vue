@@ -18,6 +18,8 @@
           :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
           <template #add>
             <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
+            <!-- Purchases: upload an Amazon Business order report (checked first, then imported) -->
+            <button v-if="kind === 'purchases' && opts.can?.manage" class="itl-btn" @click="up.open = true"><i class="fa-solid fa-file-csv" /> {{ L('Upload CSV', 'Subir CSV') }}</button>
           </template>
           <template #toolbar>
             <!-- Applications: [Cards] [List] (HTD-IT; Cards by default, remembered) -->
@@ -25,10 +27,23 @@
               <button type="button" :class="{ on: view === 'cards' }" @click="setView('cards')"><i class="fa-solid fa-grip" /> Cards</button>
               <button type="button" :class="{ on: view === 'list' }" @click="setView('list')"><i class="fa-solid fa-list" /> {{ L('List', 'Lista') }}</button>
             </span>
+            <template v-if="kind === 'purchases'">
+              <a-select v-model:value="pf.pstate" allow-clear size="small" :placeholder="L('State', 'Estado')" style="width: 140px" @change="reloadTable"
+                :options="[{ value: 'pending', label: L('Pending', 'Pendiente') }, { value: 'assets', label: L('Assets', 'Equipos') }, { value: 'non_inventory', label: L('Non-inventory', 'No inventariable') }]" />
+              <a-select v-model:value="pf.pkind" allow-clear size="small" :placeholder="L('Kind', 'Tipo')" style="width: 190px" @change="reloadTable"
+                :options="[{ value: 'devices', label: L('Devices', 'Equipos') }, { value: 'other', label: L('Accessories & supplies', 'Accesorios e insumos') }]" />
+            </template>
             <a-select v-if="kind !== 'providers'" v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')"
               :options="locationOptions" style="width: 170px" :dropdown-style="{ minWidth: '260px' }" @change="reloadTable" />
           </template>
           <template #actions="{ record }">
+            <!-- Purchases (HTD-IT): ＋ Asset · 🔗 Link (while units are left) · ⊘ Non-inventory (pending, none linked) · ↺ Pending -->
+            <template v-if="kind === 'purchases' && opts.can?.manage">
+              <a v-if="record.state !== 'non_inventory' && (record.assets?.length || 0) < (record.quantity || 1)" class="ct-pur-new" :title="L('Convert into an asset (prefilled)', 'Convertir en equipo (precargado)')" @click="purNew(record)"><i class="fa-solid fa-plus" /></a>
+              <a class="ct-pur-link" :title="L('Link to an existing asset', 'Ligar a un equipo existente')" @click="purLink(record)"><i class="fa-solid fa-link" /></a>
+              <a v-if="record.state === 'pending' && !record.assets?.length" class="ct-pur-skip" :title="L('Non-inventory: bought, not tracked as an asset', 'No inventariable: comprado, no se controla como equipo')" @click="purState(record, 'non_inventory')"><i class="fa-solid fa-ban" /></a>
+              <a v-if="record.state === 'non_inventory'" :title="L('Back to pending', 'Volver a pendiente')" @click="purState(record, 'pending')"><i class="fa-solid fa-rotate-left" /></a>
+            </template>
             <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
             <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
           </template>
@@ -64,6 +79,32 @@
               </a-row>
             </template>
           </a-form>
+        </div>
+      </a-modal>
+
+      <!-- Purchases: link a line to devices (suggested by model when the search is empty); its linked devices with × -->
+      <a-modal v-model:open="lk.open" :title="L('Link to an asset', 'Ligar a un equipo')" :footer="null" :width="560" destroy-on-close>
+        <div class="ct-sub" style="margin-top: 0">{{ lk.row?.title }}</div>
+        <div v-if="lk.row?.assets?.length" class="ct-linked">
+          <span v-for="a in lk.row.assets" :key="a.asset_id" class="ct-pur-asset">{{ a.asset_tag }}<button type="button" :title="L('Unlink this asset', 'Desligar este equipo')" @click="purUnlink(a)">×</button></span>
+        </div>
+        <a-input-search v-model:value="lk.q" :placeholder="L('Asset tag, model, serial…', 'Etiqueta, modelo, serie…')" allow-clear @search="purSearch" @change="purSearchSoon" />
+        <div class="ct-muted" style="margin: 6px 0">{{ lk.suggested ? L('Suggested by model:', 'Sugeridos por modelo:') : '' }}{{ !lk.rows.length ? ' ' + L('No asset matches.', 'Ningún equipo coincide.') : '' }}</div>
+        <div class="ct-lkres">
+          <a v-for="r in lk.rows" :key="r.id" class="ct-lkrow" @click="purDoLink(r)">{{ r.label }}</a>
+        </div>
+      </a-modal>
+
+      <!-- Purchases: Upload CSV (Amazon Business -> Reports -> Orders) — Check, then Import -->
+      <a-modal v-model:open="up.open" :title="L('Upload an Amazon Business order report', 'Subir un reporte de pedidos de Amazon Business')" :footer="null" :width="560" destroy-on-close @after-close="upReset">
+        <p class="ct-muted">{{ L('Amazon Business → Reports → Orders → download the CSV, then choose it here. Lines already imported keep what you decided (asset / non-inventory); cancelled and free lines are skipped.',
+          'Amazon Business → Reportes → Pedidos → descarga el CSV y elígelo aquí. Las líneas ya importadas conservan lo que decidiste (equipo / no inventariable); las canceladas y gratuitas se omiten.') }}</p>
+        <a-upload :show-upload-list="false" accept=".csv,text/csv" :before-upload="upCheck"><a-button :loading="up.busy"><i class="fa-solid fa-file-csv" />&nbsp;{{ L('Choose the CSV', 'Elegir el CSV') }}</a-button></a-upload>
+        <div v-if="up.res" class="ct-upres">
+          <b>{{ up.res.name }}</b>: {{ up.res.new }} {{ L('new', 'nuevas') }} · {{ up.res.updated }} {{ L('to refresh', 'a refrescar') }} · {{ up.res.skipped }} {{ L('skipped (cancelled / free)', 'omitidas (canceladas / gratuitas)') }}
+        </div>
+        <div style="text-align: right; margin-top: 12px">
+          <a-button type="primary" :disabled="!up.res" :loading="up.busy" @click="upRun"><i class="fa-solid fa-file-import" />&nbsp;{{ L('Import', 'Importar') }}</a-button>
         </div>
       </a-modal>
     </a-row>
@@ -110,7 +151,8 @@ const view = ref(localStorage.getItem('itAppView') || 'cards');
 const setView = v => { view.value = v; localStorage.setItem('itAppView', v); };
 // Providers Multi-Location (HTD-IT): the providers list limited to those at 2+ locations.
 const multi = computed(() => !!route.meta.multi);
-const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
+const pf = reactive({ pstate: 'pending', pkind: 'devices' });   // Purchases: HTD-IT's State / Kind filters, on by default
+const tableParams = () => ({ itt: 1, ...filters, ...(kind.value === 'purchases' ? pf : {}), ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
 const reloadTable = () => tbl.value?.reload();
 const hasStatus = computed(() => cfg.value.sections.some(sec => sec.fields.some(f => f.key === 'status')));
 // Services rows that are ISP connections (src isp) are saved / switched / opened as ISP connections.
@@ -164,7 +206,7 @@ const pillOf = (key, r) => {
 };
 const tagColor = v => ({ Active: 'green', Available: 'blue', Inactive: 'default', Primary: 'blue', Backup: 'orange', Failover: 'purple', Expired: 'red', pending: 'orange', assets: 'green', non_inventory: 'default' }[v]);
 const tagText = v => ({ Active: L('Active', 'Activo'), Available: L('Available', 'Disponible'), Inactive: L('Inactive', 'Inactivo'), Primary: L('Primary', 'Principal'), Backup: L('Backup', 'Respaldo'), Failover: 'Failover',
-  Expired: L('Expired', 'Vencida'), pending: L('To review', 'Por revisar'), assets: L('Devices', 'Equipos'), non_inventory: L('Non-inventory', 'No inventariable') }[v] || v);
+  Expired: L('Expired', 'Vencida'), pending: L('Pending', 'Pendiente'), assets: L('Assets', 'Equipos'), non_inventory: L('Non-inventory', 'No inventariable') }[v] || v);
 
 /** The location a field's choices are limited to: a location field of the form, or the location of a chosen firewall (VPN sides). */
 const locName = id => (opts.value.locations || []).find(l => l.id === id)?.name || '—';
@@ -268,9 +310,62 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
     }
   }
 });
+// ---- Purchases (HTD-IT's PurchasesController): row buttons, link chooser, Amazon CSV import
+const TYPE_GUESS = [[/laptop|notebook/i, 'Laptop'], [/monitor|display/i, 'Monitor'], [/printer/i, 'Printer'], [/desktop|optiplex|computer|pc\b/i, 'Computer'],
+  [/firewall|fortigate/i, 'Firewall'], [/switch/i, 'Switch'], [/access point|\bap\d/i, 'Access Point'], [/phone/i, 'Phone'], [/server/i, 'Server']];
+function purNew(r) {
+  const text = `${r.class || ''} ${r.title || ''}`;
+  const type = (TYPE_GUESS.find(([re]) => re.test(text)) || [])[1];
+  const q = new URLSearchParams({ create: '1', purchase: String(r.id), vendor: r.brand || '', model: r.model || '', ...(type ? { type } : {}) });
+  openFrame(`/itadmin/assets?${q}`, { title: L('New asset from purchase', 'Equipo nuevo desde la compra'), form: true, onSaved: reloadTable });
+}
+async function purState(r, state) {
+  try { await http.post(`itadmin/purchases/${r.id}/state`, { state }); message.success(state === 'non_inventory' ? L('Marked as non-inventory', 'Marcado como no inventariable') : L('Back to pending', 'Volvió a pendiente')); reloadTable(); }
+  catch (e) { message.error(errorOf(e)); }
+}
+const lk = reactive({ open: false, row: null, q: '', rows: [], suggested: false });
+let lkTimer = null;
+async function purSearch() {
+  try { const r = await http.get(`itadmin/purchases/${lk.row.id}/search`, { q: lk.q || '' }); lk.rows = r.rows || []; lk.suggested = !!r.suggested; } catch (e) { message.error(errorOf(e)); }
+}
+function purSearchSoon() { clearTimeout(lkTimer); lkTimer = setTimeout(purSearch, 250); }
+function purLink(r) { Object.assign(lk, { open: true, row: r, q: '', rows: [], suggested: false }); purSearch(); }
+async function purRefreshRow() { await reloadTable(); const fresh = (tbl.value?.rows || []).find(x => x.id === lk.row.id); if (fresh) lk.row = fresh; }
+async function purDoLink(a) {
+  try { const r = await http.post(`itadmin/purchases/${lk.row.id}/link`, { asset_id: a.id }); message.success(r.message || L('Linked', 'Ligado')); await purRefreshRow(); purSearch(); } catch (e) { message.error(errorOf(e)); }
+}
+async function purUnlink(a) {
+  try { await http.delete(`itadmin/purchases/${lk.row.id}/assets/${a.asset_id}`); message.success(L('Asset unlinked from the purchase', 'Equipo desligado de la compra')); await purRefreshRow(); purSearch(); } catch (e) { message.error(errorOf(e)); }
+}
+const up = reactive({ open: false, busy: false, res: null });
+function upReset() { Object.assign(up, { busy: false, res: null }); }
+async function upCheck(file) {
+  up.busy = true;
+  try { const fd = new FormData(); fd.append('file', file); up.res = await http.postForm('itadmin/purchases/import/check', fd); } catch (e) { up.res = null; message.error(errorOf(e)); } finally { up.busy = false; }
+  return false;
+}
+async function upRun() {
+  up.busy = true;
+  try {
+    const r = await http.post('itadmin/purchases/import/run', { token: up.res.token });
+    message.success(L(`Imported: ${r.new} new · ${r.updated} refreshed · ${r.skipped} skipped`, `Importado: ${r.new} nuevas · ${r.updated} refrescadas · ${r.skipped} omitidas`));
+    up.open = false; reloadTable();
+  } catch (e) { message.error(errorOf(e)); } finally { up.busy = false; }
+}
 </script>
 
 <style scoped>
+.ct-pur-new { color: #107c10 !important; }
+.ct-pur-link { color: #0063b1 !important; }
+.ct-pur-skip { color: #64748b !important; }
+.ct-linked { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.ct-pur-asset { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; font-size: 12px; font-weight: 600; }
+.ct-pur-asset button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; }
+.ct-lkres { max-height: 320px; overflow-y: auto; }
+.ct-lkrow { display: block; padding: 5px 8px; border-radius: 5px; font-size: 13px; }
+.ct-lkrow:hover { background: #eff6fc; }
+.ct-muted { color: #6b7280; font-size: 12px; }
+.ct-upres { margin-top: 10px; padding: 8px 10px; background: #f0f9eb; border: 1px solid #b7eb8f; border-radius: 6px; font-size: 13px; }
 .ct-areas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .ct-area { border: 1px solid #e5e7eb; border-radius: 16px; padding: 3px 12px; font-size: 12px; color: #374151; background: #fff; }
 .ct-area b { margin-left: 4px; color: #6b7280; }

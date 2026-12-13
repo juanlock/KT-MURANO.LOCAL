@@ -90,6 +90,11 @@ class ItCatalogController extends ItAdminController
                     $w->orWhere("r.$c", 'like', "%{$request->search}%");
                 }
             }));
+        if ($kind === 'purchases') {
+            // HTD-IT's two filters (both on by default in the screen): State and Kind (devices / accessories & supplies).
+            $q->when($request->filled('pstate'), fn ($w) => $w->where('r.state', $request->pstate))
+                ->when(in_array($request->pkind, ['devices', 'other'], true), fn ($w) => $w->where('r.is_device', $request->pkind === 'devices' ? 1 : 0));
+        }
         if ($request->filled('location_id')) {
             $loc = (int) $request->location_id;
             if ($kind === 'vpn') {
@@ -174,6 +179,22 @@ class ItCatalogController extends ItAdminController
                 $cols['application'] = ['sql' => '(SELECT ap.name FROM it_applications ap WHERE ap.id = r.application_id)'];
                 $cols['source_note'] = ['sql' => 'r.source_note'];
             }
+            if ($kind === 'purchases') {
+                $cols['linked'] = ['sql' => "(SELECT GROUP_CONCAT(a.asset_tag ORDER BY a.asset_tag SEPARATOR ' ') FROM it_purchase_assets pa JOIN it_assets a ON a.id = pa.asset_id WHERE pa.purchase_id = r.id)"];
+                $cols['provider'] = ['sql' => '(SELECT p.name FROM it_providers p WHERE p.id = r.provider_id)'];
+                foreach (['asin', 'class', 'source', 'handled_by', 'category', 'part_number', 'order_id'] as $c) {
+                    $cols[$c] = ['sql' => "r.$c"];
+                }
+                $cols['is_device'] = ['sql' => 'r.is_device', 'type' => 'bool'];
+                foreach (['received_date', 'handled_at', 'created_at'] as $c) {
+                    $cols[$c] = ['sql' => "r.$c", 'type' => 'date'];
+                }
+            }
+            if ($kind === 'rooms') {
+                $cols['assets_count'] = ['sql' => "(SELECT COUNT(*) FROM it_assets a WHERE a.room_id = r.id AND a.status <> 'Retired')", 'type' => 'num'];
+                $cols['notes'] = ['sql' => 'r.notes'];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
+            }
             if ($kind === 'vpn-users') {
                 $cols['firewall'] = ['sql' => '(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.firewall_asset_id)'];
                 $cols['person'] = ['sql' => "COALESCE((SELECT TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) FROM employees e WHERE e.id = r.employee_id), r.name, r.username)"];
@@ -195,7 +216,7 @@ class ItCatalogController extends ItAdminController
             $cols['id'] = ['sql' => 'r.id', 'type' => 'num'];
 
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
-                'select' => ['r.*'], 'countKey' => $kind === 'services' ? 'r.uid' : 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
+                'select' => ['r.*'], 'countKey' => $kind === 'services' ? 'r.uid' : 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'order_date' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
                 'after' => fn ($rows) => $this->labels($cid, $kind, $rows),
                 'extra' => $kind === 'services' ? ['area_counts' => DB::query()->fromSub($this->servicesUnion($cid), 'u')
                     ->select('area', DB::raw('count(*) c'))->groupBy('area')->pluck('c', 'area')] : [],
@@ -309,6 +330,10 @@ class ItCatalogController extends ItAdminController
             }
             if ($kind === 'purchases') {
                 $r->assets = DB::table('it_purchase_assets as pa')->join('it_assets as a', 'a.id', '=', 'pa.asset_id')->where('pa.purchase_id', $r->id)->get(['pa.asset_id', 'a.asset_tag']);
+                $r->linked = $r->assets->pluck('asset_tag')->implode(' ');
+            }
+            if ($kind === 'rooms') {
+                $r->assets_count = DB::table('it_assets')->where('room_id', $r->id)->where('status', '<>', 'Retired')->count();
             }
             // Encrypted fields: never in a list; the record (show) decrypts them for whoever may edit.
             foreach (ItCatalog::kinds()[$kind]['encrypted'] ?? [] as $f) {

@@ -1294,6 +1294,13 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::get('vault/files/{fid}', [$vt, 'downloadFile'])->whereNumber('fid');
         Route::delete('vault/files/{fid}', [$vt, 'deleteFile'])->whereNumber('fid');
         // Phase 4 (2026-11-29): knowledge base, application logo, IT dashboard.
+        $pur = \App\Http\Controllers\ItAdmin\ItPurchasesController::class;
+        Route::post('purchases/import/check', [$pur, 'importCheck']);
+        Route::post('purchases/import/run', [$pur, 'importRun']);
+        Route::post('purchases/{id}/state', [$pur, 'state'])->whereNumber('id');
+        Route::get('purchases/{id}/search', [$pur, 'search'])->whereNumber('id');
+        Route::post('purchases/{id}/link', [$pur, 'link'])->whereNumber('id');
+        Route::delete('purchases/{id}/assets/{asset}', [$pur, 'unlink'])->whereNumber('id')->whereNumber('asset');
         $kb = \App\Http\Controllers\ItAdmin\ItKbController::class;
         Route::get('kb', [$kb, 'index']);
         Route::get('kb/{id}', [$kb, 'show'])->whereNumber('id');

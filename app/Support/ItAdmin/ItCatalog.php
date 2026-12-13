@@ -104,7 +104,7 @@ class ItCatalog
             'purchases' => [
                 'table' => 'it_purchases', 'search' => ['title', 'order_id', 'brand', 'model', 'part_number', 'buyer'], 'order' => 'order_date',
                 'fields' => ['title' => 'required|string|max:2000', 'provider_id' => 'nullable|ref:it_providers', 'order_date' => 'nullable|date', 'order_id' => 'nullable|string|max:60',
-                    'brand' => 'nullable|string|max:120', 'model' => 'nullable|string|max:120', 'part_number' => 'nullable|string|max:120', 'category' => 'nullable|string|max:120',
+                    'brand' => 'nullable|string|max:120', 'model' => 'nullable|string|max:120', 'part_number' => 'nullable|string|max:120', 'category' => 'nullable|string|max:120', 'asin' => 'nullable|string|max:20', 'class' => 'nullable|string|max:120',
                     'is_device' => 'boolean', 'quantity' => 'nullable|integer|min:1', 'unit_price' => 'nullable|numeric|min:0', 'total' => 'nullable|numeric|min:0',
                     'buyer' => 'nullable|string|max:120', 'received_date' => 'nullable|date', 'state' => 'nullable|in:pending,assets,non_inventory', 'notes' => 'nullable|string'],
                 // The devices it bought: linking one fills its purchase date / provider when empty and notes the order in its Source.

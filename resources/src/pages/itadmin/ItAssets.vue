@@ -142,6 +142,7 @@ const opts = ref({});
 const networks = computed(() => opts.value.networks || []);
 // Links from the IT Dashboard come filtered: ?location_id, ?warranty=expired, ?linked=ids (exactly those devices).
 const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, status: undefined });
+let linkedPurchase = false;
 const urlFilter = { warranty: route.query.warranty || undefined, linked: route.query.linked || undefined };
 const tbl = ref(null);
 const payload = ref({});
@@ -244,7 +245,7 @@ async function openForm(r, prefill = null) {
     form.d.extra_ips = (a.extra_ips || []).map(x => ({ ip_address: x.ip_address, network_id: x.network_id, label: x.label }));
     form.source = a.source_note || '';
   }
-  if (prefill) Object.assign(form.d, prefill);
+  if (prefill) Object.entries(prefill).forEach(([k, v]) => { if (v !== undefined && v !== '') form.d[k] = v; });
   form.open = true;
 }
 async function save() {
@@ -254,6 +255,8 @@ async function save() {
     const res = form.id ? await http.put(`itadmin/assets/${form.id}`, body) : await http.post('itadmin/assets', body);
     message.success(L('Saved', 'Guardado'));
     form.id = res.id;
+    // ＋ Asset from a purchase line (Purchases, HTD-IT): the new device is linked to it (purchase date / provider / Source).
+    if (route.query.purchase && !linkedPurchase) { linkedPurchase = true; await http.post(`itadmin/purchases/${route.query.purchase}/link`, { asset_id: res.id }).catch(() => {}); }
     markFrameSaved();
     reloadTable();
     loadAll();
@@ -277,7 +280,7 @@ onMounted(async () => {
     const net = networks.value.find(n => n.id === Number(route.query.network_id));
     openForm(null, { ip_address: route.query.ip || '', ip_network_id: net?.id || null, location_id: net?.location_id,
       macs: route.query.mac ? [{ mac: route.query.mac, label: 'LAN' }] : [], details: route.query.hostname ? { hostname: route.query.hostname } : {},
-      manufacturer: route.query.vendor || '', asset_tag: route.query.hostname ? String(route.query.hostname).split('.')[0].toUpperCase() : '' });
+      manufacturer: route.query.vendor || '', model: route.query.model || '', type: route.query.type || undefined, asset_tag: route.query.hostname ? String(route.query.hostname).split('.')[0].toUpperCase() : '' });
     router.replace({ query: {} });
   } else if (route.query.open) {
     openForm({ id: Number(route.query.open) });
