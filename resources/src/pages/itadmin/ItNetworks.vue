@@ -1,96 +1,112 @@
 <template>
   <div class="page">
     <!-- IT Admin -> Networks IP (2026-11-28, from HTD-IT): the networks of each location, their IP list and "Scan this network". -->
-    <DataTable :crud="crud" :columns="columns">
-      <template #filters>
-        <a-select v-model:value="filters.location_id" allow-clear :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 180px" @change="crud.reload()" />
-        <a-select v-model:value="filters.type" allow-clear :placeholder="L('Type', 'Tipo')" :options="typeOptions" style="width: 130px" @change="crud.reload()" />
-        <a-button v-if="opts.can?.manage" type="primary" @click="openForm()"><PlusOutlined /> {{ L('Add new', 'Agregar nuevo') }}</a-button>
+    <!-- HTD-IT table standard: HTD's columns (Network range, Usable range, Firewall, Medium...), 14 hidden; the IP list and the scan in Actions. -->
+    <ItTable v-if="opts.locations" ref="tbl" :key="home ? 'home' : 'nets'" endpoint="itadmin/networks" :storage-id="home ? 'home-networks' : 'networks'"
+      :title="home ? L('Home Networks', 'Redes de casa') : L('IP Networks', 'Redes IP')" :columns="columns" :params="tableParams"
+      :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" :actions-width="118">
+      <template #add>
+        <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
       </template>
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'name'">
-          <a @click="openIps(record)"><b>{{ record.name }}</b></a>
-          <div class="it-muted">{{ record.location || '—' }}</div>
-        </template>
-        <template v-else-if="column.key === 'home'">
-          <b>{{ record.home_employee || '—' }}</b>
-          <div class="it-muted">{{ [record.home_isp, record.home_phone].filter(Boolean).join(' · ') }}</div>
-          <div class="it-muted">{{ record.home_address }}</div>
-        </template>
-        <template v-else-if="column.key === 'network'">
-          <span class="it-mono">{{ record.network_address }}/{{ record.cidr }}</span>
-          <div class="it-muted it-mono">{{ record.mask }}</div>
-        </template>
-        <template v-else-if="column.key === 'type'">
-          <a-tag>{{ record.type }}</a-tag>
-          <WifiOutlined v-if="record.is_wifi" :title="[record.wifi24_ssid, record.wifi5_ssid, record.wifi6_ssid].filter(Boolean).join(' · ')" />
-        </template>
-        <template v-else-if="column.key === 'use'">
-          <a-progress :percent="record.usable ? Math.round((record.used / record.usable) * 100) : 0" size="small" :show-info="false" style="width: 90px; margin: 0" />
-          <div class="it-muted">{{ record.used }} / {{ record.usable }}</div>
-        </template>
-        <template v-else-if="column.key === 'scan'">
-          <a-badge v-if="record.scans_to_review" :count="record.scans_to_review" :title="L('Scans to review', 'Escaneos por revisar')">
-            <PermLink :to="`/itadmin/scans?network_id=${record.id}`" permission="itadmin_view"><ScanOutlined /></PermLink>
-          </a-badge>
-          <span v-else class="it-muted">{{ record.last_scan ? dateTime(record.last_scan) : L('Never', 'Nunca') }}</span>
-        </template>
-        <template v-else-if="column.key === 'actions'">
-          <a-space>
-            <a-tooltip :title="L('IP list', 'Lista de IPs')"><a-button size="small" @click="openIps(record)"><UnorderedListOutlined /></a-button></a-tooltip>
-            <a-tooltip v-if="opts.can?.scan" :title="L('Scan this network', 'Escanear esta red')"><a-button size="small" @click="openScan(record)"><ScanOutlined /></a-button></a-tooltip>
-            <a-tooltip v-if="opts.can?.manage" :title="L('Edit', 'Editar')"><a-button size="small" @click="openForm(record)"><EditOutlined /></a-button></a-tooltip>
-            <a-tooltip v-if="opts.can?.manage" :title="L('Delete', 'Eliminar')"><a-button size="small" danger @click="crud.remove(record, { label: record.name, deleteEndpoint: `itadmin/networks/${record.id}` })"><DeleteOutlined /></a-button></a-tooltip>
-          </a-space>
-        </template>
+      <template #toolbar>
+        <a-select v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')" :options="locationOptions"
+          style="width: 170px" :dropdown-style="{ minWidth: '260px' }" @change="reloadTable" />
       </template>
-    </DataTable>
+      <template #actions="{ record }">
+        <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+        <a class="it-act" :title="L('IP list', 'Lista de IPs')" @click="openIps(record)"><i class="fa fa-list-ol" /></a>
+        <a v-if="opts.can?.scan" class="it-act" :title="L('Scan this network', 'Escanear esta red')" @click="openScan(record)"><i class="fa fa-satellite-dish" /></a>
+        <a v-if="opts.can?.manage" class="it-act it-del" :title="L('Delete', 'Eliminar')" @click="removeNet(record)"><i class="fa fa-trash" /></a>
+      </template>
+    </ItTable>
 
-    <!-- Network form -->
-    <a-modal v-model:open="form.open" :title="form.id ? L('Edit network', 'Editar red') : L('New network', 'Nueva red')" width="760px" :confirm-loading="form.saving" :ok-text="L('Save', 'Guardar')" @ok="saveForm">
-      <a-form layout="vertical" class="it-form">
-        <a-row :gutter="12">
-          <a-col :span="12"><a-form-item :label="L('Name', 'Nombre')" required><a-input v-model:value="form.d.name" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item :label="L('Location', 'Ubicación')" required><a-select v-model:value="form.d.location_id" :options="locationOptions" /></a-form-item></a-col>
-          <a-col :span="8"><a-form-item :label="L('Network (e.g. 192.168.1.0/24)', 'Red (ej. 192.168.1.0/24)')" required><a-input v-model:value="form.d.network" class="it-mono" @change="calc" /></a-form-item></a-col>
-          <a-col :span="5"><a-form-item :label="L('Type', 'Tipo')" required><a-select v-model:value="form.d.type" :options="typeOptions" /></a-form-item></a-col>
-          <a-col :span="5"><a-form-item label="VLAN"><a-input v-model:value="form.d.vlan" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item :label="L('Medium', 'Medio')"><a-checkbox v-model:checked="form.d.is_wired">{{ L('Wired', 'Cable') }}</a-checkbox><a-checkbox v-model:checked="form.d.is_wifi">Wi-Fi</a-checkbox></a-form-item></a-col>
-        </a-row>
-        <div v-if="form.calc?.ok" class="it-calc">
-          <span>{{ L('Mask', 'Máscara') }} <b>{{ form.calc.mask }}</b></span><span>{{ L('Hosts', 'Hosts') }} <b>{{ form.calc.first }} – {{ form.calc.last }}</b></span>
-          <span>Broadcast <b>{{ form.calc.broadcast }}</b></span><span>{{ L('Usable', 'Utilizables') }} <b>{{ form.calc.usable }}</b></span><span>{{ L('Class', 'Clase') }} {{ form.calc.class }}{{ form.calc.private ? ' · ' + L('private', 'privada') : '' }}</span>
-        </div>
-        <a-row :gutter="12">
-          <a-col :span="6"><a-form-item :label="L('Gateway', 'Puerta de enlace')"><a-input v-model:value="form.d.gateway" class="it-mono" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="DNS 1"><a-input v-model:value="form.d.dns1" class="it-mono" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item label="DNS 2"><a-input v-model:value="form.d.dns2" class="it-mono" /></a-form-item></a-col>
-          <a-col :span="6"><a-form-item :label="L('Device linked', 'Equipo que la sirve')"><a-select v-model:value="form.d.linked_asset_id" allow-clear show-search option-filter-prop="label" :options="deviceOptions" /></a-form-item></a-col>
-          <a-col v-if="form.d.type === 'WAN'" :span="8"><a-form-item :label="L('ISP line it rides on', 'Línea ISP')"><a-select v-model:value="form.d.isp_id" allow-clear :options="ispOptions" /></a-form-item></a-col>
-          <template v-if="form.d.type === 'LAN-HOME'">
-            <a-col :span="8"><a-form-item :label="L('Whose home', 'De quién es la casa')"><a-select v-model:value="form.d.home_employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" /></a-form-item></a-col>
-            <a-col :span="8"><a-form-item :label="L('Home ISP', 'ISP de la casa')"><a-auto-complete v-model:value="form.d.home_isp" :options="(opts.lists?.home_isp || []).map(v => ({ value: v }))" style="width: 100%" /></a-form-item></a-col>
-            <a-col :span="8"><a-form-item :label="L('Home phone', 'Teléfono de la casa')"><PhoneInput v-model:value="form.d.home_phone" /></a-form-item></a-col>
-            <a-col :span="24"><a-form-item :label="L('Home address', 'Dirección de la casa')"><a-input v-model:value="form.d.home_address" /></a-form-item></a-col>
-          </template>
-          <a-col :span="6"><a-form-item label="DHCP"><a-switch v-model:checked="form.d.dhcp_enabled" /></a-form-item></a-col>
-          <template v-if="form.d.dhcp_enabled">
-            <a-col :span="9"><a-form-item :label="L('DHCP from', 'DHCP desde')"><a-input v-model:value="form.d.dhcp_start" class="it-mono" /></a-form-item></a-col>
-            <a-col :span="9"><a-form-item :label="L('DHCP to', 'DHCP hasta')"><a-input v-model:value="form.d.dhcp_end" class="it-mono" /></a-form-item></a-col>
-          </template>
-        </a-row>
-        <template v-if="form.d.is_wifi">
-          <div class="it-sub">Wi-Fi</div>
-          <a-row v-for="b in ['24', '5', '6']" :key="b" :gutter="12" align="middle">
+    <!-- Network form: HTD-IT's sections (ip-networks/_form.blade.php) -- Network · Addressing · IPs of this network · Firewall ·
+         Device linked · DHCP · Wi-Fi · Notes. -->
+    <a-modal v-model:open="form.open" :title="form.id ? form.d.name || L('Edit network', 'Editar red') : L('New network', 'Nueva red')" :width="isPhone ? '100%' : 940"
+      :confirm-loading="form.saving" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" :ok-button-props="{ disabled: !opts.can?.manage }" destroy-on-close @ok="saveForm">
+      <a-form layout="vertical" class="it-form" :disabled="!opts.can?.manage">
+        <section class="it-sec" style="--c: #0078d4">
+          <h3><i class="fa fa-building" /> {{ L('Network', 'Red') }}</h3>
+          <a-row :gutter="12">
+            <a-col :xs="24" :md="8"><a-form-item :label="L('Location', 'Ubicación')" required><a-select v-model:value="form.d.location_id" :options="locationOptions" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+            <a-col :xs="24" :md="8"><a-form-item :label="L('Name', 'Nombre')" required><a-input v-model:value="form.d.name" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item :label="L('Type', 'Tipo')" required><a-select v-model:value="form.d.type" :options="typeOptions" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item :label="L('Status', 'Estado')"><a-select v-model:value="form.d.status" :options="[{ value: 'Active', label: L('Active', 'Activa') }, { value: 'Inactive', label: L('Inactive', 'Inactiva') }]" /></a-form-item></a-col>
+            <a-col :span="24"><a-form-item :label="L('Medium', 'Medio')"><a-checkbox v-model:checked="form.d.is_wired">{{ L('Wired', 'Cable') }}</a-checkbox><a-checkbox v-model:checked="form.d.is_wifi">Wi-Fi</a-checkbox></a-form-item></a-col>
+            <template v-if="form.d.type === 'LAN-HOME'">
+              <a-col :xs="24" :md="8"><a-form-item :label="L('Whose home', 'De quién es la casa')"><a-select v-model:value="form.d.home_employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+              <a-col :xs="24" :md="8"><a-form-item :label="L('Home ISP', 'ISP de la casa')"><a-auto-complete v-model:value="form.d.home_isp" :options="(opts.lists?.home_isp || []).map(v => ({ value: v }))" style="width: 100%" /></a-form-item></a-col>
+              <a-col :xs="24" :md="8"><a-form-item :label="L('Home phone', 'Teléfono de la casa')"><PhoneInput v-model:value="form.d.home_phone" /></a-form-item></a-col>
+              <a-col :span="24"><a-form-item :label="L('Home address', 'Dirección de la casa')"><a-input v-model:value="form.d.home_address" /></a-form-item></a-col>
+            </template>
+          </a-row>
+        </section>
+        <section class="it-sec" style="--c: #8764b8">
+          <h3><i class="fa fa-sitemap" /> {{ L('Addressing', 'Direccionamiento') }}</h3>
+          <a-row :gutter="12">
+            <a-col :xs="24" :md="8"><a-form-item :label="L('Network address / prefix (e.g. 192.168.1.0/24)', 'Dirección de red / prefijo (ej. 192.168.1.0/24)')" required><a-input v-model:value="form.d.network" class="it-mono" @change="calc" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item :label="L('Gateway', 'Puerta de enlace')"><a-input v-model:value="form.d.gateway" class="it-mono" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item label="VLAN"><a-input v-model:value="form.d.vlan" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item label="DNS 1"><a-input v-model:value="form.d.dns1" class="it-mono" /></a-form-item></a-col>
+            <a-col :xs="12" :md="4"><a-form-item label="DNS 2"><a-input v-model:value="form.d.dns2" class="it-mono" /></a-form-item></a-col>
+          </a-row>
+          <div v-if="form.calc?.ok" class="it-calc">
+            <span>{{ L('Mask', 'Máscara') }} <b>{{ form.calc.mask }}</b></span><span>{{ L('Usable range', 'Rango utilizable') }} <b>{{ form.calc.first }} – {{ form.calc.last }}</b></span>
+            <span>Broadcast <b>{{ form.calc.broadcast }}</b></span><span>{{ L('Usable', 'Utilizables') }} <b>{{ form.calc.usable }}</b></span><span>{{ L('Class', 'Clase') }} {{ form.calc.class }}{{ form.calc.private ? ' · ' + L('private', 'privada') : '' }}</span>
+          </div>
+        </section>
+        <section v-if="form.id" class="it-sec" style="--c: #038387">
+          <h3><i class="fa fa-list-ol" /> {{ L('IPs of this network', 'IPs de esta red') }}</h3>
+          <a-button size="small" @click="openIps({ id: form.id, location_id: form.d.location_id })"><i class="fa fa-list-ol" />&nbsp;{{ L('Open the IP list', 'Abrir la lista de IPs') }}</a-button>
+        </section>
+        <section class="it-sec" style="--c: #d13438">
+          <h3><i class="fa fa-shield-halved" /> Firewall</h3>
+          <a-row :gutter="12">
+            <a-col :xs="24" :md="8"><a-form-item label="Firewall"><a-select v-model:value="form.d.linked_asset_id" allow-clear show-search option-filter-prop="label" :options="deviceOptions(['Firewall'])" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+            <a-col v-if="form.d.type === 'WAN'" :xs="24" :md="10"><a-form-item :label="L('ISP connection', 'Conexión ISP')"><a-select v-model:value="form.d.isp_id" allow-clear :options="ispOptions" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+            <a-col v-else :xs="24" :md="16">
+              <a-form-item :label="L('Internet access', 'Acceso a internet')">
+                <a-radio-group v-model:value="form.d.isp_mode" :disabled="!form.d.linked_asset_id">
+                  <a-radio value="all">{{ L('All the firewall\'s ISPs', 'Todos los ISP del firewall') }}</a-radio>
+                  <a-radio value="one">{{ L('One ISP:', 'Un ISP:') }}</a-radio>
+                  <a-radio value="none"><i class="fa fa-ban" /> {{ L('No internet', 'Sin internet') }}</a-radio>
+                </a-radio-group>
+                <a-select v-if="form.d.isp_mode === 'one'" v-model:value="form.d.isp_id" allow-clear :options="ispOptions" :placeholder="L('Pick', 'Elegir')" style="width: 240px; margin-top: 6px" :dropdown-style="{ minWidth: '260px' }" />
+              </a-form-item>
+            </a-col>
+          </a-row>
+        </section>
+        <section class="it-sec" style="--c: #5c2d91">
+          <h3><i class="fa fa-microchip" /> {{ form.d.type === 'LAN-HOME' ? L('Home router', 'Router de la casa') : L('Device linked', 'Equipo vinculado') }}
+            <small>{{ L('who configures this network — empty = the firewall', 'quién configura esta red — vacío = el firewall') }}</small></h3>
+          <a-row :gutter="12">
+            <a-col :xs="24" :md="8"><a-form-item :label="L('Device', 'Equipo')"><a-select v-model:value="form.d.managed_by_asset_id" allow-clear show-search option-filter-prop="label" :options="deviceOptions()" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+          </a-row>
+        </section>
+        <section class="it-sec" style="--c: #107c10">
+          <h3><i class="fa fa-arrows-rotate" /> DHCP</h3>
+          <a-row :gutter="12">
+            <a-col :xs="8" :md="3"><a-form-item label="DHCP"><a-switch v-model:checked="form.d.dhcp_enabled" /></a-form-item></a-col>
+            <template v-if="form.d.dhcp_enabled">
+              <a-col :xs="16" :md="6"><a-form-item :label="L('DHCP server', 'Servidor DHCP')"><a-select v-model:value="form.d.dhcp_server_asset_id" allow-clear show-search option-filter-prop="label" :options="deviceOptions()" :placeholder="L('— Not set —', '— Sin definir —')" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
+              <a-col :xs="12" :md="5"><a-form-item :label="L('Range start', 'Inicio del rango')"><a-input v-model:value="form.d.dhcp_start" class="it-mono" /></a-form-item></a-col>
+              <a-col :xs="12" :md="5"><a-form-item :label="L('Range end', 'Fin del rango')"><a-input v-model:value="form.d.dhcp_end" class="it-mono" /></a-form-item></a-col>
+              <a-col :xs="24" :md="5"><a-form-item :label="L('Options', 'Opciones')"><a-input v-model:value="form.d.dhcp_options" /></a-form-item></a-col>
+            </template>
+          </a-row>
+        </section>
+        <section v-if="form.d.is_wifi" class="it-sec" style="--c: #ca5010">
+          <h3><i class="fa fa-wifi" /> Wi-Fi</h3>
+          <a-row v-for="b in ['24', '5', '6']" :key="b" :gutter="12" align="middle" class="it-band">
             <a-col :span="5"><a-checkbox v-model:checked="form.d['wifi' + b + '_enabled']">{{ b === '24' ? '2.4' : b }} GHz</a-checkbox></a-col>
             <a-col :span="9"><a-input v-model:value="form.d['wifi' + b + '_ssid']" placeholder="SSID" :disabled="!form.d['wifi' + b + '_enabled']" /></a-col>
             <a-col :span="10"><a-input-password v-model:value="form.d['wifi' + b + '_password']" :placeholder="form.has['wifi' + b] ? L('(saved — leave empty to keep)', '(guardada — vacío = no cambia)') : L('Password', 'Contraseña')" :disabled="!form.d['wifi' + b + '_enabled']" /></a-col>
           </a-row>
-        </template>
-        <a-row :gutter="12" style="margin-top: 8px">
-          <a-col :span="6"><a-form-item :label="L('Status', 'Estado')"><a-select v-model:value="form.d.status" :options="[{ value: 'Active', label: L('Active', 'Activa') }, { value: 'Inactive', label: L('Inactive', 'Inactiva') }]" /></a-form-item></a-col>
-          <a-col :span="18"><a-form-item :label="L('Notes', 'Notas')"><a-textarea v-model:value="form.d.notes" :rows="2" /></a-form-item></a-col>
-        </a-row>
+        </section>
+        <section class="it-sec" style="--c: #475569">
+          <h3><i class="fa fa-note-sticky" /> {{ L('Notes', 'Notas') }}</h3>
+          <a-textarea v-model:value="form.d.notes" :rows="3" />
+        </section>
       </a-form>
     </a-modal>
 
@@ -107,6 +123,15 @@
             <a-tag v-if="ips.data.duplicates" color="red">{{ ips.data.duplicates }} {{ L('duplicated', 'duplicadas') }}</a-tag>
             <a-input v-model:value="ips.search" size="small" allow-clear :placeholder="L('Search IP or device', 'Buscar IP o equipo')" style="width: 220px" />
             <a-button v-if="opts.can?.scan" size="small" @click="openScan(ips.row)"><ScanOutlined /> {{ L('Scan this network', 'Escanear esta red') }}</a-button>
+            <a-dropdown :trigger="['click']">
+              <a-button size="small"><i class="fa fa-file-export" />&nbsp;{{ L('Export', 'Exportar') }} ▾</a-button>
+              <template #overlay>
+                <a-menu @click="({ key }) => exportIps(key)">
+                  <a-menu-item key="xlsx">Excel (.xlsx)</a-menu-item>
+                  <a-menu-item key="pdf">PDF</a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
           </div>
           <a-table :data-source="ipRows" :columns="ipCols" size="small" row-key="ip" :pagination="{ pageSize: 50, size: 'small' }">
             <template #bodyCell="{ column, record }">
@@ -147,7 +172,7 @@
       </a-table>
     </a-modal>
 
-    <ItScanModal v-model:open="scan.open" :network="scan.network" @done="crud.fetchRows()" />
+    <ItScanModal v-model:open="scan.open" :network="scan.network" @done="reloadTable()" />
   </div>
 </template>
 
@@ -159,9 +184,10 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
-import { DeleteOutlined, EditOutlined, HistoryOutlined, PlusOutlined, ScanOutlined, UnorderedListOutlined, WifiOutlined } from '@ant-design/icons-vue';
-import DataTable from '../../components/DataTable.vue';
-import { useCrudTable } from '../../composables/useCrudTable';
+import { HistoryOutlined, ScanOutlined } from '@ant-design/icons-vue';
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import ItTable from './components/ItTable.vue';
+import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { useIsPhone } from '../../lib/useIsPhone';
@@ -180,28 +206,48 @@ useBarTitle(() => (home.value ? L('Home Networks', 'Redes de casa') : L('Network
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
 
 const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, type: undefined });
-const crud = useCrudTable('itadmin/networks', { rowsKey: 'networks', sortField: 'location', sortType: 'asc',
-  params: () => ({ ...filters, type: home.value ? 'LAN-HOME' : filters.type, exclude_home: home.value ? undefined : 1 }) });
+const tbl = ref(null);
+const tableParams = () => ({ itt: 1, ...filters, type: home.value ? 'LAN-HOME' : filters.type, exclude_home: home.value ? undefined : 1 });
+const reloadTable = () => tbl.value?.reload();
+const toggleStatus = (r, on) => http.put(`itadmin/networks/${r.id}/status`, { active: on ? 1 : 0 });
 const opts = ref({});
 const assetsAll = ref([]);
 
+// HTD-IT's columns (ip-networks/index.blade.php) in its order; "~" = hidden. Home Networks adds whose home first.
+const ISP_MODE = { all: ['All the firewall\'s ISPs', 'Todos los ISP del firewall'], one: ['One ISP', 'Un ISP'], none: ['No internet', 'Sin internet'] };
 const columns = computed(() => [
-  { title: L('Network', 'Red'), key: 'name', dataIndex: 'name', sorter: true },
-  ...(home.value ? [{ title: L('Home of', 'Casa de'), key: 'home' }] : []),
-  { title: L('Address', 'Dirección'), key: 'network', dataIndex: 'network_address', sorter: true },
-  { title: L('Type', 'Tipo'), key: 'type', dataIndex: 'type', sorter: true },
-  { title: 'VLAN', dataIndex: 'vlan', key: 'vlan', sorter: true },
-  { title: L('Gateway', 'Puerta de enlace'), dataIndex: 'gateway', key: 'gateway' },
-  { title: L('In use', 'En uso'), key: 'use' },
-  { title: L('Last scan', 'Último escaneo'), key: 'scan' },
-  { title: '', key: 'actions', width: 170, align: 'right' },
+  { key: 'name', title: L('Name', 'Nombre'), core: true },
+  ...(home.value ? [{ key: 'home_employee', title: L('Home of', 'Casa de') }, { key: 'home_isp', title: L('Home ISP', 'ISP de la casa') }, { key: 'home_address', title: L('Home address', 'Dirección de la casa'), hidden: true }] : []),
+  { key: 'location', title: L('Location', 'Ubicación') },
+  { key: 'range', title: L('Network range', 'Rango de red'), code: true },
+  { key: 'usable_range', title: L('Usable range', 'Rango utilizable'), code: true, filter: false, sorter: false },
+  { key: 'gateway', title: L('Gateway', 'Puerta de enlace'), code: true },
+  { key: 'vlan', title: 'VLAN' },
+  { key: 'dhcp_enabled', title: 'DHCP', type: 'bool' },
+  { key: 'firewall', title: 'Firewall' },
+  { key: 'type', title: L('Type', 'Tipo') },
+  { key: 'medium', title: L('Medium', 'Medio'), format: r => [r.is_wired ? L('Wired', 'Cable') : '', r.is_wifi ? 'Wi-Fi' : ''].filter(Boolean).join(' + ') },
+  { key: 'network_address', title: L('Network address', 'Dirección de red'), hidden: true, code: true },
+  { key: 'cidr', title: L('Prefix (CIDR)', 'Prefijo (CIDR)'), hidden: true, type: 'num' },
+  { key: 'dhcp_start', title: L('DHCP start', 'Inicio DHCP'), hidden: true, code: true },
+  { key: 'dhcp_end', title: L('DHCP end', 'Fin DHCP'), hidden: true, code: true },
+  { key: 'dhcp_options', title: L('DHCP options', 'Opciones DHCP'), hidden: true },
+  { key: 'dhcp_server', title: L('DHCP server', 'Servidor DHCP'), hidden: true },
+  { key: 'managed_by', title: L('Device linked', 'Equipo vinculado'), hidden: true },
+  { key: 'isp', title: L('ISP connection', 'Conexión ISP'), hidden: true },
+  { key: 'isp_mode', title: L('Internet access', 'Acceso a internet'), hidden: true, format: r => (r.isp_mode ? L(...ISP_MODE[r.isp_mode]) : '') },
+  { key: 'is_wired', title: L('Wired', 'Cable'), hidden: true, type: 'bool' },
+  { key: 'is_wifi', title: 'Wi-Fi', hidden: true, type: 'bool' },
+  { key: 'notes', title: L('Notes', 'Notas'), hidden: true },
+  { key: 'source_note', title: L('Source', 'Origen'), hidden: true },
+  { key: 'created_at', title: L('Created', 'Creado'), hidden: true, type: 'date', code: true, format: r => (r.created_at ? dateTime(r.created_at) : '') },
 ]);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const typeOptions = computed(() => (opts.value.network_types || []).map(t => ({ value: t, label: t })));
 const ispOptions = computed(() => sortByLabel((opts.value.isps || []).filter(i => !form.d.location_id || i.location_id === form.d.location_id).map(i => ({ value: i.id, label: i.name }))));
 const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
-const deviceOptions = computed(() => sortByLabel(assetsAll.value.filter(a => !form.d.location_id || a.location_id === form.d.location_id)
-  .filter(a => ['Firewall', 'Router', 'Switch', 'Access Point', 'Server'].includes(a.type)).map(a => ({ value: a.id, label: `${a.asset_tag} (${a.type})` }))));
+const deviceOptions = (types = ['Firewall', 'Router', 'Switch', 'Access Point', 'Server']) => sortByLabel(assetsAll.value.filter(a => !form.d.location_id || a.location_id === form.d.location_id)
+  .filter(a => types.includes(a.type)).map(a => ({ value: a.id, label: `${a.asset_tag} (${a.type})` })));
 
 async function loadOptions() {
   try {
@@ -212,7 +258,7 @@ async function loadOptions() {
 
 // ---- form
 const blank = () => ({ name: '', location_id: filters.location_id, network: '', type: home.value ? 'LAN-HOME' : 'LAN', is_wired: true, is_wifi: false, vlan: '', gateway: '', dns1: '', dns2: '',
-  dhcp_enabled: false, dhcp_start: '', dhcp_end: '', linked_asset_id: null, notes: '', status: 'Active',
+  dhcp_enabled: false, dhcp_start: '', dhcp_end: '', dhcp_options: '', dhcp_server_asset_id: null, linked_asset_id: null, managed_by_asset_id: null, isp_mode: 'all', notes: '', status: 'Active',
   isp_id: null, home_employee_id: null, home_address: '', home_phone: '', home_isp: '',
   wifi24_enabled: false, wifi24_ssid: '', wifi24_password: '', wifi5_enabled: false, wifi5_ssid: '', wifi5_password: '', wifi6_enabled: false, wifi6_ssid: '', wifi6_password: '' });
 const form = reactive({ open: false, id: null, saving: false, d: blank(), calc: null, has: {} });
@@ -241,7 +287,8 @@ async function saveForm() {
     if (form.id) await http.put(`itadmin/networks/${form.id}`, form.d); else await http.post('itadmin/networks', form.d);
     message.success(L('Saved', 'Guardado'));
     form.open = false;
-    crud.fetchRows();
+    markFrameSaved();
+    reloadTable();
     loadOptions();
   } catch (e) { message.error(errorOf(e)); } finally { form.saving = false; }
 }
@@ -275,12 +322,12 @@ async function assignSave() {
     await http.post(`itadmin/networks/${ips.row.id}/ips/assign`, { ip: assign.ip, asset_id: assign.asset_id, iface: assign.iface });
     assign.open = false;
     await openIps(ips.row);
-    crud.fetchRows();
+    reloadTable();
   } catch (e) { message.error(errorOf(e)); } finally { assign.saving = false; }
 }
 function unassign(r, h) {
   Modal.confirm({ title: L(`Take ${h.tag} off ${r.ip}?`, `¿Quitar ${h.tag} de ${r.ip}?`), okText: L('Yes', 'Sí'), cancelText: L('No', 'No'), async onOk() {
-    try { await http.post(`itadmin/networks/${ips.row.id}/ips/unassign`, { ip: r.ip, asset_id: h.asset_id }); await openIps(ips.row); crud.fetchRows(); } catch (e) { message.error(errorOf(e)); }
+    try { await http.post(`itadmin/networks/${ips.row.id}/ips/unassign`, { ip: r.ip, asset_id: h.asset_id }); await openIps(ips.row); reloadTable(); } catch (e) { message.error(errorOf(e)); }
   } });
 }
 const hist = reactive({ open: false, ip: '', rows: [] });
@@ -296,12 +343,37 @@ const histCols = computed(() => [
   { title: L('Source', 'Origen'), dataIndex: 'source', key: 'src' }, { title: L('When', 'Cuándo'), key: 'when', width: 170 },
 ]);
 
+function removeNet(r) {
+  Modal.confirm({ title: L(`Delete ${r.name}?`, `¿Eliminar ${r.name}?`), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'), async onOk() {
+    try { await http.delete(`itadmin/networks/${r.id}`); reloadTable(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
+  } });
+}
+// The IP list as HTD-IT's export (ip-networks/ips_pdf): every IP shown with its holders.
+async function exportIps(kind) {
+  const n = ips.data.network;
+  const name = `${n.name} ${n.network_address}-${n.cidr}`.replace(/[^\w\- ]+/g, '');
+  const head = ['IP', L('Device', 'Equipo'), L('Type', 'Tipo'), L('Interface', 'Interfaz'), 'Hostname', L('Last seen', 'Visto')];
+  const body = ipRows.value.flatMap(r => (r.holders.length ? r.holders : [{}]).map(h => [r.ip + (r.gateway ? ' (GW)' : ''), h.tag || '', h.type || '', h.iface || '', h.hostname || '', r.last_seen ? dateTime(r.last_seen) : '']));
+  if (kind === 'xlsx') {
+    const XLSX = await import('xlsx');
+    const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'IPs');
+    XLSX.writeFile(wb, `${name}.xlsx`);
+  } else {
+    const { jsPDF } = await import('jspdf');
+    const { default: autoTable } = await import('jspdf-autotable');
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+    doc.setFontSize(12); doc.text(`${n.name} · ${n.network_address}/${n.cidr}`, 40, 36);
+    autoTable(doc, { head: [head], body, startY: 48, styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [0, 120, 212] } });
+    doc.save(`${name}.pdf`);
+  }
+}
+
 // ---- scan
 const scan = reactive({ open: false, network: null });
 function openScan(r) { scan.network = r; scan.open = true; }
 
-watch(home, () => crud.reload());
-onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
+onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
 </script>
 
 <style scoped>
@@ -314,5 +386,11 @@ onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.
 .it-dup { color: #b91c1c; }
 .it-x { margin-left: 6px; color: #9ca3af; }
 .it-x:hover { color: #dc2626; }
-.it-form :deep(.ant-form-item) { margin-bottom: 10px; }
+.it-form :deep(.ant-form-item) { margin-bottom: 8px; }
+.it-sec { border-left: 3px solid var(--c); padding: 2px 0 4px 10px; margin-bottom: 10px; }
+.it-sec h3 { font-size: 14px; font-weight: 700; color: var(--c); margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.it-sec h3 small { font-weight: 400; color: #64748b; }
+.it-band { margin-bottom: 6px; }
+.it-act { margin-left: 8px; }
+.it-del { color: #d13438; }
 </style>

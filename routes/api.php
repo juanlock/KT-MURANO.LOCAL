@@ -1236,6 +1236,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('networks', [$it, 'saveNetwork']);
         Route::put('networks/{id}', [$it, 'saveNetwork'])->whereNumber('id');
         Route::delete('networks/{id}', [$it, 'deleteNetwork'])->whereNumber('id');
+        Route::put('networks/{id}/status', [$it, 'networkStatus'])->whereNumber('id');
         Route::get('networks/{id}/ips', [$it, 'ips'])->whereNumber('id');
         Route::get('networks/{id}/ips/history', [$it, 'ipHistory'])->whereNumber('id');
         Route::post('networks/{id}/ips/assign', [$it, 'assignIp'])->whereNumber('id');

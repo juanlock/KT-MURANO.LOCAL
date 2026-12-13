@@ -134,7 +134,10 @@ class ItTable
         foreach ($sorts as $s) {
             [$key, $dir] = [$s[0] ?? '', strtolower($s[1] ?? 'asc') === 'desc' ? 'desc' : 'asc'];
             if (isset($cols[$key])) {
-                $q->orderByRaw("{$cols[$key]['sql']} $dir");
+                // 'sort' = its own order expression(s) when the text would sort wrong (IPs: 192.168.10.x after .2.x).
+                foreach ((array) ($cols[$key]['sort'] ?? $cols[$key]['sql']) as $expr) {
+                    $q->orderByRaw("$expr $dir");
+                }
             }
         }
     }

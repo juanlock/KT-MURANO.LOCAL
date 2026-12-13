@@ -169,6 +169,7 @@ const props = defineProps({
   statusToggle: { type: Function, default: null },
   quickView: { type: Function, default: null },
   hasActions: { type: Boolean, default: true },
+  actionsWidth: { type: Number, default: 84 },
   hasStatus: { type: Boolean, default: true },
   exportName: { type: String, default: '' },
 });
@@ -274,11 +275,11 @@ async function toggleStatus(row, on) {
 const tableColumns = computed(() => {
   const cols = [];
   if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64, fixed: 'left' });
-  if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: 84, fixed: 'left' });
+  if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: props.actionsWidth, fixed: 'left' });
   for (const c of shownColumns.value) {
     const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
     cols.push({
-      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width,
+      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width, type: c.type, format: c.format,
       ellipsis: true, className: c.code ? 'itl-code' : '',
       sorter: c.sorter === false ? false : { multiple: 1 },
       sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null,

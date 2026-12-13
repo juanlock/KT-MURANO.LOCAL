@@ -158,6 +158,46 @@ class ItAdminController extends Controller
             ->when($request->query('exclude_home'), fn ($q) => $q->where(fn ($w) => $w->whereNull('n.type')->orWhere('n.type', '<>', 'LAN-HOME')))
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('n.name', 'like', "%{$request->search}%")
                 ->orWhere('n.network_address', 'like', "%{$request->search}%")->orWhere('n.vlan', 'like', "%{$request->search}%")->orWhere('l.name', 'like', "%{$request->search}%")));
+        // HTD-IT table standard (ItTable.vue): HTD's columns (Network range, Usable range, Firewall, Medium...), filters = columns.
+        if ($request->filled('itt') || $request->filled('_colValues')) {
+            $tag = fn ($c) => "(SELECT x.asset_tag FROM it_assets x WHERE x.id = n.$c)";
+            $q->leftJoin('employees as he', 'he.id', '=', 'n.home_employee_id');
+            $cols = ['name' => ['sql' => 'n.name'], 'location' => ['sql' => 'l.name'], 'home_employee' => ['sql' => "TRIM(CONCAT(COALESCE(he.firstname, ''), ' ', COALESCE(he.lastname, '')))"],
+                'home_address' => ['sql' => 'n.home_address'], 'home_isp' => ['sql' => 'n.home_isp'],
+                'range' => ['sql' => "CONCAT(n.network_address, '/', n.cidr)", 'sort' => ['INET_ATON(n.network_address)', 'n.cidr']],
+                'gateway' => ['sql' => 'n.gateway', 'sort' => 'INET_ATON(n.gateway)'], 'vlan' => ['sql' => 'n.vlan'], 'dhcp_enabled' => ['sql' => 'n.dhcp_enabled', 'type' => 'bool'],
+                'firewall' => ['sql' => $tag('linked_asset_id')], 'type' => ['sql' => 'n.type'],
+                'medium' => ['sql' => "TRIM(BOTH ' + ' FROM CONCAT(IF(n.is_wired, 'Wired', ''), IF(n.is_wired AND n.is_wifi, ' + ', ''), IF(n.is_wifi, 'Wi-Fi', '')))"],
+                'network_address' => ['sql' => 'n.network_address'], 'cidr' => ['sql' => 'n.cidr', 'type' => 'num'],
+                'dhcp_start' => ['sql' => 'n.dhcp_start'], 'dhcp_end' => ['sql' => 'n.dhcp_end'], 'dhcp_options' => ['sql' => 'n.dhcp_options'],
+                'dhcp_server' => ['sql' => $tag('dhcp_server_asset_id')], 'managed_by' => ['sql' => $tag('managed_by_asset_id')],
+                'isp' => ['sql' => '(SELECT i.name FROM it_isp_connections i WHERE i.id = n.isp_id)'], 'isp_mode' => ['sql' => 'n.isp_mode'],
+                'is_wired' => ['sql' => 'n.is_wired', 'type' => 'bool'], 'is_wifi' => ['sql' => 'n.is_wifi', 'type' => 'bool'],
+                'notes' => ['sql' => 'n.notes'], 'source_note' => ['sql' => 'n.source_note'], 'created_at' => ['sql' => 'n.created_at', 'type' => 'date'],
+                'status' => ['sql' => 'n.status'], 'id' => ['sql' => 'n.id', 'type' => 'num']];
+
+            return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
+                'select' => ['n.*', 'l.name as location', DB::raw("TRIM(CONCAT(COALESCE(he.firstname, ''), ' ', COALESCE(he.lastname, ''))) as home_employee")],
+                'countKey' => 'n.id', 'defaultSort' => ['location', 'asc'], 'status' => "(n.status IS NULL OR n.status <> 'Inactive')",
+                'after' => function ($rows) {
+                    $ids = $rows->flatMap(fn ($r) => [$r->linked_asset_id, $r->managed_by_asset_id, $r->dhcp_server_asset_id])->filter()->unique()->all();
+                    $tags = DB::table('it_assets')->whereIn('id', $ids ?: [0])->pluck('asset_tag', 'id');
+                    $isps = DB::table('it_isp_connections')->whereIn('id', $rows->pluck('isp_id')->filter()->all() ?: [0])->pluck('name', 'id');
+                    foreach ($rows as $r) {
+                        foreach (['wifi24_password', 'wifi5_password', 'wifi6_password'] as $pw) {
+                            unset($r->$pw);
+                        }
+                        $r->range = "{$r->network_address}/{$r->cidr}";
+                        $r->usable_range = IpCalc::usableHosts((int) $r->cidr) > 0 ? IpCalc::firstHost($r->network_address, (int) $r->cidr) . ' – ' . IpCalc::lastHost($r->network_address, (int) $r->cidr) : '';
+                        $r->firewall = $tags[$r->linked_asset_id] ?? null;
+                        $r->managed_by = $tags[$r->managed_by_asset_id] ?? null;
+                        $r->dhcp_server = $tags[$r->dhcp_server_asset_id] ?? null;
+                        $r->isp = $isps[$r->isp_id] ?? null;
+                        $r->medium = trim(($r->is_wired ? 'Wired' : '') . ($r->is_wired && $r->is_wifi ? ' + ' : '') . ($r->is_wifi ? 'Wi-Fi' : ''));
+                    }
+                },
+            ]);
+        }
         $total = (clone $q)->count();
         $sort = in_array($request->SortField, ['name', 'network_address', 'type', 'vlan', 'status'], true) ? 'n.' . $request->SortField : 'l.sort_order';
         $rows = $q->orderBy($sort, $request->SortType === 'desc' ? 'desc' : 'asc')->orderBy('n.name')
@@ -231,7 +271,10 @@ class ItAdminController extends Controller
             'linked_asset_id' => 'nullable|integer', 'notes' => 'nullable|string', 'status' => 'nullable|in:Active,Inactive',
             // Phase 2: the ISP line a WAN rides on; a home network (LAN-HOME): whose, address, phone, its ISP.
             'isp_id' => 'nullable|integer', 'home_employee_id' => 'nullable|integer', 'home_address' => 'nullable|string', 'home_phone' => 'nullable|string|max:60',
-            'home_isp' => 'nullable|string|max:100']);
+            'home_isp' => 'nullable|string|max:100',
+            // HTD-IT (2026-12-12): Device linked, the DHCP server and options, Internet access through the firewall.
+            'managed_by_asset_id' => 'nullable|integer', 'dhcp_server_asset_id' => 'nullable|integer', 'dhcp_options' => 'nullable|string|max:255',
+            'isp_mode' => 'nullable|in:all,one,none']);
         foreach (['isp_id' => 'it_isp_connections', 'home_employee_id' => 'employees'] as $f => $t) {
             if (! empty($d[$f]) && ! DB::table($t)->where('company_id', $cid)->where('id', $d[$f])->exists()) {
                 $this->fail($f, __('Not found in this company.'));
@@ -250,8 +293,17 @@ class ItAdminController extends Controller
         if ($dup) {
             $this->fail('network', __(':net is already registered in this location (:name).', ['net' => "$addr/$cidr", 'name' => $dup]));
         }
-        if (! empty($d['linked_asset_id']) && ! DB::table('it_assets')->where('company_id', $cid)->where('id', $d['linked_asset_id'])->exists()) {
-            $this->fail('linked_asset_id', __('Device not found in this company.'));
+        foreach (['linked_asset_id', 'managed_by_asset_id', 'dhcp_server_asset_id'] as $f) {
+            if (! empty($d[$f]) && ! DB::table('it_assets')->where('company_id', $cid)->where('id', $d[$f])->exists()) {
+                $this->fail($f, __('Device not found in this company.'));
+            }
+        }
+        // "One ISP" needs the line; "all" / "none" keep no line (a WAN keeps its own ISP connection).
+        if (($d['isp_mode'] ?? null) === 'one' && empty($d['isp_id'])) {
+            $this->fail('isp_id', __('Pick the ISP connection.'));
+        }
+        if ($d['type'] !== 'WAN' && in_array($d['isp_mode'] ?? null, ['all', 'none'], true)) {
+            $d['isp_id'] = null;
         }
         $old = $id ? DB::table('it_networks')->where('company_id', $cid)->where('id', $id)->first() : null;
         abort_if($id && ! $old, 404);
@@ -273,6 +325,18 @@ class ItAdminController extends Controller
         }
 
         return response()->json(['success' => true, 'id' => $id]);
+    }
+
+    /** The list's Status switch (HTD-IT table standard): Active <-> Inactive. */
+    public function networkStatus(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $n = DB::table('it_networks')->where('company_id', $cid)->where('id', $id)
+            ->update(['status' => $request->boolean('active') ? 'Active' : 'Inactive', 'updated_at' => now()]);
+        abort_unless($n, 404);
+
+        return response()->json(['success' => true]);
     }
 
     public function deleteNetwork(Request $request, int $id)

@@ -373,5 +373,6 @@
     "This local server was disabled by KcolTech. Contact support.": "KcolTech desactivó este servidor local. Comuníquese con soporte.",
     "This local server has not synced with the central for too long. Connect it to the internet and run the sync.": "Este servidor local lleva demasiado tiempo sin sincronizar con la central. Conéctelo a internet y ejecute la sincronización.",
     "This local server has no valid permit. Run the sync with internet.": "Este servidor local no tiene una licencia válida. Ejecute la sincronización con internet.",
-    "This company works on its local server: make the changes there. They reach this system with the hourly sync.": "Esta compañía trabaja en su servidor local: haga los cambios allí. Llegan a este sistema con la sincronización de cada hora."
+    "This company works on its local server: make the changes there. They reach this system with the hourly sync.": "Esta compañía trabaja en su servidor local: haga los cambios allí. Llegan a este sistema con la sincronización de cada hora.",
+    "Pick the ISP connection.": "Elige la conexión ISP."
 }
