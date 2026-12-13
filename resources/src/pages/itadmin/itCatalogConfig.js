@@ -46,32 +46,40 @@ export const KINDS = {
     ],
   },
   licenses: {
+    // HTD-IT LicensesController: Code · Type · License Description · Account · Assigned to · Location · Assigned Date · Provider ·
+    // Expires · Cancel by · Monthly · Status; the rest hidden. The key stays encrypted (never a list column).
     title: ['Licenses', 'Licencias'],
     columns: [
-      { key: 'product', label: ['Product', 'Producto'], sort: true, main: true, sub: 'type' }, { key: 'provider', label: ['Provider', 'Proveedor'] },
-      { key: 'seats_used', label: ['Seats', 'Puestos'], align: 'center' }, { key: 'people_names', label: ['Assigned to', 'Asignada a'] },
-      { key: 'expiration_date', label: ['Expires', 'Vence'], date: true, sort: true }, { key: 'monthly_cost', label: ['Monthly', 'Mensual'], money: true, align: 'right' },
-      { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'license_code', label: ['Code', 'Código'], sort: true, main: true },
+      { key: 'type', label: ['Type', 'Tipo'] }, { key: 'product', label: ['License Description', 'Descripción de la licencia'] },
+      { key: 'account', label: ['Account', 'Cuenta'] }, { key: 'people_names', label: ['Assigned to', 'Asignada a'] },
+      { key: 'location', label: ['Location', 'Ubicación'] }, { key: 'date_added', label: ['Assigned Date', 'Fecha de asignación'], date: true },
+      { key: 'provider', label: ['Provider', 'Proveedor'] },
+      { key: 'expiration_date', label: ['Expires', 'Vence'], date: true, pill: 60 }, { key: 'cancel_by', label: ['Cancel by', 'Cancelar antes de'], date: true, pill: 30 },
+      { key: 'monthly_cost', label: ['Monthly', 'Mensual'], money: true, align: 'right' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'application', label: ['Application', 'Aplicación'], hidden: true }, { key: 'auto_renew', label: ['Auto-renew', 'Renovación automática'], hidden: true, bool: true },
+      { key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'source_note', label: ['Source', 'Origen'], hidden: true },
     ],
     sections: [
-      { fields: [
-        { key: 'product', label: ['Product', 'Producto'], required: true, span: 10 }, { key: 'type', label: ['Type', 'Tipo'], type: 'select', options: 'license_types', free: true, span: 8 },
-        { key: 'status', label: ['Status', 'Estado'], type: 'select', options: [['Active', ['Active', 'Activa']], ['Inactive', ['Inactive', 'Inactiva']], ['Expired', ['Expired', 'Vencida']]], span: 6 },
-        { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 }, { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
-        { key: 'account', label: ['Account', 'Cuenta'], span: 8 },
+      { title: ['License', 'Licencia'], fields: [
+        { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
         { key: 'application_id', label: ['Application', 'Aplicación'], type: 'select', options: 'applications', span: 8 },
-        { key: 'serial_number', label: ['Key / serial (encrypted)', 'Clave / serie (cifrada)'], type: 'secret', span: 16 }, { key: 'seats', label: ['Seats', 'Puestos'], type: 'number', span: 8 },
-      ] },
-      { title: ['Renewal', 'Renovación'], fields: [
-        { key: 'date_added', label: ['Added', 'Alta'], type: 'date', span: 6 }, { key: 'expiration_date', label: ['Expires', 'Vence'], type: 'date', span: 6 },
-        { key: 'cancel_by', label: ['Cancel by', 'Cancelar antes de'], type: 'date', span: 6 }, { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 },
-        { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 6 },
-      ] },
-      { title: ['Who has it', 'Quién la tiene'], fields: [
-        { key: 'people', label: ['People / devices', 'Personas / equipos'], type: 'children', span: 24, fields: [
+        { key: 'type', label: ['Type', 'Tipo'], type: 'select', options: 'license_types', free: true, required: true, span: 8 },
+        { key: 'status', label: ['Status', 'Estado'], type: 'select', options: [['Active', ['Active', 'Activa']], ['Available', ['Available', 'Disponible']], ['Inactive', ['Inactive', 'Inactiva']]], span: 6 },
+        { key: 'product', label: ['License description', 'Descripción de la licencia'], span: 10 }, { key: 'account', label: ['Account', 'Cuenta'], span: 8 },
+        { key: 'date_added', label: ['Assigned Date', 'Fecha de asignación'], type: 'date', span: 6 },
+        { key: 'serial_number', label: ['Serial / ID / Product Key (encrypted)', 'Serie / ID / Clave del producto (cifrada)'], type: 'secret', span: 18 },
+        { key: 'people', label: ['Assigned to', 'Asignada a'], type: 'children', span: 24, fields: [
           { key: 'employee_id', label: ['Employee', 'Empleado'], type: 'select', options: 'employees', span: 9 },
           { key: 'asset_id', label: ['Device', 'Equipo'], type: 'select', options: 'devices', span: 8 }, { key: 'assigned_on', label: ['Since (yyyy-mm-dd)', 'Desde (aaaa-mm-dd)'], span: 6 }] },
-        notes,
+      ] },
+      { title: ['Subscription & renewal', 'Suscripción y renovación'], fields: [
+        { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
+        { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 5 }, { key: 'auto_renew', label: ['Auto-renew', 'Renovación automática'], type: 'switch', span: 3 },
+        { key: 'expiration_date', label: ['Expiration date', 'Fecha de vencimiento'], type: 'date', span: 4 }, { key: 'cancel_by', label: ['Cancel by', 'Cancelar antes de'], type: 'date', span: 4 },
+      ] },
+      { title: ['Notes & reference', 'Notas y referencia'], fields: [
+        { ...notes, span: 16 }, { key: 'license_code', label: ['License ID (empty = next LIC-####)', 'ID de licencia (vacío = siguiente LIC-####)'], span: 8 },
       ] },
     ],
   },

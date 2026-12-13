@@ -142,6 +142,11 @@ class ItCatalogController extends ItAdminController
                     $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
                 }
             }
+            if ($kind === 'licenses') {
+                $cols['people_names'] = ['sql' => "(SELECT GROUP_CONCAT(TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) SEPARATOR ', ') FROM it_license_people lp JOIN employees e ON e.id = lp.employee_id WHERE lp.license_id = r.id)"];
+                $cols['application'] = ['sql' => '(SELECT ap.name FROM it_applications ap WHERE ap.id = r.application_id)'];
+                $cols['source_note'] = ['sql' => 'r.source_note'];
+            }
             if ($kind === 'vpn-users') {
                 $cols['firewall'] = ['sql' => '(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.firewall_asset_id)'];
                 $cols['person'] = ['sql' => "COALESCE((SELECT TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) FROM employees e WHERE e.id = r.employee_id), r.name, r.username)"];
@@ -242,6 +247,7 @@ class ItCatalogController extends ItAdminController
                 $names = DB::table('employees')->whereIn('id', $r->people->pluck('employee_id')->filter()->all() ?: [0])->get(['firstname', 'lastname'])
                     ->map(fn ($e) => trim($e->firstname . ' ' . $e->lastname));
                 $r->people_names = $names->implode(', ');
+                $r->application = $r->application_id ? DB::table('it_applications')->where('id', $r->application_id)->value('name') : null;
             }
             if ($kind === 'applications') {
                 $r->links = json_decode((string) $r->links, true) ?: [];
@@ -433,6 +439,17 @@ class ItCatalogController extends ItAdminController
         }
         if ($kind === 'isp' && ! empty($d['wan_ip']) && isset($d['wan_cidr']) && ! empty($d['wan_gateway']) && ! IpCalc::contains($d['wan_ip'], (int) $d['wan_cidr'], $d['wan_gateway'])) {
             throw ValidationException::withMessages(['wan_gateway' => __('The gateway is not inside the WAN network.')]);
+        }
+        if ($kind === 'licenses') {
+            // License ID: the next free LIC-#### of the company when empty; never two licenses with the same ID.
+            $code = trim((string) ($d['license_code'] ?? ''));
+            if ($code === '') {
+                $max = DB::table('it_licenses')->where('company_id', $cid)->where('license_code', 'like', 'LIC-%')->pluck('license_code')->map(fn ($c) => (int) substr($c, 4))->max() ?? 0;
+                $code = sprintf('LIC-%04d', $max + 1);
+            } elseif (DB::table('it_licenses')->where('company_id', $cid)->where('license_code', $code)->where('id', '<>', $id ?? 0)->exists()) {
+                throw ValidationException::withMessages(['license_code' => __('Another license already has the ID :code.', ['code' => $code])]);
+            }
+            $row['license_code'] = $code;
         }
         if ($kind === 'vpn-users') {
             // As HTD-IT VpnClientsController::save: an employee takes the name from the employee, no name = the username; DHCP has

@@ -125,7 +125,7 @@
           <slot name="cell" v-bind="slotProps">
             <span
               class="itl-cell"
-              :class="{ 'itl-first': slotProps.column.key === firstDataKey && quickView }"
+              :class="[{ 'itl-first': slotProps.column.key === firstDataKey && quickView }, slotProps.column.cellClass ? slotProps.column.cellClass(slotProps.record) : '']"
               :title="cellText(slotProps.record, slotProps.column)"
               @click="slotProps.column.key === firstDataKey && quickView && quickView(slotProps.record)"
             >{{ cellText(slotProps.record, slotProps.column) }}</span>
@@ -143,6 +143,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
  *          :status-field="'status'" :status-toggle="row => http.post(...)" :quick-view="row => openFrame(...)">
  *   <template #add>…</template>
  *   <template #actions="{ record }">…</template>
+ *   column.cellClass(record) -> extra class of a cell (date pills, colored tags).
  *   <template #cell="{ column, record }">…custom cells (fall back to <ItCell> text)…</template>
  * </ItTable>
  *
@@ -279,7 +280,7 @@ const tableColumns = computed(() => {
   for (const c of shownColumns.value) {
     const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
     cols.push({
-      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width, type: c.type, format: c.format,
+      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width, type: c.type, format: c.format, cellClass: c.cellClass,
       ellipsis: true, className: c.code ? 'itl-code' : '',
       sorter: c.sorter === false ? false : { multiple: 1 },
       sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null,

@@ -34,7 +34,7 @@
       <a-modal v-model:open="form.open" :width="isPhone ? '100%' : 980" :footer="null" :closable="false" destroy-on-close :body-style="{ padding: 0 }">
         <div class="ct-panel">
           <div class="ct-ptitle">
-            <b>{{ form.id ? (form.d.name || form.d.username || form.d.product || form.d.title) : L('New', 'Nuevo') + ' · ' + L(...cfg.title) }}</b>
+            <b>{{ form.id ? (form.d.name || form.d.username || form.d.license_code || form.d.product || form.d.title) : L('New', 'Nuevo') + ' · ' + L(...cfg.title) }}</b>
             <a-space>
               <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove()"><DeleteOutlined /></a-button>
               <a-button v-if="opts.can?.manage" type="primary" size="small" :loading="form.saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
@@ -137,11 +137,19 @@ function textOf(c, r) {
   return v ?? (c.empty ? L(...c.empty) : '');
 }
 const columns = computed(() => cfg.value.columns.map(c => ({ key: c.key, title: L(...c.label), hidden: !!c.hidden, core: !!c.main,
-  type: c.date ? 'date' : c.num || c.money ? 'num' : 'text', code: !!(c.mono || c.date || c.tag), format: r => textOf(c, r) })));
+  type: c.date ? 'date' : c.num || c.money ? 'num' : 'text', code: !!(c.mono || c.date || c.tag), format: r => textOf(c, r),
+  // HTD-IT's pills: dates red when past / orange within the column's days (Expires 60, Cancel by 30); tags in their colour.
+  cellClass: c.pill ? r => (pillOf(c.key, r) ? `ct-pill ${pillOf(c.key, r)}` : '') : c.tag ? r => (r[c.key] ? `ct-pill ct-pill--${tagColor(r[c.key]) || 'default'}` : '') : undefined })));
 const statusOptions = computed(() => [{ value: 'Active', label: L('Active', 'Activo') }, { value: 'Inactive', label: L('Inactive', 'Inactivo') }]);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
-const tagColor = v => ({ Active: 'green', Inactive: 'default', Primary: 'blue', Backup: 'orange', Failover: 'purple', Expired: 'red', pending: 'orange', assets: 'green', non_inventory: 'default' }[v]);
-const tagText = v => ({ Active: L('Active', 'Activo'), Inactive: L('Inactive', 'Inactivo'), Primary: L('Primary', 'Principal'), Backup: L('Backup', 'Respaldo'), Failover: 'Failover',
+const pillOf = (key, r) => {
+  const c = cfg.value.columns.find(x => x.key === key);
+  if (!c?.pill || !r[key]) return '';
+  const days = (new Date(String(r[key]).slice(0, 10)) - new Date(new Date().toISOString().slice(0, 10))) / 864e5;
+  return days < 0 ? 'ct-pill--red' : days <= c.pill ? 'ct-pill--orange' : 'ct-pill--plain';
+};
+const tagColor = v => ({ Active: 'green', Available: 'blue', Inactive: 'default', Primary: 'blue', Backup: 'orange', Failover: 'purple', Expired: 'red', pending: 'orange', assets: 'green', non_inventory: 'default' }[v]);
+const tagText = v => ({ Active: L('Active', 'Activo'), Available: L('Available', 'Disponible'), Inactive: L('Inactive', 'Inactivo'), Primary: L('Primary', 'Principal'), Backup: L('Backup', 'Respaldo'), Failover: 'Failover',
   Expired: L('Expired', 'Vencida'), pending: L('To review', 'Por revisar'), assets: L('Devices', 'Equipos'), non_inventory: L('Non-inventory', 'No inventariable') }[v] || v);
 
 /** The location a field's choices are limited to: a location field of the form, or the location of a chosen firewall (VPN sides). */
@@ -264,4 +272,12 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
 .ct-logobox { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .ct-logobox img { width: 48px; height: 48px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 6px; }
 .ct-form :deep(.ant-form-item) { margin-bottom: 8px; }
+:deep(.ct-pill) { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 12px; line-height: 18px; }
+:deep(.ct-pill--plain) { padding: 0; }
+:deep(.ct-pill--red) { background: #fde7e9; color: #d13438; font-weight: 600; }
+:deep(.ct-pill--orange) { background: #fff4ce; color: #ca5010; font-weight: 600; }
+:deep(.ct-pill--green) { background: #dff6dd; color: #107c10; }
+:deep(.ct-pill--blue) { background: #deecf9; color: #0078d4; }
+:deep(.ct-pill--purple) { background: #ede7f6; color: #8764b8; }
+:deep(.ct-pill--default) { background: #f1f5f9; color: #475569; }
 </style>

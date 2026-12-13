@@ -65,12 +65,13 @@ class ItCatalog
                 ],
             ],
             'licenses' => [
-                'table' => 'it_licenses', 'search' => ['product', 'type', 'account', 'notes'], 'order' => 'product',
-                'fields' => ['product' => 'required|string|max:191', 'type' => 'nullable|string|max:100', 'location_id' => 'nullable|ref:it_locations',
+                // As HTD-IT LicensesController: License ID LIC-#### (given on save when empty), statuses Active / Available / Inactive.
+                'table' => 'it_licenses', 'search' => ['license_code', 'product', 'type', 'account', 'notes'], 'order' => 'license_code',
+                'fields' => ['license_code' => 'nullable|string|max:20', 'product' => 'nullable|string|max:191', 'type' => 'required|string|max:100', 'location_id' => 'nullable|ref:it_locations',
                     'application_id' => 'nullable|ref:it_applications',
                     'provider_id' => 'nullable|ref:it_providers', 'account' => 'nullable|string|max:191', 'serial_number' => 'nullable|string|max:2000',
-                    'seats' => 'nullable|integer|min:0', 'date_added' => 'nullable|date', 'expiration_date' => 'nullable|date', 'cancel_by' => 'nullable|date',
-                    'monthly_cost' => 'nullable|numeric|min:0', 'auto_renew' => 'boolean', 'status' => 'nullable|in:Active,Inactive,Expired', 'notes' => 'nullable|string'],
+                    'date_added' => 'nullable|date', 'expiration_date' => 'nullable|date', 'cancel_by' => 'nullable|date',
+                    'monthly_cost' => 'nullable|numeric|min:0', 'auto_renew' => 'boolean', 'status' => 'nullable|in:Active,Available,Inactive', 'notes' => 'nullable|string'],
                 // The key is encrypted at rest, never in a list, shown in the form to whoever may edit; blank on an edit keeps it.
                 'encrypted' => ['serial_number'],
                 'children' => ['people' => ['table' => 'it_license_people', 'fk' => 'license_id', 'fields' => ['employee_id' => 'nullable|ref:employees',

@@ -385,5 +385,6 @@
     "The router IP must be a usable host of :net.": "La IP del router debe ser un host utilizable de :net.",
     "Employee not found.": "Empleado no encontrado.",
     ":fw already has a VPN user \":user\".": ":fw ya tiene un usuario VPN \":user\".",
-    "Internet line: :ip is not a valid IP.": "Línea de internet: :ip no es una IP válida."
+    "Internet line: :ip is not a valid IP.": "Línea de internet: :ip no es una IP válida.",
+    "Another license already has the ID :code.": "Otra licencia ya tiene el ID :code."
 }
