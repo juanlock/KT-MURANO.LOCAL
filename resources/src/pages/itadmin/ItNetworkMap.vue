@@ -118,11 +118,11 @@ onMounted(async () => {
 .nm-h { font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 2px; }
 .nm-card { display: block; border: 1px solid #e5e7eb; border-left: 4px solid #94a3b8; border-radius: 8px; padding: 6px 8px; background: #fff; color: #111827; }
 .nm-card.isp { border-left-color: #0063b1; }
-.nm-card.fw { border-left-color: #dc2626; }
+.nm-card.fw { border-left-color: #d13438; }
 .nm-card.net.t-LAN { border-left-color: #038387; }
 .nm-card.net.t-WAN { border-left-color: #0063b1; }
 .nm-card.net.t-GUEST { border-left-color: #ca8a04; }
-.nm-card.net.t-VPN { border-left-color: #7c3aed; }
+.nm-card.net.t-VPN { border-left-color: #8764b8; }
 .nm-tag { font-size: 10px; line-height: 16px; margin-left: 4px; }
 .nm-muted { color: #6b7280; font-size: 12px; }
 .nm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }

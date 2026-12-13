@@ -260,7 +260,7 @@ const { date } = useFormat();
 const route = useRoute();
 const router = useRouter();
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
-const PALETTE = ['#0078d4', '#d13438', '#8764b8', '#107c10', '#038387', '#e3008c', '#b45309', '#5c2d91', '#0063b1', '#65a30d', '#c239b3', '#ca5010'];
+const PALETTE = ['#0078d4', '#d13438', '#8764b8', '#107c10', '#038387', '#e3008c', '#ca5010', '#5c2d91', '#0063b1', '#65a30d', '#c239b3', '#ca5010'];
 const FREQ = [['As needed', 'Cuando se necesite'], ['Daily', 'Diario'], ['Weekly', 'Semanal'], ['Monthly', 'Mensual'], ['Quarterly', 'Trimestral'], ['Yearly', 'Anual'], ['Once', 'Una vez']];
 const STEP_HELP = () => L('Basic HTML allowed: <b>, <br>, <a href=...>, <font color=red>, lists. Images: <img src="kb-file:ID"> (codes in Images & files). Never type passwords here: add them in Passwords and paste their code (shown as ******).',
   'Se permite HTML básico: <b>, <br>, <a href=...>, <font color=red>, listas. Imágenes: <img src="kb-file:ID"> (códigos en Imágenes y archivos). Nunca escribas contraseñas aquí: agrégalas en Contraseñas y pega su código (se ve como ******).');

@@ -378,7 +378,7 @@ async function upRun() {
 .ct-sub { font-weight: 700; margin: 6px 0 4px; font-size: 13px; }
 .ct-sub a { margin-left: 6px; }
 .ct-child { margin-bottom: 4px; }
-.ct-over { color: #dc2626; font-weight: 700; }
+.ct-over { color: #d13438; font-weight: 700; }
 .ct-logo { width: 22px; height: 22px; object-fit: contain; border-radius: 4px; margin-right: 6px; vertical-align: middle; }
 .ct-logobox { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .ct-logobox img { width: 48px; height: 48px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 6px; }

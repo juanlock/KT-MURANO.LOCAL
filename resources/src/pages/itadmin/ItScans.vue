@@ -187,8 +187,8 @@ onMounted(async () => {
 .sc-kind { border: 1px solid #e5e7eb; border-radius: 6px; padding: 4px 10px; color: #374151; font-size: 12px; }
 .sc-kind.on { border-color: #1677ff; background: #e6f4ff; }
 .sc-kind b { font-size: 14px; margin-right: 2px; }
-.k-conflict b { color: #dc2626; } .k-changed b { color: #ea580c; } .k-new b { color: #2563eb; } .k-missing b { color: #7c3aed; } .k-ok b { color: #16a34a; }
-.sc-problem { color: #b91c1c; font-size: 12px; }
+.k-conflict b { color: #d13438; } .k-changed b { color: #ca5010; } .k-new b { color: #0078d4; } .k-missing b { color: #8764b8; } .k-ok b { color: #107c10; }
+.sc-problem { color: #a4262c; font-size: 12px; }
 .sc-change { font-size: 12px; color: #9a3412; }
 .sc-alert { color: #a4262c; font-size: 12px; font-weight: 600; }
 .sc-pc { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; padding: 6px 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; font-size: 12px; }

@@ -299,7 +299,7 @@ onMounted(async () => {
 .as-muted { color: #6b7280; font-size: 12px; }
 .as-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .as-del { margin-left: 8px; color: #d13438; }
-.as-dup { color: #dc2626; font-weight: 700; }
+.as-dup { color: #d13438; font-weight: 700; }
 .as-panel { max-height: calc(100vh - 160px); overflow-y: auto; }
 .as-ptitle { display: flex; justify-content: space-between; align-items: center; font-size: 16px; margin-bottom: 8px; }
 .as-sub { font-weight: 700; margin: 6px 0 4px; font-size: 13px; }

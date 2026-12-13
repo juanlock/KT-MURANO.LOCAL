@@ -72,7 +72,7 @@
                   <span class="gal-play"><i class="fa fa-play" /></span>
                 </template>
                 <img v-else-if="urls[p.id]" :src="urls[p.id]" alt="" loading="lazy" />
-                <span v-if="p.kind === 'main'" class="gal-flag" style="background: #059669">{{ L('Main', 'Principal') }}</span>
+                <span v-if="p.kind === 'main'" class="gal-flag" style="background: #107c10">{{ L('Main', 'Principal') }}</span>
                 <span v-else-if="p.kind === 'front'" class="gal-flag" style="background: #0078d4">{{ L('Front', 'Fachada') }}</span>
               </div>
               <div class="gal-foot">

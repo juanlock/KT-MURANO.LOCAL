@@ -383,9 +383,9 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
 .it-sub { font-weight: 700; margin: 4px 0 6px; }
 .it-iptools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .it-mini { font-size: 10px; line-height: 16px; padding: 0 4px; margin-left: 4px; }
-.it-dup { color: #b91c1c; }
+.it-dup { color: #a4262c; }
 .it-x { margin-left: 6px; color: #9ca3af; }
-.it-x:hover { color: #dc2626; }
+.it-x:hover { color: #d13438; }
 .it-form :deep(.ant-form-item) { margin-bottom: 8px; }
 .it-sec { border-left: 3px solid var(--c); padding: 2px 0 4px 10px; margin-bottom: 10px; }
 .it-sec h3 { font-size: 14px; font-weight: 700; color: var(--c); margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }

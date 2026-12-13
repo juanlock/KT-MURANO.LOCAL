@@ -175,11 +175,11 @@ const tabs = computed(() => [
   { key: 'setup', label: L('Setup', 'Configuración'), icon: 'fa-solid fa-gear', color: '#475569', hidden: !!props.assetId },
 ]);
 const tiles = computed(() => [
-  { k: 'hosts_up', l: L('Hosts up', 'Hosts arriba'), c: '#15803d' },
-  { k: 'hosts_down', l: L('Hosts down', 'Hosts caídos'), c: '#b91c1c' },
-  { k: 'ok', l: 'OK', c: '#15803d', state: '0' },
-  { k: 'warning', l: 'WARNING', c: '#b45309', state: '1' },
-  { k: 'critical', l: 'CRITICAL', c: '#b91c1c', state: '2' },
+  { k: 'hosts_up', l: L('Hosts up', 'Hosts arriba'), c: '#107c10' },
+  { k: 'hosts_down', l: L('Hosts down', 'Hosts caídos'), c: '#a4262c' },
+  { k: 'ok', l: 'OK', c: '#107c10', state: '0' },
+  { k: 'warning', l: 'WARNING', c: '#ca5010', state: '1' },
+  { k: 'critical', l: 'CRITICAL', c: '#a4262c', state: '2' },
   { k: 'unknown', l: 'UNKNOWN', c: '#6b21a8', state: '3' },
   { k: 'pending', l: L('Pending', 'Pendientes'), c: '#64748b', state: 'p' },
   { k: 'acked', l: L('Acknowledged', 'Reconocidos'), c: '#0e7490', state: 'ack' },
@@ -361,7 +361,7 @@ const line = computed(() => (chart.value?.points || []).filter(p => p.ms !== nul
   .map(p => `${(40 + ((dayjs(p.t).valueOf() - dayjs().subtract(chartDays.value, 'day').valueOf()) / (chartDays.value * 86400000)) * (CW - 40)).toFixed(1)},${(10 + (CH - 30) * (1 - (Number(p.ms) || 0) / maxMs.value)).toFixed(1)}`).join(' '));
 const bands = computed(() => {
   const p = chart.value?.points || [];
-  const C = { 0: '#22c55e', 1: '#f59e0b', 2: '#ef4444', 3: '#a855f7' };
+  const C = { 0: '#107c10', 1: '#ca5010', 2: '#d13438', 3: '#a855f7' };
   return p.map((x, i) => ({ x: xs.value[i], w: Math.max(1, (xs.value[i + 1] ?? CW) - xs.value[i]), c: C[x.state] || '#cbd5e1' }));
 });
 
@@ -413,7 +413,7 @@ onUnmounted(() => { clearInterval(t1); clearInterval(t2); });
 .pill { padding: 3px 12px; border: 1px solid #cbd5e1; border-radius: 14px; color: #334155; white-space: nowrap; }
 .pill.on { background: #0078d4; border-color: #0078d4; color: #fff; }
 .b { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; font-size: 11px; color: #fff; text-align: center; }
-.b.crit { background: #dc2626; } .b.warn { background: #d97706; } .b.unk { background: #9333ea; }
+.b.crit { background: #d13438; } .b.warn { background: #ca5010; } .b.unk { background: #9333ea; }
 .mon-upd { margin-left: auto; color: #64748b; font-size: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(9, minmax(90px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .tile { border: 1px solid #e2e8f0; border-top: 4px solid; border-radius: 6px; padding: 8px 10px; background: #fff; cursor: pointer; }
@@ -421,12 +421,12 @@ onUnmounted(() => { clearInterval(t1); clearInterval(t2); });
 .tile .l { font-size: 12px; color: #475569; white-space: nowrap; }
 .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 :deep(.st) { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; }
-:deep(.s0) { background: #16a34a; } :deep(.s1) { background: #d97706; } :deep(.s2) { background: #dc2626; } :deep(.s3) { background: #9333ea; } :deep(.sp) { background: #94a3b8; } :deep(.soff) { background: #cbd5e1; color: #334155; }
+:deep(.s0) { background: #107c10; } :deep(.s1) { background: #ca5010; } :deep(.s2) { background: #d13438; } :deep(.s3) { background: #9333ea; } :deep(.sp) { background: #94a3b8; } :deep(.soff) { background: #cbd5e1; color: #334155; }
 :deep(.ty) { font-size: 10px; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 0 4px; border-radius: 3px; }
 :deep(.muted), .muted { color: #64748b; }
 :deep(.acts) { display: flex; gap: 10px; white-space: nowrap; }
-:deep(.danger), .danger { color: #dc2626; }
-.kind { font-weight: 600; } .kind.alert { color: #dc2626; } .kind.recovery { color: #16a34a; } .kind.ack { color: #0e7490; } .kind.downtime { color: #475569; }
+:deep(.danger), .danger { color: #d13438; }
+.kind { font-weight: 600; } .kind.alert { color: #d13438; } .kind.recovery { color: #107c10; } .kind.ack { color: #0e7490; } .kind.downtime { color: #475569; }
 .chart-sum { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .chart { width: 100%; height: 280px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }
 .agent-on { padding: 8px 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; }

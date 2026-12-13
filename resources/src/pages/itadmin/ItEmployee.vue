@@ -112,7 +112,7 @@
           </section>
 
           <!-- Home office -->
-          <section v-if="tab === 'home'" class="es-pane" style="--s: #b45309">
+          <section v-if="tab === 'home'" class="es-pane" style="--s: #ca5010">
             <h3><i class="fa-solid fa-house-laptop"></i> {{ L('Home office', 'Trabajo en casa') }}</h3>
             <div v-for="h in d.homes" :key="h.id" class="es-home">
               <div class="es-home-head"><b>{{ h.name }}</b>
@@ -274,7 +274,7 @@ const nav = computed(() => {
     { key: 'devices', label: L('Devices', 'Equipos'), icon: 'fa-laptop', color: '#8764b8', state: d.value.devices.length ? 'ok' : 'none', badge: d.value.devices.length },
     { key: 'licenses', label: L('Licenses', 'Licencias'), icon: 'fa-key', color: '#5c2d91', state: d.value.licenses.length ? 'ok' : 'none', badge: d.value.licenses.length },
   ];
-  if (d.value.homes.length || d.value.home_computers) n.push({ key: 'home', label: L('Home office', 'Trabajo en casa'), icon: 'fa-house-laptop', color: '#b45309', state: d.value.homes.length && d.value.homes.every(x => x.home_address) ? 'ok' : 'warn', badge: d.value.homes.length || null });
+  if (d.value.homes.length || d.value.home_computers) n.push({ key: 'home', label: L('Home office', 'Trabajo en casa'), icon: 'fa-house-laptop', color: '#ca5010', state: d.value.homes.length && d.value.homes.every(x => x.home_address) ? 'ok' : 'warn', badge: d.value.homes.length || null });
   if (d.value.passwords) n.push({ key: 'passwords', label: L('Passwords', 'Contraseñas'), icon: 'fa-lock', color: '#ca5010', state: d.value.passwords.length ? 'ok' : 'none', badge: d.value.passwords.length });
   n.push({ key: 'attendance', label: `${L('Attendance', 'Asistencia')} ${att.value.year}`, icon: 'fa-calendar-check', color: '#107c10', state: att.value.pending?.length ? 'pending' : 'ok', badge: att.value.pending?.length || null });
   return n;

@@ -63,7 +63,7 @@
             </div>
           </div>
           <div class="itl-tiles">
-            <button type="button" class="itl-tile" style="--q: #b45309" @click="tabTo('homes')">
+            <button type="button" class="itl-tile" style="--q: #ca5010" @click="tabTo('homes')">
               <i class="fa-solid fa-house-laptop"></i><span>{{ L('Home offices', 'Trabajo en casa') }}</span><b>{{ d.homes.length }}</b>
             </button>
             <button v-for="t in tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="frame(t[3], `${tileName(t[0])} — ${l.name}`)">
@@ -196,7 +196,7 @@ const tabs = computed(() => [
   { key: 'telephony', label: L('2·Telephony', '2·Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
   { key: 'systems', label: L('3·Network & Systems', '3·Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },
   { key: 'building', label: L('4·Building / Services', '4·Edificio / Servicios'), icon: 'fa-solid fa-handshake', color: '#8764b8' },
-  { key: 'homes', label: L('Home Networks', 'Redes de casa'), icon: 'fa-solid fa-house-laptop', color: '#b45309', badge: d.value?.homes.length },
+  { key: 'homes', label: L('Home Networks', 'Redes de casa'), icon: 'fa-solid fa-house-laptop', color: '#ca5010', badge: d.value?.homes.length },
   { key: 'employees', label: L('Employees', 'Empleados'), icon: 'fa-solid fa-users', color: '#d13438', badge: d.value?.employees.length },
 ]);
 const oneLine = v => String(v || '').replace(/\s*\n\s*/g, ', ').trim();

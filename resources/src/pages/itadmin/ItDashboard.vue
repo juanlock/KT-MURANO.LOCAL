@@ -263,7 +263,7 @@ a.itd-kpi:hover { border-color: #0078d4; box-shadow: 0 4px 14px rgba(29, 78, 216
 .itd-kpi-label i { color: #0078d4; margin-right: 3px; }
 .itd-kpi-value { font-size: 19px; font-weight: 800; line-height: 1.15; }
 .itd-kpi-note { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.itd-kpi.is-warning { border-left: 4px solid var(--warning); } .itd-kpi.is-warning .itd-kpi-note i { color: #b45309; }
+.itd-kpi.is-warning { border-left: 4px solid var(--warning); } .itd-kpi.is-warning .itd-kpi-note i { color: #ca5010; }
 .itd-kpi.is-serious { border-left: 4px solid var(--serious); } .itd-kpi.is-serious .itd-kpi-note i { color: var(--serious); }
 .itd-kpi.is-good { border-left: 4px solid var(--good); }
 .itd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

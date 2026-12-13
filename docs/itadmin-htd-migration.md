@@ -33,7 +33,7 @@ Estado: `[x]` hecho · `[~]` en curso · `[ ]` pendiente.
   show/hide (Show all · Hide all · Reset); agrupar por 1–2 columnas; ordenar por varias; edición en línea;
   **Export ▾ PDF / Excel**; `?linked=ids`.
 - [ ] Tablas dentro de modales y pestañas con el look de "Networks IP".
-- [ ] Paleta Fluent (blue #0078d4, green #107c10, red #d13438, orange #ca5010, purple #8764b8, teal #038387…).
+- [x] Paleta Fluent (12-13: los últimos rojos / ámbar / verdes / azul / violeta Tailwind de 11 pantallas pasados a Fluent) (blue #0078d4, green #107c10, red #d13438, orange #ca5010, purple #8764b8, teal #038387…).
 
 ## 2. Pantallas (lista + formulario idénticos)
 Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y formulario con sus pestañas y secciones.
