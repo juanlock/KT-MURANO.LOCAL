@@ -158,7 +158,7 @@ class CompanyLoginsController extends Controller
     {
         $user = $request->user('api');
         abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
-        $target = $this->target($request, (int) $id, $user);
+        $target = $this->target($request, (int) $id, $user, true);
         abort_unless(\App\Support\LoginLinks::allowedFor($target), 422, 'Only staff logins (employees, sales agents, suppliers) can have a link.');
         abort_unless((int) $target->statut === 1, 422, 'That login is disabled.');
         // phone / tablet (2026-12-04); replace_id = make a new link in place of that one (its device stops working).
@@ -235,7 +235,7 @@ class CompanyLoginsController extends Controller
     {
         $user = $request->user('api');
         abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
-        $target = $this->target($request, (int) $id, $user);
+        $target = $this->target($request, (int) $id, $user, true);
         $linkId = $request->filled('link_id') ? (int) $request->input('link_id') : null;
         $done = $linkId ? \App\Support\LoginLinks::revokeLink($linkId, (int) $target->id) : \App\Support\LoginLinks::revoke((int) $target->id);
         if ($done) {
@@ -255,7 +255,7 @@ class CompanyLoginsController extends Controller
     {
         $user = $request->user('api');
         abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
-        $target = $this->target($request, (int) $id, $user);
+        $target = $this->target($request, (int) $id, $user, true);
         $email = trim((string) $request->input('email'));
         abort_unless(filter_var($email, FILTER_VALIDATE_EMAIL), 422, __('Enter a valid email.'));
         $linkId = (int) $request->input('link_id');
@@ -295,13 +295,14 @@ class CompanyLoginsController extends Controller
     }
 
     /** A login of the acting company, never a SuperAdmin nor the admin's own. */
-    private function target(Request $request, int $id, object $admin): object
+    private function target(Request $request, int $id, object $admin, bool $ownOk = false): object
     {
         $cid = \App\Support\CompanyFiles::actingCompanyId($request);
         $target = DB::table('users')->where('id', $id)->where('company_id', $cid)->whereNull('deleted_at')->first();
         abort_unless($target, 404);
-        abort_if((int) $target->id === (int) $admin->id, 422, 'That is your own login.');
-        abort_if(strtolower((string) $target->type) === 'superadmin', 403);
+        // Own login allowed only for phone / tablet links (user, 2026-12-13: a SuperAdmin could not remove their own expired link).
+        abort_if(! $ownOk && (int) $target->id === (int) $admin->id, 422, 'That is your own login.');
+        abort_if(strtolower((string) $target->type) === 'superadmin' && ! ($ownOk && (int) $target->id === (int) $admin->id), 403);
 
         return $target;
     }
