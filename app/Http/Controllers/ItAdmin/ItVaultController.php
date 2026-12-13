@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 class ItVaultController extends ItAdminController
 {
     public const CATEGORIES = ['Application', 'Cloud / Hosting', 'Domain / DNS', 'E-mail', 'Firewall', 'ISP / Router', 'Network device', 'Phone system',
-        'Printer', 'Server', 'Software license', 'VPN', 'Website', 'Wi-Fi', 'Other'];
+        'Printer', 'Server', 'Software license', 'VPN', 'VPN client', 'Portal', 'Website', 'Wi-Fi', 'Other'];
 
     private const LINKS = ['location_id' => 'it_locations', 'provider_id' => 'it_providers', 'asset_id' => 'it_assets', 'isp_id' => 'it_isp_connections',
         'vpn_id' => 'it_vpn_tunnels', 'service_id' => 'it_services', 'employee_id' => 'employees', 'application_id' => 'it_applications'];
@@ -52,6 +52,30 @@ class ItVaultController extends ItAdminController
             ->when($request->filled('status'), fn ($q) => $q->where('c.status', $request->status))
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('c.name', 'like', "%{$request->search}%")->orWhere('c.username', 'like', "%{$request->search}%")
                 ->orWhere('c.url', 'like', "%{$request->search}%")->orWhere('p.name', 'like', "%{$request->search}%")->orWhere('a.asset_tag', 'like', "%{$request->search}%")));
+        if ($request->filled('itt') || $request->has('colFilters') || $request->filled('_colValues')) {
+            // HTD-IT's list (passwords/index): Name · Category · Application · Location · Provider · Device · Employee · Username ·
+            // Phone linked · URL · Updated; ISP connection, VPN tunnel, Service, Notes, Source, Created by / Updated by, Created hidden.
+            // Never a password or secret.
+            $sub = fn ($t, $col, $fk) => "(SELECT x.$col FROM $t x WHERE x.id = c.$fk)";
+            $usr = fn ($fk) => "(SELECT u.username FROM users u WHERE u.id = c.$fk)";
+            $cols = ['name' => ['sql' => 'c.name'], 'category' => ['sql' => 'c.category'], 'application' => ['sql' => $sub('it_applications', 'name', 'application_id')],
+                'location' => ['sql' => 'l.name'], 'provider' => ['sql' => 'p.name'], 'asset' => ['sql' => 'a.asset_tag'],
+                'employee' => ['sql' => "TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,'')))"], 'username' => ['sql' => 'c.username'],
+                'phone' => ['sql' => 'c.phone'], 'url' => ['sql' => 'c.url'], 'updated_at' => ['sql' => 'c.updated_at', 'type' => 'date'],
+                'isp' => ['sql' => $sub('it_isp_connections', 'name', 'isp_id')], 'vpn' => ['sql' => $sub('it_vpn_tunnels', 'name', 'vpn_id')],
+                'service' => ['sql' => $sub('it_services', 'name', 'service_id')], 'notes' => ['sql' => 'c.notes'], 'source_note' => ['sql' => 'c.source_note'],
+                'created_by_name' => ['sql' => $usr('created_by')], 'updated_by_name' => ['sql' => $usr('updated_by')],
+                'created_at' => ['sql' => 'c.created_at', 'type' => 'date'], 'id' => ['sql' => 'c.id', 'type' => 'num']];
+            $select = ['c.id', 'c.status', DB::raw('c.password IS NOT NULL as has_password'), DB::raw('c.secret IS NOT NULL as has_secret')];
+            foreach ($cols as $k => $c) {
+                if ($k !== 'id') {
+                    $select[] = DB::raw("{$c['sql']} as `$k`");
+                }
+            }
+
+            return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, ['select' => $select, 'countKey' => 'c.id', 'status' => "c.status = 'Active'",
+                'defaultSort' => ['name', 'asc'], 'extra' => ['categories' => self::CATEGORIES]]);
+        }
         $total = (clone $q)->count();
         $limit = (int) ($request->limit ?: 20);
         $sort = in_array($request->SortField, ['name', 'category', 'username', 'updated_at'], true) ? 'c.' . $request->SortField : 'c.name';
@@ -84,7 +108,7 @@ class ItVaultController extends ItAdminController
         $this->log($request, $cid, $c, 'Revealed');
         $dec = fn ($v) => $v ? rescue(fn () => Crypt::decryptString($v), null, false) : null;
 
-        return response()->json(['password' => $dec($c->password), 'secret' => $dec($c->secret),
+        return response()->json(['username' => $c->username, 'password' => $dec($c->password), 'secret' => $dec($c->secret),
             'extra' => $c->extra_passwords ? (json_decode((string) $dec($c->extra_passwords), true) ?: []) : []]);
     }
 
@@ -115,7 +139,7 @@ class ItVaultController extends ItAdminController
         $this->allow($request, 'itadmin_passwords');
         $cid = $this->company($request);
         $rules = ['name' => 'required|string|max:191', 'category' => 'nullable|string|max:50', 'url' => 'nullable|string|max:255', 'username' => 'nullable|string|max:191',
-            'password' => 'nullable|string|max:1000', 'secret' => 'nullable|string|max:5000', 'notes' => 'nullable|string', 'status' => 'nullable|in:Active,Inactive',
+            'phone' => 'nullable|string|max:60', 'password' => 'nullable|string|max:1000', 'secret' => 'nullable|string|max:5000', 'notes' => 'nullable|string', 'status' => 'nullable|in:Active,Inactive',
             'extra' => 'nullable|array|max:20', 'extra.*.label' => 'nullable|string|max:100', 'extra.*.value' => 'nullable|string|max:1000',
             'clear_password' => 'boolean', 'clear_secret' => 'boolean'];
         foreach (self::LINKS as $f => $t) {
@@ -130,7 +154,7 @@ class ItVaultController extends ItAdminController
         $old = $id ? DB::table('it_credentials')->where('company_id', $cid)->where('id', $id)->first() : null;
         abort_if($id && ! $old, 404);
         $uid = $request->user('api')->id;
-        $row = collect($d)->only(array_merge(['name', 'category', 'url', 'username', 'notes'], array_keys(self::LINKS)))->all()
+        $row = collect($d)->only(array_merge(['name', 'category', 'url', 'username', 'phone', 'notes'], array_keys(self::LINKS)))->all()
             + ['status' => $d['status'] ?? 'Active', 'updated_by' => $uid, 'updated_at' => now()];
         $changed = [];
         foreach (['password', 'secret'] as $f) {
@@ -234,6 +258,17 @@ class ItVaultController extends ItAdminController
         @unlink(public_path($f->path));
         DB::table('it_credential_files')->where('id', $f->id)->delete();
         $this->log($request, $cid, (object) ['id' => $f->credential_id, 'name' => $f->credential_name], 'File removed: ' . $f->name);
+
+        return response()->json(['success' => true]);
+    }
+
+    /** The Status switch of the list (HTD-IT table standard); logged like every change. */
+    public function status(Request $request, int $id)
+    {
+        [$cid, $c] = $this->entry($request, $id);
+        $on = $request->boolean('active');
+        DB::table('it_credentials')->where('id', $c->id)->update(['status' => $on ? 'Active' : 'Inactive', 'updated_by' => $request->user('api')->id, 'updated_at' => now()]);
+        $this->log($request, $cid, $c, $on ? 'Switched on' : 'Switched off');
 
         return response()->json(['success' => true]);
     }

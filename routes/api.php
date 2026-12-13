@@ -1287,6 +1287,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('vault/{id}', [$vt, 'save'])->whereNumber('id');
         Route::delete('vault/{id}', [$vt, 'destroy'])->whereNumber('id');
         Route::post('vault/{id}/reveal', [$vt, 'reveal'])->whereNumber('id');
+        Route::post('vault/{id}/status', [$vt, 'status'])->whereNumber('id');
         Route::get('vault/{id}/history', [$vt, 'history'])->whereNumber('id');
         Route::post('vault/{id}/files', [$vt, 'uploadFile'])->whereNumber('id');
         Route::get('vault/files/{fid}', [$vt, 'downloadFile'])->whereNumber('fid');
