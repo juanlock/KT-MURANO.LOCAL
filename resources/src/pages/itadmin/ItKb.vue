@@ -107,6 +107,7 @@
 <script setup>
 /** Knowledge Base (itadmin/kb, ItKbController): list + article (read or edit). */
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, PaperClipOutlined, PlusOutlined, StarFilled } from '@ant-design/icons-vue';
 import DataTable from '../../components/DataTable.vue';
@@ -186,9 +187,13 @@ async function download(f) {
   try { await http.download(`itadmin/kb/files/${f.id}${c ? `?company_id=${c}` : ''}`, f.name); } catch (e) { message.error(L('The file could not be downloaded.', 'No se pudo descargar el archivo.')); }
 }
 async function deleteFile(f) { try { await http.delete(`itadmin/kb/files/${f.id}`); open(sel.value.id); } catch (e) { message.error(errorOf(e)); } }
+const useRouteQ = useRoute();
 onMounted(async () => {
   try { opts.value = await http.get('itadmin/options'); apps.value = (await http.get('itadmin/c/applications', { limit: -1 })).rows || []; } catch (e) { /* lists only */ }
   crud.fetchRows();
+  // ?open=ID: an article opened from elsewhere (an application's Procedures).
+  const want = Number(useRouteQ.query.open);
+  if (want) open(want);
 });
 </script>
 

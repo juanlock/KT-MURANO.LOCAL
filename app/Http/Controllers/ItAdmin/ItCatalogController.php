@@ -149,6 +149,11 @@ class ItCatalogController extends ItAdminController
                     $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
                 }
             }
+            if ($kind === 'applications') {
+                $cols['logins'] = ['sql' => "(SELECT COUNT(*) FROM it_credentials c WHERE c.application_id = r.id AND c.status = 'Active')", 'type' => 'num'];
+                $cols['source_note'] = ['sql' => 'r.source_note'];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
+            }
             if ($kind === 'providers') {
                 $case = collect(ItCatalog::PROVIDER_AREAS)->map(fn ($a, $t) => 'WHEN ' . DB::getPdo()->quote($t) . ' THEN ' . DB::getPdo()->quote($a))->implode(' ');
                 $cols['area'] = ['sql' => "CASE r.service_type $case ELSE 'building' END"];
@@ -300,6 +305,7 @@ class ItCatalogController extends ItAdminController
                 $r->contacts = DB::table('it_application_contacts')->where('application_id', $r->id)->orderBy('sort_order')->get(['id', 'kind', 'name', 'role', 'phone', 'ivr', 'email']);
                 $r->licenses = DB::table('it_licenses')->where('company_id', $cid)->where('application_id', $r->id)->count();
                 $r->logo_url = $r->logo ? '/' . ltrim($r->logo, '/') : null;
+                $r->logins = DB::table('it_credentials')->where('application_id', $r->id)->where('status', 'Active')->count();
             }
             if ($kind === 'purchases') {
                 $r->assets = DB::table('it_purchase_assets as pa')->join('it_assets as a', 'a.id', '=', 'pa.asset_id')->where('pa.purchase_id', $r->id)->get(['pa.asset_id', 'a.asset_tag']);
@@ -642,6 +648,30 @@ class ItCatalogController extends ItAdminController
     }
 
     /** An application's logo (public: only a picture). */
+    /**
+     * The application's info modal (HTD-IT Applications Cards): General (open it, support, contacts, links, notes), its Logins
+     * (vault entries, never a password: revealed one by one through the vault, logged; only with the vault permission) and its
+     * Procedures (Knowledge Base articles of the application).
+     */
+    public function appInfo(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $rows = DB::table('it_applications')->where('company_id', $cid)->where('id', $id)->get();
+        abort_unless($rows->count(), 404);
+        $this->labels($cid, 'applications', $rows);
+        $app = $rows->first();
+        $app->provider_support = $app->provider_id ? DB::table('it_providers')->where('id', $app->provider_id)->value('support_phone') : null;
+        $logins = $this->can($request, 'itadmin_passwords')
+            ? DB::table('it_credentials as c')->leftJoin('it_locations as l', 'l.id', '=', 'c.location_id')->where('c.company_id', $cid)->where('c.application_id', $id)
+                ->orderByRaw("c.status = 'Inactive'")->orderBy('l.name')->orderBy('c.name')
+                ->get(['c.id', 'c.name', 'c.username', 'c.url', 'c.status', 'l.name as location', DB::raw('c.password IS NOT NULL as has_password')])
+            : null;
+        $procedures = DB::table('it_kb_articles')->where('company_id', $cid)->where('application_id', $id)->orderBy('number')->get(['id', 'number', 'title', 'subtitle', 'category']);
+
+        return response()->json(['app' => $app, 'logins' => $logins, 'procedures' => $procedures]);
+    }
+
     public function appLogo(Request $request, int $id)
     {
         $this->allow($request, 'itadmin_manage');

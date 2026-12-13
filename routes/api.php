@@ -1271,6 +1271,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('home-offices', [$ho, 'save']);
         Route::put('home-offices/{id}', [$ho, 'save'])->whereNumber('id');
         Route::delete('home-offices/{id}', [$ho, 'destroy'])->whereNumber('id');
+        Route::get('applications/{id}/info', [$ct, 'appInfo'])->whereNumber('id');
         Route::get('photos', [$ct, 'photos']);
         Route::post('photos', [$ct, 'uploadPhotos']);
         Route::put('photos/{id}', [$ct, 'updatePhoto'])->whereNumber('id');

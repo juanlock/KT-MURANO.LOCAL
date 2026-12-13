@@ -111,10 +111,16 @@ export const KINDS = {
   },
   applications: {
     title: ['Applications', 'Aplicaciones'],
+    // HTD-IT Applications: Application · Category · Used by · Logins · URL · Support; the rest hidden. Cards view by default.
+    cards: true,
     columns: [
-      { key: 'name', label: ['Application', 'Aplicación'], sort: true, main: true, sub: 'category', logo: true }, { key: 'used_by', label: ['Used by', 'La usan'] },
-      { key: 'provider', label: ['Provider', 'Proveedor'] }, { key: 'support', label: ['Support', 'Soporte'] },
-      { key: 'licenses', label: ['Licenses', 'Licencias'], align: 'center' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'name', label: ['Application', 'Aplicación'], sort: true, main: true }, { key: 'category', label: ['Category', 'Categoría'] },
+      { key: 'used_by', label: ['Used by', 'La usan'] }, { key: 'logins', label: ['Logins', 'Accesos'], num: true, align: 'center' },
+      { key: 'url', label: ['URL', 'URL'] }, { key: 'support_phone', label: ['Support', 'Soporte'] },
+      { key: 'provider', label: ['Provider', 'Proveedor'], hidden: true }, { key: 'description', label: ['Description', 'Descripción'], hidden: true },
+      { key: 'support_url', label: ['Support site', 'Sitio de soporte'], hidden: true }, { key: 'support_email', label: ['Support e-mail', 'Correo de soporte'], hidden: true },
+      { key: 'licenses', label: ['Licenses', 'Licencias'], num: true, hidden: true }, { key: 'notes', label: ['Notes', 'Notas'], hidden: true },
+      { key: 'source_note', label: ['Source', 'Origen'], hidden: true }, { key: 'created_at', label: ['Created', 'Creado'], date: true, hidden: true },
     ],
     sections: [
       { fields: [

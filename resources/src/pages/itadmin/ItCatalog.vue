@@ -11,7 +11,7 @@
       <router-link to="/itadmin/vpn-users" class="ct-area" :class="{ on: kind === 'vpn-users' }">{{ L('Client VPN users', 'Usuarios de VPN') }}</router-link>
     </div>
     <a-row :gutter="12">
-      <a-col :span="24">
+      <a-col :span="24" :class="{ 'ct-cardsmode': cfg.cards && view === 'cards' }">
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
@@ -20,6 +20,11 @@
             <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
           </template>
           <template #toolbar>
+            <!-- Applications: [Cards] [List] (HTD-IT; Cards by default, remembered) -->
+            <span v-if="cfg.cards" class="ct-view">
+              <button type="button" :class="{ on: view === 'cards' }" @click="setView('cards')"><i class="fa-solid fa-grip" /> Cards</button>
+              <button type="button" :class="{ on: view === 'list' }" @click="setView('list')"><i class="fa-solid fa-list" /> {{ L('List', 'Lista') }}</button>
+            </span>
             <a-select v-if="kind !== 'providers'" v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')"
               :options="locationOptions" style="width: 170px" :dropdown-style="{ minWidth: '260px' }" @change="reloadTable" />
           </template>
@@ -28,6 +33,7 @@
             <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
           </template>
         </ItTable>
+        <ItAppCards v-if="cfg.cards && view === 'cards'" :rows="payload?.rows || []" @edit="openForm" />
       </a-col>
 
       <!-- The record opens in a modal over the full-width list (HTD-IT: the list never shrinks). -->
@@ -72,6 +78,7 @@ import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
 import ItField from './components/ItField.vue';
+import ItAppCards from './components/ItAppCards.vue';
 import ItIspForm from './components/ItIspForm.vue';
 import { markFrameSaved, openFrame } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
@@ -99,6 +106,8 @@ const filters = reactive({ location_id: route.query.location_id ? Number(route.q
 const urlFilter = { expires: route.query.expires || undefined, contract_end: route.query.contract_end || undefined };
 const tbl = ref(null);
 const payload = ref({});
+const view = ref(localStorage.getItem('itAppView') || 'cards');
+const setView = v => { view.value = v; localStorage.setItem('itAppView', v); };
 // Providers Multi-Location (HTD-IT): the providers list limited to those at 2+ locations.
 const multi = computed(() => !!route.meta.multi);
 const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
@@ -287,4 +296,8 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
 :deep(.ct-pill--blue) { background: #deecf9; color: #0078d4; }
 :deep(.ct-pill--purple) { background: #ede7f6; color: #8764b8; }
 :deep(.ct-pill--default) { background: #f1f5f9; color: #475569; }
+.ct-cardsmode :deep(.ant-table-wrapper) { display: none; }
+.ct-view { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; margin-right: 6px; }
+.ct-view button { border: 0; background: #fff; padding: 2px 10px; font-size: 12px; cursor: pointer; color: #475569; }
+.ct-view button.on { background: #0078d4; color: #fff; }
 </style>
