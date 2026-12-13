@@ -108,6 +108,12 @@ class ItCatalogController extends ItAdminController
                 $q->where('r.location_id', $loc);
             }
         }
+        if ($kind === 'providers' && $request->boolean('multi')) {
+            // Providers Multi-Location (HTD-IT 2026-12-09): a tab at 2+ locations (home + another, or two others), active only.
+            $q->whereRaw('((r.location_id IS NOT NULL AND EXISTS (SELECT 1 FROM it_provider_branches pb WHERE pb.provider_id = r.id AND pb.location_id <> r.location_id))
+                OR (SELECT COUNT(DISTINCT pb2.location_id) FROM it_provider_branches pb2 WHERE pb2.provider_id = r.id) >= 2)')
+                ->where(fn ($w) => $w->whereNull('r.status')->orWhere('r.status', '<>', 'Inactive'));
+        }
         if ($kind === 'services' && $request->filled('area')) {
             $q->where('r.area', $request->area);
         }
@@ -142,6 +148,14 @@ class ItCatalogController extends ItAdminController
                 foreach (['firewall_asset_id' => 'firewall', 'router_asset_id' => 'router'] as $c => $as) {
                     $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
                 }
+            }
+            if ($kind === 'providers') {
+                $case = collect(ItCatalog::PROVIDER_AREAS)->map(fn ($a, $t) => 'WHEN ' . DB::getPdo()->quote($t) . ' THEN ' . DB::getPdo()->quote($a))->implode(' ');
+                $cols['area'] = ['sql' => "CASE r.service_type $case ELSE 'building' END"];
+                // Location: its home + its other locations; several = MultiOffice (HTD-IT).
+                $cols['locations'] = ['sql' => "CONCAT_WS(', ', l.name, (SELECT GROUP_CONCAT(DISTINCT bl.name ORDER BY bl.name SEPARATOR ', ') FROM it_provider_branches pb JOIN it_locations bl ON bl.id = pb.location_id WHERE pb.provider_id = r.id AND (r.location_id IS NULL OR pb.location_id <> r.location_id)))"];
+                $cols['source_note'] = ['sql' => 'r.source_note'];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
             }
             if ($kind === 'services') {
                 $cols['it_kind'] = ['sql' => 'r.it_kind'];
@@ -265,6 +279,10 @@ class ItCatalogController extends ItAdminController
                 $r->contacts = DB::table('it_service_contacts')->where('service_id', $r->id)->orderBy('sort_order')->get(['id', 'name', 'role', 'phone', 'ivr', 'email']);
             }
             if ($kind === 'providers') {
+                $r->area = ItCatalog::PROVIDER_AREAS[$r->service_type] ?? 'building';
+                $other = DB::table('it_provider_branches as pb')->join('it_locations as bl', 'bl.id', '=', 'pb.location_id')->where('pb.provider_id', $r->id)
+                    ->when($r->location_id, fn ($w) => $w->where('pb.location_id', '<>', $r->location_id))->distinct()->orderBy('bl.name')->pluck('bl.name');
+                $r->locations = collect([$r->location ?? null])->merge($other)->filter()->implode(', ');
                 $r->used = DB::table('it_isp_connections')->where('provider_id', $r->id)->count() + DB::table('it_services')->where('provider_id', $r->id)->count();
                 $r->branches = DB::table('it_provider_branches')->where('provider_id', $r->id)->orderBy('id')->get(['id', 'location_id', 'account_number', 'circuit_id', 'bandwidth', 'monthly_cost', 'contract_end', 'support_phone', 'notes']);
                 $r->contacts = DB::table('it_provider_contacts')->where('provider_id', $r->id)->orderBy('id')->get(['id', 'location_id', 'name', 'role', 'phone', 'ext', 'mobile', 'email', 'notes']);
@@ -467,6 +485,17 @@ class ItCatalogController extends ItAdminController
         }
         if ($kind === 'isp' && ! empty($d['wan_ip']) && isset($d['wan_cidr']) && ! empty($d['wan_gateway']) && ! IpCalc::contains($d['wan_ip'], (int) $d['wan_cidr'], $d['wan_gateway'])) {
             throw ValidationException::withMessages(['wan_gateway' => __('The gateway is not inside the WAN network.')]);
+        }
+        if ($kind === 'providers') {
+            // Code: the next free PRV-#### of the company when empty; never two providers with the same code.
+            $code = trim((string) ($d['provider_code'] ?? ''));
+            if ($code === '') {
+                $max = DB::table('it_providers')->where('company_id', $cid)->where('provider_code', 'like', 'PRV-%')->pluck('provider_code')->map(fn ($c) => (int) substr($c, 4))->max() ?? 0;
+                $code = sprintf('PRV-%04d', $max + 1);
+            } elseif (DB::table('it_providers')->where('company_id', $cid)->where('provider_code', $code)->where('id', '<>', $id ?? 0)->exists()) {
+                throw ValidationException::withMessages(['provider_code' => __('Another provider already has the code :code.', ['code' => $code])]);
+            }
+            $row['provider_code'] = $code;
         }
         if ($kind === 'licenses') {
             // License ID: the next free LIC-#### of the company when empty; never two licenses with the same ID.

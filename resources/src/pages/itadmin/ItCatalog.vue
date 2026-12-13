@@ -13,7 +13,7 @@
     <a-row :gutter="12">
       <a-col :span="24">
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
-        <ItTable ref="tbl" :key="kind + area" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}`" :title="L(...cfg.title)" :columns="columns"
+        <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
           :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
           <template #add>
@@ -99,7 +99,9 @@ const filters = reactive({ location_id: route.query.location_id ? Number(route.q
 const urlFilter = { expires: route.query.expires || undefined, contract_end: route.query.contract_end || undefined };
 const tbl = ref(null);
 const payload = ref({});
-const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined });
+// Providers Multi-Location (HTD-IT): the providers list limited to those at 2+ locations.
+const multi = computed(() => !!route.meta.multi);
+const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
 const reloadTable = () => tbl.value?.reload();
 const hasStatus = computed(() => cfg.value.sections.some(sec => sec.fields.some(f => f.key === 'status')));
 // Services rows that are ISP connections (src isp) are saved / switched / opened as ISP connections.

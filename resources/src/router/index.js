@@ -858,7 +858,7 @@ const routes = [
             // "coming" page until each one is built.
             { path: 'itadmin/ip-addresses', name: 'itadmin-ip-addresses', component: () => import('../pages/itadmin/ItIpAddresses.vue'), meta: { title: 'IT_IpAddress', permission: 'itadmin_view' } },
             { path: 'itadmin/monitoring', name: 'itadmin-monitoring', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_AlertsPcs', permission: 'itadmin_view' } },
-            { path: 'itadmin/providers-multi', name: 'itadmin-providers-multi', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_ProvidersMulti', permission: 'itadmin_view' } },
+            { path: 'itadmin/providers-multi', name: 'itadmin-providers-multi', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_ProvidersMulti', permission: 'itadmin_view', kind: 'providers', multi: true } },
             { path: 'itadmin/soon/:key', name: 'itadmin-soon', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_Admin', permission: 'itadmin_view' } },
             { path: 'b2b/dashboard', name: 'b2b-dashboard', component: () => import('../pages/b2b/B2bDashboard.vue'), meta: { title: 'B2B_Board', permission: 'b2b_view' } },
             { path: 'b2b/guides', name: 'b2b-guides', component: () => import('../pages/b2b/B2bGuides.vue'), meta: { title: 'B2B_Menu_Guides', permission: ['b2b_guides', 'b2b_invoice'] } },

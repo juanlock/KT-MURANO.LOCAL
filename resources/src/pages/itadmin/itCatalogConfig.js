@@ -10,38 +10,64 @@ const location = (required = true) => ({ key: 'location_id', label: ['Location',
 
 export const KINDS = {
   providers: {
+    // HTD-IT ProvidersController: Code · Name · IT area · Service type · Location (home + other locations) · Bandwidth · Monthly cost ·
+    // Contract end · Auto renew · Contract status; every other field hidden. Providers Multi-Location = the same list, ?multi.
     title: ['Providers', 'Proveedores'],
     columns: [
-      { key: 'name', label: ['Provider', 'Proveedor'], sort: true, main: true, sub: 'service_type' },
-      { key: 'phone', label: ['Phone', 'Teléfono'] }, { key: 'email', label: ['Email', 'Correo'] },
-      { key: 'support_phone', label: ['Support', 'Soporte'] }, { key: 'used', label: ['Lines / services', 'Líneas / servicios'], align: 'center' }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'provider_code', label: ['Code', 'Código'], sort: true, main: true }, { key: 'name', label: ['Name', 'Nombre'] },
+      { key: 'area', label: ['IT area', 'Área IT'], map: 'areas' }, { key: 'service_type', label: ['Service type', 'Tipo de servicio'] },
+      { key: 'locations', label: ['Location', 'Ubicación'] }, { key: 'bandwidth', label: ['Bandwidth', 'Ancho de banda'] },
+      { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], money: true, align: 'right' },
+      { key: 'contract_end', label: ['Contract end', 'Fin de contrato'], date: true, pill: 60 }, { key: 'auto_renew', label: ['Auto renew', 'Renovación automática'], bool: true },
+      { key: 'contract_status', label: ['Contract status', 'Estado del contrato'] },
+      ...[['all_locations', 'Serves every location', 'Atiende todas las ubicaciones', { bool: true }], ['service_description', 'Service description', 'Descripción del servicio'],
+        ['account_number', 'Account #', 'N.º de cuenta'], ['circuit_id', 'Circuit ID', 'ID de circuito'], ['static_ip_block', 'Static IP block', 'Bloque de IPs fijas'],
+        ['contract_start', 'Contract start', 'Inicio de contrato', { date: true }], ['support_phone', 'Support phone', 'Teléfono de soporte'],
+        ['support_email', 'Support e-mail', 'Correo de soporte'], ['portal_url', 'Portal URL', 'URL del portal'], ['account_rep', 'Account rep', 'Ejecutivo de cuenta'],
+        ['rep_phone', 'Rep phone', 'Teléfono del ejecutivo'], ['sla', 'SLA', 'SLA'], ['other_service_types', 'Also provides', 'También provee'], ['address', 'Address', 'Dirección'],
+        ['website', 'Website', 'Sitio web'], ['billing_address', 'Billing address', 'Dirección de facturación'], ['billing_phone', 'Billing phone', 'Teléfono de facturación'],
+        ['billing_email', 'Billing e-mail', 'Correo de facturación'], ['phone', 'Phone', 'Teléfono'], ['email', 'E-mail', 'Correo'], ['notes', 'Notes', 'Notas'],
+        ['source_note', 'Source', 'Origen'], ['created_at', 'Created', 'Creado', { date: true }]]
+        .map(([key, en, es, x]) => ({ key, label: [en, es], hidden: true, ...(x || {}) })),
     ],
     sections: [
-      { fields: [
-        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 12 },
-        { key: 'service_type', label: ['Service type', 'Tipo de servicio'], type: 'select', options: 'provider_types', span: 12 },
-        { key: 'phone', label: ['Phone', 'Teléfono'], span: 8 }, { key: 'email', label: ['Email', 'Correo'], type: 'email', span: 8 },
-        { key: 'website', label: ['Website', 'Sitio web'], span: 8 }, { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 8 },
-        { key: 'support_email', label: ['Support email', 'Correo de soporte'], type: 'email', span: 8 }, { key: 'portal_url', label: ['Portal', 'Portal'], span: 8 },
-        { key: 'service_description', label: ['Service', 'Servicio'], type: 'textarea', span: 24 },
-        { key: 'address', label: ['Address', 'Dirección'], type: 'textarea', span: 18 }, status,
+      { title: ['Provider', 'Proveedor'], fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 },
+        { key: 'service_type', label: ['Service type (sets the IT area)', 'Tipo de servicio (define el área IT)'], type: 'select', options: 'provider_types', span: 8 }, status,
+        { key: 'other_service_types', label: ['Also provides', 'También provee'], span: 10 },
+        { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
+        { key: 'all_locations', label: ['Serves every location', 'Atiende todas las ubicaciones'], type: 'switch', span: 6 },
+        { key: 'phone', label: ['Phone', 'Teléfono'], span: 8 }, { key: 'email', label: ['E-mail', 'Correo'], type: 'email', span: 8 }, { key: 'website', label: ['Website', 'Sitio web'], span: 8 },
+        { key: 'address', label: ['Address', 'Dirección'], type: 'textarea', span: 12 }, { key: 'service_description', label: ['Service description', 'Descripción del servicio'], type: 'textarea', span: 12 },
+        { key: 'bandwidth', label: ['Bandwidth', 'Ancho de banda'], span: 8 }, { key: 'circuit_id', label: ['Circuit ID', 'ID de circuito'], span: 8 },
+        { key: 'static_ip_block', label: ['Static IP block', 'Bloque de IPs fijas'], span: 8 },
       ] },
-      { title: ['Account and contract', 'Cuenta y contrato'], fields: [
-        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 6 }, { key: 'account_rep', label: ['Account rep', 'Ejecutivo de cuenta'], span: 6 },
-        { key: 'rep_phone', label: ['Rep phone', 'Teléfono del ejecutivo'], span: 6 }, { key: 'sla', label: ['SLA', 'SLA'], span: 6 },
-        { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 }, { key: 'contract_start', label: ['Starts', 'Inicio'], type: 'date', span: 6 },
-        { key: 'contract_end', label: ['Ends', 'Fin'], type: 'date', span: 6 }, { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 3 },
-        { key: 'all_locations', label: ['Every location', 'Todas las ubicaciones'], type: 'switch', span: 3 },
+      { title: ['Billing', 'Facturación'], fields: [
+        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 6 }, { key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], type: 'money', span: 6 },
+        { key: 'contract_start', label: ['Contract start', 'Inicio de contrato'], type: 'date', span: 6 }, { key: 'contract_end', label: ['Contract end', 'Fin de contrato'], type: 'date', span: 6 },
+        { key: 'auto_renew', label: ['Auto renew', 'Renovación automática'], type: 'switch', span: 6 },
+        { key: 'contract_status', label: ['Contract status', 'Estado del contrato'], type: 'select', options: [['Active', ['Active', 'Vigente']], ['Month to month', ['Month to month', 'Mes a mes']], ['Expired', ['Expired', 'Vencido']], ['Cancelled', ['Cancelled', 'Cancelado']]], span: 6 },
+        { key: 'billing_phone', label: ['Billing phone', 'Teléfono de facturación'], span: 6 }, { key: 'billing_email', label: ['Billing e-mail', 'Correo de facturación'], type: 'email', span: 6 },
+        { key: 'billing_address', label: ['Billing address', 'Dirección de facturación'], type: 'textarea', span: 24 },
       ] },
-      { title: ['Per location', 'Por ubicación'], fields: [
-        { key: 'branches', label: ['Accounts per location', 'Cuentas por ubicación'], type: 'children', span: 24, fields: [
-          { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 5 }, { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 4 },
-          { key: 'circuit_id', label: ['Circuit', 'Circuito'], span: 4 }, { key: 'bandwidth', label: ['Bandwidth', 'Velocidad'], span: 3 },
-          { key: 'monthly_cost', label: ['Monthly', 'Mensual'], span: 3 }, { key: 'support_phone', label: ['Support', 'Soporte'], span: 4 }] },
+      { title: ['Support — the same for every location', 'Soporte — el mismo para todas las ubicaciones'], fields: [
+        { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 6 }, { key: 'support_email', label: ['Support e-mail', 'Correo de soporte'], type: 'email', span: 6 },
+        { key: 'portal_url', label: ['Portal URL', 'URL del portal'], span: 12 },
+        { key: 'account_rep', label: ['Account rep', 'Ejecutivo de cuenta'], span: 8 }, { key: 'rep_phone', label: ['Rep phone', 'Teléfono del ejecutivo'], span: 8 }, { key: 'sla', label: ['SLA', 'SLA'], span: 8 },
+      ] },
+      { title: ['Contacts', 'Contactos'], fields: [
         { key: 'contacts', label: ['Contacts', 'Contactos'], type: 'children', span: 24, fields: [
           { key: 'name', label: ['Name', 'Nombre'], span: 5 }, { key: 'role', label: ['Role', 'Cargo'], span: 4 }, { key: 'phone', label: ['Phone', 'Teléfono'], span: 4 },
           { key: 'mobile', label: ['Mobile', 'Celular'], span: 4 }, { key: 'email', label: ['Email', 'Correo'], span: 6 }] },
-        notes,
+      ] },
+      { title: ['Other locations this provider serves', 'Otras ubicaciones que atiende'], fields: [
+        { key: 'branches', label: ['Locations', 'Ubicaciones'], type: 'children', span: 24, fields: [
+          { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 5 }, { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 4 },
+          { key: 'circuit_id', label: ['Circuit', 'Circuito'], span: 4 }, { key: 'bandwidth', label: ['Bandwidth', 'Velocidad'], span: 3 },
+          { key: 'monthly_cost', label: ['Monthly', 'Mensual'], span: 3 }, { key: 'support_phone', label: ['Support', 'Soporte'], span: 4 }] },
+      ] },
+      { title: ['Notes & reference', 'Notas y referencia'], fields: [
+        { ...notes, span: 16 }, { key: 'provider_code', label: ['Code (empty = next PRV-####)', 'Código (vacío = siguiente PRV-####)'], span: 8 },
       ] },
     ],
   },

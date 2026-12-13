@@ -26,6 +26,14 @@ class ItCatalog
         'Antivirus / Security software', 'E-mail / Archiving', 'Cloud / Hosting / Storage', 'SSL / Domains', 'Copiers / Printers', 'Building / Landlord',
         'Facilities maintenance (A/C…)', 'Security / Alarm / Access control', 'Cable TV', 'Other'];
 
+    /** A provider's IT area from its service type (HTD-IT ItAreas). */
+    public const PROVIDER_AREAS = [
+        'Internet' => 'internet', 'Internet Air / 5G' => 'internet', 'Private circuit (MPLS / Metro-E)' => 'internet', 'Network / Firewall support' => 'internet',
+        'Voice / Phone lines' => 'telephony', 'Phone system' => 'telephony', 'Cell phones / Mobile lines' => 'telephony', 'Video conferencing' => 'telephony',
+        'IT support / Managed services' => 'systems', 'Hardware vendor / Supplies' => 'systems', 'Software / Licensing' => 'systems', 'Antivirus / Security software' => 'systems',
+        'E-mail / Archiving' => 'systems', 'Cloud / Hosting / Storage' => 'systems', 'SSL / Domains' => 'systems', 'Copiers / Printers' => 'systems',
+    ];
+
     public const LISTS = [
         'connection_types' => ['Fiber', 'Cable', 'DSL', '5G', 'LTE', 'T-1', 'Other'],
         'isp_roles' => ['Primary', 'Backup', 'Failover'],
@@ -46,8 +54,12 @@ class ItCatalog
 
         return [
             'providers' => [
-                'table' => 'it_providers', 'search' => ['name', 'service_type', 'email', 'phone', 'account_number', 'account_rep'], 'order' => 'name',
-                'fields' => ['name' => 'required|string|max:191', 'service_type' => 'nullable|string|max:100', 'phone' => 'nullable|string|max:60',
+                // As HTD-IT ProvidersController: Code PRV-#### (given on save when empty), its home location + other locations (branches).
+                'table' => 'it_providers', 'search' => ['provider_code', 'name', 'service_type', 'email', 'phone', 'account_number', 'account_rep'], 'order' => 'provider_code',
+                'fields' => ['provider_code' => 'nullable|string|max:20', 'location_id' => 'nullable|ref:it_locations', 'other_service_types' => 'nullable|string|max:255',
+                    'bandwidth' => 'nullable|string|max:100', 'circuit_id' => 'nullable|string|max:191', 'static_ip_block' => 'nullable|string|max:100',
+                    'contract_status' => 'nullable|string|max:30', 'billing_address' => 'nullable|string', 'billing_phone' => 'nullable|string|max:100',
+                    'billing_email' => 'nullable|email|max:191', 'name' => 'required|string|max:191', 'service_type' => 'nullable|string|max:100', 'phone' => 'nullable|string|max:60',
                     'email' => 'nullable|email|max:191', 'website' => 'nullable|string|max:255', 'support_phone' => 'nullable|string|max:100',
                     'support_email' => 'nullable|email|max:191', 'account_number' => 'nullable|string|max:191', 'address' => 'nullable|string',
                     'notes' => 'nullable|string', 'status' => $status,

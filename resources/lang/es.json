@@ -386,5 +386,6 @@
     "Employee not found.": "Empleado no encontrado.",
     ":fw already has a VPN user \":user\".": ":fw ya tiene un usuario VPN \":user\".",
     "Internet line: :ip is not a valid IP.": "Línea de internet: :ip no es una IP válida.",
-    "Another license already has the ID :code.": "Otra licencia ya tiene el ID :code."
+    "Another license already has the ID :code.": "Otra licencia ya tiene el ID :code.",
+    "Another provider already has the code :code.": "Otro proveedor ya tiene el código :code."
 }
