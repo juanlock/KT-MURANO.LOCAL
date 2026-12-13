@@ -448,6 +448,7 @@ class ItCatalogController extends ItAdminController
             ->leftJoin('it_assets as a', 'a.id', '=', 'p.asset_id')->where('p.company_id', $cid)
             ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
             ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
+            ->when($request->filled('asset_id'), fn ($q) => $q->where('p.asset_id', (int) $request->asset_id))
             ->orderByDesc('p.id')->limit(500)
             ->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.caption', 'p.created_at', 'l.name as location', 'r.name as room', 'a.asset_tag as asset']);
 

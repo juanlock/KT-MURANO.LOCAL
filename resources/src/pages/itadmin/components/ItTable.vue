@@ -180,7 +180,8 @@ const defaultHidden = () => props.columns.filter(c => c.hidden).map(c => c.key);
 const hidden = ref(store.hidden || defaultHidden());
 const sorts = ref(store.sorts || []);
 const groups = ref(store.groups || []);
-const autosize = ref(store.autosize !== false);
+// Fit to the width only while the columns can still be read (wide lists scroll sideways until the user fits them).
+const autosize = ref(store.autosize ?? props.columns.filter(c => !c.hidden).length <= 12);
 const limit = ref(store.limit || 50);
 watch([hidden, sorts, groups, autosize, limit], () => localStorage.setItem('itt:' + props.storageId, JSON.stringify({
   hidden: hidden.value, sorts: sorts.value, groups: groups.value, autosize: autosize.value, limit: limit.value,
@@ -400,8 +401,8 @@ defineExpose({ reload, rows, total, colFilters });
 .itl-table :deep(td.itl-code) { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .itl-table :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: #f8fafc; }
 .itl--fit .itl-table :deep(table) { table-layout: fixed; }
-.itl-cell { display: block; overflow: hidden; text-overflow: ellipsis; }
-.itl-first { color: #0078d4; font-weight: 600; cursor: pointer; }
+.itl :deep(.itl-cell) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.itl :deep(.itl-first) { color: #0078d4; font-weight: 600; cursor: pointer; }
 .itl-actions { display: inline-flex; gap: 2px; }
 .itl-table :deep(tr.itl-grp > td) { background: #e8f1fb !important; border-top: 1px solid #b6d4f2; }
 .itl-grp-label { color: #0f172a; }

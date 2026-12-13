@@ -1246,6 +1246,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('assets', [$it, 'saveAsset']);
         Route::put('assets/{id}', [$it, 'saveAsset'])->whereNumber('id');
         Route::delete('assets/{id}', [$it, 'deleteAsset'])->whereNumber('id');
+        Route::post('assets/{id}/status', [$it, 'assetStatus'])->whereNumber('id');
         Route::get('scans', [$sc, 'index']);
         Route::get('scans/{id}', [$sc, 'show'])->whereNumber('id');
         Route::get('scans/{id}/script', [$sc, 'script'])->whereNumber('id');

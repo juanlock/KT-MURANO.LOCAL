@@ -45,8 +45,7 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [ ] Area rows ("services format") para dispositivos, redes, teléfonos y servicios; Services N / Providers N con link.
 - [x] ISP Connections (12-12: lista con las columnas de HTD-IT y 20 ocultas `~`; formulario 1·General Info (tarjeta del proveedor: soporte, cuenta en la ubicación, contactos, ✎) + 2·Services Provided (tarjeta de la línea → modal Service [Providers · Account · Service · Contract] / Equipment Service [WAN addressing · Equipment], otras líneas y servicios del proveedor en la ubicación en frame modal, "+ Service ▾" con Internet / Air 5G / Voz / Cable TV / Otro precargados). Sin Office, Photos ni Tickets (Murano no tiene oficina por línea; fotos con Gallery; tickets no existen)
 - [ ] VPN tunnels + Firewall VPN users.
-- [ ] Assets por categoría (8 categorías, columnas por tipo `d_{key}`, pestañas Details · Photos & files · Antivirus ·
-  Remote access · Nagios; login "Local administrator" por defecto en computadoras nuevas).
+- [~] Assets por categoría (12-12: lista en ItTable con las columnas de HTD-IT y su orden, detalles del tipo como `d_{key}` (OS visibles, el resto ocultos), IP duplicada en rojo, Workplace solo en Computers, Wi-Fi / ISP IP fuera de Firewalls / Network, 9 ocultas; Status = Active ⇄ Retired; registro en modal con pestañas Details · Photos & files (fotos en it_photos.asset_id). Falta: Antivirus y Remote access (llegan con sus importaciones CSV), Nagios (sección 5), User / Password de impresoras desde el baúl, login "Local administrator" por defecto en computadoras nuevas, edición en línea)
 - [ ] IP Networks (7 secciones del formulario, path, Wi-Fi por banda, export de IPs a Excel / PDF).
 - [ ] **IP Address** (nueva): una pestaña por red de la ubicación, la IP y quién la tiene, Assign / Remove, "Hide free".
 - [ ] Home Networks / home offices (10 pestañas).

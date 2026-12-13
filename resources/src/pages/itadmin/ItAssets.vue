@@ -6,42 +6,41 @@
         {{ c.label }} <b>{{ c.count }}</b>
       </router-link>
     </div>
-    <a-row :gutter="12">
-    <a-col :xs="24" :xl="form.open && !isPhone ? 12 : 24">
-    <DataTable :crud="crud" :columns="columns">
-      <template #filters>
-        <a-select v-model:value="filters.location_id" allow-clear :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 170px" @change="crud.reload()" />
-        <a-select v-model:value="filters.status" allow-clear :placeholder="L('Status', 'Estado')" :options="statusOptions" style="width: 130px" @change="crud.reload()" />
-        <a-button v-if="opts.can?.manage" type="primary" @click="openForm()"><PlusOutlined /> {{ L('Add new', 'Agregar nuevo') }}</a-button>
+    <!-- HTD-IT table standard: Status (Active <-> Retired) + Actions, every field a column, the type's details as d_{key}. -->
+    <ItTable v-if="opts.types" ref="tbl" :key="category" endpoint="itadmin/assets" :storage-id="`assets-${category || 'all'}`" :title="title" :columns="columns"
+      :params="tableParams" :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" @loaded="p => (payload = p)">
+      <template #add>
+        <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
       </template>
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'asset_tag'">
-          <a @click="openForm(record)"><b>{{ record.asset_tag }}</b></a>
-          <div class="as-muted">{{ record.type }}{{ record.hostname ? ' · ' + record.hostname : '' }}</div>
-        </template>
-        <template v-else-if="column.key === 'model'">{{ [record.manufacturer, record.model].filter(Boolean).join(' ') || '—' }}<div class="as-muted">{{ record.serial_number }}</div></template>
-        <template v-else-if="column.key === 'ip_address'">
-          <span class="as-mono" :class="{ 'as-dup': record.duplicate_ip }">{{ record.ip_address || (record.no_ip ? L('no IP', 'sin IP') : '') }}</span>
-          <div v-if="record.wifi_ip_address" class="as-mono as-muted">Wi-Fi {{ record.wifi_ip_address }}</div>
-          <div v-if="record.macs?.length" class="as-mono as-muted">{{ record.macs[0].mac }}{{ record.macs.length > 1 ? ' +' + (record.macs.length - 1) : '' }}</div>
-        </template>
-        <template v-else-if="column.key === 'where'">{{ record.location || '—' }}<div class="as-muted">{{ record.employee || record.assigned_note || '' }}</div></template>
-        <template v-else-if="column.key === 'status'"><a-tag :color="{ Active: 'green', Spare: 'blue', 'In Storage': 'default', 'In Repair': 'orange', Retired: 'red' }[record.status]">{{ statusName(record.status) }}</a-tag></template>
-        <template v-else-if="column.key === 'warranty_end'">{{ record.warranty_end ? date(record.warranty_end) : '' }}</template>
+      <template #toolbar>
+        <a-select v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')" :options="locationOptions"
+          style="width: 170px" :dropdown-style="{ minWidth: '260px' }" @change="reloadTable" />
       </template>
-    </DataTable>
-    </a-col>
+      <template #actions="{ record }">
+        <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+        <a v-if="opts.can?.manage" class="as-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
+      </template>
+      <template #cell="{ column, record }">
+        <span v-if="column.key === 'ip_address'" class="itl-cell" :class="{ 'as-dup': record.duplicate_ip }">{{ record.ip_address || (record.no_ip ? L('no IP', 'sin IP') : '') }}</span>
+        <span v-else-if="column.key === 'duplicate_ip'" class="itl-cell" :class="{ 'as-dup': record.duplicate_ip }">{{ record.duplicate_ip ? L('Yes', 'Sí') : '' }}</span>
+        <span v-else class="itl-cell" :class="{ 'itl-first': column.key === 'asset_tag' }" :title="cellText(record, column)"
+          @click="column.key === 'asset_tag' && openForm(record)">{{ cellText(record, column) }}</span>
+      </template>
+    </ItTable>
 
-    <DetailPanel v-if="form.open" :open="form.open" :xs="24" :xl="12" @close="form.open = false">
+    <a-modal v-model:open="form.open" :width="isPhone ? '100%' : 1000" :footer="null" :closable="false" destroy-on-close>
       <div class="as-panel">
         <div class="as-ptitle">
           <b>{{ form.id ? form.d.asset_tag : L('New device', 'Nuevo equipo') }}</b>
           <a-space>
-            <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove"><DeleteOutlined /></a-button>
+            <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove()"><DeleteOutlined /></a-button>
             <a-button v-if="opts.can?.manage" type="primary" size="small" :loading="form.saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
             <a-button size="small" @click="form.open = false">✕</a-button>
           </a-space>
         </div>
+        <ItTabs id="asset" :tabs="assetTabs">
+        <template #files><ItAssetPhotos v-if="form.id" :asset-id="form.id" :location-id="form.d.location_id" :can-manage="!!opts.can?.manage" /></template>
+        <template #details>
         <a-form layout="vertical" class="as-form" :disabled="!opts.can?.manage">
           <a-row :gutter="10">
             <a-col :span="8"><a-form-item :label="L('Asset tag', 'Etiqueta')" required><a-input v-model:value="form.d.asset_tag" /></a-form-item></a-col>
@@ -105,9 +104,10 @@
           </a-row>
           <div v-if="form.source" class="as-source"><div class="as-sub">{{ L('Source of the changes', 'Origen de los cambios') }}</div><pre>{{ form.source }}</pre></div>
         </a-form>
+        </template>
+        </ItTabs>
       </div>
-    </DetailPanel>
-    </a-row>
+    </a-modal>
   </div>
 </template>
 
@@ -116,10 +116,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
-import DataTable from '../../components/DataTable.vue';
-import DetailPanel from '../../components/DetailPanel.vue';
-import { useCrudTable } from '../../composables/useCrudTable';
+import { DeleteOutlined } from '@ant-design/icons-vue';
+import ItTable from './components/ItTable.vue';
+import ItTabs from './components/ItTabs.vue';
+import ItAssetPhotos from './components/ItAssetPhotos.vue';
+import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -142,21 +143,70 @@ const networks = computed(() => opts.value.networks || []);
 // Links from the IT Dashboard come filtered: ?location_id, ?warranty=expired, ?linked=ids (exactly those devices).
 const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, status: undefined });
 const urlFilter = { warranty: route.query.warranty || undefined, linked: route.query.linked || undefined };
-const crud = useCrudTable('itadmin/assets', { rowsKey: 'assets', sortField: 'asset_tag', sortType: 'asc', params: () => ({ ...filters, ...urlFilter, category: category.value || undefined }) });
+const tbl = ref(null);
+const payload = ref({});
+const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, category: category.value || undefined });
+const reloadTable = () => tbl.value?.reload();
+const toggleStatus = (r, on) => http.post(`itadmin/assets/${r.id}/status`, { active: on ? 1 : 0 });
 const allAssets = ref([]);
+const title = computed(() => (category.value ? L((opts.value.categories || []).find(c => c.key === category.value)?.label || '', CAT_ES[category.value]) : L('Assets', 'Equipos')));
 
 const cats = computed(() => {
-  const counts = crud.payload.value?.counts || {};
+  const counts = payload.value?.counts || {};
   return [{ key: '', label: L('All', 'Todos'), count: Object.values(counts).reduce((s, n) => s + n, 0) },
     ...(opts.value.categories || []).map(c => ({ key: c.key, label: L(c.label, CAT_ES[c.key]), count: counts[c.key] || 0 }))];
 });
-const columns = computed(() => [
-  { title: L('Device', 'Equipo'), key: 'asset_tag', dataIndex: 'asset_tag', sorter: true },
-  { title: L('Model', 'Modelo'), key: 'model', dataIndex: 'model', sorter: true },
-  { title: 'IP / MAC', key: 'ip_address', dataIndex: 'ip_address', sorter: true },
-  { title: L('Location / assigned', 'Ubicación / asignado'), key: 'where' },
-  { title: L('Warranty', 'Garantía'), key: 'warranty_end', dataIndex: 'warranty_end', sorter: true },
-  { title: L('Status', 'Estado'), key: 'status', dataIndex: 'status', sorter: true },
+// The category's types' detail fields, once each (= the server's ItAssetTypes::detailColumns); OS ones shown, the rest hidden.
+const DETAIL_SHOWN = ['os', 'os_build', 'firmware_os'];
+const detailCols = computed(() => {
+  const cat = (opts.value.categories || []).find(c => c.key === category.value);
+  const listed = (opts.value.categories || []).filter(c => c.key !== 'devices').flatMap(c => c.types || []);
+  const types = (opts.value.types || []).filter(t => !cat || (cat.key === 'devices' ? !listed.includes(t.type) : (cat.types || []).includes(t.type)));
+  const out = new Map();
+  types.forEach(t => (t.fields || []).forEach(f => { if (f.key !== 'hostname' && !out.has(f.key)) out.set(f.key, f); }));
+  return [...out.values()].map(f => ({ key: 'd_' + f.key, title: f.label, hidden: !DETAIL_SHOWN.includes(f.key), core: !!cat && cat.key !== 'devices',
+    type: f.type === 'date' ? 'date' : f.type === 'number' ? 'num' : 'text', code: f.type === 'date', format: f.type === 'date' ? r => (r['d_' + f.key] ? date(r['d_' + f.key]) : '') : undefined }));
+});
+const columns = computed(() => {
+  const c = category.value;
+  const fmtDate = k => r => (r[k] ? date(r[k]) : '');
+  return [
+    { key: 'asset_tag', title: L('Asset Tag', 'Etiqueta'), core: true },
+    { key: 'hostname', title: 'Hostname', core: true, code: true },
+    { key: 'type', title: L('Type', 'Tipo') },
+    { key: 'manufacturer', title: L('Manufacturer', 'Fabricante') },
+    { key: 'model', title: L('Model', 'Modelo') },
+    { key: 'serial_number', title: L('Serial #', 'N.º de serie'), code: true },
+    { key: 'ip_address', title: L('LAN IP', 'IP LAN'), code: true },
+    { key: 'duplicate_ip', title: L('Duplicate IP', 'IP duplicada'), filter: false, sorter: false },
+    ...detailCols.value,
+    ...(c === 'computers' ? [{ key: 'work_mode', title: L('Workplace', 'Lugar de trabajo') }] : []),
+    ...(['firewalls', 'network'].includes(c) ? [] : [{ key: 'wifi_ip_address', title: 'Wi-Fi IP', code: true }, { key: 'wan_ip_address', title: L('ISP IP', 'IP del ISP'), code: true }]),
+    { key: 'macs_text', title: L('MAC address(es)', 'Dirección(es) MAC'), code: true },
+    { key: 'location', title: L('Location', 'Ubicación') },
+    { key: 'employee', title: L('Assigned to', 'Asignado a'), core: true },
+    { key: 'purchase_date', title: L('Purchased', 'Comprado'), type: 'date', code: true, format: fmtDate('purchase_date') },
+    { key: 'warranty_end', title: L('Warranty end', 'Fin de garantía'), type: 'date', code: true, format: fmtDate('warranty_end') },
+    { key: 'mgmt_ip_address', title: 'Mgmt IP', hidden: true, code: true },
+    { key: 'no_ip', title: L('No IP', 'Sin IP'), hidden: true, type: 'bool' },
+    { key: 'uplink', title: 'Uplink', hidden: true },
+    { key: 'uplink_medium', title: L('Uplink link', 'Medio del uplink'), hidden: true },
+    { key: 'room', title: L('Room', 'Sala'), hidden: true },
+    { key: 'assigned_note', title: L('Assigned (note)', 'Asignado (nota)'), hidden: true },
+    { key: 'notes', title: L('Notes', 'Notas'), hidden: true },
+    { key: 'source_note', title: L('Source', 'Origen'), hidden: true },
+    { key: 'created_at', title: L('Created', 'Creado'), hidden: true, type: 'date', code: true, format: fmtDate('created_at') },
+  ];
+});
+function cellText(r, c) {
+  const v = c.format ? c.format(r) : r[c.key];
+  if (v === null || v === undefined || v === '') return '';
+  if (c.type === 'bool') return v && v !== '0' ? L('Yes', 'Sí') : L('No', 'No');
+  return String(v);
+}
+const assetTabs = computed(() => [
+  { key: 'details', label: L('Details', 'Detalles'), icon: 'fa fa-pen-to-square', color: '#8764b8' },
+  { key: 'files', label: L('Photos & files', 'Fotos y archivos'), icon: 'fa fa-images', color: '#e3008c', hidden: !form.id },
 ]);
 const ST_ES = { Active: 'Activo', Spare: 'De repuesto', 'In Storage': 'En almacén', 'In Repair': 'En reparación', Retired: 'Retirado' };
 const statusName = s => L(s, ST_ES[s] || s);
@@ -204,22 +254,23 @@ async function save() {
     const res = form.id ? await http.put(`itadmin/assets/${form.id}`, body) : await http.post('itadmin/assets', body);
     message.success(L('Saved', 'Guardado'));
     form.id = res.id;
-    crud.fetchRows();
+    markFrameSaved();
+    reloadTable();
     loadAll();
   } catch (e) { message.error(errorOf(e)); } finally { form.saving = false; }
 }
-function remove() {
-  Modal.confirm({ title: L(`Delete ${form.d.asset_tag}?`, `¿Eliminar ${form.d.asset_tag}?`), content: L('Its IPs stay in the IP history.', 'Sus IPs quedan en el historial de IPs.'),
+function remove(r) {
+  const id = r?.id || form.id;
+  const tag = r?.asset_tag || form.d.asset_tag;
+  Modal.confirm({ title: L(`Delete ${tag}?`, `¿Eliminar ${tag}?`), content: L('Its IPs stay in the IP history.', 'Sus IPs quedan en el historial de IPs.'),
     okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'), async onOk() {
-      try { await http.delete(`itadmin/assets/${form.id}`); form.open = false; crud.fetchRows(); loadAll(); } catch (e) { message.error(errorOf(e)); }
+      try { await http.delete(`itadmin/assets/${id}`); if (form.id === id) form.open = false; reloadTable(); loadAll(); } catch (e) { message.error(errorOf(e)); }
     } });
 }
 async function loadAll() { try { allAssets.value = (await http.get('itadmin/assets', { limit: -1 })).assets || []; } catch (e) { /* lists only */ } }
 
-watch(category, () => crud.reload());
 onMounted(async () => {
   try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); }
-  await crud.fetchRows();
   loadAll();
   // From a scan's review: "Create device" with what the scan saw.
   if (route.query.create) {
@@ -241,8 +292,9 @@ onMounted(async () => {
 .as-cat.on { border-color: #1677ff; background: #e6f4ff; color: #0958d9; }
 .as-muted { color: #6b7280; font-size: 12px; }
 .as-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.as-del { margin-left: 8px; color: #d13438; }
 .as-dup { color: #dc2626; font-weight: 700; }
-.as-panel { padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.as-panel { max-height: calc(100vh - 160px); overflow-y: auto; }
 .as-ptitle { display: flex; justify-content: space-between; align-items: center; font-size: 16px; margin-bottom: 8px; }
 .as-sub { font-weight: 700; margin: 6px 0 4px; font-size: 13px; }
 .as-sub a { margin-left: 6px; }

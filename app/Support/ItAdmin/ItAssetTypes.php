@@ -49,6 +49,30 @@ class ItAssetTypes
         ];
     }
 
+    /** Detail columns shown by default in the list (HTD-IT's AssetsController::DETAIL_SHOWN); the rest start hidden. */
+    public const DETAIL_SHOWN = ['os', 'os_build', 'firmware_os'];
+
+    /** Every detail field of a category's types, once each (HTD-IT's detailColumns): key => [label, type, options]. Hostname has its own column. */
+    public static function detailColumns(?string $category): array
+    {
+        $all = self::types();
+        if ($category && isset(self::CATEGORIES[$category])) {
+            $types = $category === 'devices' ? array_values(array_diff(array_keys($all), self::listed())) : self::CATEGORIES[$category][1];
+        } else {
+            $types = array_keys($all);
+        }
+        $out = [];
+        foreach ($types as $t) {
+            foreach ($all[$t] ?? [] as $key => $f) {
+                if ($key !== 'hostname' && ! isset($out[$key]) && preg_match('/^[a-z0-9_]+$/', $key)) {
+                    $out[$key] = ['label' => $f[0], 'type' => $f[1] ?? 'text', 'options' => $f[2] ?? null];
+                }
+            }
+        }
+
+        return $out;
+    }
+
     public const CATEGORIES = [
         'firewalls' => ['Firewalls', ['Firewall']],
         'network' => ['Network devices', ['Router', 'Switch', 'Access Point']],

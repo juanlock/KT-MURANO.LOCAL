@@ -423,6 +423,52 @@ class ItAdminController extends Controller
             ItAssetTypes::applyCategory($c, $k);
             $counts[$k] = $c->count();
         }
+        // HTD-IT table standard (ItTable.vue): every field is a column, the type's details as d_{key}, filters = columns.
+        if ($request->filled('itt') || $request->filled('_colValues')) {
+            $j = fn ($k) => "NULLIF(JSON_UNQUOTE(JSON_EXTRACT(a.details, '$.$k')), 'null')";
+            $cols = ['asset_tag' => ['sql' => 'a.asset_tag'], 'hostname' => ['sql' => $j('hostname')], 'type' => ['sql' => 'a.type'],
+                'manufacturer' => ['sql' => 'a.manufacturer'], 'model' => ['sql' => 'a.model'], 'serial_number' => ['sql' => 'a.serial_number'],
+                'ip_address' => ['sql' => 'a.ip_address'], 'work_mode' => ['sql' => 'a.work_mode'], 'wifi_ip_address' => ['sql' => 'a.wifi_ip_address'],
+                'wan_ip_address' => ['sql' => 'a.wan_ip_address'], 'macs_text' => ['sql' => '(SELECT GROUP_CONCAT(m.mac SEPARATOR \', \') FROM it_asset_macs m WHERE m.asset_id = a.id)'],
+                'location' => ['sql' => 'l.name'], 'employee' => ['sql' => "TRIM(CONCAT(COALESCE(e.firstname, ''), ' ', COALESCE(e.lastname, '')))"],
+                'purchase_date' => ['sql' => 'a.purchase_date', 'type' => 'date'], 'warranty_end' => ['sql' => 'a.warranty_end', 'type' => 'date'],
+                'mgmt_ip_address' => ['sql' => 'a.mgmt_ip_address'], 'no_ip' => ['sql' => 'a.no_ip', 'type' => 'bool'],
+                'uplink' => ['sql' => '(SELECT u.asset_tag FROM it_assets u WHERE u.id = a.uplink_asset_id)'], 'uplink_medium' => ['sql' => 'a.uplink_medium'],
+                'room' => ['sql' => '(SELECT r.name FROM it_rooms r WHERE r.id = a.room_id)'], 'assigned_note' => ['sql' => 'a.assigned_note'],
+                'notes' => ['sql' => 'a.notes'], 'source_note' => ['sql' => 'a.source_note'], 'created_at' => ['sql' => 'a.created_at', 'type' => 'date'],
+                'status' => ['sql' => 'a.status'], 'id' => ['sql' => 'a.id', 'type' => 'num']];
+            $detail = ItAssetTypes::detailColumns($request->query('category'));
+            foreach ($detail as $k => $f) {
+                $cols['d_' . $k] = ['sql' => $j($k), 'type' => $f['type'] === 'date' ? 'date' : ($f['type'] === 'number' ? 'num' : 'text')];
+            }
+            $dupIps = [];
+            foreach (['ip_address', 'wifi_ip_address'] as $col) {
+                foreach (DB::table('it_assets')->where('company_id', $cid)->whereNotNull($col)->where($col, '<>', '')->select($col, DB::raw('count(*) c'))->groupBy($col)->having('c', '>', 1)->pluck($col) as $ip) {
+                    $dupIps[$ip] = true;
+                }
+            }
+
+            return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
+                'select' => ['a.*', 'l.name as location', DB::raw("TRIM(CONCAT(COALESCE(e.firstname, ''), ' ', COALESCE(e.lastname, ''))) as employee")],
+                'countKey' => 'a.id', 'defaultSort' => ['asset_tag', 'asc'], 'status' => "a.status <> 'Retired'",
+                'after' => function ($rows) use ($detail, $dupIps) {
+                    ItAssets::hydrate($rows);
+                    $rooms = DB::table('it_rooms')->whereIn('id', $rows->pluck('room_id')->filter()->all() ?: [0])->pluck('name', 'id');
+                    $ups = DB::table('it_assets')->whereIn('id', $rows->pluck('uplink_asset_id')->filter()->all() ?: [0])->pluck('asset_tag', 'id');
+                    foreach ($rows as $r) {
+                        $r->hostname = $r->details['hostname'] ?? null;
+                        foreach ($detail as $k => $f) {
+                            $r->{'d_' . $k} = $r->details[$k] ?? null;
+                        }
+                        $r->duplicate_ip = isset($dupIps[$r->ip_address]) || isset($dupIps[$r->wifi_ip_address]);
+                        $r->macs_text = collect($r->macs)->pluck('mac')->implode(', ');
+                        $r->room = $rooms[$r->room_id] ?? null;
+                        $r->uplink = $ups[$r->uplink_asset_id] ?? null;
+                    }
+                },
+                'extra' => ['counts' => $counts, 'detail_cols' => $detail],
+            ]);
+        }
         $total = (clone $q)->count();
         $sort = in_array($request->SortField, ['asset_tag', 'type', 'model', 'ip_address', 'status', 'warranty_end'], true) ? 'a.' . $request->SortField : 'a.asset_tag';
         $limit = (int) ($request->limit ?: 20);
@@ -452,6 +498,18 @@ class ItAdminController extends Controller
         abort_unless($a, 404);
 
         return response()->json(['asset' => $a]);
+    }
+
+    /** The list's Status switch: Active <-> Retired (HTD-IT table standard). */
+    public function assetStatus(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $n = DB::table('it_assets')->where('company_id', $cid)->where('id', $id)
+            ->update(['status' => $request->boolean('active') ? 'Active' : 'Retired', 'updated_at' => now()]);
+        abort_unless($n, 404);
+
+        return response()->json(['success' => true]);
     }
 
     public function saveAsset(Request $request, ?int $id = null)
