@@ -272,4 +272,57 @@ class ItVaultController extends ItAdminController
 
         return response()->json(['success' => true]);
     }
+
+    /**
+     * WIFI of a location, as HTD-IT (2026-12-13, tile of the location's General): each Wi-Fi network with its SSID per band
+     * and password, then the vault's Wi-Fi entries of that location. Passwords only to who has the vault permission; each
+     * vault entry shown is written to its access log as viewed.
+     */
+    public function wifi(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $loc = DB::table('it_locations')->where('company_id', $cid)->where('id', $id)->first(['id', 'name', 'code']);
+        abort_unless($loc, 404);
+        $see = $this->can($request, 'itadmin_passwords');
+        $dec = fn ($v) => $v ? rescue(fn () => Crypt::decryptString($v), null, false) : null;
+        $nets = self::wifiNetworks($cid, $id);
+        // Broadcast by: the access points / routers on that network (by IP or Wi-Fi); a Wi-Fi network none sits on
+        // (a guest SSID) is broadcast by every access point of the location.
+        $aps = DB::table('it_assets')->where('company_id', $cid)->where('location_id', $id)->whereIn('type', ['Access Point', 'Router'])
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Retired'))->orderBy('asset_tag')->get(['type', 'asset_tag', 'ip_network_id', 'wifi_network_id']);
+        $casters = $nets->mapWithKeys(function ($n) use ($aps) {
+            $on = $aps->filter(fn ($a) => in_array($n->id, [$a->ip_network_id, $a->wifi_network_id]));
+            $ap = $on->where('type', 'Access Point');
+
+            return [$n->id => ($ap->isNotEmpty() ? $ap : ($on->isNotEmpty() ? $on : $aps->where('type', 'Access Point')))->values()];
+        });
+        $rows = $nets->map(fn ($n) => [
+            'id' => $n->id, 'name' => $n->name, 'range' => "{$n->network_address}/{$n->cidr}",
+            'bands' => collect(['24' => '2.4 GHz', '5' => '5 GHz', '6' => '6 GHz'])->filter(fn ($l, $b) => trim((string) $n->{"wifi{$b}_ssid"}) !== '')
+                ->map(fn ($l, $b) => ['band' => $l, 'ssid' => $n->{"wifi{$b}_ssid"}, 'enabled' => (bool) $n->{"wifi{$b}_enabled"},
+                    'has_password' => (bool) $n->{"wifi{$b}_password"}, 'password' => $see ? $dec($n->{"wifi{$b}_password"}) : null])->values(),
+            'broadcast_by' => ($casters[$n->id] ?? collect())->pluck('asset_tag')->implode(', '),
+        ])->values();
+        $vault = DB::table('it_credentials')->where('company_id', $cid)->where('category', 'Wi-Fi')->where('location_id', $id)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'Active'))->orderBy('name')->get(['id', 'name', 'username', 'password', 'notes']);
+        if ($see) {
+            foreach ($vault as $c) {
+                $this->log($request, $cid, $c, 'viewed (location WIFI)');
+            }
+        }
+
+        return response()->json(['location' => $loc, 'can_see' => $see, 'networks' => $rows,
+            'vault' => $vault->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'username' => $c->username, 'has_password' => (bool) $c->password,
+                'password' => $see ? $dec($c->password) : null, 'notes' => $c->notes])]);
+    }
+
+    /** The location's active office Wi-Fi networks (no home networks): Wi-Fi medium or an SSID on any band. */
+    public static function wifiNetworks(int $cid, int $locationId)
+    {
+        return DB::table('it_networks')->where('company_id', $cid)->where('location_id', $locationId)->where('type', '<>', 'LAN-HOME')
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'Active'))
+            ->where(fn ($q) => $q->where('is_wifi', 1)->orWhereNotNull('wifi24_ssid')->orWhereNotNull('wifi5_ssid')->orWhereNotNull('wifi6_ssid'))
+            ->orderBy('name')->get();
+    }
 }

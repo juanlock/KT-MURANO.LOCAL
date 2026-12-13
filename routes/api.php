@@ -1292,6 +1292,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         $vt = \App\Http\Controllers\ItAdmin\ItVaultController::class;
         Route::get('vault', [$vt, 'index']);
         Route::get('vault-log', [$vt, 'log_']);
+        Route::get('locations/{id}/wifi', [$vt, 'wifi'])->whereNumber('id');
         Route::get('vault/{id}', [$vt, 'show'])->whereNumber('id');
         Route::post('vault', [$vt, 'save']);
         Route::put('vault/{id}', [$vt, 'save'])->whereNumber('id');

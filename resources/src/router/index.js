@@ -843,6 +843,7 @@ const routes = [
             { path: 'itadmin/gallery', name: 'itadmin-gallery', component: () => import('../pages/itadmin/ItGallery.vue'), meta: { title: 'IT_Gallery', permission: 'itadmin_view' } },
             { path: 'itadmin/locations/:id(\\d+)', name: 'itadmin-location', component: () => import('../pages/itadmin/ItLocation.vue'), meta: { title: 'IT_Locations', permission: 'itadmin_view' } },
             { path: 'itadmin/employees/:id(\\d+)', name: 'itadmin-employee', component: () => import('../pages/itadmin/ItEmployee.vue'), meta: { title: 'Employees', permission: 'itadmin_view' } },
+            { path: 'itadmin/wifi', name: 'itadmin-wifi', component: () => import('../pages/itadmin/ItWifi.vue'), meta: { title: 'WIFI', permission: 'itadmin_view' } },
             { path: 'itadmin/network-map',name: 'itadmin-network-map', component: () => import('../pages/itadmin/ItNetworkMap.vue'), meta: { title: 'IT_NetworkMap', permission: 'itadmin_view' } },
             { path: 'itadmin/home-networks', name: 'itadmin-home-networks', component: () => import('../pages/itadmin/ItHomeNetworks.vue'), meta: { title: 'IT_HomeNetworks', permission: 'itadmin_view' } },
             // The Home office form as HTD-IT (2026-12-13): opened in the frame modal from Home Networks.

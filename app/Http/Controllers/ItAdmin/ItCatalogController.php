@@ -1083,6 +1083,8 @@ class ItCatalogController extends ItAdminController
             ['Rooms', 'fa-door-open', '#038387', "/itadmin/rooms$q", $count('it_rooms')],
             ['VPN tunnels', 'fa-route', '#ca5010', "/itadmin/vpn$q", $vpns->count()],
             ['Gallery', 'fa-images', '#e3008c', "/itadmin/gallery$q", DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id)->count()],
+            // WIFI (as HTD-IT): every SSID per band of the location's Wi-Fi networks + the vault's Wi-Fi entries
+            ['WIFI', 'fa-wifi', '#0063b1', "/itadmin/wifi$q", ItVaultController::wifiNetworks($cid, $id)->sum(fn ($n) => collect(['24', '5', '6'])->filter(fn ($b) => trim((string) $n->{"wifi{$b}_ssid"}) !== '')->count())],
         ];
 
         // The Gallery's Main (featured) and Front (building) photos, shown in General (2026-12-13, as HTD-IT).
