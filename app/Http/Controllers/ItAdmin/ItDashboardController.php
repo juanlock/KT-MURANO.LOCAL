@@ -137,6 +137,9 @@ class ItDashboardController extends ItAdminController
             ->where(fn ($q) => $q->whereNull('leaving_date')->orWhere('leaving_date', '>', $today->toDateString()))->count();
         $warrantyGone = $assets->whereIn('type', ['Computer', 'Server', 'Firewall', 'Switch', 'Router', 'Access Point', 'Printer'])
             ->filter(fn ($a) => $a->warranty_end && $a->warranty_end < $today->toDateString())->count();
+        // Monitoring (2026-12-13): current problems of the enabled checks (WARNING / CRITICAL / UNKNOWN).
+        $mon = DB::table('it_monitor_checks')->where('company_id', $cid)->where('enabled', 1)->selectRaw('COUNT(*) n, SUM(state > 0) bad, SUM(state = 2) crit')->first();
+        [$monChecks, $monProblems, $monCrit] = [(int) ($mon->n ?? 0), (int) ($mon->bad ?? 0), (int) ($mon->crit ?? 0)];
         $kpis = [
             ['key' => 'devices', 'value' => $assets->count(), 'link' => '/itadmin/assets', 'status' => null, 'note' => ['computers, phones, network…', 'computadoras, teléfonos, red…']],
             ['key' => 'people', 'value' => $empCount, 'link' => '/itadmin/employees', 'status' => null, 'note' => ['active', 'activos']],
@@ -144,6 +147,8 @@ class ItDashboardController extends ItAdminController
             ['key' => 'renew', 'value' => $renew60, 'link' => null, 'status' => $renew60 ? 'warning' : 'good', 'note' => ['contracts & licenses', 'contratos y licencias']],
             ['key' => 'warranty', 'value' => $warrantyGone, 'link' => '/itadmin/assets?warranty=expired', 'status' => $warrantyGone ? 'serious' : 'good',
                 'note' => ['computers, servers, network, printers', 'computadoras, servidores, red, impresoras']],
+            ['key' => 'alerts', 'value' => $monProblems, 'link' => '/itadmin/monitoring?src=services', 'status' => $monCrit ? 'serious' : ($monProblems ? 'warning' : 'good'),
+                'note' => ["$monCrit critical · $monChecks checks", "$monCrit críticos · $monChecks chequeos"]],
             ['key' => 'cost', 'value' => round($costIsp + $costLic + $costSvc), 'link' => null, 'status' => null, 'money' => true,
                 'parts' => ['licenses' => round($costLic), 'internet' => round($costIsp), 'services' => round($costSvc)]],
         ];

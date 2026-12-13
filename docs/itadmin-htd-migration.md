@@ -89,7 +89,7 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [x] Pantalla `/itadmin/monitoring`: pills por ubicación con contadores, pestañas Estado (9 tiles + problemas actuales) ·
   Servicios · Alertas (rango) · Gráficos (ms + franja de estado, 24 h / 7 / 30 días, disponibilidad) · Configuración (agente,
   crear pings desde los equipos). Popup + pitido de alertas nuevas. Pestaña Monitoreo en la ubicación. Resultados 45 días.
-- [ ] Pestaña Monitoreo en el equipo (el componente ya acepta `assetId`); KPI / columna de alertas en el IT Dashboard.
+- [x] (2026-12-13) Pestaña Monitoreo en el equipo (modal del equipo) y KPI "Alertas de monitoreo" en el IT Dashboard.
 ## 6. Datos demo
 - [x] Compañía ficticia "Altamira Logistics (IT demo)" (#1031 en dev): `php artisan itadmin:demo-company` (se puede correr
   dos veces). 8 ubicaciones, 12 redes, 66 equipos, 9 líneas ISP, 7 VPN, proveedores, servicios, licencias, baúl, KB, un

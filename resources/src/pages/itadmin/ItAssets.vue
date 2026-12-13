@@ -105,6 +105,7 @@
           <div v-if="form.source" class="as-source"><div class="as-sub">{{ L('Source of the changes', 'Origen de los cambios') }}</div><pre>{{ form.source }}</pre></div>
         </a-form>
         </template>
+        <template #monitoring><ItMonitoring v-if="form.id" :asset-id="form.id" /></template>
         </ItTabs>
       </div>
     </a-modal>
@@ -119,6 +120,7 @@ import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
 import ItTabs from './components/ItTabs.vue';
+import ItMonitoring from './ItMonitoring.vue';
 import ItAssetPhotos from './components/ItAssetPhotos.vue';
 import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
@@ -208,6 +210,7 @@ function cellText(r, c) {
 const assetTabs = computed(() => [
   { key: 'details', label: L('Details', 'Detalles'), icon: 'fa fa-pen-to-square', color: '#8764b8' },
   { key: 'files', label: L('Photos & files', 'Fotos y archivos'), icon: 'fa fa-images', color: '#e3008c', hidden: !form.id },
+  { key: 'monitoring', label: L('Monitoring', 'Monitoreo'), icon: 'fa-solid fa-heart-pulse', color: '#d13438', hidden: !form.id },
 ]);
 const ST_ES = { Active: 'Activo', Spare: 'De repuesto', 'In Storage': 'En almacén', 'In Repair': 'En reparación', Retired: 'Retirado' };
 const statusName = s => L(s, ST_ES[s] || s);

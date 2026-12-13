@@ -161,7 +161,7 @@
 <script setup>
 /**
  * IT Admin -> IT Dashboard (rebuilt 2026-12-12 identical to HTD-IT's board; data: ItDashboardController).
- * HTD's "Open tickets" and "Nagios alerts" are not here yet: IT Admin has no tickets, and Nagios is the `nagios` module (plan section 5).
+ * HTD's "Nagios alerts" = the KPI Monitoring alerts (own monitor, 2026-12-13). "Open tickets" is not here: IT Admin has no tickets.
  */
 import { computed, onMounted, ref } from 'vue';
 import { message } from 'ant-design-vue';
@@ -181,7 +181,7 @@ const STATUS_ICON = { good: 'fa-circle-check', warning: 'fa-triangle-exclamation
 const KPI = {
   devices: ['Active devices', 'Equipos activos', 'fa-laptop'], people: ['Employees', 'Empleados', 'fa-users'], isp: ['Internet lines', 'Líneas de internet', 'fa-globe'],
   renew: ['Renewals ≤ 60 days', 'Renovaciones ≤ 60 días', 'fa-calendar-xmark'], warranty: ['Warranties expired', 'Garantías vencidas', 'fa-shield-virus'],
-  cost: ['Monthly IT cost', 'Costo mensual de TI', 'fa-dollar-sign'],
+  cost: ['Monthly IT cost', 'Costo mensual de TI', 'fa-dollar-sign'], alerts: ['Monitoring alerts', 'Alertas de monitoreo', 'fa-heart-pulse'],
 };
 const CHECKS = {
   backup: ['Internet backup', 'Respaldo de internet', 'fa-globe'], firewall: ['Firewall', 'Firewall', 'fa-shield-halved'], ha: ['Firewall HA', 'Firewall HA', 'fa-clone'],
