@@ -374,5 +374,8 @@
     "This local server has not synced with the central for too long. Connect it to the internet and run the sync.": "Este servidor local lleva demasiado tiempo sin sincronizar con la central. Conéctelo a internet y ejecute la sincronización.",
     "This local server has no valid permit. Run the sync with internet.": "Este servidor local no tiene una licencia válida. Ejecute la sincronización con internet.",
     "This company works on its local server: make the changes there. They reach this system with the hourly sync.": "Esta compañía trabaja en su servidor local: haga los cambios allí. Llegan a este sistema con la sincronización de cada hora.",
-    "Pick the ISP connection.": "Elige la conexión ISP."
+    "Pick the ISP connection.": "Elige la conexión ISP.",
+    "This firewall already has a VPN user with that username.": "Este firewall ya tiene un usuario VPN con ese nombre de usuario.",
+    "Not a usable IP of the VPN pool (:pools).": "No es una IP utilizable del pool VPN (:pools).",
+    ":ip is already the static IP of :user.": ":ip ya es la IP fija de :user."
 }

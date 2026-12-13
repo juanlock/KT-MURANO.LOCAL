@@ -142,6 +142,24 @@ class ItCatalogController extends ItAdminController
                     $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
                 }
             }
+            if ($kind === 'vpn-users') {
+                $cols['firewall'] = ['sql' => '(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.firewall_asset_id)'];
+                $cols['person'] = ['sql' => "COALESCE((SELECT TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) FROM employees e WHERE e.id = r.employee_id), r.name, r.username)"];
+                $cols['ip'] = ['sql' => "IF(r.ip_mode = 'static', r.ip_address, 'DHCP')"];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
+            }
+            if ($kind === 'vpn') {
+                // HTD-IT's columns: "location · firewall · public IP" per side, "A ↔ B" locations, each side's ISP connection.
+                $loc = fn ($s) => "(SELECT l.name FROM it_locations l WHERE l.id = r.{$s}_location_id)";
+                $fw = fn ($s) => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.{$s}_firewall_asset_id)";
+                foreach (['a', 'b'] as $s) {
+                    $cols["side_$s"] = ['sql' => "CONCAT_WS(' · ', COALESCE({$loc($s)}, '—'), COALESCE({$fw($s)}, 'no firewall'), r.{$s}_public_ip)"];
+                    $cols["{$s}_isp"] = ['sql' => "(SELECT i.name FROM it_isp_connections i WHERE i.id = r.{$s}_isp_id)"];
+                }
+                $cols['locations'] = ['sql' => "CONCAT(COALESCE({$loc('a')}, '—'), ' ↔ ', COALESCE({$loc('b')}, '—'))"];
+                $cols['source_note'] = ['sql' => 'r.source_note'];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
+            }
             $cols['id'] = ['sql' => 'r.id', 'type' => 'num'];
 
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
@@ -258,7 +276,90 @@ class ItCatalogController extends ItAdminController
             }
         }
 
+        if ($kind === 'vpn' && $this->can($request, 'itadmin_passwords')) {
+            // The pre-shared key, plain to whoever opens the vault (as HTD-IT shows it to the Super Admin); the view is logged.
+            $cred = DB::table('it_credentials')->where('company_id', $cid)->where('vpn_id', $id)->where('category', 'VPN')->orderBy('id')->first();
+            $row->preshared_key = $cred && $cred->password ? rescue(fn () => \Illuminate\Support\Facades\Crypt::decryptString($cred->password), null, false) : null;
+            if ($row->preshared_key !== null) {
+                $this->vaultLog($request, $cid, $cred, 'Viewed the pre-shared key from the VPN tunnel');
+            }
+        }
+
         return response()->json(['row' => $row]);
+    }
+
+    private function vaultLog(Request $request, int $cid, object $cred, string $action): void
+    {
+        DB::table('it_credential_logs')->insert(['company_id' => $cid, 'credential_id' => $cred->id, 'credential_name' => $cred->name,
+            'user_id' => $request->user('api')->id, 'action' => $action, 'ip' => $request->ip(), 'created_at' => now()]);
+    }
+
+    /** VPN tunnel: the pre-shared key into the Passwords vault (one entry per tunnel, category VPN); the old key goes to its history. */
+    private function savePsk(Request $request, int $cid, int $id, string $name): void
+    {
+        if (! $request->has('preshared_key') || ! $this->can($request, 'itadmin_passwords')) {
+            return;
+        }
+        $psk = trim((string) $request->input('preshared_key'));
+        $cred = DB::table('it_credentials')->where('company_id', $cid)->where('vpn_id', $id)->where('category', 'VPN')->orderBy('id')->first();
+        $old = $cred && $cred->password ? rescue(fn () => \Illuminate\Support\Facades\Crypt::decryptString($cred->password), null, false) : null;
+        if ($psk === (string) $old) {
+            return;
+        }
+        $enc = $psk === '' ? null : \Illuminate\Support\Facades\Crypt::encryptString($psk);
+        $uid = $request->user('api')->id;
+        if ($cred) {
+            if ($cred->password) {
+                DB::table('it_credential_history')->insert(['credential_id' => $cred->id, 'field' => 'password', 'value' => $cred->password, 'changed_by' => $uid, 'created_at' => now()]);
+            }
+            DB::table('it_credentials')->where('id', $cred->id)->update(['password' => $enc, 'updated_by' => $uid, 'updated_at' => now()]);
+        } elseif ($enc) {
+            $cid2 = DB::table('it_credentials')->insertGetId(['company_id' => $cid, 'name' => mb_substr("$name — pre-shared key", 0, 191), 'category' => 'VPN',
+                'password' => $enc, 'vpn_id' => $id, 'status' => 'Active', 'created_by' => $uid, 'updated_by' => $uid, 'created_at' => now(), 'updated_at' => now()]);
+            $cred = DB::table('it_credentials')->where('id', $cid2)->first();
+        }
+        if ($cred) {
+            $this->vaultLog($request, $cid, $cred, 'Changed the pre-shared key from the VPN tunnel');
+        }
+    }
+
+    /**
+     * Firewall VPN user: its vault entry (category "VPN client", asset = the firewall, the person) kept in step with the user;
+     * the password is set / changed only by whoever opens the vault, blank = keep (HTD-IT VpnClientsController::savePassword).
+     */
+    private function saveVpnUserPassword(Request $request, int $cid, int $id): void
+    {
+        $u = DB::table('it_vpn_users')->where('id', $id)->first();
+        $name = $u->employee_id ? (DB::table('employees')->where('id', $u->employee_id)->selectRaw("TRIM(CONCAT(COALESCE(firstname,''),' ',COALESCE(lastname,''))) n")->value('n') ?: $u->username) : ($u->name ?: $u->username);
+        $cred = $u->credential_id ? DB::table('it_credentials')->where('company_id', $cid)->where('id', $u->credential_id)->first() : null;
+        $sync = ['name' => mb_substr($name, 0, 191), 'username' => $u->username, 'status' => $u->status, 'employee_id' => $u->employee_id, 'asset_id' => $u->firewall_asset_id];
+        if ($cred) {
+            DB::table('it_credentials')->where('id', $cred->id)->update($sync + ['updated_at' => now()]);
+        }
+        $pw = (string) $request->input('password', '');
+        if (trim($pw) === '' || ! $this->can($request, 'itadmin_passwords')) {
+            return;
+        }
+        $uid = $request->user('api')->id;
+        $enc = \Illuminate\Support\Facades\Crypt::encryptString($pw);
+        if ($cred) {
+            $old = $cred->password ? rescue(fn () => \Illuminate\Support\Facades\Crypt::decryptString($cred->password), null, false) : null;
+            if ($old === $pw) {
+                return;
+            }
+            if ($cred->password) {
+                DB::table('it_credential_history')->insert(['credential_id' => $cred->id, 'field' => 'password', 'value' => $cred->password, 'changed_by' => $uid, 'created_at' => now()]);
+            }
+            DB::table('it_credentials')->where('id', $cred->id)->update(['password' => $enc, 'updated_by' => $uid, 'updated_at' => now()]);
+            $this->vaultLog($request, $cid, (object) ['id' => $cred->id, 'name' => $sync['name']], 'Changed the password from the firewall VPN user');
+
+            return;
+        }
+        $locId = DB::table('it_assets')->where('id', $u->firewall_asset_id)->value('location_id');
+        $credId = DB::table('it_credentials')->insertGetId($sync + ['company_id' => $cid, 'category' => 'VPN client', 'password' => $enc, 'location_id' => $locId,
+            'created_by' => $uid, 'updated_by' => $uid, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('it_vpn_users')->where('id', $id)->update(['credential_id' => $credId]);
+        $this->vaultLog($request, $cid, (object) ['id' => $credId, 'name' => $sync['name']], 'Created from the firewall VPN user');
     }
 
     public function save(Request $request, string $kind, ?int $id = null)
@@ -333,6 +434,36 @@ class ItCatalogController extends ItAdminController
         if ($kind === 'isp' && ! empty($d['wan_ip']) && isset($d['wan_cidr']) && ! empty($d['wan_gateway']) && ! IpCalc::contains($d['wan_ip'], (int) $d['wan_cidr'], $d['wan_gateway'])) {
             throw ValidationException::withMessages(['wan_gateway' => __('The gateway is not inside the WAN network.')]);
         }
+        if ($kind === 'vpn-users') {
+            // As HTD-IT VpnClientsController::save: an employee takes the name from the employee, no name = the username; DHCP has
+            // no IP; a static IP must be a usable host of the firewall's VPN pool(s) and nobody else's; one username per firewall.
+            $fw = (int) $d['firewall_asset_id'];
+            if (DB::table('it_vpn_users')->where('company_id', $cid)->where('firewall_asset_id', $fw)->where('username', $d['username'])->where('id', '<>', $id ?? 0)->exists()) {
+                throw ValidationException::withMessages(['username' => __('This firewall already has a VPN user with that username.')]);
+            }
+            $row['name'] = ! empty($d['employee_id']) ? null : (trim((string) ($d['name'] ?? '')) ?: $d['username']);
+            if ($d['ip_mode'] !== 'static') {
+                $row['ip_address'] = null;
+            } else {
+                $ip = $d['ip_address'];
+                $pools = DB::table('it_networks')->where('company_id', $cid)->where('type', 'VPN')->where('linked_asset_id', $fw)->get(['network_address', 'cidr']);
+                if ($pools->isNotEmpty() && ! $pools->contains(fn ($p) => IpCalc::network($ip, (int) $p->cidr) === $p->network_address
+                    && $ip !== $p->network_address && $ip !== IpCalc::broadcast($p->network_address, (int) $p->cidr))) {
+                    throw ValidationException::withMessages(['ip_address' => __('Not a usable IP of the VPN pool (:pools).', ['pools' => $pools->map(fn ($p) => "$p->network_address/$p->cidr")->join(', ')])]);
+                }
+                $taken = DB::table('it_vpn_users')->where('company_id', $cid)->where('firewall_asset_id', $fw)->where('ip_mode', 'static')->where('ip_address', $ip)->where('id', '<>', $id ?? 0)->value('username');
+                if ($taken) {
+                    throw ValidationException::withMessages(['ip_address' => __(':ip is already the static IP of :user.', ['ip' => $ip, 'user' => $taken])]);
+                }
+            }
+        }
+        if ($kind === 'vpn') {
+            // Each side's location = its firewall's (HTD-IT: the tunnel belongs to both locations).
+            foreach (['a', 'b'] as $s) {
+                $fw = $d["{$s}_firewall_asset_id"] ?? null;
+                $row["{$s}_location_id"] = $fw ? DB::table('it_assets')->where('id', $fw)->value('location_id') : null;
+            }
+        }
         $row['updated_at'] = now();
 
         $id = DB::transaction(function () use ($k, $cid, $id, $row, $d) {
@@ -375,6 +506,12 @@ class ItCatalogController extends ItAdminController
 
             return $id;
         });
+        if ($kind === 'vpn') {
+            $this->savePsk($request, $cid, $id, $d['name']);
+        }
+        if ($kind === 'vpn-users') {
+            $this->saveVpnUserPassword($request, $cid, $id);
+        }
 
         return response()->json(['success' => true, 'id' => $id]);
     }
@@ -389,6 +526,11 @@ class ItCatalogController extends ItAdminController
         $n = DB::table($k['table'])->where('company_id', $cid)->where('id', $id)
             ->update(['status' => $request->boolean('active') ? 'Active' : 'Inactive', 'updated_at' => now()]);
         abort_unless($n, 404);
+        if ($kind === 'vpn-users') {
+            // Its vault entry is switched on / off with it (HTD-IT).
+            $credId = DB::table('it_vpn_users')->where('id', $id)->value('credential_id');
+            $credId && DB::table('it_credentials')->where('company_id', $cid)->where('id', $credId)->update(['status' => $request->boolean('active') ? 'Active' : 'Inactive', 'updated_at' => now()]);
+        }
 
         return response()->json(['success' => true]);
     }
@@ -406,6 +548,11 @@ class ItCatalogController extends ItAdminController
         if ($kind === 'rooms') {
             DB::table('it_assets')->where('company_id', $cid)->where('room_id', $id)->update(['room_id' => null]);
             DB::table('it_photos')->where('company_id', $cid)->where('room_id', $id)->update(['room_id' => null]);
+        }
+        if ($kind === 'vpn-users') {
+            // The vault keeps its password, switched off (HTD-IT).
+            $credId = DB::table('it_vpn_users')->where('company_id', $cid)->where('id', $id)->value('credential_id');
+            $credId && DB::table('it_credentials')->where('company_id', $cid)->where('id', $credId)->update(['status' => 'Inactive', 'updated_at' => now()]);
         }
         if ($kind === 'isp') {
             DB::table('it_networks')->where('company_id', $cid)->where('isp_id', $id)->update(['isp_id' => null]);

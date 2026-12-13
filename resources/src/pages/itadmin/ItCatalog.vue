@@ -52,7 +52,7 @@
             <template v-for="(sec, si) in cfg.sections" :key="si">
               <div v-if="sec.title" class="ct-sub">{{ L(...sec.title) }}</div>
               <a-row :gutter="10">
-                <a-col v-for="f in sec.fields" :key="f.key" :xs="24" :md="f.span || 8">
+                <a-col v-for="f in sec.fields.filter(x => !x.perm || opts.can?.[x.perm])" :key="f.key" :xs="24" :md="f.span || 8">
                   <ItField :f="f" :d="form.d" :has="form.has" :options-for="optionsFor" :net-options="netOptions" :can-manage="!!opts.can?.manage" />
                 </a-col>
               </a-row>
@@ -117,9 +117,11 @@ function textOf(c, r) {
   switch (c.key) {
     case 'speed': return `${r.bandwidth_down || '—'} / ${r.bandwidth_up || '—'}`;
     case 'public': return [r.public_ip, r.wan_ip ? `${r.wan_ip}/${r.wan_cidr}` : ''].filter(Boolean).join(' · ');
-    case 'side_a': case 'side_b': { const x = c.key.slice(-1); return [r[x + '_location'] || r[x + '_label'], r[x + '_firewall'], r[x + '_public_ip']].filter(Boolean).join(' · '); }
+    case 'side_a': case 'side_b': { const x = c.key.slice(-1); return [r[x + '_location'] || '—', r[x + '_firewall'] || L('no firewall', 'sin firewall'), r[x + '_public_ip']].filter(Boolean).join(' · '); }
+    case 'locations': return `${r.a_location || '—'} ↔ ${r.b_location || '—'}`;
     case 'phase1': return [r.p1_encryption, r.p1_hash, r.p1_dh_group].filter(Boolean).join(' / ');
     case 'ip': return r.ip_mode === 'static' ? r.ip_address : 'DHCP';
+    case 'person': return r.employee || r.name || r.username;
     case 'support': return [r.support_phone, r.support_email].filter(Boolean).join(' · ');
     case 'seats_used': return `${r.used_seats ?? ''}${r.seats ? ' / ' + r.seats : ''}`;
     case 'linked': return (r.assets || []).map(a => a.asset_tag).join(', ');
@@ -142,11 +144,20 @@ const tagColor = v => ({ Active: 'green', Inactive: 'default', Primary: 'blue', 
 const tagText = v => ({ Active: L('Active', 'Activo'), Inactive: L('Inactive', 'Inactivo'), Primary: L('Primary', 'Principal'), Backup: L('Backup', 'Respaldo'), Failover: 'Failover',
   Expired: L('Expired', 'Vencida'), pending: L('To review', 'Por revisar'), assets: L('Devices', 'Equipos'), non_inventory: L('Non-inventory', 'No inventariable') }[v] || v);
 
+/** The location a field's choices are limited to: a location field of the form, or the location of a chosen firewall (VPN sides). */
+const locName = id => (opts.value.locations || []).find(l => l.id === id)?.name || '—';
+function locOf(f) {
+  if (f.byFirewall) {
+    const fw = form.d[f.byFirewall];
+    return fw ? (opts.value.devices || []).find(d => d.id === fw)?.location_id ?? null : null;
+  }
+  return f.byLocation ? form.d[typeof f.byLocation === 'string' ? f.byLocation : 'location_id'] : null;
+}
 /** A select's options: a static [[value, [en, es]]] list, a list of /itadmin/options, or one of its sources. */
 function optionsFor(f) {
   if (Array.isArray(f.options)) return f.options.map(([v, l]) => ({ value: v, label: L(...l) }));
   const o = opts.value;
-  const loc = f.byLocation ? form.d[typeof f.byLocation === 'string' ? f.byLocation : 'location_id'] : null;
+  const loc = locOf(f);
   switch (f.options) {
     case 'status': return statusOptions.value;
     case 'locations': return locationOptions.value;
@@ -154,7 +165,7 @@ function optionsFor(f) {
     case 'employees': return sortByLabel((o.employees || []).map(e => ({ value: e.id, label: e.name })));
     case 'isps': return sortByLabel((o.isps || []).filter(i => !loc || i.location_id === loc).map(i => ({ value: i.id, label: i.name })));
     case 'devices': return sortByLabel((o.devices || []).filter(d => (!f.types || f.types.includes(d.type)) && (!loc || d.location_id === loc))
-      .map(d => ({ value: d.id, label: `${d.asset_tag} (${d.type})` })));
+      .map(d => ({ value: d.id, label: f.withLocation ? `${locName(d.location_id)} · ${d.asset_tag}` : `${d.asset_tag} (${d.type})` })));
     case 'room_kinds': return Object.entries(ROOM_KINDS).map(([v, l]) => ({ value: v, label: L(...l) }));
     case 'applications': return sortByLabel((o.applications || []).map(a => ({ value: a.id, label: a.name })));
     case 'app_categories': return ['Accounting', 'Communication', 'CRM', 'E-mail', 'ERP', 'Market data', 'Office', 'Security', 'Storage / Backup', 'Trading', 'Other'].map(v => ({ value: v, label: v }));
@@ -164,7 +175,7 @@ function optionsFor(f) {
   }
 }
 function netOptions(f) {
-  const loc = form.d[f.byLocation];
+  const loc = locOf(f);
   return (opts.value.networks || []).filter(n => !loc || n.location_id === loc).map(n => ({ value: n.id, label: `${n.name} · ${n.network_address}/${n.cidr}` }));
 }
 

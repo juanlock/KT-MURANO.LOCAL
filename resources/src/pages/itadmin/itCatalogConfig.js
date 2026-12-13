@@ -195,47 +195,63 @@ export const KINDS = {
     ],
   },
   vpn: {
+    // HTD-IT VpnTunnelsController: Status · Actions · Name · Side A · Side B · Type · Locations; every other field hidden.
     title: ['VPN tunnels', 'Túneles VPN'],
     columns: [
-      { key: 'name', label: ['Tunnel', 'Túnel'], sort: true, main: true, sub: 'tunnel_type' },
+      { key: 'name', label: ['Name', 'Nombre'], sort: true, main: true },
       { key: 'side_a', label: ['Side A', 'Extremo A'] }, { key: 'side_b', label: ['Side B', 'Extremo B'] },
-      { key: 'phase1', label: ['Phase 1', 'Fase 1'] }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'tunnel_type', label: ['Type', 'Tipo'] }, { key: 'locations', label: ['Locations', 'Ubicaciones'] },
+      { key: 'a_isp', label: ['A · ISP', 'A · ISP'], hidden: true }, { key: 'a_public_ip', label: ['A · Public IP', 'A · IP pública'], hidden: true, mono: true },
+      { key: 'b_isp', label: ['B · ISP', 'B · ISP'], hidden: true }, { key: 'b_public_ip', label: ['B · Public IP', 'B · IP pública'], hidden: true, mono: true },
+      ...[['p1_encryption', 'P1 encryption', 'F1 cifrado'], ['p1_hash', 'P1 hash', 'F1 hash'], ['p1_dh_group', 'P1 DH group', 'F1 grupo DH'], ['p1_lifetime', 'P1 lifetime', 'F1 vida'],
+        ['p2_encryption', 'P2 encryption', 'F2 cifrado'], ['p2_hash', 'P2 hash', 'F2 hash'], ['p2_pfs', 'P2 PFS', 'F2 PFS'], ['p2_lifetime', 'P2 lifetime', 'F2 vida']]
+        .map(([key, en, es]) => ({ key, label: [en, es], hidden: true })),
+      { key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'source_note', label: ['Source', 'Origen'], hidden: true },
+      { key: 'created_at', label: ['Created', 'Creado'], hidden: true, date: true },
     ],
     sections: [
-      { fields: [{ key: 'name', label: ['Name', 'Nombre'], required: true, span: 12 }, { key: 'tunnel_type', label: ['Type', 'Tipo'], type: 'select', options: 'tunnel_types', span: 8 }, status] },
-      ...['a', 'b'].map(s => ({ title: [`Side ${s.toUpperCase()}`, `Extremo ${s.toUpperCase()}`], fields: [
-        { key: `${s}_location_id`, label: ['Our location', 'Nuestra ubicación'], type: 'select', options: 'locations', span: 8, clearSide: s },
-        { key: `${s}_firewall_asset_id`, label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], byLocation: `${s}_location_id`, span: 8 },
-        { key: `${s}_isp_id`, label: ['ISP line', 'Línea ISP'], type: 'select', options: 'isps', byLocation: `${s}_location_id`, span: 8 },
-        { key: `${s}_public_ip`, label: ['Public IP', 'IP pública'], type: 'ip', span: 8 },
-        { key: `${s}_label`, label: ['Or: the other party', 'O: la otra parte'], span: 8 },
-        { key: `${s}_network_ids`, label: ['Networks behind it', 'Redes detrás'], type: 'multinet', byLocation: `${s}_location_id`, span: 8 },
-        { key: `${s}_networks_text`, label: ['Networks (other party)', 'Redes (otra parte)'], span: 24 },
-      ] })),
-      { title: ['Phase 1 / Phase 2', 'Fase 1 / Fase 2'], fields: [
-        { key: 'p1_encryption', label: ['P1 encryption', 'F1 cifrado'], type: 'select', options: 'encryption', free: true, span: 6 },
-        { key: 'p1_hash', label: ['P1 hash', 'F1 hash'], type: 'select', options: 'hash', free: true, span: 6 },
-        { key: 'p1_dh_group', label: ['P1 DH group', 'F1 grupo DH'], type: 'select', options: 'dh', free: true, span: 6 },
-        { key: 'p1_lifetime', label: ['P1 lifetime (s)', 'F1 vida (s)'], type: 'select', options: 'lifetime', free: true, span: 6 },
-        { key: 'p2_encryption', label: ['P2 encryption', 'F2 cifrado'], type: 'select', options: 'encryption', free: true, span: 6 },
-        { key: 'p2_hash', label: ['P2 hash', 'F2 hash'], type: 'select', options: 'hash', free: true, span: 6 },
-        { key: 'p2_pfs', label: ['P2 PFS', 'F2 PFS'], type: 'select', options: 'dh', free: true, span: 6 },
-        { key: 'p2_lifetime', label: ['P2 lifetime (s)', 'F2 vida (s)'], type: 'select', options: 'lifetime', free: true, span: 6 }, notes,
+      { title: ['Tunnel', 'Túnel'], fields: [
+        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 8 },
+        { key: 'tunnel_type', label: ['Connection type', 'Tipo de conexión'], type: 'select', options: 'tunnel_types', span: 8 }, { ...status, span: 8 },
+        // Kept in the Passwords vault (it_credentials.vpn_id, encrypted, every view logged); only whoever opens the vault sees it.
+        { key: 'preshared_key', label: ['Pre-shared key (validation code)', 'Clave precompartida (código de validación)'], perm: 'passwords', span: 24 },
       ] },
+      // Each side = firewall → its ISP connection → public IP → protected networks; the location comes from the firewall.
+      ...['a', 'b'].map(s => ({ title: [`Side ${s.toUpperCase()} — firewall → its ISP connection → public IP → protected networks`, `Extremo ${s.toUpperCase()} — firewall → su conexión ISP → IP pública → redes protegidas`], fields: [
+        { key: `${s}_firewall_asset_id`, label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], withLocation: true, required: s === 'a', span: 6 },
+        { key: `${s}_isp_id`, label: ['ISP connection', 'Conexión ISP'], type: 'select', options: 'isps', byFirewall: `${s}_firewall_asset_id`, span: 6 },
+        { key: `${s}_public_ip`, label: ['Public IP', 'IP pública'], type: 'ip', span: 6 },
+        { key: `${s}_network_ids`, label: ['Protected networks', 'Redes protegidas'], type: 'multinet', byFirewall: `${s}_firewall_asset_id`, span: 6 },
+      ] })),
+      { title: ['Encryption — IKE (phase 1) · IPsec (phase 2)', 'Cifrado — IKE (fase 1) · IPsec (fase 2)'], fields: [
+        { key: 'p1_encryption', label: ['Phase 1 encryption', 'Cifrado fase 1'], type: 'select', options: 'encryption', free: true, span: 6 },
+        { key: 'p1_hash', label: ['Phase 1 hash', 'Hash fase 1'], type: 'select', options: 'hash', free: true, span: 6 },
+        { key: 'p1_dh_group', label: ['Phase 1 DH group', 'Grupo DH fase 1'], type: 'select', options: 'dh', free: true, span: 6 },
+        { key: 'p1_lifetime', label: ['Phase 1 lifetime', 'Vida fase 1'], type: 'select', options: 'lifetime', free: true, span: 6 },
+        { key: 'p2_encryption', label: ['Phase 2 encryption', 'Cifrado fase 2'], type: 'select', options: 'encryption', free: true, span: 6 },
+        { key: 'p2_hash', label: ['Phase 2 hash', 'Hash fase 2'], type: 'select', options: 'hash', free: true, span: 6 },
+        { key: 'p2_pfs', label: ['Phase 2 PFS group', 'Grupo PFS fase 2'], type: 'select', options: 'dh', free: true, span: 6 },
+        { key: 'p2_lifetime', label: ['Phase 2 lifetime', 'Vida fase 2'], type: 'select', options: 'lifetime', free: true, span: 6 },
+      ] },
+      { title: ['Notes', 'Notas'], fields: [{ ...notes, label: ['Notes', 'Notas'] }] },
     ],
   },
   'vpn-users': {
-    title: ['VPN users', 'Usuarios VPN'],
+    // HTD-IT "Firewall VPN users": firewall · person · username · IP · status; the password lives in the Passwords vault.
+    title: ['Firewall VPN users', 'Usuarios VPN del firewall'],
     columns: [
-      { key: 'username', label: ['User', 'Usuario'], sort: true, main: true, sub: 'name' }, { key: 'employee', label: ['Employee', 'Empleado'] },
-      { key: 'firewall', label: ['Firewall', 'Firewall'] }, { key: 'ip', label: ['IP', 'IP'], mono: true }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'firewall', label: ['Firewall', 'Firewall'], sort: true, main: true }, { key: 'person', label: ['Person', 'Persona'] },
+      { key: 'username', label: ['Username', 'Usuario'], mono: true }, { key: 'ip', label: ['IP', 'IP'], mono: true },
+      { key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'created_at', label: ['Created', 'Creado'], hidden: true, date: true },
     ],
     sections: [{ fields: [
-      { key: 'firewall_asset_id', label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], required: true, span: 8 },
-      { key: 'username', label: ['Username', 'Usuario'], required: true, span: 8 }, { key: 'employee_id', label: ['Employee', 'Empleado'], type: 'select', options: 'employees', span: 8 },
+      { key: 'firewall_asset_id', label: ['Firewall', 'Firewall'], type: 'select', options: 'devices', types: ['Firewall'], withLocation: true, required: true, span: 8 },
+      { key: 'employee_id', label: ['Employee', 'Empleado'], type: 'select', options: 'employees', span: 8 },
       { key: 'name', label: ['Name (if not an employee)', 'Nombre (si no es empleado)'], span: 8 },
-      { key: 'ip_mode', label: ['IP', 'IP'], type: 'select', options: [['dhcp', ['From the pool (DHCP)', 'Del pool (DHCP)']], ['static', ['Fixed', 'Fija']]], span: 6 },
-      { key: 'ip_address', label: ['Fixed IP', 'IP fija'], type: 'ip', span: 6 }, status, notes,
+      { key: 'username', label: ['Username', 'Usuario'], required: true, span: 8 },
+      { key: 'password', label: ['Password', 'Contraseña'], type: 'secret', perm: 'passwords', span: 8 },
+      { key: 'ip_mode', label: ['IP', 'IP'], type: 'select', options: [['dhcp', ['DHCP (pool)', 'DHCP (pool)']], ['static', ['Static', 'Fija']]], span: 4 },
+      { key: 'ip_address', label: ['Static IP', 'IP fija'], type: 'ip', span: 4 }, status, notes,
     ] }],
   },
   services: {

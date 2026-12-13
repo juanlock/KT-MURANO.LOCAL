@@ -32,10 +32,11 @@ class ItCatalog
         'billing' => ['Monthly', 'Quarterly', 'Annual', 'One-time', 'Per use'],
         'room_kinds' => ['main', 'it', 'storage', 'other'],
         'tunnel_types' => ['IPsec IKEv2 — route-based (VTI)', 'IPsec IKEv2 — policy-based', 'IPsec IKEv1 — route-based (VTI)', 'IPsec IKEv1 — policy-based', 'GRE over IPsec', 'SSL / other'],
-        'encryption' => ['AES-256-GCM', 'AES-128-GCM', 'AES-256', 'AES-192', 'AES-128', '3DES'],
-        'hash' => ['SHA-512', 'SHA-384', 'SHA-256', 'SHA-1', 'MD5'],
-        'dh' => ['Group 21', 'Group 20', 'Group 19', 'Group 16', 'Group 15', 'Group 14', 'Group 5', 'Group 2'],
-        'lifetime' => ['3600', '8000', '28800', '86400'],
+        // HTD-IT VpnTunnel::SUGGEST: both hash namings ("SHA2-256" Cisco FTD / WatchGuard, "SHA-256" others); lifetimes in seconds and hours.
+        'encryption' => ['AES-256-GCM', 'AES-256', 'AES-192', 'AES-128-GCM', 'AES-128', '3DES'],
+        'hash' => ['SHA2-512', 'SHA2-384', 'SHA2-256', 'SHA-512', 'SHA-384', 'SHA-256', 'SHA-1', 'MD5'],
+        'dh' => ['Group 21', 'Group 20', 'Group 19', 'Group 16', 'Group 15', 'Group 14', 'Group 5', 'Group 2', 'None'],
+        'lifetime' => ['86400 s', '28800 s', '27000 s', '14400 s', '3600 s', '24 h', '8 h', '4 h', '1 h'],
         'home_isp' => ['Movistar', 'Claro', 'Entel', 'Bitel', 'WIN', 'Comcast Xfinity', 'Spectrum', 'Verizon Fios', 'AT&T', 'Other'],
     ];
 
@@ -115,12 +116,14 @@ class ItCatalog
                 'children' => ['ips' => ['table' => 'it_isp_ips', 'fk' => 'isp_id', 'fields' => ['ip' => 'required|ipv4', 'label' => 'nullable|string|max:150', 'asset_id' => 'nullable|ref:it_assets']]],
             ],
             'vpn' => [
-                'table' => 'it_vpn_tunnels', 'search' => ['name', 'a_public_ip', 'b_public_ip', 'a_label', 'b_label'], 'order' => 'name',
+                'table' => 'it_vpn_tunnels', 'search' => ['name', 'tunnel_type', 'a_public_ip', 'b_public_ip'], 'order' => 'name',
+                // As HTD-IT: each side = firewall · ISP connection · public IP · protected networks; its location comes from the firewall
+                // (save), the pre-shared key lives in the Passwords vault (it_credentials.vpn_id).
                 'fields' => ['name' => 'required|string|max:191', 'status' => $status, 'tunnel_type' => 'nullable|string|max:60',
-                    'a_location_id' => 'nullable|ref:it_locations', 'a_firewall_asset_id' => 'nullable|ref:it_assets', 'a_isp_id' => 'nullable|ref:it_isp_connections',
-                    'a_public_ip' => 'nullable|ipv4', 'a_label' => 'nullable|string|max:191', 'a_network_ids' => 'nullable|array', 'a_networks_text' => 'nullable|string',
-                    'b_location_id' => 'nullable|ref:it_locations', 'b_firewall_asset_id' => 'nullable|ref:it_assets', 'b_isp_id' => 'nullable|ref:it_isp_connections',
-                    'b_public_ip' => 'nullable|ipv4', 'b_label' => 'nullable|string|max:191', 'b_network_ids' => 'nullable|array', 'b_networks_text' => 'nullable|string',
+                    'a_firewall_asset_id' => 'required|ref:it_assets', 'a_isp_id' => 'nullable|ref:it_isp_connections',
+                    'a_public_ip' => 'nullable|ipv4', 'a_network_ids' => 'nullable|array',
+                    'b_firewall_asset_id' => 'nullable|ref:it_assets', 'b_isp_id' => 'nullable|ref:it_isp_connections',
+                    'b_public_ip' => 'nullable|ipv4', 'b_network_ids' => 'nullable|array',
                     'p1_encryption' => 'nullable|string|max:60', 'p1_hash' => 'nullable|string|max:60', 'p1_dh_group' => 'nullable|string|max:60', 'p1_lifetime' => 'nullable|string|max:60',
                     'p2_encryption' => 'nullable|string|max:60', 'p2_hash' => 'nullable|string|max:60', 'p2_pfs' => 'nullable|string|max:60', 'p2_lifetime' => 'nullable|string|max:60',
                     'notes' => 'nullable|string'],
@@ -129,7 +132,8 @@ class ItCatalog
             'vpn-users' => [
                 'table' => 'it_vpn_users', 'search' => ['name', 'username', 'ip_address'], 'order' => 'username',
                 'fields' => ['firewall_asset_id' => 'required|ref:it_assets', 'employee_id' => 'nullable|ref:employees', 'name' => 'nullable|string|max:191',
-                    'username' => 'required|string|max:191', 'ip_mode' => 'nullable|in:dhcp,static', 'ip_address' => 'nullable|ipv4', 'status' => $status, 'notes' => 'nullable|string'],
+                    'username' => 'required|string|max:191', 'ip_mode' => 'required|in:dhcp,static', 'ip_address' => 'nullable|required_if:ip_mode,static|ipv4', 'status' => $status, 'notes' => 'nullable|string'],
+                'encrypted' => [], // the password: Passwords vault (it_credentials, category "VPN client"), saved by ItCatalogController::saveVpnUserPassword
             ],
             'services' => [
                 'table' => 'it_services', 'search' => ['name', 'category', 'account_number', 'contract_number', 'support_phone'], 'order' => 'name',
