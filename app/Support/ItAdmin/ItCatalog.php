@@ -141,7 +141,7 @@ class ItCatalog
                 'fields' => ['location_id' => 'nullable|ref:it_locations', 'provider_id' => 'nullable|ref:it_providers', 'name' => 'required|string|max:191',
                     'category' => 'nullable|string|max:60', 'description' => 'nullable|string', 'support_phone' => 'nullable|string|max:191',
                     'support_email' => 'nullable|email|max:191', 'ticket_url' => 'nullable|string|max:255', 'portal_url' => 'nullable|string|max:255',
-                    'account_number' => 'nullable|string|max:191', 'cost' => 'nullable|numeric|min:0', 'billing_frequency' => 'nullable|string|max:30',
+                    'account_number' => 'nullable|string|max:191', 'account_phone' => 'nullable|string|max:100', 'cost' => 'nullable|numeric|min:0', 'billing_frequency' => 'nullable|string|max:30',
                     'contract_start' => 'nullable|date', 'contract_end' => 'nullable|date', 'contract_term' => 'nullable|string|max:60', 'auto_renew' => 'boolean',
                     'cancellation_notice' => 'nullable|string|max:100', 'contract_number' => 'nullable|string|max:191', 'notes' => 'nullable|string', 'status' => $status],
                 'children' => ['contacts' => ['table' => 'it_service_contacts', 'fk' => 'service_id', 'fields' => ['name' => 'nullable|string|max:191',

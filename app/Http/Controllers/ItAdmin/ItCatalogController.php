@@ -65,7 +65,8 @@ class ItCatalogController extends ItAdminController
         $t = $k['table'];
         // Purchases keep their status in `state` (the old filter read a column that does not exist).
         $statusCol = isset($k['fields']['status']) ? 'status' : (isset($k['fields']['state']) ? 'state' : null);
-        $q = DB::table("$t as r")->where('r.company_id', $cid)
+        $q = ($kind === 'services' && ($request->filled('itt') || $request->has('colFilters') || $request->filled('_colValues'))
+            ? DB::query()->fromSub($this->servicesUnion($cid), 'r') : DB::table("$t as r"))->where('r.company_id', $cid)
             // Licenses: "Expired" also means an expiration date already past.
             ->when($request->filled('status') && $statusCol && ! ($kind === 'licenses' && $request->status === 'Expired'), fn ($q) => $q->where("r.$statusCol", $request->status))
             ->when($kind === 'licenses' && $request->status === 'Expired', fn ($q) => $q->where(fn ($w) => $w->where('r.status', 'Expired')
@@ -142,6 +143,13 @@ class ItCatalogController extends ItAdminController
                     $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
                 }
             }
+            if ($kind === 'services') {
+                $cols['it_kind'] = ['sql' => 'r.it_kind'];
+                $cols['ticket'] = ['sql' => "COALESCE(NULLIF(r.ticket_url, ''), r.portal_url)"];
+                $cols['source_note'] = ['sql' => 'r.source_note'];
+                $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
+                $cols['area'] = ['sql' => 'r.area'];
+            }
             if ($kind === 'licenses') {
                 $cols['people_names'] = ['sql' => "(SELECT GROUP_CONCAT(TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) SEPARATOR ', ') FROM it_license_people lp JOIN employees e ON e.id = lp.employee_id WHERE lp.license_id = r.id)"];
                 $cols['application'] = ['sql' => '(SELECT ap.name FROM it_applications ap WHERE ap.id = r.application_id)'];
@@ -168,9 +176,9 @@ class ItCatalogController extends ItAdminController
             $cols['id'] = ['sql' => 'r.id', 'type' => 'num'];
 
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
-                'select' => ['r.*'], 'countKey' => 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
+                'select' => ['r.*'], 'countKey' => $kind === 'services' ? 'r.uid' : 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
                 'after' => fn ($rows) => $this->labels($cid, $kind, $rows),
-                'extra' => $kind === 'services' ? ['area_counts' => DB::table('it_services')->where('company_id', $cid)
+                'extra' => $kind === 'services' ? ['area_counts' => DB::query()->fromSub($this->servicesUnion($cid), 'u')
                     ->select('area', DB::raw('count(*) c'))->groupBy('area')->pluck('c', 'area')] : [],
             ]);
         }
@@ -187,6 +195,26 @@ class ItCatalogController extends ItAdminController
         }
 
         return response()->json(['rows' => $rows, 'totalRows' => $total] + $extra);
+    }
+
+    /**
+     * HTD-IT's Services list = it_services ∪ the ISP connections (not the home ones): what a location receives. Each row says
+     * where it comes from (src service | isp, uid unique); an ISP line is the "Internet" area, always IT.
+     */
+    private function servicesUnion(int $cid)
+    {
+        $itCats = array_keys(array_filter(ItCatalog::SERVICE_CATEGORIES, fn ($a) => $a !== 'building'));
+        $quoted = implode(',', array_map(fn ($c) => DB::getPdo()->quote($c), $itCats)) ?: "''";
+        $svc = DB::table('it_services')->where('company_id', $cid)->selectRaw("id, CONCAT('s', id) as uid, 'service' as src, company_id, location_id, provider_id, name, category, area,
+            IF(category IN ($quoted), 'IT', 'Other') as it_kind, description, support_phone, support_email, ticket_url, portal_url, account_number, account_phone,
+            cost, billing_frequency, contract_start, contract_end, contract_term, auto_renew, cancellation_notice, contract_number, notes, source_note, status, created_at");
+        $isp = DB::table('it_isp_connections')->where('company_id', $cid)->whereNull('home_network_id')->selectRaw("id, CONCAT('i', id) as uid, 'isp' as src, company_id, location_id, provider_id, name,
+            COALESCE(connection_type, 'Internet') as category, 'internet' as area, 'IT' as it_kind, NULL as description,
+            (SELECT p.support_phone FROM it_providers p WHERE p.id = it_isp_connections.provider_id) as support_phone, NULL as support_email, NULL as ticket_url, portal_url,
+            account_number, account_phone, monthly_cost as cost, 'Monthly' as billing_frequency, install_date as contract_start, contract_end, contract_term,
+            NULL as auto_renew, NULL as cancellation_notice, circuit_id as contract_number, notes, source_note, status, created_at");
+
+        return $svc->unionAll($isp);
     }
 
     /** Names for the ids of the rows (location, provider, devices, employee...). */
@@ -233,7 +261,7 @@ class ItCatalogController extends ItAdminController
                 $r->static = $r->static_block ? $r->static_block . ($r->static_block_cidr !== null ? '/' . $r->static_block_cidr : '') : null;
                 $r->networks_count = DB::table('it_networks')->where('isp_id', $r->id)->count();
             }
-            if ($kind === 'services') {
+            if ($kind === 'services' && ($r->src ?? 'service') === 'service') {
                 $r->contacts = DB::table('it_service_contacts')->where('service_id', $r->id)->orderBy('sort_order')->get(['id', 'name', 'role', 'phone', 'ivr', 'email']);
             }
             if ($kind === 'providers') {

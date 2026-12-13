@@ -263,33 +263,51 @@ export const KINDS = {
     ] }],
   },
   services: {
+    // HTD-IT ItServicesController: it_services ∪ the ISP connections (rows src = isp open the ISP form). Service · IT area · Type ·
+    // IT / Other · Provider · Support · Ticket · Account # · Contract end · Location; the rest hidden.
     title: ['IT Services', 'Servicios IT'],
+    rowKey: 'uid',
     columns: [
-      { key: 'name', label: ['Service', 'Servicio'], sort: true, main: true, sub: 'category' }, { key: 'area', label: ['Area', 'Área'], map: 'areas' },
-      { key: 'provider', label: ['Provider', 'Proveedor'] }, { key: 'location', label: ['Location', 'Ubicación'], empty: ['All', 'Todas'] },
-      { key: 'support', label: ['Support', 'Soporte'] }, { key: 'cost', label: ['Cost', 'Costo'], money: true, align: 'right' },
-      { key: 'contract_end', label: ['Contract ends', 'Fin de contrato'], date: true }, { key: 'status', label: ['Status', 'Estado'], tag: true },
+      { key: 'name', label: ['Service', 'Servicio'], sort: true, main: true }, { key: 'area', label: ['IT area', 'Área IT'], map: 'areas' },
+      { key: 'category', label: ['Type', 'Tipo'] }, { key: 'it_kind', label: ['IT / Other', 'IT / Otro'] },
+      { key: 'provider', label: ['Provider', 'Proveedor'] }, { key: 'support_phone', label: ['Support', 'Soporte'] },
+      { key: 'ticket', label: ['Ticket', 'Ticket'], link: true }, { key: 'account_number', label: ['Account #', 'N.º de cuenta'] },
+      { key: 'contract_end', label: ['Contract end', 'Fin de contrato'], date: true, pill: 60 }, { key: 'location', label: ['Location', 'Ubicación'], empty: ['All', 'Todas'] },
+      { key: 'description', label: ['What it covers', 'Qué cubre'], hidden: true }, { key: 'support_email', label: ['Support e-mail', 'Correo de soporte'], hidden: true },
+      { key: 'ticket_url', label: ['Ticket URL', 'URL de tickets'], hidden: true }, { key: 'portal_url', label: ['Portal URL', 'URL del portal'], hidden: true },
+      { key: 'account_phone', label: ['Account phone', 'Teléfono de la cuenta'], hidden: true }, { key: 'cost', label: ['Cost', 'Costo'], money: true, hidden: true },
+      { key: 'billing_frequency', label: ['Billing', 'Facturación'], hidden: true }, { key: 'contract_start', label: ['Contract start', 'Inicio de contrato'], date: true, hidden: true },
+      { key: 'contract_term', label: ['Contract term', 'Plazo'], hidden: true }, { key: 'auto_renew', label: ['Auto-renew', 'Renovación automática'], bool: true, hidden: true },
+      { key: 'cancellation_notice', label: ['Cancellation notice', 'Aviso de cancelación'], hidden: true }, { key: 'contract_number', label: ['Contract #', 'N.º de contrato'], hidden: true },
+      { key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'source_note', label: ['Source', 'Origen'], hidden: true },
+      { key: 'created_at', label: ['Created', 'Creado'], date: true, hidden: true },
     ],
     sections: [
-      { fields: [
-        { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 }, { key: 'category', label: ['Category (sets the area)', 'Categoría (define el área)'], type: 'select', options: 'service_categories', span: 8 },
+      { title: ['Service', 'Servicio'], fields: [
+        { key: 'name', label: ['Service', 'Servicio'], required: true, span: 10 }, { key: 'category', label: ['Type (sets the IT area)', 'Tipo (define el área IT)'], type: 'select', options: 'service_categories', span: 8 },
         status, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
         { key: 'location_id', label: ['Location (empty = all)', 'Ubicación (vacío = todas)'], type: 'select', options: 'locations', span: 8 },
-        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 8 }, { key: 'description', label: ['Description', 'Descripción'], type: 'textarea', span: 24 },
+        { key: 'description', label: ['What it covers', 'Qué cubre'], type: 'textarea', span: 24 },
       ] },
-      { title: ['Support', 'Soporte'], fields: [
-        { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 6 }, { key: 'support_email', label: ['Support email', 'Correo de soporte'], type: 'email', span: 6 },
-        { key: 'ticket_url', label: ['Tickets', 'Tickets'], span: 6 }, { key: 'portal_url', label: ['Portal', 'Portal'], span: 6 },
-        { key: 'contacts', label: ['Contacts', 'Contactos'], type: 'children', span: 24, fields: [
+      { title: ['Support & tickets', 'Soporte y tickets'], fields: [
+        { key: 'support_phone', label: ['Support phone', 'Teléfono de soporte'], span: 6 }, { key: 'support_email', label: ['Support e-mail', 'Correo de soporte'], type: 'email', span: 6 },
+        { key: 'ticket_url', label: ['Ticket URL', 'URL de tickets'], span: 6 }, { key: 'portal_url', label: ['Portal URL', 'URL del portal'], span: 6 },
+      ] },
+      { title: ['People — account manager, technician, billing…', 'Personas — ejecutivo de cuenta, técnico, facturación…'], fields: [
+        { key: 'contacts', label: ['People', 'Personas'], type: 'children', span: 24, fields: [
           { key: 'name', label: ['Name', 'Nombre'], span: 5 }, { key: 'role', label: ['Role', 'Cargo'], span: 4 }, { key: 'phone', label: ['Phone', 'Teléfono'], span: 4 },
           { key: 'ivr', label: ['IVR / extension', 'IVR / anexo'], span: 4 }, { key: 'email', label: ['Email', 'Correo'], span: 6 }] },
+      ] },
+      { title: ['Account', 'Cuenta'], fields: [
+        { key: 'account_number', label: ['Account #', 'N.º de cuenta'], span: 8 }, { key: 'account_phone', label: ['Account phone', 'Teléfono de la cuenta'], span: 8 },
       ] },
       { title: ['Contract', 'Contrato'], fields: [
         { key: 'cost', label: ['Cost', 'Costo'], type: 'money', span: 6 }, { key: 'billing_frequency', label: ['Billing', 'Facturación'], type: 'select', options: 'billing', span: 6 },
         { key: 'contract_number', label: ['Contract #', 'N.º de contrato'], span: 6 }, { key: 'contract_term', label: ['Term', 'Plazo'], span: 6 },
         { key: 'contract_start', label: ['Starts', 'Inicio'], type: 'date', span: 6 }, { key: 'contract_end', label: ['Ends', 'Fin'], type: 'date', span: 6 },
-        { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 6 }, { key: 'cancellation_notice', label: ['Cancellation notice', 'Aviso de cancelación'], span: 6 }, notes,
+        { key: 'auto_renew', label: ['Auto-renews', 'Renovación automática'], type: 'switch', span: 6 }, { key: 'cancellation_notice', label: ['Cancellation notice', 'Aviso de cancelación'], span: 6 },
       ] },
+      { title: ['Notes', 'Notas'], fields: [notes] },
     ],
   },
 };

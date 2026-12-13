@@ -15,7 +15,7 @@
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}`" :title="L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
-          :quick-view="r => openForm(r)" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
+          :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
           <template #add>
             <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
           </template>
@@ -73,7 +73,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
 import ItField from './components/ItField.vue';
 import ItIspForm from './components/ItIspForm.vue';
-import { markFrameSaved } from './components/frameModal';
+import { markFrameSaved, openFrame } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -102,7 +102,9 @@ const payload = ref({});
 const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined });
 const reloadTable = () => tbl.value?.reload();
 const hasStatus = computed(() => cfg.value.sections.some(sec => sec.fields.some(f => f.key === 'status')));
-const toggleStatus = (r, on) => http.post(`itadmin/c/${kind.value}/${r.id}/status`, { active: on ? 1 : 0 });
+// Services rows that are ISP connections (src isp) are saved / switched / opened as ISP connections.
+const kindOf = r => (r?.src === 'isp' ? 'isp' : kind.value);
+const toggleStatus = (r, on) => http.post(`itadmin/c/${kindOf(r)}/${r.id}/status`, { active: on ? 1 : 0 });
 
 const areaName = a => L((opts.value.areas || {})[a] || a || '—', AREA_ES[a] || a || '—');
 const areaTabs = computed(() => {
@@ -125,6 +127,7 @@ function textOf(c, r) {
     case 'support': return [r.support_phone, r.support_email].filter(Boolean).join(' · ');
     case 'seats_used': return `${r.used_seats ?? ''}${r.seats ? ' / ' + r.seats : ''}`;
     case 'linked': return (r.assets || []).map(a => a.asset_tag).join(', ');
+    case 'ticket': return v ? String(v).replace(/^https?:\/\//, '').replace(/\/.*$/, '') : '';
     case 'handoff_mode': return v ? L(...(HANDOFF[v] || [v, v])) : '';
   }
   if (c.main && c.sub && r[c.sub]) return `${v ?? ''} · ${r[c.sub]}`;
@@ -209,6 +212,7 @@ async function uploadLogo(file) {
   return false;
 }
 async function openForm(r) {
+  if (r?.src === 'isp') { openFrame(`/itadmin/isp?open=${r.id}`, { title: r.name, form: true, onSaved: reloadTable }); return; }
   form.id = r?.id || null;
   form.d = blank();
   form.has = {};
@@ -235,8 +239,9 @@ async function save() {
 }
 function remove(r) {
   const id = r?.id || form.id;
+  const k = kindOf(r);
   Modal.confirm({ title: L('Delete this record?', '¿Eliminar este registro?'), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'), async onOk() {
-    try { await http.delete(`itadmin/c/${kind.value}/${id}`); if (form.id === id) form.open = false; reloadTable(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
+    try { await http.delete(`itadmin/c/${k}/${id}`); if (form.id === id) form.open = false; reloadTable(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
   } });
 }
 async function loadOptions() { try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); } }
