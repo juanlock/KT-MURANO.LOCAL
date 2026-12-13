@@ -1,7 +1,7 @@
 <template>
   <!-- IT Admin -> Location summary, as HTD-IT's admin/locations/_summary (2026-12-09): General · NetMap · 1·Internet ·
        2·Telephony · 3·Network & Systems · 4·Building / Services · Home Networks · Employees. Every record opens in the
-       frame modal (one record = one form). FloorMap and Alerts (Nagios) arrive with plan sections 4 and 5. -->
+       frame modal (one record = one form). FloorMap = the floor plan (2026-12-13); Alerts (Nagios) arrive with plan section 5. -->
   <div class="itl">
     <a-spin :spinning="loading">
       <ItTabs v-if="d" id="ls" :tabs="tabs">
@@ -88,6 +88,10 @@
         <template #netmap>
           <ItNetworkMap :embed-location="l.id" />
         </template>
+        <!-- FloorMap (as HTD-IT): the floor plan, loaded when opened -->
+        <template #floormap>
+          <ItFloorMap :location-id="l.id" />
+        </template>
 
         <!-- 1 · Internet: each ISP line in columns (data · IPs · notes), then firewalls, VPN tunnels, services -->
         <template #internet>
@@ -163,6 +167,7 @@ import { useFormat } from '../../composables/useFormat';
 import { useTr } from '../../lib/useTr';
 import ItTabs from './components/ItTabs.vue';
 import ItNetworkMap from './ItNetworkMap.vue';
+import ItFloorMap from './ItFloorMap.vue';
 import { openFrame } from './components/frameModal';
 
 const L = useTr();
@@ -181,6 +186,7 @@ const AREAS = {
 const tabs = computed(() => [
   { key: 'general', label: 'General', icon: 'fa-solid fa-building', color: '#0078d4' },
   { key: 'netmap', label: 'NetMap', icon: 'fa-solid fa-diagram-project', color: '#038387' },
+  { key: 'floormap', label: 'FloorMap', icon: 'fa-solid fa-table-cells-large', color: '#8764b8' },
   { key: 'internet', label: L('1·Internet', '1·Internet'), icon: 'fa-solid fa-globe', color: '#0078d4', badge: d.value?.areas.internet.isps.length },
   { key: 'telephony', label: L('2·Telephony', '2·Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
   { key: 'systems', label: L('3·Network & Systems', '3·Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },

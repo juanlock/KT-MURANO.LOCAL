@@ -1280,6 +1280,15 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         $em = \App\Http\Controllers\ItAdmin\ItEmployeeController::class;
         Route::get('employees/{id}/summary', [$em, 'show'])->whereNumber('id');
         Route::post('employees/{id}/summary/{section}', [$em, 'save'])->whereNumber('id');
+        $fm = \App\Http\Controllers\ItAdmin\ItFloorMapController::class;
+        Route::get('floor-maps', [$fm, 'index']);
+        Route::post('floor-maps', [$fm, 'store']);
+        Route::post('floor-maps/{id}', [$fm, 'update'])->whereNumber('id');
+        Route::delete('floor-maps/{id}', [$fm, 'destroy'])->whereNumber('id');
+        Route::post('floor-maps/{id}/background', [$fm, 'background'])->whereNumber('id');
+        Route::post('floor-maps/{id}/background/remove', [$fm, 'backgroundRemove'])->whereNumber('id');
+        Route::get('floor-maps/{id}/background', [$fm, 'backgroundFile'])->whereNumber('id');
+        Route::get('floor-maps/{id}/catalog', [$fm, 'catalog'])->whereNumber('id');
         Route::get('gallery', [$ct, 'galleryLocations']);
         Route::get('gallery/assets', [$ct, 'galleryAssets']);
         Route::post('photos/assign', [$ct, 'assignPhotos']);

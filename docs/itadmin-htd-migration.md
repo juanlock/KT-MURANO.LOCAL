@@ -71,8 +71,9 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [x] Bandeja de Scan imports (columnas nuevas) y Review con multi-selección y tipos de conflicto.
 
 ## 4. FloorMap y IT Dashboard
-- [ ] Tabla `it_floor_maps`; editor completo (Desk / Room / Block / Label / Printer / Legend, fondo, zoom, panel lateral,
-  teclado, View / Edit, guardar JSON); pestaña FloorMap en la ubicación.
+- [x] (2026-12-13) Tabla `it_floor_maps`; editor completo (Desk / Room / Block / Label / Printer / Legend, fondo, zoom, panel lateral,
+  teclado, View / Edit, guardar JSON); pestaña FloorMap en la ubicación. Hecho: ItFloorMapController + floorMap/floorMapEditor.js
+  (ES / EN, solo vista sin itadmin_manage, borrar solo SuperAdmin, fondo privado) + /itadmin/floor-maps.
 - [x] IT Dashboard igual a HTD (12-12): cabecera + "Locations table", botones por ubicación, KPIs, Internet por ubicación,
   Renewals 12 meses, Health por ubicación (cada celda abre en el frame modal), Devices per location, Indicators (Licenses,
   Contracts). Las listas aceptan los filtros de la URL. Falta: KPI / columna de Nagios (sección 5) y Open tickets (no hay tickets).
@@ -90,7 +91,7 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [x] Compañía ficticia "Altamira Logistics (IT demo)" (#1031 en dev): `php artisan itadmin:demo-company` (se puede correr
   dos veces). 8 ubicaciones, 12 redes, 66 equipos, 9 líneas ISP, 7 VPN, proveedores, servicios, licencias, baúl, KB, un
   escaneo. Admin `itdemo-admin@demo.test`.
-- [ ] FloorMap de demo (cuando exista `it_floor_maps`, sección 4) y Nagios de demo (sección 5).
+- [~] FloorMap de demo hecho (Piso 3 de Main office, 2026-12-13); falta Nagios de demo (sección 5).
 
 ## 7. Errores del módulo actual (arreglar)
 - [x] Compras: filtro de estado sobre `state`; `is_device` en el formulario.

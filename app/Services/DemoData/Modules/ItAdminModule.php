@@ -425,9 +425,29 @@ class ItAdminModule extends DemoModule
         }
         DB::table('it_network_scans')->where('id', $scan)->update(['found_count' => count($found)]);
 
+        // ---- FloorMap of the main office (as HTD-IT): 6 desks with their PC, phone and person, the IT room, a printer, a label, the legend
+        $fm = [];
+        $phoneOf = DB::table('it_assets')->where('company_id', $ctx->companyId)->where('type', 'Phone')->whereNotNull('employee_id')->pluck('id', 'employee_id');
+        foreach (array_slice($pcs, 0, 6) as $i => $pc) {
+            $who = DB::table('it_assets')->where('id', $pc)->value('employee_id');
+            $fm[] = ['id' => 'd' . ($i + 1), 'kind' => 'desk', 'x' => 60 + ($i % 3) * 170, 'y' => 80 + intdiv($i, 3) * 130, 'w' => 150, 'h' => 100, 'color' => '#0078d4',
+                'fill' => '#fdf3dc', 'title' => '', 'port' => (string) (20 + $i), 'text' => '', 'fontSize' => 12,
+                'assetIDs' => array_values(array_filter([$pc, $who ? ($phoneOf[$who] ?? null) : null])), 'employeeID' => $who ? (string) $who : null];
+        }
+        $fm[] = ['id' => 'r1', 'kind' => 'room', 'x' => 640, 'y' => 70, 'w' => 300, 'h' => 240, 'color' => '#0078d4', 'fill' => '#ffffff', 'title' => $this->t('IT room', 'Cuarto de TI'),
+            'port' => '', 'text' => '', 'fontSize' => 13, 'assetIDs' => array_values(array_filter([$fw])), 'employeeID' => null];
+        $prn = DB::table('it_assets')->where('company_id', $ctx->companyId)->where('location_id', $main)->where('type', 'Printer')->value('id');
+        $fm[] = ['id' => 'p1', 'kind' => 'printer', 'x' => 60, 'y' => 360, 'w' => 180, 'h' => 70, 'color' => '#8764b8', 'fill' => '#efe8f8', 'title' => '', 'port' => '40',
+            'text' => '', 'fontSize' => 12, 'assetIDs' => $prn ? [$prn] : [], 'employeeID' => null];
+        $fm[] = ['id' => 'l1', 'kind' => 'label', 'x' => 300, 'y' => 470, 'w' => 200, 'h' => 30, 'color' => '#0078d4', 'fill' => 'transparent',
+            'title' => $this->t('Main Entrance', 'Entrada principal'), 'port' => '', 'text' => '', 'fontSize' => 16, 'assetIDs' => [], 'employeeID' => null];
+        $fm[] = ['id' => 'g1', 'kind' => 'legend', 'x' => 980, 'y' => 70, 'w' => 210, 'h' => 170, 'color' => '#475569', 'fill' => '#ffffff', 'title' => $this->t('Legend', 'Leyenda'),
+            'port' => '', 'text' => '', 'fontSize' => 12, 'assetIDs' => [], 'employeeID' => null];
+        $this->ins('it_floor_maps', ['location_id' => $main, 'name' => $this->t('Floor 3', 'Piso 3'), 'width' => 1300, 'height' => 560, 'items' => json_encode($fm),
+            'sort_order' => 1, 'status' => 'Active', 'created_by' => $ctx->userId]);
         return [
             'Locations' => 2 + $extraLocs, 'Networks' => count($nets), 'Devices' => count($devices), 'Providers' => count($prov), 'ISP lines' => 3 + $extraLocs,'IT services' => count($svc),
-            'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1,
+            'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1, 'Floor maps' => 1,
         ];
     }
 
@@ -446,7 +466,7 @@ class ItAdminModule extends DemoModule
             ['table' => 'it_application_contacts', 'parent' => ['application_id', 'it_applications']], ['table' => 'it_applications'],
             ['table' => 'it_service_contacts', 'parent' => ['service_id', 'it_services']], ['table' => 'it_services'],
             ['table' => 'it_vpn_users'], ['table' => 'it_vpn_tunnels'], ['table' => 'it_isp_ips', 'parent' => ['isp_id', 'it_isp_connections']], ['table' => 'it_isp_connections'],
-            ['table' => 'it_photos'], ['table' => 'it_assets'], ['table' => 'it_networks'], ['table' => 'it_rooms'],
+            ['table' => 'it_floor_maps'], ['table' => 'it_photos'], ['table' => 'it_assets'], ['table' => 'it_networks'], ['table' => 'it_rooms'],
             ['table' => 'it_provider_contacts', 'parent' => ['provider_id', 'it_providers']], ['table' => 'it_provider_branches', 'parent' => ['provider_id', 'it_providers']],
             ['table' => 'it_providers'], ['table' => 'it_locations'],
         ];
