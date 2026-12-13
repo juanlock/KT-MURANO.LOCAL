@@ -379,12 +379,12 @@ class ItAdminController extends Controller
             foreach (IpHistory::ROWS as $iface => [$ipCol, $netCol]) {
                 if ($a->$ipCol && (int) $a->$netCol === $id) {
                     $holders[$a->$ipCol][] = ['asset_id' => $a->id, 'tag' => $a->asset_tag, 'type' => $a->type, 'iface' => $iface, 'hostname' => $a->details['hostname'] ?? null,
-                        'mac' => collect($a->macs)->first()->mac ?? null];
+                        'mac' => collect($a->macs)->first()->mac ?? null, 'modified' => $a->updated_at, 'notes' => $a->notes];
                 }
             }
         }
-        foreach (DB::table('it_asset_extra_ips as x')->join('it_assets as a', 'a.id', '=', 'x.asset_id')->where('x.network_id', $id)->get(['x.ip_address', 'x.label', 'a.id', 'a.asset_tag', 'a.type']) as $x) {
-            $holders[$x->ip_address][] = ['asset_id' => $x->id, 'tag' => $x->asset_tag, 'type' => $x->type, 'iface' => 'extra', 'hostname' => $x->label, 'mac' => null];
+        foreach (DB::table('it_asset_extra_ips as x')->join('it_assets as a', 'a.id', '=', 'x.asset_id')->where('x.network_id', $id)->get(['x.ip_address', 'x.label', 'x.updated_at', 'a.id', 'a.asset_tag', 'a.type']) as $x) {
+            $holders[$x->ip_address][] = ['asset_id' => $x->id, 'tag' => $x->asset_tag, 'type' => $x->type, 'iface' => 'extra', 'hostname' => $x->label, 'mac' => null, 'modified' => $x->updated_at, 'notes' => $x->label];
         }
         $seen = DB::table('it_ip_history')->where('network_id', $id)->where('event', 'seen')->select('ip', DB::raw('MAX(last_at) as at'))->groupBy('ip')->pluck('at', 'ip');
         $hist = DB::table('it_ip_history')->where('network_id', $id)->distinct()->pluck('ip')->flip();
@@ -398,7 +398,8 @@ class ItAdminController extends Controller
                 'last_seen' => $seen[$ip] ?? null, 'has_history' => isset($hist[$ip])];
         }
 
-        return response()->json(['network' => ['id' => $n->id, 'name' => $n->name, 'network_address' => $n->network_address, 'cidr' => (int) $n->cidr, 'kinds' => ItAssets::kinds($n)],
+        return response()->json(['network' => ['id' => $n->id, 'name' => $n->name, 'network_address' => $n->network_address, 'cidr' => (int) $n->cidr, 'kinds' => ItAssets::kinds($n),
+                'mask' => IpCalc::mask((int) $n->cidr), 'gateway' => $n->gateway, 'location_id' => $n->location_id],
             'rows' => $rows, 'used' => count($holders), 'duplicates' => count(array_filter($holders, fn ($h) => count($h) > 1))]);
     }
 

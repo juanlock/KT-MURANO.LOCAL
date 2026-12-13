@@ -854,7 +854,7 @@ const routes = [
             { path: 'itadmin/applications', name: 'itadmin-applications', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Applications', permission: 'itadmin_view', kind: 'applications' } },
             // 2026-12-12: HTD-IT screens still being migrated (IP Address, Nagios alerts, Providers Multi-Location) open the
             // "coming" page until each one is built.
-            { path: 'itadmin/ip-addresses', name: 'itadmin-ip-addresses', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_IpAddress', permission: 'itadmin_view' } },
+            { path: 'itadmin/ip-addresses', name: 'itadmin-ip-addresses', component: () => import('../pages/itadmin/ItIpAddresses.vue'), meta: { title: 'IT_IpAddress', permission: 'itadmin_view' } },
             { path: 'itadmin/monitoring', name: 'itadmin-monitoring', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_AlertsPcs', permission: 'itadmin_view' } },
             { path: 'itadmin/providers-multi', name: 'itadmin-providers-multi', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_ProvidersMulti', permission: 'itadmin_view' } },
             { path: 'itadmin/soon/:key', name: 'itadmin-soon', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_Admin', permission: 'itadmin_view' } },
