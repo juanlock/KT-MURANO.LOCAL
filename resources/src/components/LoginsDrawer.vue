@@ -286,10 +286,10 @@ const columns = computed(() => [
   ...(logins.value.some(l => l.patients) ? [{ title: tx('Patients today', 'Pacientes hoy'), key: 'patients', width: 80 }] : []),
   { title: tx('Status', 'Estado'), key: 'active', width: 84 },
   { title: tx('Password', 'Contraseña'), key: 'password', width: 110 },
-  { title: tx('Web', 'Web'), key: 'web', width: 48 },
+  { title: tx('Web', 'Web'), key: 'web', width: 60, minWidth: 60 },
   ...(logins.value.some(l => l.link_allowed) ? [
-    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 150 },
-    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 150 },
+    { title: tx('Phone link', 'Link celular'), key: 'phone', width: 200, minWidth: 200 },
+    { title: tx('Tablet link', 'Link tablet'), key: 'tablet', width: 200, minWidth: 200 },
   ] : []),
   { title: '', key: 'open', width: 44 },
 ]);
@@ -548,7 +548,8 @@ const want = {
   role: () => widest(r => r.role ? textWidth(roleName(r) + ' · 000', '12px ' + FONT) + 44 : 0) + 24,
 };
 const { cols, onResize: onColResize, wrapRef: colWrap, reset: colReset, picker: colPicker, toggle: colToggle } =
-  useColumnWidths('company_logins', columns, { fit: { name: fitName, username: fitUser }, want, grow: 'function' });
+  // Web / Link celular / Link tablet are never shrunk (user, 2026-12-13: "quita los recortes, que se muestre todo").
+  useColumnWidths('company_logins', columns, { protect: ['name', 'username', 'uactions', 'web', 'phone', 'tablet'], fit: { name: fitName, username: fitUser }, want, grow: 'function' });
 
 let searchTimer = null;
 watch(search, () => { if (group.value !== 'customers') return; clearTimeout(searchTimer); searchTimer = setTimeout(load, 400); });
@@ -569,7 +570,8 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 .logins-table :deep(table) { table-layout: fixed !important; width: 100%; }
 .logins-table :deep(.ant-table-tbody) > tr > td { overflow: hidden; }
 /* Never a horizontal bar here, even 1 px (the global theme.css gives every table overflow-x: auto). */
-.logins-table :deep(.ant-table-content) { overflow-x: hidden !important; }
+/* auto, not hidden (2026-12-13): on a narrow screen a bar is better than cutting Web / links off the edge. */
+.logins-table :deep(.ant-table-content) { overflow-x: auto !important; }
 .logins-table :deep(.ant-table-cell) { white-space: nowrap; }
 /* One line per cell, and NO horizontal scrollbar (convention): the whole table fits. Login and Usuario are given enough
    width to show whole; Función is the one that shortens with … + tooltip; the secondary email shortens too. */
