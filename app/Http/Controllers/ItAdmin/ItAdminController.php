@@ -73,7 +73,7 @@ class ItAdminController extends Controller
             'network_types' => self::NETWORK_TYPES, 'statuses' => ItAssetTypes::STATUSES, 'work_modes' => ItAssetTypes::WORK_MODES,
             'uplink_media' => ItAssetTypes::UPLINK_MEDIA, 'requires_ip' => ItAssetTypes::REQUIRES_IP,
             // Phase 2 (2026-11-29): providers, ISP lines, rooms, the drop lists and the 4 areas.
-            'providers' => DB::table('it_providers')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'service_type', 'status']),
+            'providers' => DB::table('it_providers')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'service_type', 'status', 'support_phone']),
             'isps' => DB::table('it_isp_connections')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'location_id', 'role', 'firewall_asset_id']),
             'rooms' => DB::table('it_rooms')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'location_id', 'kind']),
             'devices' => DB::table('it_assets')->where('company_id', $cid)->orderBy('asset_tag')->get(['id', 'asset_tag', 'type', 'location_id']),

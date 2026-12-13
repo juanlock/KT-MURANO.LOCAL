@@ -327,7 +327,7 @@ class ItCatalogController extends ItAdminController
      * Firewall VPN user: its vault entry (category "VPN client", asset = the firewall, the person) kept in step with the user;
      * the password is set / changed only by whoever opens the vault, blank = keep (HTD-IT VpnClientsController::savePassword).
      */
-    private function saveVpnUserPassword(Request $request, int $cid, int $id): void
+    public function vpnUserPassword(Request $request, int $cid, int $id): void
     {
         $u = DB::table('it_vpn_users')->where('id', $id)->first();
         $name = $u->employee_id ? (DB::table('employees')->where('id', $u->employee_id)->selectRaw("TRIM(CONCAT(COALESCE(firstname,''),' ',COALESCE(lastname,''))) n")->value('n') ?: $u->username) : ($u->name ?: $u->username);
@@ -510,7 +510,7 @@ class ItCatalogController extends ItAdminController
             $this->savePsk($request, $cid, $id, $d['name']);
         }
         if ($kind === 'vpn-users') {
-            $this->saveVpnUserPassword($request, $cid, $id);
+            $this->vpnUserPassword($request, $cid, $id);
         }
 
         return response()->json(['success' => true, 'id' => $id]);
@@ -596,8 +596,9 @@ class ItCatalogController extends ItAdminController
             ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
             ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
             ->when($request->filled('asset_id'), fn ($q) => $q->where('p.asset_id', (int) $request->asset_id))
+            ->when($request->filled('network_id'), fn ($q) => $q->where('p.network_id', (int) $request->network_id))
             ->orderByDesc('p.id')->limit(500)
-            ->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.caption', 'p.created_at', 'l.name as location', 'r.name as room', 'a.asset_tag as asset']);
+            ->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.network_id', 'p.caption', 'p.created_at', 'l.name as location', 'r.name as room', 'a.asset_tag as asset']);
 
         return response()->json(['rows' => $rows]);
     }
@@ -606,7 +607,7 @@ class ItCatalogController extends ItAdminController
     {
         $this->allow($request, 'itadmin_manage');
         $cid = $this->company($request);
-        $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'caption' => 'nullable|string|max:191',
+        $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'network_id' => 'nullable|integer', 'caption' => 'nullable|string|max:191',
             'files' => 'required|array|max:30', 'files.*' => 'file|image|max:20480']);
         abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists(), 422, __('Location not found in this company.'));
         $made = 0;
@@ -623,7 +624,7 @@ class ItCatalogController extends ItAdminController
                 continue;
             }
             DB::table('it_photos')->insert(['company_id' => $cid, 'location_id' => $d['location_id'], 'room_id' => $d['room_id'] ?? null, 'asset_id' => $d['asset_id'] ?? null,
-                'path' => $path, 'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+                'network_id' => $d['network_id'] ?? null, 'path' => $path, 'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
             $made++;
         }
         CompanyFiles::protect(public_path(CompanyFiles::dir($cid, 'itadmin', true)));

@@ -1264,6 +1264,13 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('c/{kind}/{id}', [$ct, 'save'])->where('kind', $kinds)->whereNumber('id');
         Route::post('c/{kind}/{id}/status', [$ct, 'status'])->where('kind', $kinds)->whereNumber('id');
         Route::delete('c/{kind}/{id}', [$ct, 'destroy'])->where('kind', $kinds)->whereNumber('id');
+        // Home Networks as HTD-IT (2026-12-13): the list and the Home office form.
+        $ho = \App\Http\Controllers\ItAdmin\ItHomeOfficeController::class;
+        Route::get('home-offices', [$ho, 'index']);
+        Route::get('home-offices/{id}', [$ho, 'show'])->whereNumber('id');
+        Route::post('home-offices', [$ho, 'save']);
+        Route::put('home-offices/{id}', [$ho, 'save'])->whereNumber('id');
+        Route::delete('home-offices/{id}', [$ho, 'destroy'])->whereNumber('id');
         Route::get('photos', [$ct, 'photos']);
         Route::post('photos', [$ct, 'uploadPhotos']);
         Route::put('photos/{id}', [$ct, 'updatePhoto'])->whereNumber('id');

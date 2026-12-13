@@ -29,7 +29,8 @@ import http from '../../../lib/http';
 import { useTr } from '../../../lib/useTr';
 import { getActingCompanyId } from '../../../lib/actingCompany';
 
-const props = defineProps({ assetId: { type: Number, required: true }, locationId: { type: Number, default: null }, canManage: { type: Boolean, default: false } });
+// Also a home office's "Pictures & documents" (networkId: it_photos.network_id).
+const props = defineProps({ assetId: { type: Number, default: null }, networkId: { type: Number, default: null }, locationId: { type: Number, default: null }, canManage: { type: Boolean, default: false } });
 const L = useTr();
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
 const cq = () => { const c = getActingCompanyId(); return c ? `?company_id=${c}` : ''; };
@@ -43,7 +44,8 @@ async function load() {
   loading.value = true;
   freeUrls();
   try {
-    photos.value = ((await http.get('itadmin/photos', { asset_id: props.assetId })).rows || []).filter(p => p.asset_id === props.assetId);
+    const by = props.networkId ? { network_id: props.networkId } : { asset_id: props.assetId };
+    photos.value = ((await http.get('itadmin/photos', by)).rows || []).filter(p => (props.networkId ? p.network_id === props.networkId : p.asset_id === props.assetId));
     await Promise.all(photos.value.map(async p => {
       try { urls.value[p.id] = URL.createObjectURL(await http.blob(`itadmin/photos/${p.id}/file${cq()}`, true)); } catch (e) { /* missing file */ }
     }));
@@ -65,7 +67,8 @@ async function upload() {
   try {
     const fd = new FormData();
     fd.append('location_id', props.locationId);
-    fd.append('asset_id', props.assetId);
+    if (props.assetId) fd.append('asset_id', props.assetId);
+    if (props.networkId) fd.append('network_id', props.networkId);
     files.forEach(f => fd.append('files[]', f));
     await http.postForm('itadmin/photos', fd);
     load();

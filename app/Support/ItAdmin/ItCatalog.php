@@ -133,7 +133,7 @@ class ItCatalog
                 'table' => 'it_vpn_users', 'search' => ['name', 'username', 'ip_address'], 'order' => 'username',
                 'fields' => ['firewall_asset_id' => 'required|ref:it_assets', 'employee_id' => 'nullable|ref:employees', 'name' => 'nullable|string|max:191',
                     'username' => 'required|string|max:191', 'ip_mode' => 'required|in:dhcp,static', 'ip_address' => 'nullable|required_if:ip_mode,static|ipv4', 'status' => $status, 'notes' => 'nullable|string'],
-                'encrypted' => [], // the password: Passwords vault (it_credentials, category "VPN client"), saved by ItCatalogController::saveVpnUserPassword
+                'encrypted' => [], // the password: Passwords vault (it_credentials, category "VPN client"), saved by ItCatalogController::vpnUserPassword
             ],
             'services' => [
                 'table' => 'it_services', 'search' => ['name', 'category', 'account_number', 'contract_number', 'support_phone'], 'order' => 'name',

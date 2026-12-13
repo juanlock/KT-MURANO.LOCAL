@@ -377,5 +377,13 @@
     "Pick the ISP connection.": "Elige la conexión ISP.",
     "This firewall already has a VPN user with that username.": "Este firewall ya tiene un usuario VPN con ese nombre de usuario.",
     "Not a usable IP of the VPN pool (:pools).": "No es una IP utilizable del pool VPN (:pools).",
-    ":ip is already the static IP of :user.": ":ip ya es la IP fija de :user."
+    ":ip is already the static IP of :user.": ":ip ya es la IP fija de :user.",
+    "VPN: pick the firewall.": "VPN: elige el firewall.",
+    "VPN: type the username.": "VPN: escribe el usuario.",
+    "Internet line: public IPs = one IP (73.12.34.56) or a range (75.150.235.97-101).": "Línea de internet: IPs públicas = una IP (73.12.34.56) o un rango (75.150.235.97-101).",
+    ":ip is not the network address of a /:cidr (it would be :net).": ":ip no es la dirección de red de un /:cidr (sería :net).",
+    "The router IP must be a usable host of :net.": "La IP del router debe ser un host utilizable de :net.",
+    "Employee not found.": "Empleado no encontrado.",
+    ":fw already has a VPN user \":user\".": ":fw ya tiene un usuario VPN \":user\".",
+    "Internet line: :ip is not a valid IP.": "Línea de internet: :ip no es una IP válida."
 }
