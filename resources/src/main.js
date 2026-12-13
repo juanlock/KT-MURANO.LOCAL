@@ -17,6 +17,7 @@ import { CompanyDatePicker, CompanyRangePicker } from './components/CompanyDateP
 import { i18n, loadLocale, storedLocale } from './i18n';
 // Arms the beforeinstallprompt listener before the topbar exists (see file).
 import './lib/pwaInstall';
+import { installTableResize } from './lib/tableResize';
 import { warmOfflineAssets } from './lib/swWarm';
 
 // Renderer-level crashes never reach app.config.errorHandler, so catch them here.
@@ -98,6 +99,7 @@ Promise.allSettled([loadLocale(storedLocale()), router.isReady()]).then(() => {
     // Booted fine — arm the chunk-failure reload again for the next deploy.
     sessionStorage.removeItem('murano-chunk-reload');
     app.mount('#vue3-app');
+    installTableResize(); // every table's columns: drag / double-click to set the width (convention 2026-12-13)
     // Pre-cache every built chunk in the service worker (delayed, best-effort)
     // so an offline reload can open screens that were never visited.
     warmOfflineAssets();

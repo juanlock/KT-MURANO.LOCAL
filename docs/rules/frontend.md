@@ -219,3 +219,9 @@
   others shrink to fit; the user drags a header edge to set a width and hides / shows columns (button Columnas), both saved
   on the account per table. If the table still does not fit a modal / drawer, the modal goes to full width (100vw).
 - **Modals go to the far right (user, 2026-12-07):** a record / detail modal opens at the far right of the screen, full height (`<DetailPanel modal>` does it; a new modal follows the same rule). A list + detail screen whose panel would shrink the table and cut it (horizontal bar) uses `<DetailPanel modal>` so the table keeps its whole width.
+
+## Column width by hand, every table (user's convention, 2026-12-13)
+"Las tablas que cortan el contenido deben tener la opción de cambiar el ancho manualmente, con el mouse o un número."
+`lib/tableResize.js` (installed in main.js) gives EVERY Ant table a handle on each header's right edge: drag = width,
+double-click = type it in px (empty = automatic); saved per user / screen / table / column (`tbl_widths` user pref).
+Tables with Ant's own resizable columns (`useColumnWidths`) keep theirs. Never turn it off for a screen; a new table needs nothing.
