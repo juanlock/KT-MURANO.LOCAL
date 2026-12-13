@@ -62,12 +62,13 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
 - [x] WIFI por ubicación (12-13, `ItWifi.vue` en /itadmin/wifi?location_id=, mosaico WIFI en el General con el número de SSID): redes Wi-Fi de la ubicación (sin las de casa) con Network · Range · Band · SSID · Password · On · Broadcast by (los AP / routers en esa red; si ninguno, todos los AP de la ubicación), y "Wi-Fi in Passwords" (entradas Wi-Fi del baúl de la ubicación, registradas como vistas). Contraseñas solo con permiso del baúl; clic copia.
 
 ## 3. Escaneo v2
-- [ ] Comando cmd de una línea → batch (PowerShell en línea, tarjetas `#IF`, ping sweep, `#PUBLIC`, tracert, arp),
+(12-13: hecho. Carpeta en la PC `C:\MURANO-SCAN` (pending \ sent), archivo `.scan`, marca `#MURANO-SCAN 2`, tarea `ITAdmin-Network-Scan`, MURANO-REVOKED; migración 2026_12_13_190000 (schedule_day / schedule_time, public_ip, win_user, pc_info, alert); página `ItLocationScan.vue` en /itadmin/locations/:id/scan (el botón del NetMap la abre en el frame modal; el modal viejo se quitó). Sin usuarios de escaneo it-scan-* ni su cierre de sesión por inactividad: Murano no los tiene.)
+- [x] Comando cmd de una línea → batch (PowerShell en línea, tarjetas `#IF`, ping sweep, `#PUBLIC`, tracert, arp),
   cola offline `C:\<APP>-SCAN\pending|sent`, subida multipart.
-- [ ] Ingesta v2: elegir red por tarjeta, red nueva inactiva + ALERTA, alerta de "otra ubicación", `pcInfo`.
-- [ ] Agente semanal / diario (tarea programada SYSTEM, run.cmd que funciona offline, revocar).
-- [ ] Página de escaneo de la ubicación (comando, estado cada 4 s, aviso con pitido, caja de escaneo automático).
-- [ ] Bandeja de Scan imports (columnas nuevas) y Review con multi-selección y tipos de conflicto.
+- [x] Ingesta v2: elegir red por tarjeta, red nueva inactiva + ALERTA, alerta de "otra ubicación", `pcInfo`.
+- [x] Agente semanal / diario (tarea programada SYSTEM, run.cmd que funciona offline, revocar).
+- [x] Página de escaneo de la ubicación (comando, estado cada 4 s, aviso con pitido, caja de escaneo automático).
+- [x] Bandeja de Scan imports (columnas nuevas) y Review con multi-selección y tipos de conflicto.
 
 ## 4. FloorMap y IT Dashboard
 - [ ] Tabla `it_floor_maps`; editor completo (Desk / Room / Block / Label / Printer / Legend, fondo, zoom, panel lateral,

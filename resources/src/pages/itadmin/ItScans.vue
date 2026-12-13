@@ -16,8 +16,11 @@
             <router-link :to="`/itadmin/scans/${record.id}`"><b>{{ record.network }}</b></router-link>
             <div class="sc-muted">{{ record.location }} · <span class="sc-mono">{{ record.network_address }}/{{ record.cidr }}</span></div>
           </template>
-          <template v-else-if="column.key === 'when'">{{ dateTime(record.uploaded_at) }}</template>
-          <template v-else-if="column.key === 'pc'">{{ record.scanner_computer || '—' }}<div class="sc-muted">{{ record.directly_connected ? L('on the network', 'en la red') : L('not on the network (no MACs)', 'fuera de la red (sin MAC)') }}</div></template>
+          <template v-else-if="column.key === 'when'">{{ dateTime(record.scanned_at || record.uploaded_at) }}</template>
+          <template v-else-if="column.key === 'pc'">{{ record.scanner_computer || L('File', 'Archivo') }}</template>
+          <template v-else-if="column.key === 'from_ip'"><span class="sc-mono">{{ record.scanner_local_ip || record.scanner_ip || '' }}</span></template>
+          <template v-else-if="column.key === 'by'">{{ [record.username, record.scan_kind === 'agent' ? L('Automatic', 'Automático') : null].filter(Boolean).join(' · ') }}</template>
+          <template v-else-if="column.key === 'alert'"><span v-if="record.alert" class="sc-alert" :title="record.alert"><i class="fa-solid fa-triangle-exclamation"></i> {{ record.alert.length > 70 ? record.alert.slice(0, 70) + '…' : record.alert }}</span></template>
           <template v-else-if="column.key === 'found'">{{ record.found_count }} / {{ record.hosts_scanned }}</template>
           <template v-else-if="column.key === 'status'"><a-tag :color="{ uploaded: 'orange', reviewed: 'green', discarded: 'default' }[record.status]">{{ statusName(record.status) }}</a-tag></template>
         </template>
@@ -38,12 +41,27 @@
             <a-button type="primary" @click="close('reviewed')"><CheckOutlined /> {{ L('Mark as reviewed', 'Marcar como revisado') }}</a-button>
           </a-space>
         </div>
+        <a-alert v-if="data.scan.alert" type="error" show-icon :message="data.scan.alert" style="margin-bottom: 8px" />
+        <div v-if="pc" class="sc-pc">
+          <span v-if="pc.user"><b>{{ L('Windows user', 'Usuario Windows') }}</b> {{ pc.user }}</span>
+          <span v-if="pc.public"><b>{{ L('Public IP', 'IP pública') }}</b> {{ pc.public }}<template v-if="pc.publicLine"> ({{ pc.publicLine }})</template></span>
+          <span v-for="(c, i) in pc.interfaces || []" :key="i"><b>{{ c.alias }}</b> {{ c.ip }}/{{ c.prefix }}{{ c.gateway ? ' · gw ' + c.gateway : '' }} <small>{{ c.description }}</small></span>
+          <details v-if="(pc.traceServer || []).length || (pc.traceInternet || []).length"><summary>{{ L('Traceroutes', 'Traceroutes') }}</summary>
+            <div class="sc-trace"><b>{{ L('To the server', 'Al servidor') }}</b><div v-for="(t, i) in pc.traceServer" :key="'s' + i">{{ t }}</div>
+              <b>{{ L('To the internet', 'A internet') }}</b><div v-for="(t, i) in pc.traceInternet" :key="'i' + i">{{ t }}</div></div></details>
+        </div>
         <div class="sc-kinds">
           <a v-for="k in KINDS" :key="k" class="sc-kind" :class="['k-' + k, { on: kind === k }]" @click="kind = kind === k ? '' : k">
             <b>{{ data.counts[k] || 0 }}</b> {{ kindName(k) }}
           </a>
         </div>
-        <a-table :data-source="rows" :columns="rowCols" size="small" :pagination="{ pageSize: 100, size: 'small' }" :row-key="r => (r.id || 'm') + r.ip + (r.asset_id || '')">
+        <div v-if="can.scan && data.scan.status !== 'discarded'" class="sc-sel">
+          <b>{{ picked.length }}</b> {{ L('selected', 'seleccionadas') }}
+          <a-button size="small" :disabled="!picked.length" @click="many('ignore')">{{ L('Ignore', 'Ignorar') }}</a-button>
+          <a-button size="small" :disabled="!picked.length" @click="many('restore')">{{ L('Back to the review', 'Volver a la revisión') }}</a-button>
+        </div>
+        <a-table :data-source="rows" :columns="rowCols" size="small" :pagination="{ pageSize: 100, size: 'small' }" :row-key="rowKey"
+          :row-selection="can.scan && data.scan.status !== 'discarded' ? { selectedRowKeys: picked.map(id => rows.find(r => r.id === id)).filter(Boolean).map(rowKey), onChange: (k, sel) => (picked = sel.filter(r => r.id).map(r => r.id)), getCheckboxProps: r => ({ disabled: !r.id }) } : null">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'ip'"><span class="sc-mono">{{ record.ip }}</span></template>
             <template v-else-if="column.key === 'kind'"><a-tag :color="KCOLOR[record.kind]">{{ kindName(record.kind) }}</a-tag></template>
@@ -99,12 +117,14 @@ const router = useRouter();
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
 const scanId = computed(() => (route.params.id ? Number(route.params.id) : null));
 
-const filters = reactive({ status: '', network_id: route.query.network_id || undefined });
+// ?all=1, a network or a location = every status; else only "To review" (as HTD-IT)
+const filters = reactive({ status: route.query.all || route.query.network_id ? '' : 'uploaded', network_id: route.query.network_id || undefined, location_id: route.query.location_id || undefined });
 const crud = useCrudTable('itadmin/scans', { rowsKey: 'scans', params: () => ({ ...filters }) });
 const columns = computed(() => [
-  { title: L('Network', 'Red'), key: 'network' }, { title: L('Uploaded', 'Subido'), key: 'when' },
-  { title: L('Computer', 'Computadora'), key: 'pc' }, { title: L('Found / IPs', 'Encontrados / IPs'), key: 'found' },
-  { title: L('By', 'Por'), dataIndex: 'username', key: 'by' }, { title: L('Status', 'Estado'), key: 'status' },
+  { title: L('Network', 'Red'), key: 'network' }, { title: L('Scanned', 'Escaneado'), key: 'when' },
+  { title: L('From PC', 'Desde PC'), key: 'pc' }, { title: L('From IP', 'Desde IP'), key: 'from_ip' }, { title: L('User', 'Usuario'), key: 'by' },
+  { title: L('Windows user', 'Usuario Windows'), dataIndex: 'win_user', key: 'win_user' }, { title: L('Public IP', 'IP pública'), dataIndex: 'public_ip', key: 'public_ip' },
+  { title: L('Found / IPs', 'Encontrados / IPs'), key: 'found' }, { title: L('Alert', 'Alerta'), key: 'alert' }, { title: L('Status', 'Estado'), key: 'status' },
 ]);
 const statusName = s => ({ uploaded: L('To review', 'Por revisar'), reviewed: L('Reviewed', 'Revisado'), discarded: L('Discarded', 'Descartado') }[s] || s);
 
@@ -117,6 +137,12 @@ const loading = ref(false);
 const kind = ref('');
 const can = ref({});
 const rows = computed(() => (data.value?.rows || []).filter(r => !kind.value || r.kind === kind.value));
+const rowKey = r => (r.id || 'm') + r.ip + (r.asset_id || '');
+const picked = ref([]);
+const pc = computed(() => { const p = data.value?.scan?.pc_info; if (!p) return null; try { return typeof p === 'string' ? JSON.parse(p) : p; } catch (e) { return null; } });
+async function many(to) {
+  try { const r = await http.post(`itadmin/scans/${scanId.value}/ignore`, { ids: picked.value, to }); message.success(to === 'restore' ? L(`${r.count} rows back in the review.`, `${r.count} filas vuelven a la revisión.`) : L(`${r.count} rows ignored.`, `${r.count} filas ignoradas.`)); picked.value = []; await load(); } catch (e) { message.error(errorOf(e)); }
+}
 const rowCols = computed(() => [
   { title: 'IP', key: 'ip', width: 130 }, { title: '', key: 'kind', width: 110 }, { title: L('Found', 'Encontrado'), key: 'found' },
   { title: L('Device', 'Equipo'), key: 'asset' }, { title: L('What it means', 'Qué significa'), key: 'what' }, { title: '', key: 'act', width: 260, align: 'right' },
@@ -164,4 +190,9 @@ onMounted(async () => {
 .k-conflict b { color: #dc2626; } .k-changed b { color: #ea580c; } .k-new b { color: #2563eb; } .k-missing b { color: #7c3aed; } .k-ok b { color: #16a34a; }
 .sc-problem { color: #b91c1c; font-size: 12px; }
 .sc-change { font-size: 12px; color: #9a3412; }
+.sc-alert { color: #a4262c; font-size: 12px; font-weight: 600; }
+.sc-pc { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; padding: 6px 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; font-size: 12px; }
+.sc-pc b { color: #374151; margin-right: 3px; } .sc-pc small { color: #6b7280; }
+.sc-pc details { flex-basis: 100%; } .sc-trace { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; } .sc-trace b { display: block; margin-top: 4px; font-family: inherit; }
+.sc-sel { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
 </style>

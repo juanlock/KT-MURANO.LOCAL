@@ -6,45 +6,9 @@
       <a-select v-if="!embedLocation" v-model:value="locationId" :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 240px" @change="load" />
       <router-link v-if="locationId && !embedLocation" :to="`/itadmin/locations/${locationId}`">{{ L('Location summary', 'Resumen de la ubicación') }} →</router-link>
       <a-tag v-if="data?.unlinked" color="red">{{ data.unlinked }} {{ L('devices with an IP outside every network', 'equipos con IP fuera de toda red') }}</a-tag>
-      <a-button v-if="can.scan && locationId" @click="openScan"><ScanOutlined /> {{ L('Scan the whole location', 'Escanear toda la ubicación') }}</a-button>
+      <a-button v-if="can.scan && locationId" @click="openFrame(`/itadmin/locations/${locationId}/scan`, { title: L('Scan the whole location', 'Escanear toda la ubicación') })"><ScanOutlined /> {{ L('Scan the whole location', 'Escanear toda la ubicación') }}</a-button>
     </div>
 
-    <!-- Whole-location scan (from HTD-IT): one cmd line for every office network, or the nightly Windows task. -->
-    <a-modal v-model:open="ls.open" :title="L('Scan the whole location', 'Escanear toda la ubicación')" width="760px" :footer="null" @cancel="stopPoll">
-      <a-spin :spinning="ls.loading">
-        <p class="nm-muted">{{ L('Networks covered:', 'Redes incluidas:') }} <b>{{ (ls.info?.networks || []).map(n => n.name + ' ' + n.cidr).join(' · ') || L('none', 'ninguna') }}</b></p>
-        <a-tabs size="small">
-          <a-tab-pane key="now" :tab="L('Scan now (one use)', 'Escanear ahora (un uso)')">
-            <a-alert v-if="ls.status?.status === 'received'" type="success" show-icon :message="ls.status.result" style="margin-bottom: 8px">
-              <template #description><router-link to="/itadmin/scans">{{ L('Review in Scan imports', 'Revisar en Escaneos importados') }}</router-link></template>
-            </a-alert>
-            <template v-else-if="ls.command">
-              <p class="nm-muted">{{ L('Paste it in cmd on a PC that is IN the office: it sweeps every network, uploads by itself and closes its window.', 'Pégalo en cmd en una PC que esté EN la oficina: barre todas las redes, sube solo y cierra su ventana.') }}</p>
-              <div class="nm-code"><code>{{ ls.command }}</code><a-button size="small" type="text" @click="copy(ls.command)"><CopyOutlined /></a-button></div>
-              <div class="nm-muted" style="margin-top: 8px"><a-spin size="small" /> {{ L('Waiting for the upload (2 hours)…', 'Esperando la subida (2 horas)…') }}</div>
-            </template>
-            <a-button v-else type="primary" :disabled="!(ls.info?.networks || []).length" @click="startNow">{{ L('Make the command', 'Generar el comando') }}</a-button>
-          </a-tab-pane>
-          <a-tab-pane key="night" :tab="L('Every night (scheduled task)', 'Cada noche (tarea programada)')">
-            <template v-if="ls.info?.agent">
-              <p class="nm-muted">{{ L('Last run:', 'Última corrida:') }} {{ ls.info.agent.last_upload_at ? dateTime(ls.info.agent.last_upload_at) : L('never', 'nunca') }}
-                <span v-if="ls.info.agent.computer"> · {{ ls.info.agent.computer }}</span></p>
-              <p v-if="ls.info.agent.last_result" class="nm-muted">{{ ls.info.agent.last_result }}</p>
-            </template>
-            <p class="nm-muted">{{ L('Paste it in cmd OPENED AS ADMINISTRATOR on a PC of the office that stays on: it creates the task (every night 02:00), runs it once now, and each night downloads the current list of networks.',
-              'Pégalo en cmd ABIERTO COMO ADMINISTRADOR en una PC de la oficina que quede prendida: crea la tarea (cada noche 02:00), la corre una vez ahora y cada noche descarga la lista vigente de redes.') }}</p>
-            <div v-if="ls.agentCommand || ls.info?.agent?.command" class="nm-code"><code>{{ ls.agentCommand || ls.info.agent.command }}</code><a-button size="small" type="text" @click="copy(ls.agentCommand || ls.info.agent.command)"><CopyOutlined /></a-button></div>
-            <a-space style="margin-top: 8px">
-              <a-button type="primary" @click="installAgent">{{ ls.info?.agent ? L('New command (the old one stops)', 'Nuevo comando (el anterior deja de servir)') : L('Make the command', 'Generar el comando') }}</a-button>
-              <a-popconfirm v-if="ls.info?.agent" :title="L('Stop the nightly scan?', '¿Detener el escaneo nocturno?')" @confirm="revokeAgent">
-                <a-button danger>{{ L('Stop', 'Detener') }}</a-button>
-              </a-popconfirm>
-            </a-space>
-            <p class="nm-muted" style="margin-top: 6px">{{ L('To remove the task from that PC: schtasks /delete /tn ITAdmin-Network-Scan /f', 'Para quitar la tarea de esa PC: schtasks /delete /tn ITAdmin-Network-Scan /f') }}</p>
-          </a-tab-pane>
-        </a-tabs>
-      </a-spin>
-    </a-modal>
     <a-empty v-if="!locationId" :description="L('Pick a location.', 'Elige una ubicación.')" />
     <a-spin v-else :spinning="loading">
       <div v-if="data" class="nm-flow">
@@ -96,15 +60,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { ApartmentOutlined, ClusterOutlined, CopyOutlined, GlobalOutlined, SafetyOutlined, ScanOutlined, WifiOutlined } from '@ant-design/icons-vue';
+import { ApartmentOutlined, ClusterOutlined, GlobalOutlined, SafetyOutlined, ScanOutlined, WifiOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
 import { useTr } from '../../lib/useTr';
+import { openFrame } from './components/frameModal';
 
 const L = useTr();
 useBarTitle(() => L('Networks', 'Redes'));
@@ -131,35 +96,7 @@ const tree = computed(() => {
 const { dateTime } = useFormat();
 const can = computed(() => opts.value.can || {});
 const errorOf = e => e?.data?.message || e.message;
-const ls = reactive({ open: false, loading: false, info: null, command: '', id: null, status: null, agentCommand: '' });
-let poll = null;
-function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
-async function openScan() {
-  Object.assign(ls, { open: true, loading: true, info: null, command: '', id: null, status: null, agentCommand: '' });
-  try { ls.info = await http.get(`itadmin/locations/${locationId.value}/scan`); } catch (e) { message.error(errorOf(e)); } finally { ls.loading = false; }
-}
-async function startNow() {
-  try {
-    const r = await http.post(`itadmin/locations/${locationId.value}/scan`);
-    ls.command = r.command;
-    ls.id = r.id;
-    stopPoll();
-    poll = setInterval(async () => {
-      try {
-        ls.status = await http.get(`itadmin/location-scans/${ls.id}/status`);
-        if (ls.status.status !== 'waiting' || ls.status.expired) { stopPoll(); load(); }
-      } catch (e) { /* keep waiting */ }
-    }, 5000);
-  } catch (e) { message.error(errorOf(e)); }
-}
-async function installAgent() {
-  try { ls.agentCommand = (await http.post(`itadmin/locations/${locationId.value}/agent`)).command; ls.info = await http.get(`itadmin/locations/${locationId.value}/scan`); } catch (e) { message.error(errorOf(e)); }
-}
-async function revokeAgent() {
-  try { await http.post(`itadmin/locations/${locationId.value}/agent-revoke`); ls.agentCommand = ''; ls.info = await http.get(`itadmin/locations/${locationId.value}/scan`); } catch (e) { message.error(errorOf(e)); }
-}
 function copy(t) { navigator.clipboard?.writeText(t).then(() => message.success(L('Copied', 'Copiado'))); }
-onUnmounted(stopPoll);
 async function load() {
   if (!locationId.value) return;
   loading.value = true;
