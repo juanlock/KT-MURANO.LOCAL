@@ -716,51 +716,90 @@ class ItCatalogController extends ItAdminController
         return response()->json(['success' => true, 'logo_url' => '/' . $path]);
     }
 
-    // ------------------------------------------------------------------ gallery
+    // ------------------------------------------------------------------ gallery (as HTD-IT, 2026-12-13)
 
-    public function photos(Request $request)
+    private const GAL_IMAGES = ['jpg', 'jpeg', 'png', 'webp'];
+
+    private const GAL_VIDEOS = ['mp4', 'mov', 'm4v', 'webm'];
+
+    /** Gallery index: one card per location with its photos / videos and whether it has a Main photo. */
+    public function galleryLocations(Request $request)
     {
         $this->allow($request, 'itadmin_view');
         $cid = $this->company($request);
-        $rows = DB::table('it_photos as p')->leftJoin('it_locations as l', 'l.id', '=', 'p.location_id')->leftJoin('it_rooms as r', 'r.id', '=', 'p.room_id')
-            ->leftJoin('it_assets as a', 'a.id', '=', 'p.asset_id')->where('p.company_id', $cid)
-            ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
-            ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
-            ->when($request->filled('asset_id'), fn ($q) => $q->where('p.asset_id', (int) $request->asset_id))
-            ->when($request->filled('network_id'), fn ($q) => $q->where('p.network_id', (int) $request->network_id))
-            ->orderByDesc('p.id')->limit(500)
-            ->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.network_id', 'p.caption', 'p.created_at', 'l.name as location', 'r.name as room', 'a.asset_tag as asset']);
+        $counts = DB::table('it_photos')->where('company_id', $cid)->groupBy('location_id')
+            ->get(['location_id', DB::raw("SUM(media_type = 'image') as images"), DB::raw("SUM(media_type = 'video') as videos"), DB::raw("SUM(kind = 'main') as main")])->keyBy('location_id');
+        $rows = DB::table('it_locations')->where('company_id', $cid)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Inactive'))
+            ->orderBy('name')->get(['id', 'name'])
+            ->map(fn ($l) => ['id' => $l->id, 'name' => $l->name, 'images' => (int) ($counts[$l->id]->images ?? 0), 'videos' => (int) ($counts[$l->id]->videos ?? 0), 'main' => (int) ($counts[$l->id]->main ?? 0) > 0]);
 
         return response()->json(['rows' => $rows]);
     }
 
+    /** Photos of a location / room / asset / network; ?sort= newest | oldest | name | name_desc (Gallery page). */
+    public function photos(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $q = DB::table('it_photos as p')->leftJoin('it_locations as l', 'l.id', '=', 'p.location_id')->leftJoin('it_rooms as r', 'r.id', '=', 'p.room_id')
+            ->leftJoin('it_assets as a', 'a.id', '=', 'p.asset_id')->where('p.company_id', $cid)
+            ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
+            ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
+            ->when($request->filled('asset_id'), fn ($q) => $q->where('p.asset_id', (int) $request->asset_id))
+            ->when($request->filled('network_id'), fn ($q) => $q->where('p.network_id', (int) $request->network_id));
+        $name = "COALESCE(p.file_name, SUBSTRING_INDEX(p.path, '/', -1))";
+        match ((string) $request->query('sort')) {
+            'oldest' => $q->orderBy('p.created_at')->orderBy('p.id'),
+            'name' => $q->orderByRaw("$name asc"),
+            'name_desc' => $q->orderByRaw("$name desc"),
+            default => $q->orderByDesc('p.created_at')->orderByDesc('p.id'),
+        };
+        $rows = $q->limit(1000)->get(['p.id', 'p.location_id', 'p.room_id', 'p.asset_id', 'p.network_id', 'p.caption', 'p.kind', 'p.media_type', 'p.updated_at', 'p.created_at',
+            DB::raw("$name as file_name"), 'l.name as location', 'r.name as room', 'a.asset_tag as asset', 'a.type as asset_type']);
+
+        return response()->json(['rows' => $rows, 'max_mb' => (int) floor(\Illuminate\Http\UploadedFile::getMaxFilesize() / 1048576)]);
+    }
+
+    /**
+     * Upload: images and videos stored as uploaded (no resize: floor plans need their full resolution), private. The same
+     * file (SHA-1) is never added twice to a location. kind = main makes the (last) image the location's Main photo.
+     */
     public function uploadPhotos(Request $request)
     {
         $this->allow($request, 'itadmin_manage');
         $cid = $this->company($request);
-        $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'network_id' => 'nullable|integer', 'caption' => 'nullable|string|max:191',
-            'files' => 'required|array|max:30', 'files.*' => 'file|image|max:20480']);
+        $max = (int) floor(\Illuminate\Http\UploadedFile::getMaxFilesize() / 1024);
+        $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'network_id' => 'nullable|integer',
+            'caption' => 'nullable|string|max:191', 'kind' => 'nullable|in:photo,main',
+            'files' => 'required|array|max:30', 'files.*' => 'file|max:' . $max . '|mimes:' . implode(',', array_merge(self::GAL_IMAGES, self::GAL_VIDEOS))],
+            ['files.*.mimes' => __('Only JPG, PNG, WEBP images and MP4, MOV, M4V, WEBM videos are allowed.'), 'files.*.uploaded' => __('The file is larger than the server upload limit.')]);
         abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists(), 422, __('Location not found in this company.'));
         $made = 0;
-        $dups = 0;
+        $dups = [];
         foreach ($request->file('files') as $file) {
-            $bytes = (string) file_get_contents($file->getRealPath());
-            $hash = sha1($bytes);
+            $hash = sha1_file($file->getRealPath());
             if (DB::table('it_photos')->where('company_id', $cid)->where('location_id', $d['location_id'])->where('hash', $hash)->exists()) {
-                $dups++;
-                continue;                                                  // the same picture twice in a location
-            }
-            $path = CompanyFiles::putPhoto($cid, 'itadmin/gallery', $bytes, $file->getClientOriginalName(), true);
-            if (! $path) {
+                $dups[] = $file->getClientOriginalName();
                 continue;
             }
+            $video = in_array(strtolower($file->getClientOriginalExtension()), self::GAL_VIDEOS, true) || str_starts_with((string) $file->getMimeType(), 'video/');
+            $kind = ! $video && ($d['kind'] ?? 'photo') === 'main' ? 'main' : 'photo';
+            if ($kind === 'main') {
+                DB::table('it_photos')->where('company_id', $cid)->where('location_id', $d['location_id'])->where('kind', 'main')->update(['kind' => 'photo']);
+            }
+            $name = $file->getClientOriginalName();
+            $path = CompanyFiles::putUpload($cid, 'itadmin/gallery', $file, true);
             DB::table('it_photos')->insert(['company_id' => $cid, 'location_id' => $d['location_id'], 'room_id' => $d['room_id'] ?? null, 'asset_id' => $d['asset_id'] ?? null,
-                'network_id' => $d['network_id'] ?? null, 'path' => $path, 'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+                'network_id' => $d['network_id'] ?? null, 'path' => $path, 'kind' => $kind, 'media_type' => $video ? 'video' : 'image', 'file_name' => mb_substr($name, 0, 191),
+                'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
             $made++;
         }
         CompanyFiles::protect(public_path(CompanyFiles::dir($cid, 'itadmin', true)));
+        if ($dups && ! $made) {
+            abort(422, __('Already in this gallery:') . ' ' . implode(', ', $dups));
+        }
 
-        return response()->json(['success' => true, 'saved' => $made, 'repeated' => $dups]);
+        return response()->json(['success' => true, 'saved' => $made, 'repeated' => count($dups)]);
     }
 
     public function updatePhoto(Request $request, int $id)
@@ -769,6 +808,132 @@ class ItCatalogController extends ItAdminController
         $cid = $this->company($request);
         $d = $request->validate(['caption' => 'nullable|string|max:191', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer']);
         abort_unless(DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->update($d + ['updated_at' => now()]) !== false, 404);
+
+        return response()->json(['success' => true]);
+    }
+
+    /** Assign the chosen photos (one or a selection) to an asset of their location -- or unassign them (no asset_id). */
+    public function assignPhotos(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['location_id' => 'required|integer', 'photo_ids' => 'required|array|min:1', 'photo_ids.*' => 'integer', 'asset_id' => 'nullable|integer']);
+        $tag = null;
+        if (! empty($d['asset_id'])) {
+            $tag = DB::table('it_assets')->where('company_id', $cid)->where('id', $d['asset_id'])->value('asset_tag');
+            abort_unless($tag !== null, 422, __('Asset not found in this company.'));
+        }
+        $n = DB::table('it_photos')->where('company_id', $cid)->where('location_id', $d['location_id'])->whereIn('id', $d['photo_ids'])
+            ->update(['asset_id' => $d['asset_id'] ?? null, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'count' => $n, 'asset' => $tag]);
+    }
+
+    /** Assets of a location (not retired) for "Assign to asset", searched by tag / hostname / model / serial. */
+    public function galleryAssets(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $term = trim((string) $request->query('q'));
+        $rows = DB::table('it_assets')->where('company_id', $cid)->where('location_id', (int) $request->query('location_id'))
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '<>', 'Retired'))
+            ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('asset_tag', 'like', "%$term%")->orWhere('details->hostname', 'like', "%$term%")
+                ->orWhere('model', 'like', "%$term%")->orWhere('serial_number', 'like', "%$term%")))
+            ->orderBy('asset_tag')->limit(40)->get(['id', 'asset_tag', 'type', 'model']);
+
+        return response()->json(['rows' => $rows->map(fn ($a) => ['id' => $a->id, 'label' => $a->asset_tag . ' — ' . $a->type . ($a->model ? ' · ' . $a->model : '')])]);
+    }
+
+    /** Rotate a photo 90° left / right and keep it (the file is rewritten, upright from its EXIF first). */
+    public function rotatePhoto(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $dir = $request->validate(['dir' => 'required|in:left,right'])['dir'];
+        $p = DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($p && CompanyFiles::owns($p->path, $cid, 'itadmin'), 404);
+        abort_unless(($p->media_type ?? 'image') === 'image', 422, __('Only photos can be rotated.'));
+        $path = public_path($p->path);
+        $type = @exif_imagetype($path);
+        $img = match ($type) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
+            IMAGETYPE_PNG => @imagecreatefrompng($path),
+            IMAGETYPE_WEBP => @imagecreatefromwebp($path),
+            default => false,
+        };
+        abort_unless($img, 422, __('This image format cannot be rotated.'));
+        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($path);
+            $fix = [3 => 180, 6 => -90, 8 => 90][(int) (is_array($exif) ? ($exif['Orientation'] ?? 1) : 1)] ?? 0;
+            if ($fix) {
+                $img = imagerotate($img, $fix, 0);
+            }
+        }
+        $img = imagerotate($img, $dir === 'left' ? 90 : -90, 0);
+        if ($type !== IMAGETYPE_JPEG) {
+            imagesavealpha($img, true);
+        }
+        $ok = match ($type) {
+            IMAGETYPE_JPEG => imagejpeg($img, $path, 92),
+            IMAGETYPE_PNG => imagepng($img, $path),
+            IMAGETYPE_WEBP => imagewebp($img, $path, 92),
+        };
+        abort_unless($ok, 500, __('Could not save the rotated photo.'));
+        DB::table('it_photos')->where('id', $id)->update(['hash' => sha1_file($path), 'updated_at' => now()]);
+
+        return response()->json(['success' => true]);
+    }
+
+    /** Make a photo the location's Main (or Front) photo -- one per location; ?remove=1 on front = back to a normal photo. */
+    public function setPhotoKind(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $kind = $request->validate(['kind' => 'required|in:main,front,photo'])['kind'];
+        $p = DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($p, 404);
+        abort_if($kind !== 'photo' && ($p->media_type ?? 'image') === 'video', 422, __('A video cannot be the main photo.'));
+        DB::transaction(function () use ($cid, $p, $kind, $id) {
+            if ($kind !== 'photo') {
+                DB::table('it_photos')->where('company_id', $cid)->where('location_id', $p->location_id)->where('kind', $kind)->update(['kind' => 'photo']);
+            }
+            DB::table('it_photos')->where('id', $id)->update(['kind' => $kind, 'updated_at' => now()]);
+        });
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * "Replace main / front photo" from the location's General: the uploaded image becomes it (the previous one stays in
+     * the Gallery as a normal photo); a file already in this gallery is just switched. kind=front&remove=1 = no front photo.
+     */
+    public function replaceLocationPhoto(Request $request, int $id, string $kind)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        abort_unless(in_array($kind, ['main', 'front'], true), 404);
+        abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        $mine = fn () => DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id);
+        if ($request->boolean('remove')) {
+            $mine()->where('kind', $kind)->update(['kind' => 'photo']);
+
+            return response()->json(['success' => true]);
+        }
+        $request->validate(['photo' => 'required|file|max:' . (int) floor(\Illuminate\Http\UploadedFile::getMaxFilesize() / 1024) . '|mimes:' . implode(',', self::GAL_IMAGES)],
+            ['photo.mimes' => __('Only JPG, PNG or WEBP images can be the main photo.')]);
+        $file = $request->file('photo');
+        $hash = sha1_file($file->getRealPath());
+        $existing = $mine()->where('hash', $hash)->first();
+        $mine()->where('kind', $kind)->update(['kind' => 'photo']);
+        if ($existing) {
+            DB::table('it_photos')->where('id', $existing->id)->update(['kind' => $kind, 'updated_at' => now()]);
+        } else {
+            $name = $file->getClientOriginalName();
+            $path = CompanyFiles::putUpload($cid, 'itadmin/gallery', $file, true);
+            DB::table('it_photos')->insert(['company_id' => $cid, 'location_id' => $id, 'path' => $path, 'kind' => $kind, 'media_type' => 'image', 'file_name' => mb_substr($name, 0, 191),
+                'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+            CompanyFiles::protect(public_path(CompanyFiles::dir($cid, 'itadmin', true)));
+        }
 
         return response()->json(['success' => true]);
     }
@@ -787,15 +952,19 @@ class ItCatalogController extends ItAdminController
         return response()->json(['success' => true]);
     }
 
-    /** A private photo, served only to whoever may see IT Admin of that company. */
+    /** A private photo / video, served only to whoever may see IT Admin of that company (videos can seek: Range). */
     public function photoFile(Request $request, int $id)
     {
         $this->allow($request, 'itadmin_view');
         $cid = $this->company($request);
         $p = DB::table('it_photos')->where('company_id', $cid)->where('id', $id)->first();
         abort_unless($p && CompanyFiles::owns($p->path, $cid, 'itadmin'), 404);
+        $mime = [
+            'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
+            'mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm',
+        ][strtolower(pathinfo($p->path, PATHINFO_EXTENSION))] ?? 'image/jpeg';
 
-        return response()->file(public_path($p->path), ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+        return response()->file(public_path($p->path), ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=86400']);
     }
 
     // -------------------------------------------------------------- network map
@@ -916,8 +1085,13 @@ class ItCatalogController extends ItAdminController
             ['Gallery', 'fa-images', '#e3008c', "/itadmin/gallery$q", DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id)->count()],
         ];
 
+        // The Gallery's Main (featured) and Front (building) photos, shown in General (2026-12-13, as HTD-IT).
+        $pics = DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id)->whereIn('kind', ['main', 'front'])->get(['id', 'kind', 'updated_at'])->keyBy('kind');
+
         return response()->json([
             'location' => $l,
+            'main_photo' => $pics['main'] ?? null,
+            'front_photo' => $pics['front'] ?? null,
             'areas' => [
                 'internet' => ['isps' => $isps, 'devices' => $assets->filter(fn ($a) => ($area[$a->type] ?? null) === 'internet')->values(),
                     'services' => $services->where('area', 'internet')->values(), 'vpns' => $vpns],

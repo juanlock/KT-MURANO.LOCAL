@@ -14,6 +14,13 @@
             </span>
           </div>
           <div class="itl-gen">
+            <!-- Main photo (floor plan…) from the Gallery: view, replace / add (the previous one stays in the Gallery) -->
+            <div class="itl-photobox">
+              <img v-if="pics.main" :src="pics.main" alt="" class="itl-mainpic" :title="L('Open the Gallery', 'Abrir la Galería')" @click="frame(`/itadmin/gallery?location_id=${l.id}`, `${L('Gallery', 'Galería')} — ${l.name}`)" />
+              <span v-else class="itl-nophoto"><i class="fa-regular fa-image"></i> {{ L('No main photo yet', 'Aún no hay foto principal') }}</span>
+              <button v-if="canManage" type="button" class="itl-open itl-replace" @click="pickPhoto('main')">
+                <i class="fa-solid fa-arrow-up-from-bracket"></i> {{ d.main_photo ? L('Replace main photo', 'Cambiar foto principal') : L('Add main photo', 'Agregar foto principal') }}</button>
+            </div>
             <div class="itl-gen-grid">
               <div><small>{{ L('Manager', 'Encargado') }}</small>
                 <span v-if="l.manager">{{ l.manager }}</span><span v-else class="itl-add" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-solid fa-plus"></i> {{ L('not set — add', 'sin dato — agregar') }}</span></div>
@@ -24,8 +31,21 @@
                 <span v-else class="itl-add" @click="frame(`/itadmin/locations?open=${l.id}`, l.name, true)"><i class="fa-solid fa-plus"></i> {{ L('not set — add', 'sin dato — agregar') }}</span>
               </div>
               <div v-if="bill && bill !== addr" class="is-wide"><small>{{ L('Billing address', 'Dirección de facturación') }}</small><span class="itl-copy" @click="copy(bill)">{{ bill }}</span></div>
-              <div v-if="addr" class="is-wide itl-map">
-                <iframe :src="`https://maps.google.com/maps?q=${encodeURIComponent(addr)}&z=15&output=embed`" loading="lazy" referrerpolicy="no-referrer-when-downgrade" :title="l.name"></iframe>
+              <div v-if="addr" class="is-wide itl-maprow">
+                <div class="itl-map">
+                  <iframe :src="`https://maps.google.com/maps?q=${encodeURIComponent(addr)}&z=15&output=embed`" loading="lazy" referrerpolicy="no-referrer-when-downgrade" :title="l.name"></iframe>
+                </div>
+                <!-- The building's front (a Gallery photo of kind 'front'): paste (Ctrl+V) on the box, or upload -->
+                <div v-if="pics.front || canManage" class="itl-front" :class="{ 'is-empty': !pics.front }" tabindex="0"
+                     :title="canManage ? L('Click here and paste (Ctrl+V) a picture of the building\'s front', 'Haz clic aquí y pega (Ctrl+V) una foto de la fachada') : ''" @paste="onPasteFront">
+                  <img v-if="pics.front" :src="pics.front" :alt="L('Front of', 'Fachada de') + ' ' + l.name" @click="openPic(pics.front)" />
+                  <span v-else class="itl-front-empty"><i class="fa-solid fa-building"></i><b>{{ L('Front photo', 'Foto de fachada') }}</b>{{ L('paste (Ctrl+V) or upload', 'pega (Ctrl+V) o sube') }}
+                    <a :href="mapsUrl" target="_blank" rel="noopener">{{ L('find it on Street View', 'búscala en Street View') }}</a></span>
+                  <span v-if="canManage" class="itl-front-tools">
+                    <button type="button" :title="L('Upload a picture', 'Subir una imagen')" @click="pickPhoto('front')"><i class="fa-solid fa-arrow-up-from-bracket"></i></button>
+                    <button v-if="pics.front" type="button" :title="L('Remove (it stays in the Gallery)', 'Quitar (queda en la Galería)')" @click="removeFront"><i class="fa-solid fa-xmark"></i></button>
+                  </span>
+                </div>
               </div>
             </div>
             <div class="itl-phone">
@@ -133,10 +153,11 @@
 </template>
 
 <script setup>
-import { computed, defineComponent, h, onMounted, ref } from 'vue';
+import { computed, defineComponent, h, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';
 import http from '../../lib/http';
+import { getActingCompanyId } from '../../lib/actingCompany';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { useFormat } from '../../composables/useFormat';
 import { useTr } from '../../lib/useTr';
@@ -213,11 +234,46 @@ const ItlRows = defineComponent({
   },
 });
 
+// Main / Front photos of the Gallery (private files: fetched with the session, shown from memory).
+const can = ref({});
+const canManage = computed(() => !!can.value.manage);
+const pics = ref({ main: null, front: null });
+const cq = () => { const c = getActingCompanyId(); return c ? `?company_id=${c}` : ''; };
+async function loadPics() {
+  for (const k of ['main', 'front']) {
+    if (pics.value[k]) URL.revokeObjectURL(pics.value[k]);
+    pics.value[k] = null;
+    const p = d.value?.[`${k}_photo`];
+    if (p) { try { pics.value[k] = URL.createObjectURL(await http.blob(`itadmin/photos/${p.id}/file${cq()}`, true)); } catch (e) { /* missing file */ } }
+  }
+}
+function openPic(url) { window.open(url, '_blank', 'noopener'); }
+async function sendPhoto(kind, file) {
+  const fd = new FormData();
+  fd.append('photo', file, file.name || `${kind}.png`);
+  try { await http.postForm(`itadmin/locations/${l.value.id}/photo/${kind}`, fd); message.success(L('Saved — it is also in the Gallery.', 'Guardada — también está en la Galería.')); load(); } catch (e) { message.error(e?.data?.message || e.message); }
+}
+function pickPhoto(kind) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.jpg,.jpeg,.png,.webp';
+  inp.onchange = () => { if (inp.files[0]) sendPhoto(kind, inp.files[0]); };
+  inp.click();
+}
+function onPasteFront(e) {
+  if (!canManage.value) return;
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+  if (item) { e.preventDefault(); sendPhoto('front', item.getAsFile()); }
+}
+async function removeFront() {
+  try { await http.post(`itadmin/locations/${l.value.id}/photo/front`, { remove: 1 }); load(); } catch (e) { message.error(e?.data?.message || e.message); }
+}
+
 async function load() {
   loading.value = true;
-  try { d.value = await http.get(`itadmin/locations/${route.params.id}/summary`); } catch (e) { message.error(e?.data?.message || e.message); } finally { loading.value = false; }
+  try { d.value = await http.get(`itadmin/locations/${route.params.id}/summary`); loadPics(); } catch (e) { message.error(e?.data?.message || e.message); } finally { loading.value = false; }
 }
-onMounted(load);
+onMounted(async () => { load(); try { can.value = (await http.get('itadmin/options')).can || {}; } catch (e) { /* view only */ } });
+onUnmounted(() => Object.values(pics.value).forEach(u => u && URL.revokeObjectURL(u)));
 </script>
 
 <style scoped>
@@ -226,7 +282,25 @@ onMounted(load);
 .itl-right { margin-left: auto; }
 .itl-open { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid #0078d4; border-radius: 6px; background: #fff; color: #0078d4; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .itl-open:hover { background: #0078d4; color: #fff; }
-.itl-gen { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+.itl-gen { display: grid; grid-template-columns: 300px minmax(0, 1fr) 280px; gap: 16px; }
+@media (max-width: 1200px) { .itl-gen { grid-template-columns: minmax(0, 1fr) 280px; } .itl-photobox { grid-column: 1 / -1; } }
+.itl-photobox { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.itl-mainpic { width: 100%; height: 200px; object-fit: cover; border: 1px solid #e5e7eb; border-radius: 8px; cursor: zoom-in; }
+.itl-nophoto { display: grid; place-items: center; height: 200px; border: 1px dashed #d1d5db; border-radius: 8px; color: #6b7280; font-size: 12.5px; }
+.itl-replace { justify-content: center; }
+.itl-maprow { display: flex; gap: 8px; min-height: 150px; }
+.itl-maprow .itl-map { flex: 4 1 0; min-width: 0; }
+.itl-front { position: relative; flex: 1 1 0; min-width: 110px; border-radius: 8px; overflow: hidden; border: 1px solid #e5e7eb; outline: none; }
+.itl-front:focus { border-color: #0078d4; box-shadow: 0 0 0 2px rgba(0,120,212,.3); }
+.itl-front img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+.itl-front.is-empty { border-style: dashed; background: rgba(0,120,212,.05); }
+.itl-front-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; padding: 8px; text-align: center; font-size: 11px; color: #6b7280; }
+.itl-front-empty > i { font-size: 22px; color: #0078d4; opacity: .7; }
+.itl-front-empty b { color: #1f2937; font-size: 12px; }
+.itl-front-empty a { color: #0078d4; }
+.itl-front-tools { position: absolute; top: 4px; right: 4px; display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+.itl-front:hover .itl-front-tools, .itl-front:focus-within .itl-front-tools, .itl-front.is-empty .itl-front-tools { opacity: 1; }
+.itl-front-tools button { width: 24px; height: 24px; border: 0; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; cursor: pointer; }
 @media (max-width: 900px) { .itl-gen { grid-template-columns: 1fr; } }
 .itl-gen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; align-content: start; }
 .itl-gen-grid > div { min-width: 0; } .itl-gen-grid .is-wide { grid-column: 1 / -1; }

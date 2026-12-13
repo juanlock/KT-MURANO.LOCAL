@@ -387,5 +387,14 @@
     ":fw already has a VPN user \":user\".": ":fw ya tiene un usuario VPN \":user\".",
     "Internet line: :ip is not a valid IP.": "Línea de internet: :ip no es una IP válida.",
     "Another license already has the ID :code.": "Otra licencia ya tiene el ID :code.",
-    "Another provider already has the code :code.": "Otro proveedor ya tiene el código :code."
+    "Another provider already has the code :code.": "Otro proveedor ya tiene el código :code.",
+    "Only JPG, PNG, WEBP images and MP4, MOV, M4V, WEBM videos are allowed.": "Solo se permiten imágenes JPG, PNG, WEBP y videos MP4, MOV, M4V, WEBM.",
+    "The file is larger than the server upload limit.": "El archivo supera el límite de subida del servidor.",
+    "Already in this gallery:": "Ya está en esta galería:",
+    "Asset not found in this company.": "Equipo no encontrado en esta compañía.",
+    "Only photos can be rotated.": "Solo se pueden girar fotos.",
+    "This image format cannot be rotated.": "Este formato de imagen no se puede girar.",
+    "Could not save the rotated photo.": "No se pudo guardar la foto girada.",
+    "A video cannot be the main photo.": "Un video no puede ser la foto principal.",
+    "Only JPG, PNG or WEBP images can be the main photo.": "Solo imágenes JPG, PNG o WEBP pueden ser la foto principal."
 }

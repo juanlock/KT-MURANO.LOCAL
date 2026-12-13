@@ -1277,6 +1277,12 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('photos/{id}', [$ct, 'updatePhoto'])->whereNumber('id');
         Route::delete('photos/{id}', [$ct, 'deletePhoto'])->whereNumber('id');
         Route::get('photos/{id}/file', [$ct, 'photoFile'])->whereNumber('id');
+        Route::get('gallery', [$ct, 'galleryLocations']);
+        Route::get('gallery/assets', [$ct, 'galleryAssets']);
+        Route::post('photos/assign', [$ct, 'assignPhotos']);
+        Route::post('photos/{id}/rotate', [$ct, 'rotatePhoto'])->whereNumber('id');
+        Route::post('photos/{id}/kind', [$ct, 'setPhotoKind'])->whereNumber('id');
+        Route::post('locations/{id}/photo/{kind}', [$ct, 'replaceLocationPhoto'])->whereNumber('id')->whereIn('kind', ['main', 'front']);
         Route::get('network-map', [$ct, 'networkMap']);
         Route::get('locations/{id}/summary', [$ct, 'locationSummary'])->whereNumber('id');
         // Phase 3 (2026-11-29): the passwords vault (its own permission itadmin_passwords).
