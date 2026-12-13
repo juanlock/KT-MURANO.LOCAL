@@ -12,40 +12,22 @@
     </div>
     <a-row :gutter="12">
       <a-col :xs="24" :xl="form.open && !isPhone ? 12 : 24">
-        <DataTable :crud="crud" :columns="columns">
-          <template #filters>
-            <a-select v-if="kind !== 'providers'" v-model:value="filters.location_id" allow-clear :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 170px" @change="crud.reload()" />
-            <a-select v-model:value="filters.status" allow-clear :placeholder="L('Status', 'Estado')" :options="statusOptions" style="width: 120px" @change="crud.reload()" />
-            <a-button v-if="opts.can?.manage" type="primary" @click="openForm()"><PlusOutlined /> {{ L('Add new', 'Agregar nuevo') }}</a-button>
+        <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
+        <ItTable ref="tbl" :key="kind + area" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}`" :title="L(...cfg.title)" :columns="columns"
+          :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
+          :quick-view="r => openForm(r)" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
+          <template #add>
+            <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
           </template>
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.cfg?.main">
-              <img v-if="column.cfg.logo && record.logo_url" :src="record.logo_url" class="ct-logo" alt="" />
-              <a @click="openForm(record)"><b>{{ record[column.key] }}</b></a>
-              <div v-if="column.cfg.sub && record[column.cfg.sub]" class="ct-muted">{{ record[column.cfg.sub] }}</div>
-            </template>
-            <template v-else-if="column.cfg?.tag"><a-tag :color="tagColor(record[column.key])">{{ tagText(record[column.key]) }}</a-tag></template>
-            <template v-else-if="column.key === 'speed'">{{ record.bandwidth_down || '—' }} / {{ record.bandwidth_up || '—' }}</template>
-            <template v-else-if="column.key === 'public'"><span class="ct-mono">{{ record.public_ip || '' }}</span><div class="ct-muted ct-mono">{{ record.wan_ip ? record.wan_ip + '/' + record.wan_cidr : '' }}</div></template>
-            <template v-else-if="column.key === 'side_a' || column.key === 'side_b'">
-              <template v-for="s in [column.key.slice(-1)]" :key="s">
-                <b>{{ record[s + '_location'] || record[s + '_label'] || '—' }}</b>
-                <div class="ct-muted">{{ [record[s + '_firewall'], record[s + '_public_ip']].filter(Boolean).join(' · ') }}</div>
-              </template>
-            </template>
-            <template v-else-if="column.key === 'phase1'"><span class="ct-muted">{{ [record.p1_encryption, record.p1_hash, record.p1_dh_group].filter(Boolean).join(' / ') }}</span></template>
-            <template v-else-if="column.key === 'ip'"><span class="ct-mono">{{ record.ip_mode === 'static' ? record.ip_address : 'DHCP' }}</span></template>
-            <template v-else-if="column.key === 'support'">{{ record.support_phone || '' }}<div class="ct-muted">{{ record.support_email || '' }}</div></template>
-            <template v-else-if="column.key === 'seats_used'"><span :class="{ 'ct-over': record.seats && record.used_seats > record.seats }">{{ record.used_seats }}{{ record.seats ? ' / ' + record.seats : '' }}</span></template>
-            <template v-else-if="column.key === 'linked'">{{ (record.assets || []).map(a => a.asset_tag).join(', ') }}</template>
-            <template v-else-if="column.cfg?.map === 'areas'">{{ areaName(record.area) }}</template>
-            <template v-else-if="column.cfg?.map === 'room_kinds'">{{ L(...(ROOM_KINDS[record.kind] || [record.kind, record.kind])) }}</template>
-            <template v-else-if="column.cfg?.date">{{ record[column.key] ? date(record[column.key]) : '' }}</template>
-            <template v-else-if="column.cfg?.money">{{ record[column.key] != null ? money(record[column.key]) : '' }}</template>
-            <template v-else-if="column.cfg?.mono"><span class="ct-mono">{{ record[column.key] }}</span></template>
-            <template v-else>{{ record[column.key] ?? (column.cfg?.empty ? L(...column.cfg.empty) : '') }}</template>
+          <template #toolbar>
+            <a-select v-if="kind !== 'providers'" v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')"
+              :options="locationOptions" style="width: 170px" :dropdown-style="{ minWidth: '260px' }" @change="reloadTable" />
           </template>
-        </DataTable>
+          <template #actions="{ record }">
+            <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+            <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
+          </template>
+        </ItTable>
       </a-col>
 
       <DetailPanel v-if="form.open" :open="form.open" :xs="24" :xl="12" @close="form.open = false">
@@ -53,7 +35,7 @@
           <div class="ct-ptitle">
             <b>{{ form.id ? (form.d.name || form.d.username || form.d.product || form.d.title) : L('New', 'Nuevo') + ' · ' + L(...cfg.title) }}</b>
             <a-space>
-              <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove"><DeleteOutlined /></a-button>
+              <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove()"><DeleteOutlined /></a-button>
               <a-button v-if="opts.can?.manage" type="primary" size="small" :loading="form.saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
               <a-button size="small" @click="form.open = false">✕</a-button>
             </a-space>
@@ -106,9 +88,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
-import DataTable from '../../components/DataTable.vue';
+import ItTable from './components/ItTable.vue';
 import DetailPanel from '../../components/DetailPanel.vue';
-import { useCrudTable } from '../../composables/useCrudTable';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -132,16 +113,45 @@ const opts = ref({});
 // Links from the IT Dashboard come filtered: ?location_id / status / expires (licenses) / contract_end (ISP, providers, services).
 const filters = reactive({ location_id: route.query.location_id ? Number(route.query.location_id) : undefined, status: route.query.status || undefined });
 const urlFilter = { expires: route.query.expires || undefined, contract_end: route.query.contract_end || undefined };
-const crud = useCrudTable(() => `itadmin/c/${kind.value}`, { rowsKey: 'rows', sortField: 'name', sortType: 'asc',
-  params: () => ({ ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined }) });
+const tbl = ref(null);
+const payload = ref({});
+const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined });
+const reloadTable = () => tbl.value?.reload();
+const hasStatus = computed(() => cfg.value.sections.some(sec => sec.fields.some(f => f.key === 'status')));
+const toggleStatus = (r, on) => http.post(`itadmin/c/${kind.value}/${r.id}/status`, { active: on ? 1 : 0 });
 
 const areaName = a => L((opts.value.areas || {})[a] || a || '—', AREA_ES[a] || a || '—');
 const areaTabs = computed(() => {
-  const counts = crud.payload.value?.area_counts || {};
+  const counts = payload.value?.area_counts || {};
   return [{ key: '', label: L('All', 'Todos'), count: Object.values(counts).reduce((s, n) => s + n, 0) },
     ...Object.keys(opts.value.areas || {}).map(k => ({ key: k, label: areaName(k), count: counts[k] || 0 }))];
 });
-const columns = computed(() => cfg.value.columns.map(c => ({ title: L(...c.label), key: c.key, dataIndex: c.key, sorter: !!c.sort, align: c.align, cfg: c })));
+const HANDOFF = { direct: ['Straight to the firewall', 'Directo al firewall'], router: ['Through the ISP router', 'Por el router del ISP'] };
+/** A column's text (rows are one line in HTD-IT's tables; the old two-line cells become one). */
+function textOf(c, r) {
+  const v = r[c.key];
+  switch (c.key) {
+    case 'speed': return `${r.bandwidth_down || '—'} / ${r.bandwidth_up || '—'}`;
+    case 'public': return [r.public_ip, r.wan_ip ? `${r.wan_ip}/${r.wan_cidr}` : ''].filter(Boolean).join(' · ');
+    case 'side_a': case 'side_b': { const x = c.key.slice(-1); return [r[x + '_location'] || r[x + '_label'], r[x + '_firewall'], r[x + '_public_ip']].filter(Boolean).join(' · '); }
+    case 'phase1': return [r.p1_encryption, r.p1_hash, r.p1_dh_group].filter(Boolean).join(' / ');
+    case 'ip': return r.ip_mode === 'static' ? r.ip_address : 'DHCP';
+    case 'support': return [r.support_phone, r.support_email].filter(Boolean).join(' · ');
+    case 'seats_used': return `${r.used_seats ?? ''}${r.seats ? ' / ' + r.seats : ''}`;
+    case 'linked': return (r.assets || []).map(a => a.asset_tag).join(', ');
+    case 'handoff_mode': return v ? L(...(HANDOFF[v] || [v, v])) : '';
+  }
+  if (c.main && c.sub && r[c.sub]) return `${v ?? ''} · ${r[c.sub]}`;
+  if (c.tag) return v ? tagText(v) : '';
+  if (c.map === 'areas') return areaName(r.area);
+  if (c.map === 'room_kinds') return L(...(ROOM_KINDS[r.kind] || [r.kind, r.kind]));
+  if (c.date) return v ? date(v) : '';
+  if (c.money) return v != null ? money(v) : '';
+  if (c.bool) return v == null ? '' : (v && v !== '0' ? L('Yes', 'Sí') : L('No', 'No'));
+  return v ?? (c.empty ? L(...c.empty) : '');
+}
+const columns = computed(() => cfg.value.columns.map(c => ({ key: c.key, title: L(...c.label), hidden: !!c.hidden, core: !!c.main,
+  type: c.date ? 'date' : c.num || c.money ? 'num' : 'text', code: !!(c.mono || c.date || c.tag), format: r => textOf(c, r) })));
 const statusOptions = computed(() => [{ value: 'Active', label: L('Active', 'Activo') }, { value: 'Inactive', label: L('Inactive', 'Inactivo') }]);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const tagColor = v => ({ Active: 'green', Inactive: 'default', Primary: 'blue', Backup: 'orange', Failover: 'purple', Expired: 'red', pending: 'orange', assets: 'green', non_inventory: 'default' }[v]);
@@ -191,7 +201,7 @@ async function uploadLogo(file) {
     const fd = new FormData();
     fd.append('file', file);
     form.logo = (await http.postForm(`itadmin/c/applications/${form.id}/logo`, fd)).logo_url;
-    crud.fetchRows();
+    reloadTable();
   } catch (e) { message.error(errorOf(e)); }
   return false;
 }
@@ -215,20 +225,21 @@ async function save() {
     const res = form.id ? await http.put(`itadmin/c/${kind.value}/${form.id}`, form.d) : await http.post(`itadmin/c/${kind.value}`, form.d);
     message.success(L('Saved', 'Guardado'));
     form.id = res.id;
-    crud.fetchRows();
+    reloadTable();
     loadOptions();
   } catch (e) { message.error(errorOf(e)); } finally { form.saving = false; }
 }
-function remove() {
+function remove(r) {
+  const id = r?.id || form.id;
   Modal.confirm({ title: L('Delete this record?', '¿Eliminar este registro?'), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'), async onOk() {
-    try { await http.delete(`itadmin/c/${kind.value}/${form.id}`); form.open = false; crud.fetchRows(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
+    try { await http.delete(`itadmin/c/${kind.value}/${id}`); if (form.id === id) form.open = false; reloadTable(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
   } });
 }
 async function loadOptions() { try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); } }
 
-watch([kind, area], () => { form.open = false; crud.reload(); });
+watch([kind, area], () => { form.open = false; });
 // ?open=<id>: a record opened from another screen (Location summary, dashboard) shows its form straight away.
-onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
+onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); });
 </script>
 
 <style scoped>
@@ -236,6 +247,7 @@ onMounted(async () => { await loadOptions(); crud.fetchRows(); if (Number(route.
 .ct-area { border: 1px solid #e5e7eb; border-radius: 16px; padding: 3px 12px; font-size: 12px; color: #374151; background: #fff; }
 .ct-area b { margin-left: 4px; color: #6b7280; }
 .ct-area.on { border-color: #1677ff; background: #e6f4ff; color: #0958d9; }
+.ct-del { margin-left: 8px; color: #d13438; }
 .ct-muted { color: #6b7280; font-size: 12px; }
 .ct-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ct-panel { padding: 10px 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }

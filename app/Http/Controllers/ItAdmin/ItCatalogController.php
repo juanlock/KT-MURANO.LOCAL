@@ -114,7 +114,7 @@ class ItCatalogController extends ItAdminController
             $q->where('r.firewall_asset_id', (int) $request->firewall_asset_id);
         }
         // HTD-IT table standard (ItTable.vue): filters = columns, several sorts, column suggestions.
-        if ($request->has('colFilters') || $request->has('sorts') || $request->filled('_colValues')) {
+        if ($request->filled('itt') || $request->has('colFilters') || $request->filled('_colValues')) {
             $cols = [];
             foreach ($k['fields'] as $f => $rule) {
                 if (in_array($f, $k['encrypted'] ?? [], true)) {
@@ -128,10 +128,24 @@ class ItCatalogController extends ItAdminController
                 $q->leftJoin('it_locations as l', 'l.id', '=', 'r.location_id');
                 $cols['location'] = ['sql' => 'l.name'];
             }
+            if (isset($k['fields']['provider_id'])) {
+                $q->leftJoin('it_providers as p', 'p.id', '=', 'r.provider_id');
+                $cols['provider'] = ['sql' => 'p.name'];
+            }
+            if ($kind === 'isp') {
+                // HTD-IT's composite columns: "down / up", "WAN ip/prefix gw gateway", "static block/prefix", networks on the line.
+                $cols['bandwidth'] = ['sql' => "CONCAT(COALESCE(r.bandwidth_down,''),' / ',COALESCE(r.bandwidth_up,''))"];
+                $cols['wan'] = ['sql' => "CONCAT(COALESCE(r.wan_ip,''),'/',COALESCE(r.wan_cidr,''),' gw ',COALESCE(r.wan_gateway,''))"];
+                $cols['static'] = ['sql' => "CONCAT(COALESCE(r.static_block,''),'/',COALESCE(r.static_block_cidr,''))"];
+                $cols['networks_count'] = ['sql' => '(SELECT COUNT(*) FROM it_networks n WHERE n.isp_id = r.id)', 'type' => 'num'];
+                foreach (['firewall_asset_id' => 'firewall', 'router_asset_id' => 'router'] as $c => $as) {
+                    $cols[$as] = ['sql' => "(SELECT a.asset_tag FROM it_assets a WHERE a.id = r.$c)"];
+                }
+            }
             $cols['id'] = ['sql' => 'r.id', 'type' => 'num'];
 
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
-                'select' => ['r.*'], 'countKey' => 'r.id', 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
+                'select' => ['r.*'], 'countKey' => 'r.id', 'status' => isset($k['fields']['status']) ? "r.status = 'Active'" : null, 'defaultSort' => [$kind === 'purchases' ? 'id' : $k['order'], $kind === 'purchases' ? 'desc' : 'asc'],
                 'after' => fn ($rows) => $this->labels($cid, $kind, $rows),
             ]);
         }
@@ -189,6 +203,10 @@ class ItCatalogController extends ItAdminController
             if ($kind === 'isp') {
                 $r->ips = DB::table('it_isp_ips')->where('isp_id', $r->id)->orderBy('id')->get(['id', 'ip', 'label', 'asset_id']);
                 $r->wan_mask = $r->wan_cidr !== null ? IpCalc::mask((int) $r->wan_cidr) : null;
+                $r->bandwidth = ($r->bandwidth_down || $r->bandwidth_up) ? ($r->bandwidth_down ?: '—') . ' / ' . ($r->bandwidth_up ?: '—') : null;
+                $r->wan = $r->wan_ip ? $r->wan_ip . ($r->wan_cidr !== null ? '/' . $r->wan_cidr : '') . ($r->wan_gateway ? ' gw ' . $r->wan_gateway : '') : null;
+                $r->static = $r->static_block ? $r->static_block . ($r->static_block_cidr !== null ? '/' . $r->static_block_cidr : '') : null;
+                $r->networks_count = DB::table('it_networks')->where('isp_id', $r->id)->count();
             }
             if ($kind === 'services') {
                 $r->contacts = DB::table('it_service_contacts')->where('service_id', $r->id)->orderBy('sort_order')->get(['id', 'name', 'role', 'phone', 'ivr', 'email']);
@@ -357,6 +375,20 @@ class ItCatalogController extends ItAdminController
         });
 
         return response()->json(['success' => true, 'id' => $id]);
+    }
+
+    /** The Status switch of the list (HTD-IT table standard): Active <-> Inactive in place. */
+    public function status(Request $request, string $kind, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        abort_unless(isset($k['fields']['status']), 404);
+        $n = DB::table($k['table'])->where('company_id', $cid)->where('id', $id)
+            ->update(['status' => $request->boolean('active') ? 'Active' : 'Inactive', 'updated_at' => now()]);
+        abort_unless($n, 404);
+
+        return response()->json(['success' => true]);
     }
 
     public function destroy(Request $request, string $kind, int $id)

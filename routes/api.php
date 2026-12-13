@@ -1260,6 +1260,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::get('c/{kind}/{id}', [$ct, 'show'])->where('kind', $kinds)->whereNumber('id');
         Route::post('c/{kind}', [$ct, 'save'])->where('kind', $kinds);
         Route::put('c/{kind}/{id}', [$ct, 'save'])->where('kind', $kinds)->whereNumber('id');
+        Route::post('c/{kind}/{id}/status', [$ct, 'status'])->where('kind', $kinds)->whereNumber('id');
         Route::delete('c/{kind}/{id}', [$ct, 'destroy'])->where('kind', $kinds)->whereNumber('id');
         Route::get('photos', [$ct, 'photos']);
         Route::post('photos', [$ct, 'uploadPhotos']);
