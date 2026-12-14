@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-14 (Optimum)
+
+- IT Admin igual a HTD-IT: listas desplegables editables por compañía (Droplists), cerrar / eliminar una ubicación preguntando a dónde va cada registro, grupos de timbrado del empleado, lista propia de Empleados de IT.
+- IT Admin: fusionar duplicados, búsqueda global, documentos y foto del modelo en los equipos.
+- La ficha de la ubicación como HTD: pestañas en su orden, mosaicos grandes con contador; Branch Locations (menú, Dashboard) abre la ficha.
+- Menú de IT Admin con íconos por ítem, Branch Locations como enlace; menú lateral de Murano más compacto en altura.
+- Tablas de IT Admin: los títulos de columna ya no se cortan.
+- Setup: migraciones nuevas de IT Admin (corren solas en el deploy). Tickets quedan en Helpdesk.
+
 ### 2026-12-13 (Optimum)
 
 - IT Admin igual a HTD-IT (2.ª pasada): galería, ficha de empleado, WIFI por ubicación, escaneo de red v2, FloorMap, monitoreo propio tipo Nagios (pestaña en el equipo y KPI en el Dashboard), paleta Fluent y tablas con el look de Networks IP.
@@ -236,19 +245,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Pasajeros** ya muestra diciembre (pasajes de Jelaf) y carga en ~1 s; el aviso de demora sale desde 3 s.
 - Franja roja abajo cuando faltan datos, con los días que hay y los huecos reales. Grupos de pestañas en una sola línea.
 - Webs importadas en su propio dominio con direcciones cortas (`/about.html`). New Era, Ruba, Guimac y kcoltech.net ya se sirven desde Murano.
-
-### 2026-12-09 (Thundera)
-- Compañías: icono **Satélite** (solo SuperAdmin, compañías preparadas como servidor local) con el instalador paso a paso en pestañas XAMPP / WAMP / IIS: descargas en orden, vhost / IIS / php.ini / hosts, base de datos, paquete, comandos en orden y comandos de rescate.
-- Satélite: no pide verificación en 2 pasos, muestra solo sus módulos, sus `.bat` usan el PHP de XAMPP si no está en el PATH, la nube siempre con https y el instalador deja el icono en el escritorio.
-- Sitio web: importar desde la computadora (ZIP o carpeta); al importar (dirección, ZIP o plantilla) el formulario de contacto se conecta solo a «Contáctenos». Nueva plantilla «KcolTech Net».
-- Login: una página caducada ya no muestra «Page Expired»: vuelve al login (o a la página) con un aviso.
-- API: 112 rutas que apuntaban a funciones inexistentes, quitadas.
-- Setup: instaladores del satélite en `https://murano.kcoltech.com/descargas/satelite/` (fuera de git).
-- **SuperAdmin → Sincronización de satélites:** todos los satélites (un tab por cada uno), su estado en tarjetas (al día / días sin sincronizar, últimas 24 h, pendientes, versión e IP) y la tabla de sincronizaciones. Si un satélite pasa 4 días sin sincronizar, llega un correo al SuperAdmin cada mañana mientras dure.
-- Satélite: el icono del escritorio abre Murano **como aplicación** (ventana propia, sin barra del navegador) con el icono de Murano, y borra los accesos viejos. El asistente tiene un **Paso 4 · Soporte remoto** (Tailscale con auth key + SSH solo por Tailscale, con las llaves de todas las PCs de dev; IP y usuario se guardan una vez), los servicios que arrancan con la PC en opción 1 (XAMPP/WAMP) u opción 2 (MariaDB aparte), y comandos que sirven con Windows en español.
-- Logins de la empresa: nunca barra horizontal ni cortes; el correo y los botones del usuario en columnas propias. Las tablas reparten el espacio sobrante a las columnas que se cortarían.
-- El menú del SuperAdmin ya no cambia al elegir una compañía con menú predefinido (HORDEX, Turismo): ese menú es solo para los usuarios de la compañía.
-- Setup: cada PC de dev necesita Tailscale con la cuenta de KcolTech y su llave de soporte en `config/satellite/support_keys.pub` (hoy solo Thundera).
 
 ## Session protocols
 
