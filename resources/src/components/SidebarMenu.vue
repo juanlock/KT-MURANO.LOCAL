@@ -538,6 +538,8 @@ watch(openKeys, (nv, ov) => {
 :global(.sidebar-menu.ant-menu-vertical .ant-menu-item),
 :global(.sidebar-menu.ant-menu-vertical .ant-menu-submenu-title) { height: 30px !important; line-height: 30px !important; margin-block: 1px !important; }
 :global(.sidebar-menu .ant-menu-sub.ant-menu-inline) { padding-block: 0 !important; }
+/* A subgroup that is also a page (HTD-IT's Branch Locations): no up / down arrow -- it reads as a link (user, 2026-12-14). */
+:global(.sidebar-menu .ant-menu-submenu-title:has(.sb-grouplink) .ant-menu-submenu-arrow) { display: none !important; }
 :global(.ant-menu-submenu-popup.ant-menu-dark),
 :global(.ant-menu-submenu-popup .ant-menu.ant-menu-dark) {
   background: var(--sb-sub-bg) !important;
