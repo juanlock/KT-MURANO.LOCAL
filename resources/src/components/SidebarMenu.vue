@@ -532,6 +532,12 @@ watch(openKeys, (nv, ov) => {
 }
 :global(.topbar-popup .ant-menu-item-group-list .ant-menu-item) { padding-left: 22px !important; }
 :global(.topbar-popup .ant-menu-item) { height: 32px !important; line-height: 32px !important; margin-block: 1px !important; }
+/* Compact sidebar (user, 2026-12-14): rows 30 px instead of Ant's 40 px + 4 px margins, so more of the menu fits in height. */
+:global(.sidebar-menu.ant-menu-inline .ant-menu-item),
+:global(.sidebar-menu.ant-menu-inline .ant-menu-submenu-title),
+:global(.sidebar-menu.ant-menu-vertical .ant-menu-item),
+:global(.sidebar-menu.ant-menu-vertical .ant-menu-submenu-title) { height: 30px !important; line-height: 30px !important; margin-block: 1px !important; }
+:global(.sidebar-menu .ant-menu-sub.ant-menu-inline) { padding-block: 0 !important; }
 :global(.ant-menu-submenu-popup.ant-menu-dark),
 :global(.ant-menu-submenu-popup .ant-menu.ant-menu-dark) {
   background: var(--sb-sub-bg) !important;
@@ -800,11 +806,11 @@ watch(openKeys, (nv, ov) => {
 }
 .sidebar-menu :deep(.ant-menu-sub.ant-menu-inline .ant-menu-sub.ant-menu-inline .ant-menu-item) {
   padding-inline-start: 14px !important;
-  height: auto;
-  min-height: 36px;
-  line-height: 1.35;
-  padding-top: 7px;
-  padding-bottom: 7px;
+  height: auto !important;
+  min-height: 28px;
+  line-height: 1.3 !important;
+  padding-top: 5px;
+  padding-bottom: 5px;
 }
 .sidebar-menu :deep(.ant-menu-sub.ant-menu-inline .ant-menu-sub.ant-menu-inline .ant-menu-item .ant-menu-title-content) {
   white-space: normal;
