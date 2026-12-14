@@ -57,7 +57,18 @@ const tbl = ref(null);
 const { dateTime } = useFormat();
 const opts = ref({});
 const can = computed(() => opts.value.can || {});
-const n = (key, en, es) => ({ key, title: L(en, es), type: 'num', align: 'center' });
+// HTD-IT: each count opens its records of the location; a 0 is "+ Add" (a new one of that location), for who may add.
+const LIST = { assets_count: ['assets', ''], printers_count: ['assets/printers', 'Printer'], servers_count: ['assets/servers', 'Server'], phones_count: ['assets/phones', 'Phone'],
+  licenses_count: ['licenses'], providers_count: ['providers'], isp_count: ['isp'], networks_count: ['networks'], passwords_count: ['passwords'] };
+const countTo = (key, r) => {
+  const [list, type] = LIST[key];
+  if (r[key] || !can.value.manage) return `/itadmin/${list}?location_id=${r.id}`;
+  if (list === 'passwords') return `/itadmin/passwords?ctx=1&location_id=${r.id}`;
+  return `/itadmin/${list.split('/')[0]}?new=1&location_id=${r.id}${type ? '&type=' + encodeURIComponent(type) : ''}`;
+};
+const n = (key, en, es) => ({ key, title: L(en, es), type: 'num', align: 'center',
+  ...(LIST[key] ? { to: r => countTo(key, r), format: r => (r[key] ? r[key] : can.value.manage ? '+ ' + L('Add', 'Agregar') : '0'),
+    cellClass: r => (r[key] ? '' : 'lo-add') } : {}) });
 const columns = computed(() => [
   { key: 'name', title: L('Name', 'Nombre'), core: true, editable: { field: 'name' } }, { key: 'code', title: L('Slug', 'Código'), editable: { field: 'code' } },
   { key: 'sort_order', title: L('Order', 'Orden'), type: 'num', editable: { field: 'sort_order' } },
@@ -66,7 +77,7 @@ const columns = computed(() => [
   { key: 'address', title: L('Service address', 'Dirección de servicio'), editable: { field: 'address', type: 'textarea' } },
   n('employees_count', 'Employees', 'Empleados'), n('assets_count', 'Assets #', 'Equipos #'), n('printers_count', 'Printers', 'Impresoras'),
   n('servers_count', 'Servers', 'Servidores'), n('phones_count', 'Phones', 'Teléfonos'), n('licenses_count', 'Licenses #', 'Licencias #'),
-  n('providers_count', 'Providers #', 'Proveedores #'), n('isp_count', 'ISP', 'ISP'), { ...n('networks_count', 'IP networks', 'Redes IP'), to: r => `/itadmin/networks?location_id=${r.id}` },
+  n('providers_count', 'Providers #', 'Proveedores #'), n('isp_count', 'ISP', 'ISP'), n('networks_count', 'IP networks', 'Redes IP'),
   ...(can.value.passwords ? [n('passwords_count', 'Passwords', 'Contraseñas')] : []),
   { key: 'created_at', title: L('Created', 'Creada'), type: 'date', code: true, format: r => (r.created_at ? dateTime(r.created_at) : '') },
   { key: 'billing_address', title: L('Billing address', 'Dirección de facturación'), hidden: true },
@@ -112,4 +123,5 @@ onMounted(async () => {
 <style scoped>
 .lo-act { margin-left: 8px; }
 .lo-del { color: #d13438; }
+:deep(.lo-add) { color: #107c10 !important; font-weight: 600; font-size: 12px; }
 </style>

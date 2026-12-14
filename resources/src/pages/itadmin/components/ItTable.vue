@@ -142,7 +142,8 @@
               :title="ed.errorAt === cellId(slotProps.record, slotProps.column) ? ed.error : undefined"
               @dblclick="canEdit(slotProps.column) && openEdit(slotProps.record, slotProps.column)">
             <slot name="cell" v-bind="slotProps">
-              <router-link v-if="slotProps.column.to && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell" :to="slotProps.column.to(slotProps.record)"
+              <router-link v-if="slotProps.column.to && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell"
+                :class="slotProps.column.cellClass ? slotProps.column.cellClass(slotProps.record) : ''" :to="slotProps.column.to(slotProps.record)"
                 @click.stop>{{ cellText(slotProps.record, slotProps.column) }}</router-link>
               <span
                 v-else
@@ -532,6 +533,8 @@ defineExpose({ reload, rows, total, colFilters });
 .itl-table :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: #f8fafc; }
 .itl--fit .itl-table :deep(table) { table-layout: fixed; }
 .itl :deep(.itl-cell) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.itl :deep(a.itl-cell) { color: #0078d4; }
+.itl :deep(a.itl-cell:hover) { text-decoration: underline; }
 .itl :deep(.itl-first) { color: #0078d4; font-weight: 600; cursor: pointer; }
 .itl-actions { display: inline-flex; gap: 2px; }
 .itl-table :deep(tr.itl-grp > td) { background: #e8f1fb !important; border-top: 1px solid #b6d4f2; }

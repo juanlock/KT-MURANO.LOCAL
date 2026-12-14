@@ -373,6 +373,9 @@ onMounted(async () => {
     router.replace({ query: {} });
   } else if (route.query.open) {
     openForm({ id: Number(route.query.open) });
+  } else if (route.query.new) {
+    // "+ Add" from another screen (HTD-IT, e.g. a location's empty count): a new device of that location / type.
+    openForm(null, { location_id: Number(route.query.location_id) || undefined, type: route.query.type || undefined });
   }
 });
 </script>

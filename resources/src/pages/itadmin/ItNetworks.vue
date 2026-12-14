@@ -378,7 +378,7 @@ async function exportIps(kind) {
 const scan = reactive({ open: false, network: null });
 function openScan(r) { scan.network = r; scan.open = true; }
 
-onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); else if (route.query.new) openForm(null); });
+onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openForm({ id: Number(route.query.open) }); else if (route.query.new) { await openForm(null); if (Number(route.query.location_id)) form.d.location_id = Number(route.query.location_id); } });
 </script>
 
 <style scoped>
