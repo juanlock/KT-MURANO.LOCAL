@@ -5,6 +5,9 @@
       <span class="itl-name">{{ title }}</span>
       <span class="itl-count">({{ total }})</span>
       <slot name="title-extra" />
+      <!-- ?linked= (HTD-IT): the list opened from a record / a dashboard card shows exactly those records. -->
+      <span v-if="linked" class="itl-linked"><i class="fa fa-link" /> {{ tr('Linked records', 'Registros vinculados') }} ·
+        <a @click="showAllRecords">{{ tr('Show all', 'Mostrar todos') }}</a></span>
     </div>
 
     <div ref="toolbarEl" class="itl-toolbar" :class="{ 'is-compact': compact }">
@@ -174,6 +177,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, nextTick } from 'vue';
 import { message } from 'ant-design-vue';
+import { useRoute, useRouter } from 'vue-router';
 import http from '../../../lib/http';
 import { useTr } from '../../../lib/useTr';
 
@@ -237,6 +241,8 @@ function serverParams(extra = {}) {
   return {
     page: page.value, limit: limit.value, search: search.value || '', showInactive: showInactive.value ? 1 : 0,
     sorts: sorts.value.length ? JSON.stringify(sorts.value) : '', ...cf, ...(props.params ? props.params() : {}), ...extra,
+    // ?linked=: those records ARE the list -- every location and every row on one page.
+    ...(linked.value ? { linked: linked.value, location_id: '', page: extra.page || 1, limit: extra.limit || 100000 } : {}),
   };
 }
 async function reload() {
@@ -374,8 +380,19 @@ function fit() {
   nextTick(() => { if (el.scrollWidth > el.clientWidth + 2) compact.value = true; });
 }
 const onFrameSaved = () => reload();
-onMounted(() => {
+const route = useRoute();
+const router = useRouter();
+const linked = ref(route.query.linked != null ? String(route.query.linked) : '');
+function showAllRecords() {
+  const q = { ...route.query }; delete q.linked; delete q.qv;
+  linked.value = '';
+  router.replace({ query: q });
   reload();
+}
+onMounted(async () => {
+  await reload();
+  // ?linked=<id>&qv=1 (HTD-IT, global search): the record's quick view opens straight away.
+  if (linked.value && route.query.qv && rows.value.length === 1 && props.quickView) props.quickView(rows.value[0]);
   if (window.ResizeObserver && toolbarEl.value) { ro = new ResizeObserver(fit); ro.observe(toolbarEl.value); }
   window.addEventListener('it:frame-saved', onFrameSaved);
 });
@@ -429,6 +446,8 @@ defineExpose({ reload, rows, total, colFilters });
 </script>
 
 <style scoped>
+.itl-linked { margin-left: 10px; padding: 1px 8px; border-radius: 10px; background: #deecf9; color: #005a9e; font-size: 12px; font-weight: 400; }
+.itl-linked a { color: #0078d4; cursor: pointer; text-decoration: underline; }
 .itl-cellwrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .itl-cell-edit { border: 0; background: none; color: #605e5c; cursor: pointer; padding: 0 2px; font-size: 12px; line-height: 1; opacity: 0; }
 :deep(tr:hover) .itl-cell-edit { opacity: .8; }

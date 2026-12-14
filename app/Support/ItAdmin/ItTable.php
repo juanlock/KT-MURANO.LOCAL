@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  *  - showInactive=1               include inactive rows (default: only `status` expression)
  *  - sorts=[["key","asc"],...]    several columns (JSON), else SortField / SortType
  *  - _colValues=key               answer the column's distinct values (suggestions), max 200
+ *  - linked=1,2,3                only those records (any status), HTD-IT's ?linked=
  *  - page, limit
  * Answer: { rows, totalRows } (or { values } for _colValues).
  */
@@ -32,7 +33,13 @@ class ItTable
 {
     public static function respond(Request $request, Builder $query, array $cols, array $opts = [])
     {
-        if (! empty($opts['status']) && ! $request->boolean('showInactive')) {
+        // ?linked=1,2,3 (HTD-IT TableFilter::linkedIds): a list opened from a record / a dashboard card = exactly those records,
+        // active or not.
+        $linked = $request->has('linked') ? array_values(array_filter(array_map('intval', explode(',', (string) $request->input('linked'))))) : null;
+        if ($linked !== null) {
+            $query->whereIn($opts['countKey'] ?? 'id', $linked ?: [0]);
+        }
+        if (! empty($opts['status']) && ! $request->boolean('showInactive') && $linked === null) {
             $query->whereRaw($opts['status']);
         }
         self::applySearch($query, (string) $request->input('search', ''), $cols);
