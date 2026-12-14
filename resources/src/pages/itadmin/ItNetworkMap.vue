@@ -3,7 +3,7 @@
     <!-- IT Admin -> Networks (2026-11-29, from HTD-IT's network diagram): one location in the flow order:
          Internet (ISP lines) -> Firewalls -> Networks -> Network devices (by uplink) -> what is on each network. -->
     <div class="nm-bar">
-      <a-select v-if="!embedLocation" v-model:value="locationId" :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 240px" @change="load" />
+      <a-select v-if="!embedLocation" v-model:value="locationId" :placeholder="L('Location', 'Ubicación')" :options="locationOptions" style="width: 240px" @change="v => (v ? router.push(`/itadmin/locations/${v}`) : load())" />
       <router-link v-if="locationId && !embedLocation" :to="`/itadmin/locations/${locationId}`">{{ L('Location summary', 'Resumen de la ubicación') }} →</router-link>
       <a-tag v-if="data?.unlinked" color="red">{{ data.unlinked }} {{ L('devices with an IP outside every network', 'equipos con IP fuera de toda red') }}</a-tag>
       <a-button v-if="can.scan && locationId" @click="openFrame(`/itadmin/locations/${locationId}/scan`, { title: L('Scan the whole location', 'Escanear toda la ubicación') })"><ScanOutlined /> {{ L('Scan the whole location', 'Escanear toda la ubicación') }}</a-button>
@@ -61,7 +61,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import { ApartmentOutlined, ClusterOutlined, GlobalOutlined, SafetyOutlined, ScanOutlined, WifiOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
@@ -74,10 +74,13 @@ import { openFrame } from './components/frameModal';
 const L = useTr();
 useBarTitle(() => L('Networks', 'Redes'));
 const route = useRoute();
+const router = useRouter();
 const opts = ref({});
 // Embedded in the Location summary's NetMap tab: the location comes as a prop and the selector hides.
 const props = defineProps({ embedLocation: { type: Number, default: null } });
 const locationId = ref(props.embedLocation || (route.query.location_id ? Number(route.query.location_id) : null));
+// HTD-IT: networks?location=X is the location's page (General, NetMap, FloorMap, the 4 areas...) -- open it there.
+if (!props.embedLocation && route.query.location_id) router.replace(`/itadmin/locations/${route.query.location_id}`);
 const data = ref(null);
 const loading = ref(false);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));

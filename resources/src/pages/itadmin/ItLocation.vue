@@ -62,13 +62,16 @@
               </div>
             </div>
           </div>
+          <!-- HTD-IT's tiles: Overview alone on the left, then every quick link A->Z as a square (icon, name, count top-right) -->
           <div class="itl-tiles">
-            <button type="button" class="itl-tile" style="--q: #ca5010" @click="tabTo('homes')">
-              <i class="fa-solid fa-house-laptop"></i><span>{{ L('Home offices', 'Trabajo en casa') }}</span><b>{{ d.homes.length }}</b>
+            <button type="button" class="itl-tile itl-tile--ov" style="--q: #0078d4" @click="tabTo('netmap')">
+              <i class="fa-solid fa-eye"></i><span>{{ L('Overview', 'Vista general') }}</span>
             </button>
-            <button v-for="t in tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="frame(t[3], `${tileName(t[0])} — ${l.name}`)">
-              <i class="fa-solid" :class="t[1]"></i><span>{{ tileName(t[0]) }}</span><b>{{ t[4] }}</b>
-            </button>
+            <div class="itl-tilegrid">
+              <button v-for="t in tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="t[3].startsWith('#') ? tabTo(t[3].slice(1)) : frame(t[3], `${tileName(t[0])} — ${l.name}`)">
+                <b v-if="t[4] !== null">{{ t[4] }}</b><i class="fa-solid" :class="t[1]"></i><span>{{ tileName(t[0]) }}</span>
+              </button>
+            </div>
           </div>
           <template v-if="callAreas.length">
             <h5 class="itl-subh"><i class="fa-solid fa-headset"></i> {{ L('Who to call', 'A quién llamar') }}</h5>
@@ -193,24 +196,27 @@ const tabs = computed(() => [
   { key: 'general', label: 'General', icon: 'fa-solid fa-building', color: '#0078d4' },
   { key: 'netmap', label: 'NetMap', icon: 'fa-solid fa-diagram-project', color: '#038387' },
   { key: 'floormap', label: 'FloorMap', icon: 'fa-solid fa-table-cells-large', color: '#8764b8' },
-  { key: 'monitoring', label: L('Monitoring', 'Monitoreo'), icon: 'fa-solid fa-heart-pulse', color: '#d13438' },
-  { key: 'internet', label: L('1·Internet', '1·Internet'), icon: 'fa-solid fa-globe', color: '#0078d4', badge: d.value?.areas.internet.isps.length },
-  { key: 'telephony', label: L('2·Telephony', '2·Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
-  { key: 'systems', label: L('3·Network & Systems', '3·Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },
-  { key: 'building', label: L('4·Building / Services', '4·Edificio / Servicios'), icon: 'fa-solid fa-handshake', color: '#8764b8' },
+  { key: 'internet', label: L('1 · Internet Access', '1 · Acceso a Internet'), icon: 'fa-solid fa-globe', color: '#0078d4', badge: d.value?.areas.internet.isps.length },
+  { key: 'telephony', label: L('2 · Telephony', '2 · Telefonía'), icon: 'fa-solid fa-phone', color: '#107c10' },
+  { key: 'systems', label: L('3 · Network & Systems', '3 · Red y sistemas'), icon: 'fa-solid fa-network-wired', color: '#ca5010' },
+  { key: 'building', label: L('4 · Services / Providers', '4 · Servicios / Proveedores'), icon: 'fa-solid fa-handshake', color: '#8764b8' },
+  { key: 'employees', label: L('Employees', 'Empleados'), icon: 'fa-solid fa-users', color: '#038387', badge: d.value?.employees.length },
   { key: 'homes', label: L('Home Networks', 'Redes de casa'), icon: 'fa-solid fa-house-laptop', color: '#ca5010', badge: d.value?.homes.length },
-  { key: 'employees', label: L('Employees', 'Empleados'), icon: 'fa-solid fa-users', color: '#d13438', badge: d.value?.employees.length },
+  { key: 'monitoring', label: L('Alerts', 'Alertas'), icon: 'fa-solid fa-heart-pulse', color: '#d13438' },
 ]);
 const oneLine = v => String(v || '').replace(/\s*\n\s*/g, ', ').trim();
 const addr = computed(() => oneLine(l.value.address));
 const bill = computed(() => oneLine(l.value.billing_address));
 const mapsUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr.value)}`);
-const TILE_ES = { Computers: 'Computadoras', Firewalls: 'Firewalls', 'Network devices': 'Equipos de red', Servers: 'Servidores', Printers: 'Impresoras', Phones: 'Teléfonos',
+const TILE_ES = { Alerts: 'Alertas', Employees: 'Empleados', 'Home offices': 'Trabajo en casa', 'IP Address': 'Direcciones IP', ISP: 'ISP', Scans: 'Escaneos',
+  Services: 'Servicios', Passwords: 'Contraseñas', 'Networks IP': 'Redes IP', WIFI: 'WIFI', Computers: 'Computadoras', Firewalls: 'Firewalls', 'Network devices': 'Equipos de red', Servers: 'Servidores', Printers: 'Impresoras', Phones: 'Teléfonos',
   Mobiles: 'Móviles', 'IP networks': 'Redes IP', 'ISP connections': 'Conexiones ISP', 'IT services': 'Servicios IT', Providers: 'Proveedores', Licenses: 'Licencias',
   Rooms: 'Salas', 'VPN tunnels': 'Túneles VPN', Gallery: 'Galería' };
 const tileName = t => L(t, TILE_ES[t] || t);
 // Home offices first is HTD's "Overview" slot; the rest A→Z in the screen's language.
-const tiles = computed(() => [...(d.value?.tiles || [])].sort((a, b) => tileName(a[0]).localeCompare(tileName(b[0]))));
+const tiles = computed(() => [...(d.value?.tiles || []),
+  ['Employees', 'fa-users', '#0078d4', '#employees', d.value?.employees.length ?? 0], ['Home offices', 'fa-house-laptop', '#ca5010', '#homes', d.value?.homes.length ?? 0],
+  ['Alerts', 'fa-heart-pulse', '#d13438', '#monitoring', null]].sort((a, b) => tileName(a[0]).localeCompare(tileName(b[0]))));
 
 const devRows = list => list.map(a => ({ open: `/itadmin/assets?open=${a.id}`, name: a.asset_tag, sub: [a.type, [a.manufacturer, a.model].filter(Boolean).join(' '), a.employee].filter(Boolean).join(' · '),
   right: a.ip_address || a.mgmt_ip_address, mono: true }));
@@ -320,17 +326,22 @@ onUnmounted(() => Object.values(pics.value).forEach(u => u && URL.revokeObjectUR
 .itl-map iframe { width: 100%; height: 190px; border: 1px solid #e5e7eb; border-radius: 8px; }
 .itl-phone { border-left: 1px solid #e5e7eb; padding-left: 14px; }
 .itl-phone-no { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
-.itl-exts { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.itl-exts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; max-height: 260px; overflow: auto; }
+.itl-ext b { background: #dbeafe; color: #1e40af; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+.itl-ext > span:first-child { color: #0063b1; font-weight: 600; }
 .itl-ext { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; border-bottom: 1px dashed #eee; padding: 2px 0; }
 .itl-copy { cursor: copy; } .itl-copy:hover { text-decoration: underline dotted; }
 .itl-add { color: #0078d4; cursor: pointer; font-size: 12.5px; }
 .itl-none { color: #9ca3af; font-style: italic; }
-.itl-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
-.itl-tile { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--q) 35%, #fff); border-radius: 8px;
-  background: color-mix(in srgb, var(--q) 8%, #fff); color: #222; font-size: 12.5px; cursor: pointer; }
-.itl-tile i { color: var(--q); } .itl-tile b { color: var(--q); }
+.itl-tiles { display: flex; gap: 10px; margin: 14px 0; align-items: flex-start; }
+.itl-tilegrid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-left: 10px; border-left: 2px solid #e5e7eb; }
+.itl-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 72px; padding: 6px 4px;
+  border: 1px solid color-mix(in srgb, var(--q) 35%, #fff); border-radius: 8px; background: color-mix(in srgb, var(--q) 7%, #fff); color: var(--q);
+  font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; line-height: 1.15; }
+.itl-tile i { font-size: 20px; color: var(--q); }
+.itl-tile b { position: absolute; top: 3px; right: 7px; font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--q) 70%, #333); }
 .itl-tile:hover { border-color: var(--q); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
-.itl-tile:first-child { margin-right: 10px; }
+.itl-tile--ov { width: 96px; flex: none; }
 :deep(.itl-subh) { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 6px; font-size: 13px; font-weight: 800; color: #333; }
 :deep(.itl-subh i) { color: #0078d4; } :deep(.itl-subh small) { color: #888; font-weight: 500; }
 .itl-call { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

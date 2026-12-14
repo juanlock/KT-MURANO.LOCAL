@@ -1192,9 +1192,11 @@ class ItCatalogController extends ItAdminController
             ['Printers', 'fa-print', '#038387', "/itadmin/assets/printers$q", $assets->where('type', 'Printer')->count()],
             ['Phones', 'fa-phone', '#107c10', "/itadmin/assets/phones$q", $assets->where('type', 'Phone')->count()],
             ['Mobiles', 'fa-mobile-screen', '#107c10', "/itadmin/assets/mobiles$q", $assets->whereIn('type', ['Mobile Phone', 'Tablet'])->count()],
-            ['IP networks', 'fa-sitemap', '#0078d4', "/itadmin/networks$q", $networks->count()],
-            ['ISP connections', 'fa-globe', '#0078d4', "/itadmin/isp$q", $isps->count()],
-            ['IT services', 'fa-handshake', '#8764b8', "/itadmin/services$q", $services->where('location_id', $id)->count()],
+            ['Networks IP', 'fa-sitemap', '#5c2d91', "/itadmin/networks$q", $networks->count()],
+            ['IP Address', 'fa-location-crosshairs', '#038387', "/itadmin/ip-addresses$q", $assets->filter(fn ($a) => ! empty($a->ip_address))->count()],
+            ['Scans', 'fa-satellite-dish', '#5c2d91', "/itadmin/scans$q", DB::table('it_location_scans')->where('company_id', $cid)->where('location_id', $id)->count()],
+            ['ISP', 'fa-globe', '#0078d4', "/itadmin/isp$q", $isps->count()],
+            ['Services', 'fa-headset', '#038387', "/itadmin/services$q", $services->where('location_id', $id)->count()],
             ['Providers', 'fa-truck-field', '#8764b8', '/itadmin/providers', $providers->count()],
             ['Licenses', 'fa-key', '#5c2d91', "/itadmin/licenses$q", $count('it_licenses')],
             ['Rooms', 'fa-door-open', '#038387', "/itadmin/rooms$q", $count('it_rooms')],
@@ -1203,6 +1205,9 @@ class ItCatalogController extends ItAdminController
             // WIFI (as HTD-IT): every SSID per band of the location's Wi-Fi networks + the vault's Wi-Fi entries
             ['WIFI', 'fa-wifi', '#0063b1', "/itadmin/wifi$q", ItVaultController::wifiNetworks($cid, $id)->sum(fn ($n) => collect(['24', '5', '6'])->filter(fn ($b) => trim((string) $n->{"wifi{$b}_ssid"}) !== '')->count())],
         ];
+        if ($this->can($request, 'itadmin_passwords')) {
+            $tiles[] = ['Passwords', 'fa-lock', '#ca5010', "/itadmin/passwords$q", $count('it_credentials')];
+        }
 
         // The Gallery's Main (featured) and Front (building) photos, shown in General (2026-12-13, as HTD-IT).
         $pics = DB::table('it_photos')->where('company_id', $cid)->where('location_id', $id)->whereIn('kind', ['main', 'front'])->get(['id', 'kind', 'updated_at'])->keyBy('kind');

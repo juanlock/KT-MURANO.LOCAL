@@ -19,7 +19,7 @@
             <i v-if="i" class="fa-solid fa-arrow-right ct-chain-arrow" />
             <router-link :to="st.to" class="ct-chain-step" :class="{ zero: !chain[st.k] }"><i :class="st.icon" /> <b>{{ chain[st.k] }}</b> {{ st.label }}</router-link>
           </template>
-          <router-link :to="`/itadmin/network-map?location_id=${filters.location_id}`" class="itl-btn ct-chain-map"><i class="fa-solid fa-map" /> {{ L('Full map', 'Mapa completo') }}</router-link>
+          <router-link :to="`/itadmin/locations/${filters.location_id}#ls=netmap`" class="itl-btn ct-chain-map"><i class="fa-solid fa-map" /> {{ L('Full map', 'Mapa completo') }}</router-link>
         </div>
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"

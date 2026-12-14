@@ -18,6 +18,8 @@ const PAIRS = [
   ['licenses', '/admin/licenses', '/next/itadmin/licenses'], ['applications', '/admin/applications', '/next/itadmin/applications'],
   ['passwords', '/admin/passwords', '/next/itadmin/passwords'], ['kb', '/admin/knowledge-base/list', '/next/itadmin/knowledge-base'],
   ['purchases', '/admin/purchases', '/next/itadmin/purchases'], ['gallery', '/admin/gallery', '/next/itadmin/gallery'],
+  ['locpage', '/admin/networks?location=2', '/next/itadmin/locations/37'],
+  ['netmap', '/admin/networks?location=2', '/next/itadmin/network-map?location_id=37'],
   ['droplists', '/admin/settings/droplists', '/next/itadmin/droplists'], ['employees', '/admin/employees', '/next/itadmin/employees'],
   ['dashboard', '/admin/location-dashboard', '/next/itadmin/dashboard'], ['monitoring', '/admin/monitoring', '/next/itadmin/monitoring'],
 ];
@@ -26,7 +28,7 @@ const only = process.argv[2] ? process.argv[2].split(',') : null;
   const b = await chromium.launch({ channel: 'msedge' });
   const mk = async (host, ck, init) => { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c.addCookies([{ name: ck.name, value: ck.value, domain: host, path: '/' }]); if (init) await c.addInitScript(init); return c.newPage(); };
   const hp = await mk('htd-it.local', hs);
-  const mp = await mk('kt-murano.local', ms, () => { localStorage.setItem('acting_company_id', '1031'); });
+  const mp = await mk('kt-murano.local', ms, `localStorage.setItem('acting_company_id', '${process.env.IT_COMPANY || '1031'}');`);
   for (const [k, h, m] of PAIRS) {
     if (only && !only.includes(k)) continue;
     for (const [p, base, url, tag] of [[hp, 'http://htd-it.local', h, 'htd'], [mp, 'http://kt-murano.local', m, 'mur']]) {

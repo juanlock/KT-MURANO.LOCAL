@@ -15,7 +15,7 @@
       <template v-if="data">
         <div class="itd-top">
           <div class="itd-locs">
-            <router-link v-for="r in data.rows" :key="r.id" :to="`/itadmin/network-map?location_id=${r.id}`" class="itd-loc" :style="{ '--c': r.color }"
+            <router-link v-for="r in data.rows" :key="r.id" :to="`/itadmin/locations/${r.id}`" class="itd-loc" :style="{ '--c': r.color }"
               :title="L('Open the network of', 'Abrir la red de') + ' ' + r.name">
               <b>{{ r.slug }}</b><span>{{ r.name }}</span>
             </router-link>
@@ -111,7 +111,7 @@
                 <thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th v-for="(c, k) in CHECKS" :key="k"><i class="fa-solid" :class="c[2]"></i> {{ L(c[0], c[1]) }}</th></tr></thead>
                 <tbody>
                   <tr v-for="r in data.rows" :key="r.id">
-                    <th><router-link :to="`/itadmin/network-map?location_id=${r.id}`" :title="L('Open the network of', 'Abrir la red de') + ' ' + r.name"><i :style="{ background: r.color }"></i>{{ r.slug }}</router-link></th>
+                    <th><router-link :to="`/itadmin/locations/${r.id}`" :title="L('Open the network of', 'Abrir la red de') + ' ' + r.name"><i :style="{ background: r.color }"></i>{{ r.slug }}</router-link></th>
                     <td v-for="(c, k) in CHECKS" :key="k" :class="'is-' + r.health[k][0]">
                       <span class="itd-hlink" role="button" tabindex="0" @click="openFrame(r.links[k], { title: `${L(c[0], c[1])} — ${r.name}` })">
                         <i class="fa-solid" :class="STATUS_ICON[r.health[k][0]]"></i> {{ healthText(r.health[k][1]) }}
