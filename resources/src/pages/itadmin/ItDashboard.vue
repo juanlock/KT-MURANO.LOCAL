@@ -187,7 +187,7 @@ const KPI = {
 const CHECKS = {
   backup: ['Internet backup', 'Respaldo de internet', 'fa-globe'], firewall: ['Firewall', 'Firewall', 'fa-shield-halved'], ha: ['Firewall HA', 'Firewall HA', 'fa-clone'],
   contracts: ['Contracts', 'Contratos', 'fa-file-signature'], scan: ['Last network scan', 'Último escaneo de red', 'fa-satellite-dish'],
-  ipnet: ['Devices on a network', 'Equipos en una red', 'fa-sitemap'],
+  ipnet: ['Devices on a network', 'Equipos en una red', 'fa-sitemap'], alerts: ['Alerts', 'Alertas', 'fa-bell'],
 };
 const DEV_ES = { computers: 'Computadoras', phones: 'Teléfonos', printers: 'Impresoras', network: 'Red y firewalls', servers: 'Servidores', mobiles: 'Móviles', devices: 'Otros equipos' };
 const REN = { isp: ['Internet contracts', 'Contratos de internet'], providers: ['Provider contracts', 'Contratos de proveedores'], services: ['Service contracts', 'Contratos de servicios'],
@@ -215,7 +215,7 @@ const conCell = k => ({ active: L('Not ended', 'Vigentes'), expiring: L(`Ends �
 // The health texts come in English (as HTD): the Spanish screen translates the words, keeping numbers and dates.
 const HEALTH_ES = [[/^(\d+) lines$/, '$1 líneas'], [/^only 1 line$/, 'solo 1 línea'], [/^no line$/, 'sin línea'], [/^(\d+) active$/, '$1 activos'], [/^none$/, 'ninguno'],
   [/^HA pair$/, 'par HA'], [/^single$/, 'uno solo'], [/^(\d+) expired$/, '$1 vencidos'], [/^ends ≤ 60 d$/, 'vence ≤ 60 d'], [/^none dated$/, 'sin fechas'],
-  [/^current$/, 'vigentes'], [/^never$/, 'nunca']];
+  [/^current$/, 'vigentes'], [/^never$/, 'nunca'], [/^(\d+) open$/, '$1 abiertas']];
 const healthText = t => {
   const es = L('en', 'es') === 'es';
   if (!es) return t;
@@ -313,8 +313,8 @@ a.itd-kpi:hover { border-color: #0078d4; box-shadow: 0 4px 14px rgba(29, 78, 216
 .itd-health td.is-good { background: color-mix(in srgb, var(--good) 10%, transparent); }
 .itd-health td.is-warning { background: color-mix(in srgb, var(--warning) 18%, transparent); }
 .itd-health td.is-critical { background: color-mix(in srgb, var(--critical) 14%, transparent); font-weight: 700; }
-.itd-hlink { cursor: pointer; }
-.itd-hlink:hover { text-decoration: underline; }
+.itd-hlink { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.itd-hlink:hover { text-decoration-thickness: 2px; }
 .ind-head { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .ind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
 .ind-card { padding: 10px 12px; border: 1px solid var(--border); border-top: 3px solid var(--c); border-radius: 10px; background: var(--panel); }

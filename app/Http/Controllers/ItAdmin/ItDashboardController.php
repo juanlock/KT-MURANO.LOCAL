@@ -57,6 +57,9 @@ class ItDashboardController extends ItAdminController
 
         // ---------- per location ----------
         $rows = [];
+        // HTD-IT's Alerts column: current problems of the enabled monitoring checks of each location.
+        $monLoc = DB::table('it_monitor_checks')->where('company_id', $cid)->where('enabled', 1)->whereNotNull('location_id')
+            ->groupBy('location_id')->selectRaw('location_id, SUM(state > 0) bad, SUM(state = 2) crit')->get()->keyBy('location_id');
         foreach ($locations as $i => $l) {
             $mine = $assets->where('location_id', $l->id);
             $dev = [];
@@ -86,6 +89,7 @@ class ItDashboardController extends ItAdminController
                 'links' => [
                     'backup' => '/itadmin/isp' . $q, 'firewall' => '/itadmin/assets/firewalls' . $q, 'ha' => '/itadmin/assets/firewalls' . $q,
                     'contracts' => '/itadmin/services' . $q, 'scan' => '/itadmin/scans' . $q,
+                    'alerts' => '/itadmin/monitoring' . $q . '&src=services',
                     'ipnet' => $ipUnlinked ? '/itadmin/assets?linked=' . implode(',', $ipUnlinked) : '/itadmin/assets' . $q,
                 ],
                 'health' => [
@@ -97,6 +101,7 @@ class ItDashboardController extends ItAdminController
                     'scan' => $scanAt === null ? ['warning', 'never']
                         : ($scanAt->gte($today->copy()->subDays(30)) ? ['good', $scanAt->format('m/d')]
                             : ($scanAt->gte($today->copy()->subDays(90)) ? ['warning', $scanAt->format('m/d')] : ['critical', $scanAt->format('m/d/y')])),
+                    'alerts' => ($ml = $monLoc[$l->id] ?? null) && $ml->bad ? [$ml->crit ? 'critical' : 'warning', (int) $ml->bad . ' open'] : ['good', 'none'],
                     'ipnet' => $ipTotal === 0 ? ['good', '—'] : ($p >= 95 ? ['good', "$p%"] : ($p >= 80 ? ['warning', "$p%"] : ['critical', "$p%"])),
                 ],
             ];
