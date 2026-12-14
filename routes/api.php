@@ -1300,6 +1300,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('locations/{id}/photo/{kind}', [$ct, 'replaceLocationPhoto'])->whereNumber('id')->whereIn('kind', ['main', 'front']);
         Route::get('network-map', [$ct, 'networkMap']);
         Route::get('locations/{id}/summary', [$ct, 'locationSummary'])->whereNumber('id');
+        Route::post('locations/{id}/link-provider', [$ct, 'linkProvider'])->whereNumber('id');
         // Phase 3 (2026-11-29): the passwords vault (its own permission itadmin_passwords).
         $vt = \App\Http\Controllers\ItAdmin\ItVaultController::class;
         Route::get('vault', [$vt, 'index']);

@@ -401,5 +401,6 @@
     "Ping runs only on the local agent: the server cannot send ICMP.": "El ping solo lo corre el agente local: el servidor no puede enviar ICMP.",
     "A check run by the local agent needs a location.": "Un chequeo que corre el agente local necesita una ubicación.",
     "Only a problem can be acknowledged.": "Solo se puede reconocer un problema.",
-    "This check runs on the local agent: it is checked again on the agent's next run.": "Este chequeo lo corre el agente local: se revisa de nuevo en la próxima corrida del agente."
+    "This check runs on the local agent: it is checked again on the agent's next run.": "Este chequeo lo corre el agente local: se revisa de nuevo en la próxima corrida del agente.",
+    "Linked": "Vinculado"
 }

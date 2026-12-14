@@ -1044,12 +1044,29 @@ class ItCatalogController extends ItAdminController
         $services = $live(DB::table('it_services as s')->leftJoin('it_providers as p', 'p.id', '=', 's.provider_id')
             ->where('s.company_id', $cid)->where(fn ($w) => $w->where('s.location_id', $id)->orWhereNull('s.location_id')), 's.status')
             ->orderByRaw('s.location_id IS NULL')->orderBy('s.name')
-            ->get(['s.id', 's.name', 's.category', 's.area', 's.location_id', 's.account_number', 's.cost', 's.billing_frequency', 's.contract_end', 's.portal_url', 's.ticket_url',
+            ->get(['s.id', 's.name', 's.category', 's.area', 's.location_id', 's.account_number', 's.account_phone', 's.contract_number', 's.cost', 's.billing_frequency', 's.contract_end',
+                's.portal_url', 's.ticket_url', 's.support_email', 's.description', 's.notes',
                 DB::raw('COALESCE(s.support_phone, p.support_phone) as support_phone'), 'p.name as provider', 'p.id as provider_id']);
         $providerIds = $isps->pluck('provider_id')->merge($services->pluck('provider_id'))
             ->merge(DB::table('it_provider_branches')->where('location_id', $id)->pluck('provider_id'))->filter()->unique();
-        $providers = DB::table('it_providers')->where('company_id', $cid)->where(fn ($w) => $w->whereIn('id', $providerIds)->orWhere('all_locations', 1))->orderBy('name')
-            ->get(['id', 'name', 'service_type', 'phone', 'support_phone', 'email', 'account_number', 'website']);
+        // Providers of this location (own, linked with a branch tab, or used by its lines / services) and the ones serving every
+        // location; each gets its IT area from its service type (HTD-IT: ItAreas) and this location's branch data.
+        $branches = DB::table('it_provider_branches')->where('location_id', $id)->get()->keyBy('provider_id');
+        $providers = DB::table('it_providers')->where('company_id', $cid)->where(fn ($w) => $w->whereIn('id', $providerIds)->orWhere('location_id', $id)->orWhere('all_locations', 1))
+            ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))->orderBy('name')
+            ->get(['id', 'provider_code', 'location_id', 'all_locations', 'name', 'service_type', 'phone', 'support_phone', 'support_email', 'email', 'account_number',
+                'circuit_id', 'website', 'portal_url', 'account_rep', 'rep_phone', 'address', 'billing_phone', 'billing_email'])
+            ->each(function ($p) use ($branches, $id, $providerIds) {
+                $p->area = \App\Support\ItAdmin\ItCatalog::PROVIDER_AREAS[$p->service_type] ?? 'building';
+                $p->shared = $p->all_locations && (int) $p->location_id !== $id && ! isset($branches[$p->id]) && ! $providerIds->contains($p->id);
+                if ($b = $branches[$p->id] ?? null) {
+                    foreach (['account_number', 'circuit_id', 'support_phone'] as $k) { $p->{$k} = $b->{$k} ?: $p->{$k}; }
+                }
+            })->values();
+        // Providers that could be linked here (HTD-IT's "Link a provider to <location>"): active, not every-location, not here yet.
+        $linkable = DB::table('it_providers')->where('company_id', $cid)->where(fn ($w) => $w->whereNull('all_locations')->orWhere('all_locations', 0))
+            ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))->whereNotIn('id', $providers->pluck('id'))
+            ->orderBy('name')->get(['id', 'name', 'service_type']);
         $allNets = $live(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $id))
             ->orderByRaw("FIELD(type, 'WAN', 'LAN', 'GUEST', 'VPN', 'LAN-HOME')")->orderBy('name')
             ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'dns1', 'dns2', 'is_wired', 'is_wifi', 'wifi24_enabled', 'wifi24_ssid', 'wifi5_enabled', 'wifi5_ssid',
@@ -1125,9 +1142,24 @@ class ItCatalogController extends ItAdminController
                 'systems' => ['networks' => $networks, 'devices' => $assets->filter(fn ($a) => ! isset($area[$a->type]))->values(),
                     'services' => $services->where('area', 'systems')->values()],
                 'building' => ['services' => $services->where('area', 'building')->values()],
-                'services' => ['services' => $services->values(), 'providers' => $providers],
+                'services' => ['services' => $services->values(), 'providers' => $providers, 'linkable' => $linkable],
             ],
             'employees' => $people, 'homes' => $homes, 'tiles' => $tiles,
         ]);
+    }
+
+    /** Link a provider to a location (a branch tab of the provider), as HTD-IT's "Link a provider to <location>". */
+    public function linkProvider(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        $pid = (int) $request->input('provider_id');
+        abort_unless(DB::table('it_providers')->where('company_id', $cid)->where('id', $pid)->exists(), 404);
+        if (! DB::table('it_provider_branches')->where('provider_id', $pid)->where('location_id', $id)->exists()) {
+            DB::table('it_provider_branches')->insert(['provider_id' => $pid, 'location_id' => $id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return response()->json(['message' => __('Linked')]);
     }
 }

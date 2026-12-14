@@ -125,11 +125,11 @@
           <p v-if="!d.areas.internet.isps.length" class="itl-none">{{ L('No internet line recorded', 'Sin líneas de internet registradas') }}</p>
           <ItAreaRows kind="device" :title="L('Firewalls / routers', 'Firewalls / routers')" icon="fa-shield-halved" :items="d.areas.internet.devices" :can-pins="!!can.passwords" :empty="L('No firewall or router', 'Sin firewall ni router')" @open="(u, t) => frame(u, t, true)" />
           <ItlRows :title="L('VPN tunnels', 'Túneles VPN')" icon="fa-route" :rows="d.areas.internet.vpns.map(v => ({ open: `/itadmin/vpn?open=${v.id}`, name: v.name, sub: [v.tunnel_type, v.other].filter(Boolean).join(' · '), right: [v.a_public_ip, v.b_public_ip].filter(Boolean).join(' ⇄ ') }))" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Services', 'Servicios')" icon="fa-handshake" :rows="svcRows(d.areas.internet.services)" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaServices :location="l" :services="d.areas.internet.services" :providers="d.areas.services.providers.filter(p => p.area === 'internet')" :linkable="d.areas.services.linkable" :can-manage="canManage" @open="(u, t) => frame(u, t, true)" @changed="load" />
         </template>
 
         <template #telephony>
-          <ItlRows :title="L('Services', 'Servicios')" icon="fa-phone-volume" :rows="svcRows(d.areas.telephony.services)" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaServices :location="l" :services="d.areas.telephony.services" :providers="d.areas.services.providers.filter(p => p.area === 'telephony')" :linkable="d.areas.services.linkable" :can-manage="canManage" @open="(u, t) => frame(u, t, true)" @changed="load" />
           <ItAreaRows kind="phone" :title="L('Desk phones', 'Teléfonos de escritorio')" icon="fa-phone" :items="d.areas.telephony.devices" :empty="L('No desk phone', 'Sin teléfonos de escritorio')" @open="(u, t) => frame(u, t, true)" />
           <ItAreaRows kind="phone" :title="L('Mobiles', 'Móviles')" icon="fa-mobile-screen" :items="d.areas.telephony.mobiles" :empty="L('No mobile', 'Sin móviles')" @open="(u, t) => frame(u, t, true)" />
         </template>
@@ -139,12 +139,11 @@
           <ItAreaRows kind="device" :title="L('Servers', 'Servidores')" icon="fa-server" :items="d.areas.systems.devices.filter(a => a.type === 'Server')" :can-pins="!!can.passwords" :empty="L('No server', 'Sin servidores')" @open="(u, t) => frame(u, t, true)" />
           <ItAreaRows kind="network" :title="L('Networks IP', 'Redes IP')" icon="fa-sitemap" :items="d.areas.systems.networks.map(n => ({ ...n, location_id: l.id }))" :empty="L('No network at this location yet', 'Todavía no hay redes en esta ubicación')" :add-url="`/itadmin/networks?new=1&location_id=${l.id}`" :add-label="L('Network', 'Red')" @open="(u, t) => frame(u, t, true)" />
           <ItlRows :title="L('Computers & printers', 'Computadoras e impresoras')" icon="fa-desktop" :rows="devRows(d.areas.systems.devices.filter(a => a.type === 'Computer' || a.type === 'Printer'))" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Services', 'Servicios')" icon="fa-server" :rows="svcRows(d.areas.systems.services)" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaServices :location="l" :services="d.areas.systems.services" :providers="d.areas.services.providers.filter(p => p.area === 'systems')" :linkable="d.areas.services.linkable" :can-manage="canManage" @open="(u, t) => frame(u, t, true)" @changed="load" />
         </template>
 
         <template #building>
-          <ItlRows :title="L('Services', 'Servicios')" icon="fa-building-circle-check" :rows="svcRows(d.areas.building.services)" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Providers', 'Proveedores')" icon="fa-truck-field" :rows="d.areas.services.providers.map(p => ({ open: `/itadmin/providers?open=${p.id}`, name: p.name, sub: p.service_type, right: p.support_phone || p.phone, phone: true }))" @open="r => frame(r.open, r.name, true)" @copy="copy" />
+          <ItAreaServices :location="l" :services="d.areas.building.services" :providers="d.areas.services.providers.filter(p => p.area === 'building')" :linkable="d.areas.services.linkable" :can-manage="canManage" @open="(u, t) => frame(u, t, true)" @changed="load" />
         </template>
 
         <!-- Home Networks: one row per person working from home -->
@@ -171,6 +170,7 @@ import { useFormat } from '../../composables/useFormat';
 import { useTr } from '../../lib/useTr';
 import ItTabs from './components/ItTabs.vue';
 import ItAreaRows from './components/ItAreaRows.vue';
+import ItAreaServices from './components/ItAreaServices.vue';
 import ItNetworkMap from './ItNetworkMap.vue';
 import ItFloorMap from './ItFloorMap.vue';
 import ItMonitoring from './ItMonitoring.vue';
@@ -212,8 +212,6 @@ const tileName = t => L(t, TILE_ES[t] || t);
 // Home offices first is HTD's "Overview" slot; the rest A→Z in the screen's language.
 const tiles = computed(() => [...(d.value?.tiles || [])].sort((a, b) => tileName(a[0]).localeCompare(tileName(b[0]))));
 
-const svcRows = list => list.map(s => ({ open: `/itadmin/services?open=${s.id}`, name: s.name, sub: [s.provider, s.category, s.location_id ? null : L('shared', 'compartido')].filter(Boolean).join(' · '),
-  right: s.support_phone, phone: true }));
 const devRows = list => list.map(a => ({ open: `/itadmin/assets?open=${a.id}`, name: a.asset_tag, sub: [a.type, [a.manufacturer, a.model].filter(Boolean).join(' '), a.employee].filter(Boolean).join(' · '),
   right: a.ip_address || a.mgmt_ip_address, mono: true }));
 // Who to call: the first 3 internet lines, then each area's services that have a support number (own first, then shared).
