@@ -16,6 +16,8 @@
         <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
         <a class="it-act" :title="L('IP list', 'Lista de IPs')" @click="openIps(record)"><i class="fa fa-list-ol" /></a>
         <a v-if="opts.can?.scan" class="it-act" :title="L('Scan this network', 'Escanear esta red')" @click="openScan(record)"><i class="fa fa-satellite-dish" /></a>
+      </template>
+      <template #delete="{ record }">
         <a v-if="opts.can?.manage" class="it-act it-del" :title="L('Delete', 'Eliminar')" @click="removeNet(record)"><i class="fa fa-trash" /></a>
       </template>
     </ItTable>

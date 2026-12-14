@@ -10,10 +10,10 @@
       </template>
       <template #actions="{ record }">
         <a :title="L('Open', 'Abrir')" @click="router.push(`/itadmin/locations/${record.id}`)"><i class="fa fa-eye" /></a>
-        <template v-if="can.manage">
-          <a class="lo-act" :title="L('Edit', 'Editar')" @click="editRow(record)"><i class="fa fa-pen" /></a>
-          <a class="lo-act lo-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
-        </template>
+        <a v-if="can.manage" class="lo-act" :title="L('Edit', 'Editar')" @click="editRow(record)"><i class="fa fa-pen" /></a>
+      </template>
+      <template #delete="{ record }">
+        <a v-if="can.manage" class="lo-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
       </template>
     </ItTable>
 

@@ -28,6 +28,8 @@
       </template>
       <template #actions="{ record }">
         <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+      </template>
+      <template #delete="{ record }">
         <a v-if="opts.can?.manage" class="as-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
       </template>
       <template #cell="{ column, record }">

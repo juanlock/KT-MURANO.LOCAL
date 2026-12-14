@@ -22,6 +22,8 @@
         <template #actions="{ record }">
           <a :title="L('Reveal (logged)', 'Revelar (queda registrado)')" @click="reveal(record)"><EyeOutlined /></a>
           <a class="vt-act" :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+        </template>
+        <template #delete="{ record }">
           <a class="vt-act vt-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
         </template>
       </ItTable>

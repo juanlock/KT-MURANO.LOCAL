@@ -13,6 +13,8 @@
       </template>
       <template #actions="{ record }">
         <a :title="L('Edit this home network (address, router, devices, VPN)', 'Editar esta red de casa (dirección, router, equipos, VPN)')" @click="openHome(record)"><i class="fa fa-pen" /></a>
+      </template>
+      <template #delete="{ record }">
         <a v-if="opts.can?.manage" class="it-act it-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
       </template>
     </ItTable>

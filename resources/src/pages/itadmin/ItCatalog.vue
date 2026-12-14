@@ -45,6 +45,8 @@
               <a v-if="record.state === 'non_inventory'" :title="L('Back to pending', 'Volver a pendiente')" @click="purState(record, 'pending')"><i class="fa-solid fa-rotate-left" /></a>
             </template>
             <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+          </template>
+          <template #delete="{ record }">
             <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
           </template>
         </ItTable>

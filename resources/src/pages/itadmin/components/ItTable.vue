@@ -121,6 +121,9 @@
           <a-switch size="small" :checked="isActive(slotProps.record)" :loading="busyId === slotProps.record[rowKey]"
             @click="(v, e) => { e.stopPropagation(); toggleStatus(slotProps.record, v); }" />
         </template>
+        <template v-else-if="slotProps.column.key === '__delete'">
+          <span class="itl-actions" @click.stop><slot name="delete" :record="slotProps.record" /></span>
+        </template>
         <template v-else-if="slotProps.column.key === '__actions'">
           <span class="itl-actions" @click.stop><slot name="actions" :record="slotProps.record" /></span>
         </template>
@@ -175,7 +178,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
  * Server: App\Support\ItAdmin\ItTable (colFilters, showInactive, sorts, _colValues).
  * Per list (localStorage itt:{storageId}): hidden columns, sorts, groups, autosize, page size.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, nextTick } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, nextTick, useSlots } from 'vue';
 import { message } from 'ant-design-vue';
 import { useRoute, useRouter } from 'vue-router';
 import http from '../../../lib/http';
@@ -202,6 +205,7 @@ const props = defineProps({
   inlineUrl: { type: String, default: '' },
 });
 const emit = defineEmits(['loaded']);
+const slots = useSlots();
 const tr = useTr();
 
 const store = JSON.parse(localStorage.getItem('itt:' + props.storageId) || '{}');
@@ -303,22 +307,48 @@ async function toggleStatus(row, on) {
 }
 
 const tableColumns = computed(() => {
+  // HTD-IT's order (htd-table.js orderColumns): Actions · the data columns · Status (and a list's own status column, e.g.
+  // Purchases' State) · Delete. Fit-to-width cuts long cells with … as HTD's fit mode; off = natural widths, scroll.
   const cols = [];
-  if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64, fixed: 'left' });
-  // lead: a list's own status column (HTD-IT isStatus, e.g. Purchases' State) -- fixed, before Actions.
-  const lead = shownColumns.value.filter(c => c.lead);
+  // Fit to the width as HTD's fit mode: every column starts at its natural width (widest value on the page, ~7.2 px a
+  // character, capped); when they don't fit, the text columns shrink first (min 60 px) and code columns (IPs, tags,
+  // dates) keep theirs as long as they take at most half of the room; the main column keeps up to 140 px.
+  const widths = {};
+  if (autosize.value) {
+    const data = shownColumns.value.filter(c => !c.width);
+    const nat = c => Math.min(c.code ? 240 : 260, Math.round(Math.max(String(c.title || '').length * 0.8,
+      ...rows.value.map(r => String(cellText(r, c) ?? '').length)) * 7.2 + 28));
+    const room = Math.max(400, tableWidth.value - (props.hasActions ? props.actionsWidth : 0) - (props.hasStatus && props.statusToggle ? 64 : 0) - (slots.delete ? 64 : 0) - 24 - 2 * shownColumns.value.length);
+    data.forEach(c => { widths[c.key] = nat(c); });
+    const total = data.reduce((t, c) => t + widths[c.key], 0);
+    if (total > room) {
+      const code = data.filter(c => c.code), text = data.filter(c => !c.code);
+      let codeSum = code.reduce((t, c) => t + widths[c.key], 0);
+      if (codeSum > room * 0.5) { const k = (room * 0.5) / codeSum; code.forEach(c => { widths[c.key] = Math.max(60, Math.floor(widths[c.key] * k)); }); codeSum = room * 0.5; }
+      // the main columns (core: Name, Asset tag...) keep up to 140 px; the other text columns share what is left (min 44 px)
+      const core = text.filter(c => c.core), rest = text.filter(c => !c.core);
+      core.forEach(c => { widths[c.key] = Math.min(widths[c.key], 140); });
+      const left = room - codeSum - core.reduce((t, c) => t + widths[c.key], 0);
+      const restSum = rest.reduce((t, c) => t + widths[c.key], 0);
+      const k = Math.min(1, left / (restSum || 1));
+      rest.forEach(c => { widths[c.key] = Math.max(44, Math.floor(widths[c.key] * k)); });
+    }
+  }
+  const codeWidth = c => c.width || widths[c.key];
   const push = (c, extra = {}) => {
     const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
     cols.push({
-      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width, type: c.type, format: c.format, cellClass: c.cellClass,
+      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: codeWidth(c), type: c.type, format: c.format, cellClass: c.cellClass,
       ellipsis: true, className: c.code ? 'itl-code' : '',
       sorter: c.sorter === false ? false : { multiple: 1 },
       sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null, ...extra,
     });
   };
-  lead.forEach(c => push(c, { fixed: 'left' }));
   if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: props.actionsWidth, fixed: 'left' });
   for (const c of shownColumns.value.filter(x => !x.lead)) push(c);
+  shownColumns.value.filter(c => c.lead).forEach(c => push(c));
+  if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64 });
+  if (slots.delete) cols.push({ key: '__delete', title: tr('Delete', 'Eliminar'), width: 64, align: 'center' });
   return cols;
 });
 function onTableChange(pag, _f, sorter) {
@@ -376,10 +406,12 @@ async function doExport(kind) {
 
 // The toolbar never scrolls: icons only when it does not fit (fitToolbar).
 const toolbarEl = ref(null);
+const tableWidth = ref(1100);
 const compact = ref(false);
 let ro = null;
 function fit() {
   const el = toolbarEl.value; if (!el) return;
+  tableWidth.value = el.clientWidth || tableWidth.value;
   compact.value = false;
   nextTick(() => { if (el.scrollWidth > el.clientWidth + 2) compact.value = true; });
 }
