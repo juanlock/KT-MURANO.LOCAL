@@ -314,8 +314,7 @@ const tableColumns = computed(() => {
   // Purchases' State) · Delete. Fit-to-width cuts long cells with … as HTD's fit mode; off = natural widths, scroll.
   const cols = [];
   // Fit to the width as HTD's fit mode: every column starts at its natural width (widest value on the page, ~7.2 px a
-  // character, capped); when they don't fit, the text columns shrink first (min 60 px) and code columns (IPs, tags,
-  // dates) keep theirs as long as they take at most half of the room; the main column keeps up to 140 px.
+  // character, capped); when they don't fit, the room is shared in proportion (see below).
   const widths = {};
   if (autosize.value) {
     const data = shownColumns.value.filter(c => !c.width);
@@ -325,16 +324,28 @@ const tableColumns = computed(() => {
     data.forEach(c => { widths[c.key] = nat(c); });
     const total = data.reduce((t, c) => t + widths[c.key], 0);
     if (total > room) {
-      const code = data.filter(c => c.code), text = data.filter(c => !c.code);
-      let codeSum = code.reduce((t, c) => t + widths[c.key], 0);
-      if (codeSum > room * 0.5) { const k = (room * 0.5) / codeSum; code.forEach(c => { widths[c.key] = Math.max(60, Math.floor(widths[c.key] * k)); }); codeSum = room * 0.5; }
-      // the main columns (core: Name, Asset tag...) keep up to 140 px; the other text columns share what is left (min 44 px)
-      const core = text.filter(c => c.core), rest = text.filter(c => !c.core);
-      core.forEach(c => { widths[c.key] = Math.min(widths[c.key], 140); });
-      const left = room - codeSum - core.reduce((t, c) => t + widths[c.key], 0);
-      const restSum = rest.reduce((t, c) => t + widths[c.key], 0);
-      const k = Math.min(1, left / (restSum || 1));
-      rest.forEach(c => { widths[c.key] = Math.max(44, Math.floor(widths[c.key] * k)); });
+      // Share the room in proportion to the natural widths: code columns (IPs) weigh 1.4, the main column 1.2; each column
+      // keeps at least 56 px and never grows past its natural width. Two passes hand back what the small ones didn't use.
+      const weight = c => (c.code ? 1.4 : c.core ? 1.2 : 1);
+      let free = data.slice(), left = room;
+      for (let pass = 0; pass < 3 && free.length; pass++) {
+        const sum = free.reduce((t, c) => t + nat(c) * weight(c), 0);
+        const k = left / (sum || 1);
+        const next = [];
+        free.forEach(c => { widths[c.key] = Math.max(56, Math.min(nat(c), Math.floor(nat(c) * weight(c) * k))); });
+        left = room - data.reduce((t, c) => t + widths[c.key], 0);
+        free.forEach(c => { if (widths[c.key] < nat(c)) next.push(c); });
+        if (left <= 4) break;
+        left += next.reduce((t, c) => t + widths[c.key], 0);
+        free = next;
+      }
+      // the 56 px floors may overflow: take the excess from the widest columns
+      let over = data.reduce((t, c) => t + widths[c.key], 0) - room;
+      for (const c of data.slice().sort((x, y) => widths[y.key] - widths[x.key])) {
+        if (over <= 0) break;
+        const cut = Math.min(over, Math.max(0, widths[c.key] - 90));
+        widths[c.key] -= cut; over -= cut;
+      }
     }
   }
   const codeWidth = c => c.width || widths[c.key];
