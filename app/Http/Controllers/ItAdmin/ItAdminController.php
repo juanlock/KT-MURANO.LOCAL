@@ -94,7 +94,38 @@ class ItAdminController extends Controller
         $this->allow($request, 'itadmin_view');
         $cid = $this->company($request);
         $q = DB::table('it_locations as l')->where('l.company_id', $cid)
-            ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('l.name', 'like', "%{$request->search}%")->orWhere('l.code', 'like', "%{$request->search}%")));
+            ->when(! $request->filled('itt') && ! $request->has('colFilters') && ! $request->filled('_colValues') && $request->filled('search'),
+                fn ($q) => $q->where(fn ($w) => $w->where('l.name', 'like', "%{$request->search}%")->orWhere('l.code', 'like', "%{$request->search}%")));
+        if ($request->filled('itt') || $request->has('colFilters') || $request->filled('_colValues')) {
+            // HTD-IT's list (locations/index): Name · Slug (= code) · Order · Manager · Main phone · Service address · the counts
+            // (active records only) · Created; Billing address and Other phone hidden. Murano has no departments per location,
+            // so Employees = people with a device at the location.
+            $cnt = fn ($t, $extra = '') => "(SELECT COUNT(*) FROM $t x WHERE x.location_id = l.id$extra)";
+            $asset = fn ($type = null) => $cnt('it_assets', " AND (x.status IS NULL OR x.status <> 'Retired')" . ($type ? " AND x.type = '$type'" : ''));
+            $live = " AND (x.status IS NULL OR x.status <> 'Inactive')";
+            $cols = ['name' => ['sql' => 'l.name'], 'code' => ['sql' => 'l.code'], 'sort_order' => ['sql' => 'l.sort_order', 'type' => 'num'],
+                'manager' => ['sql' => "(SELECT TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) FROM employees e WHERE e.id = l.manager_employee_id)"],
+                'main_phone' => ['sql' => 'l.main_phone', 'type' => 'phone'], 'address' => ['sql' => 'l.address'],
+                'employees_count' => ['sql' => "(SELECT COUNT(DISTINCT x.employee_id) FROM it_assets x WHERE x.location_id = l.id AND x.employee_id IS NOT NULL AND (x.status IS NULL OR x.status <> 'Retired'))", 'type' => 'num'],
+                'assets_count' => ['sql' => $asset(), 'type' => 'num'], 'printers_count' => ['sql' => $asset('Printer'), 'type' => 'num'],
+                'servers_count' => ['sql' => $asset('Server'), 'type' => 'num'], 'phones_count' => ['sql' => $asset('Phone'), 'type' => 'num'],
+                'licenses_count' => ['sql' => $cnt('it_licenses', $live), 'type' => 'num'], 'providers_count' => ['sql' => $cnt('it_providers', $live), 'type' => 'num'],
+                'isp_count' => ['sql' => $cnt('it_isp_connections', $live), 'type' => 'num'], 'networks_count' => ['sql' => $cnt('it_networks', $live), 'type' => 'num'],
+                'created_at' => ['sql' => 'l.created_at', 'type' => 'date'],
+                'billing_address' => ['sql' => 'l.billing_address'], 'phone' => ['sql' => 'l.phone', 'type' => 'phone'], 'id' => ['sql' => 'l.id', 'type' => 'num']];
+            if ($this->can($request, 'itadmin_passwords')) {
+                $cols['passwords_count'] = ['sql' => $cnt('it_credentials', $live), 'type' => 'num'];
+            }
+            $select = ['l.id', 'l.status'];
+            foreach ($cols as $k => $c) {
+                if ($k !== 'id') {
+                    $select[] = DB::raw("{$c['sql']} as `$k`");
+                }
+            }
+
+            return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, ['select' => $select, 'countKey' => 'l.id', 'status' => "l.status = 'Active'",
+                'defaultSort' => ['sort_order', 'asc']]);
+        }
         $total = (clone $q)->count();
         $rows = $q->leftJoin('employees as e', 'e.id', '=', 'l.manager_employee_id')->leftJoin('warehouses as w', 'w.id', '=', 'l.warehouse_id')
             ->orderBy('l.sort_order')->orderBy('l.name')->get(['l.*', DB::raw("TRIM(CONCAT(e.firstname, ' ', COALESCE(e.lastname, ''))) as manager"), 'w.name as warehouse']);
@@ -132,6 +163,17 @@ class ItAdminController extends Controller
         }
 
         return response()->json(['success' => true, 'id' => $id]);
+    }
+
+    /** HTD-IT's Status switch in the locations list. */
+    public function locationStatus(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $n = DB::table('it_locations')->where('company_id', $this->company($request))->where('id', $id)
+            ->update(['status' => $request->boolean('active') ? 'Active' : 'Inactive', 'updated_at' => now()]);
+        abort_unless($n, 404);
+
+        return response()->json(['success' => true]);
     }
 
     public function deleteLocation(Request $request, int $id)
