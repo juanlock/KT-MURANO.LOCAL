@@ -856,6 +856,7 @@ const routes = [
             { path: 'itadmin/passwords', name: 'itadmin-passwords', component: () => import('../pages/itadmin/ItVault.vue'), meta: { title: 'IT_Passwords', permission: 'itadmin_passwords' } },
             // Phase 4 (2026-11-29): IT Dashboard, Knowledge Base, Applications.
             { path: 'itadmin/dashboard', name: 'itadmin-dashboard', component: () => import('../pages/itadmin/ItDashboard.vue'), meta: { title: 'IT_Dashboard', permission: 'itadmin_view' } },
+            { path: 'itadmin/droplists', name: 'itadmin-droplists', component: () => import('../pages/itadmin/ItDroplists.vue'), meta: { title: 'IT_Droplists', permission: 'itadmin_lists' } },
             { path: 'itadmin/knowledge-base', name: 'itadmin-kb', component: () => import('../pages/itadmin/ItKb.vue'), meta: { title: 'IT_KnowledgeBase', permission: 'itadmin_view' } },
             { path: 'itadmin/applications', name: 'itadmin-applications', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Applications', permission: 'itadmin_view', kind: 'applications' } },
             // 2026-12-12: HTD-IT screens still being migrated (IP Address, Nagios alerts, Providers Multi-Location) open the

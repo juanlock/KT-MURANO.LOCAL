@@ -110,7 +110,7 @@ class ItHomeOfficeController extends ItAdminController
             'vpn' => $vpn ? ['firewall_id' => $vpn->firewall_asset_id, 'username' => $vpn->username, 'status' => $vpn->status, 'has_password' => (bool) $vpn->credential_id] : null,
             'isp' => $isp ? (array) $isp + ['login_user' => $login->username ?? null, 'has_login_password' => (bool) ($login->password ?? null),
                 'login_password' => $vault && $login ? $dec($login->password) : null, 'login_secret' => $vault && $login ? $dec($login->secret) : null] : null,
-            'home_isps' => self::HOME_ISPS,
+            'home_isps' => \App\Support\ItAdmin\ItDroplists::values($cid, 'home_isp'),
         ]);
     }
 

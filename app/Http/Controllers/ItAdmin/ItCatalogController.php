@@ -160,7 +160,7 @@ class ItCatalogController extends ItAdminController
                 $cols['created_at'] = ['sql' => 'r.created_at', 'type' => 'date'];
             }
             if ($kind === 'providers') {
-                $case = collect(ItCatalog::PROVIDER_AREAS)->map(fn ($a, $t) => 'WHEN ' . DB::getPdo()->quote($t) . ' THEN ' . DB::getPdo()->quote($a))->implode(' ');
+                $case = collect(\App\Support\ItAdmin\ItDroplists::areas($cid, 'provider_types'))->map(fn ($a, $t) => 'WHEN ' . DB::getPdo()->quote($t) . ' THEN ' . DB::getPdo()->quote($a))->implode(' ');
                 $cols['area'] = ['sql' => "CASE r.service_type $case ELSE 'building' END"];
                 // Location: its home + its other locations; several = MultiOffice (HTD-IT).
                 $cols['locations'] = ['sql' => "CONCAT_WS(', ', l.name, (SELECT GROUP_CONCAT(DISTINCT bl.name ORDER BY bl.name SEPARATOR ', ') FROM it_provider_branches pb JOIN it_locations bl ON bl.id = pb.location_id WHERE pb.provider_id = r.id AND (r.location_id IS NULL OR pb.location_id <> r.location_id)))"];
@@ -243,7 +243,7 @@ class ItCatalogController extends ItAdminController
      */
     private function servicesUnion(int $cid)
     {
-        $itCats = array_keys(array_filter(ItCatalog::SERVICE_CATEGORIES, fn ($a) => $a !== 'building'));
+        $itCats = array_keys(array_filter(\App\Support\ItAdmin\ItDroplists::areas($cid, 'service_categories'), fn ($a) => $a !== 'building'));
         $quoted = implode(',', array_map(fn ($c) => DB::getPdo()->quote($c), $itCats)) ?: "''";
         $svc = DB::table('it_services')->where('company_id', $cid)->selectRaw("id, CONCAT('s', id) as uid, 'service' as src, company_id, location_id, provider_id, name, category, area,
             IF(category IN ($quoted), 'IT', 'Other') as it_kind, description, support_phone, support_email, ticket_url, portal_url, account_number, account_phone,
@@ -305,7 +305,7 @@ class ItCatalogController extends ItAdminController
                 $r->contacts = DB::table('it_service_contacts')->where('service_id', $r->id)->orderBy('sort_order')->get(['id', 'name', 'role', 'phone', 'ivr', 'email']);
             }
             if ($kind === 'providers') {
-                $r->area = ItCatalog::PROVIDER_AREAS[$r->service_type] ?? 'building';
+                $r->area = \App\Support\ItAdmin\ItDroplists::areas($cid, 'provider_types')[$r->service_type] ?? 'building';
                 $other = DB::table('it_provider_branches as pb')->join('it_locations as bl', 'bl.id', '=', 'pb.location_id')->where('pb.provider_id', $r->id)
                     ->when($r->location_id, fn ($w) => $w->where('pb.location_id', '<>', $r->location_id))->distinct()->orderBy('bl.name')->pluck('bl.name');
                 $r->locations = collect([$r->location ?? null])->merge($other)->filter()->implode(', ');
@@ -491,7 +491,7 @@ class ItCatalogController extends ItAdminController
             $row['status'] = $d['status'] ?? 'Active';
         }
         if ($kind === 'services') {
-            $row['area'] = ItCatalog::areaOf($d['category'] ?? null);
+            $row['area'] = ItCatalog::areaOf($d['category'] ?? null, null, $cid);
         }
         foreach ($k['jsonrows'] ?? [] as $name => $jf) {
             if (array_key_exists($name, $d)) {
@@ -1133,8 +1133,8 @@ class ItCatalogController extends ItAdminController
             ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))->orderBy('name')
             ->get(['id', 'provider_code', 'location_id', 'all_locations', 'name', 'service_type', 'phone', 'support_phone', 'support_email', 'email', 'account_number',
                 'circuit_id', 'website', 'portal_url', 'account_rep', 'rep_phone', 'address', 'billing_phone', 'billing_email'])
-            ->each(function ($p) use ($branches, $id, $providerIds) {
-                $p->area = \App\Support\ItAdmin\ItCatalog::PROVIDER_AREAS[$p->service_type] ?? 'building';
+            ->each(function ($p) use ($branches, $id, $providerIds, $cid) {
+                $p->area = \App\Support\ItAdmin\ItDroplists::areas($cid, 'provider_types')[$p->service_type] ?? 'building';
                 $p->shared = $p->all_locations && (int) $p->location_id !== $id && ! isset($branches[$p->id]) && ! $providerIds->contains($p->id);
                 if ($b = $branches[$p->id] ?? null) {
                     foreach (['account_number', 'circuit_id', 'support_phone'] as $k) { $p->{$k} = $b->{$k} ?: $p->{$k}; }

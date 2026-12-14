@@ -1229,11 +1229,15 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         $it = \App\Http\Controllers\ItAdmin\ItAdminController::class;
         $sc = \App\Http\Controllers\ItAdmin\NetworkScanController::class;
         Route::get('options', [$it, 'options']);
+        Route::get('droplists', [\App\Http\Controllers\ItAdmin\ItDroplistsController::class, 'index']);
+        Route::post('droplists/{list}', [\App\Http\Controllers\ItAdmin\ItDroplistsController::class, 'save']);
         Route::get('locations', [$it, 'locations']);
         Route::post('locations', [$it, 'saveLocation']);
         Route::put('locations/{id}', [$it, 'saveLocation'])->whereNumber('id');
         Route::delete('locations/{id}', [$it, 'deleteLocation'])->whereNumber('id');
         Route::post('locations/{id}/status', [$it, 'locationStatus'])->whereNumber('id');
+        Route::get('locations/{id}/close', [\App\Http\Controllers\ItAdmin\ItLocationCloseController::class, 'show'])->whereNumber('id');
+        Route::post('locations/{id}/close', [\App\Http\Controllers\ItAdmin\ItLocationCloseController::class, 'apply'])->whereNumber('id');
         Route::post('locations/{id}/inline', [$it, 'locationInline'])->whereNumber('id');
         Route::get('networks', [$it, 'networks']);
         Route::get('networks-calc', [$it, 'calc']);

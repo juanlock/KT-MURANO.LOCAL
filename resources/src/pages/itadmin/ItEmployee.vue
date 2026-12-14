@@ -39,6 +39,7 @@
               <button v-if="d.can.manage && edit !== 'contact'" type="button" class="es-pedit" @click="startEdit('contact')"><i class="fa-regular fa-pen-to-square"></i> {{ L('Edit', 'Editar') }}</button></h3>
             <div v-if="edit === 'contact'" class="es-form">
               <label>Ext<a-input v-model:value="f.ext" :maxlength="20" /></label>
+              <label :title="L('Phone ring groups, separated by ;', 'Grupos de timbrado, separados por ;')">{{ L('Group', 'Grupo') }}<a-textarea v-model:value="f.ring_groups" :maxlength="2000" :auto-size="{ minRows: 1, maxRows: 4 }" /></label>
               <label>{{ L('DID External', 'DID externo') }}<a-input v-model:value="f.did_phone" :maxlength="150" /></label>
               <label>{{ L('Mobile', 'Celular') }}<a-input v-model:value="f.phone" :maxlength="150" :disabled="!d.can.hr" /></label>
               <label>{{ L('Home phone', 'Teléfono de casa') }}<a-input v-model:value="f.home_phone" :maxlength="150" /></label>
@@ -50,6 +51,7 @@
             </div>
             <div v-else class="es-lines">
               <div><i class="fa-solid fa-hashtag"></i><small>Ext</small><b v-if="d.info.ext" class="es-ext">{{ d.info.ext }}</b><span v-else class="es-none">—</span></div>
+              <div v-if="d.info.ring_groups"><i class="fa-solid fa-people-group"></i><small>{{ L('Group', 'Grupo') }}</small><span class="es-groups">{{ d.info.ring_groups.split(';').map(s => s.trim()).filter(Boolean).join(' · ') }}</span></div>
               <div><i class="fa-solid fa-phone"></i><small>{{ L('DID External', 'DID externo') }}</small><Copy :v="d.info.did_phone" /></div>
               <div><i class="fa-solid fa-mobile-screen"></i><small>{{ L('Mobile', 'Celular') }}</small><Copy :v="e.phone" /></div>
               <div><i class="fa-solid fa-house-chimney"></i><small>{{ L('Home phone', 'Teléfono de casa') }}</small><Copy :v="d.info.home_phone" /></div>
@@ -289,7 +291,7 @@ const f = reactive({});
 const saving = ref(false);
 function startEdit(sec, home = null) {
   Object.keys(f).forEach(k => delete f[k]);
-  if (sec === 'contact') Object.assign(f, { ext: d.value.info.own_ext ?? d.value.info.ext, did_phone: d.value.info.did_phone, phone: e.value.phone, home_phone: d.value.info.home_phone, emergency_phone: d.value.info.emergency_phone, email: e.value.email, ad_username: d.value.info.ad_username });
+  if (sec === 'contact') Object.assign(f, { ext: d.value.info.own_ext ?? d.value.info.ext, ring_groups: d.value.info.ring_groups, did_phone: d.value.info.did_phone, phone: e.value.phone, home_phone: d.value.info.home_phone, emergency_phone: d.value.info.emergency_phone, email: e.value.email, ad_username: d.value.info.ad_username });
   else if (sec === 'address') Object.assign(f, { address: e.value.address, city: e.value.city, province: e.value.province, zipcode: e.value.zipcode });
   else if (home) Object.assign(f, { home_address: home.home_address, home_phone: home.home_phone, home_billing_address: home.home_billing_address });
   edit.value = sec;

@@ -34,6 +34,7 @@
         </a-row>
       </a-form>
     </a-modal>
+    <ItLocationClose :open="closing.open" :location-id="closing.id" :mode="closing.mode" @close="closeDone" />
   </div>
 </template>
 
@@ -41,6 +42,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import ItTable from './components/ItTable.vue';
+import ItLocationClose from './components/ItLocationClose.vue';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { sortByLabel } from '../../lib/filterOptions';
@@ -83,15 +85,16 @@ const columns = computed(() => [
   { key: 'billing_address', title: L('Billing address', 'Dirección de facturación'), hidden: true },
   { key: 'phone', title: L('Other phone', 'Otro teléfono'), hidden: true },
 ]);
-const toggleStatus = (r, on) => http.post(`itadmin/locations/${r.id}/status`, { active: on ? 1 : 0 });
+// HTD-IT: switching a location off / deleting it first asks where each kind of its records goes (ItLocationClose).
+const closing = reactive({ open: false, id: null, mode: 'off', done: null });
+const askClose = (r, mode) => new Promise(resolve => Object.assign(closing, { open: true, id: r.id, mode, done: resolve }));
+function closeDone(ok) { closing.open = false; closing.done?.(ok); closing.done = null; if (ok) tbl.value?.reload(); }
+const toggleStatus = (r, on) => (on ? http.post(`itadmin/locations/${r.id}/status`, { active: 1 }) : askClose(r, 'off'));
 async function editRow(r) {
   const { locations } = await http.get('itadmin/locations');
   openForm((locations || []).find(x => x.id === r.id) || r);
 }
-function remove(r) {
-  Modal.confirm({ title: L(`Delete ${r.name}?`, `¿Eliminar ${r.name}?`), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'),
-    onOk: async () => { try { await http.delete(`itadmin/locations/${r.id}`); message.success(L('Deleted', 'Eliminada')); tbl.value?.reload(); } catch (e) { message.error(errorOf(e)); } } });
-}
+function remove(r) { askClose(r, 'delete'); }
 
 const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
 const warehouseOptions = computed(() => sortByLabel((opts.value.warehouses || []).map(w => ({ value: w.id, label: w.name }))));

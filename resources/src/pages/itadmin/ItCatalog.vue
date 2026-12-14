@@ -279,8 +279,6 @@ function optionsFor(f) {
       .map(d => ({ value: d.id, label: f.withLocation ? `${locName(d.location_id)} · ${d.asset_tag}` : `${d.asset_tag} (${d.type})` })));
     case 'room_kinds': return Object.entries(ROOM_KINDS).map(([v, l]) => ({ value: v, label: L(...l) }));
     case 'applications': return sortByLabel((o.applications || []).map(a => ({ value: a.id, label: a.name })));
-    case 'app_categories': return ['Accounting', 'Communication', 'CRM', 'E-mail', 'ERP', 'Market data', 'Office', 'Security', 'Storage / Backup', 'Trading', 'Other'].map(v => ({ value: v, label: v }));
-    case 'license_types': return ['Office License', 'Operating system', 'Antivirus', 'Software subscription', 'Cloud / SaaS', 'Market data terminal', 'Other'].map(v => ({ value: v, label: v }));
     case 'service_categories': return sortByLabel(Object.entries(o.lists?.service_categories || {}).map(([c, a]) => ({ value: c, label: `${c} · ${areaName(a)}` })));
     default: return (o.lists?.[f.options] || []).map(v => ({ value: v, label: v }));
   }

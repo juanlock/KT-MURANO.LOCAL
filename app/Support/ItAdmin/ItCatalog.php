@@ -162,8 +162,8 @@ class ItCatalog
         ];
     }
 
-    public static function areaOf(?string $category, ?int $providerId = null): string
+    public static function areaOf(?string $category, ?int $providerId = null, ?int $cid = null): string
     {
-        return self::SERVICE_CATEGORIES[$category] ?? 'building';
+        return ($cid ? ItDroplists::areas($cid, 'service_categories') : self::SERVICE_CATEGORIES)[$category] ?? 'building';
     }
 }

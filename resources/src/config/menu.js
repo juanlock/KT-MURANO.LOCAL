@@ -337,6 +337,7 @@ export const MIGRATED_ROUTES = {
     '/app/transport/passengers': '/transport/passengers',
     // IT Admin (2026-11-28): every menu link needs its row here, else it opens as an old hash route (the dashboard).
     '/app/itadmin/locations': '/itadmin/locations',
+    '/app/itadmin/droplists': '/itadmin/droplists',
     '/app/itadmin/networks': '/itadmin/networks',
     '/app/itadmin/scans': '/itadmin/scans',
     '/app/itadmin/assets': '/itadmin/assets',
@@ -1188,6 +1189,7 @@ export const MENU = [
                             },
                             { label: 'IT_ProvidersMulti', to: '/app/itadmin/providers-multi', permissions: ['itadmin_view'] },
                             { label: 'IT_Purchases', to: '/app/itadmin/purchases', permissions: ['itadmin_view'] },
+                            { label: 'IT_Droplists', to: '/app/itadmin/droplists', permissions: ['itadmin_lists'] },
                         ],
                     },
         ],

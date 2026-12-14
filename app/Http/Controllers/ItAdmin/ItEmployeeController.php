@@ -81,7 +81,7 @@ class ItEmployeeController extends ItAdminController
 
         return response()->json([
             'employee' => $e, 'info' => [
-                'ext' => $ext, 'own_ext' => $info->ext ?? null, 'did_phone' => $info->did_phone ?? null, 'home_phone' => $info->home_phone ?? null,
+                'ext' => $ext, 'own_ext' => $info->ext ?? null, 'ring_groups' => $info->ring_groups ?? null, 'did_phone' => $info->did_phone ?? null, 'home_phone' => $info->home_phone ?? null,
                 'emergency_phone' => $info->emergency_phone ?? null, 'ad_username' => $info->ad_username ?? null,
             ],
             'location' => $loc, 'devices' => $assets->map(fn ($a) => collect($a)->except('details')->all())->values(),
@@ -117,10 +117,10 @@ class ItEmployeeController extends ItAdminController
         $cid = $this->company($request);
         $this->employee($cid, $id);
         if ($section === 'contact') {
-            $d = $request->validate(['ext' => 'nullable|string|max:20', 'did_phone' => 'nullable|string|max:150', 'home_phone' => 'nullable|string|max:150',
+            $d = $request->validate(['ext' => 'nullable|string|max:20', 'ring_groups' => 'nullable|string|max:2000', 'did_phone' => 'nullable|string|max:150', 'home_phone' => 'nullable|string|max:150',
                 'emergency_phone' => 'nullable|string|max:150', 'ad_username' => 'nullable|string|max:100', 'email' => 'nullable|email|max:191', 'phone' => 'nullable|string|max:150']);
             DB::table('it_employee_info')->updateOrInsert(['employee_id' => $id],
-                ['company_id' => $cid, 'ext' => $d['ext'] ?? null, 'did_phone' => $d['did_phone'] ?? null, 'home_phone' => $d['home_phone'] ?? null,
+                ['company_id' => $cid, 'ext' => $d['ext'] ?? null, 'ring_groups' => $d['ring_groups'] ?? null, 'did_phone' => $d['did_phone'] ?? null, 'home_phone' => $d['home_phone'] ?? null,
                     'emergency_phone' => $d['emergency_phone'] ?? null, 'ad_username' => $d['ad_username'] ?? null, 'updated_at' => now()]);
             if ($this->can($request, 'edit_employee')) {
                 DB::table('employees')->where('id', $id)->update(['email' => $d['email'] ?? null, 'phone' => $d['phone'] ?? null, 'updated_at' => now()]);
