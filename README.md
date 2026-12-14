@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-13 (Optimum)
+
+- IT Admin igual a HTD-IT (2.ª pasada): galería, ficha de empleado, WIFI por ubicación, escaneo de red v2, FloorMap, monitoreo propio tipo Nagios (pestaña en el equipo y KPI en el Dashboard), paleta Fluent y tablas con el look de Networks IP.
+- IT Admin, página de la ubicación: cada área con filas plegables (firewalls, teléfonos, móviles, switches, servidores, redes) y sus Servicios / Proveedores, con vincular proveedor a la ubicación.
+- Todas las tablas: columnas redimensionables a mano (arrastrar o doble clic), guardado por usuario.
+- Logins de la compañía: columnas de enlaces de teléfono / tablet que no se cortan; se puede quitar el enlace propio.
+- Importar sitio web: un dominio sin barra final ya no pierde el host.
+- Setup: `php artisan migrate` (migraciones de IT Admin del 12-13); el monitoreo corre con el scheduler (`itadmin:monitor` cada 10 min).
+
 ### 2026-12-12 (Optimum)
 - **Logins Empresas muestra todos los logins** de Murano (empleados, pilotos, clientes, proveedores, vendedores, tienda): filtro por tipo, interruptor del portal del cliente y de activo / desactivado.
 - **El dominio propio de una compañía abre su website** en la raíz (www.vanclem.com), sin pasar por la tienda online.
@@ -240,12 +249,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Logins de la empresa: nunca barra horizontal ni cortes; el correo y los botones del usuario en columnas propias. Las tablas reparten el espacio sobrante a las columnas que se cortarían.
 - El menú del SuperAdmin ya no cambia al elegir una compañía con menú predefinido (HORDEX, Turismo): ese menú es solo para los usuarios de la compañía.
 - Setup: cada PC de dev necesita Tailscale con la cuenta de KcolTech y su llave de soporte en `config/satellite/support_keys.pub` (hoy solo Thundera).
-
-### 2026-12-08 (Optimum)
-
-- **Entrar con correo según el rol:** en Roles hay una casilla nueva, "Usuario de sistema" (marcada en IT Admin, Manager, Director, Operaciones y Supervisor Call Center). Esos usuarios entran con usuario o correo; el resto (empleados, pilotos, clientes, proveedores…) solo con usuario, y el correo les sirve para "olvidé mi contraseña". El interruptor "con correo" de Logins de compañía se reemplaza por la etiqueta "Sistema".
-- KcolTech tiene un segundo IT Admin (juanlock@kcoltech.com); KcolTech Net entra con juanlock@kcoltech.net.
-
 
 ## Session protocols
 
