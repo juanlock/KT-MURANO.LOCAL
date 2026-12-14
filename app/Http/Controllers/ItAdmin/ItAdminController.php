@@ -338,6 +338,90 @@ class ItAdminController extends Controller
         return response()->json(\App\Support\ItAdmin\ItNetFlow::linked($this->company($request), $type, $id));
     }
 
+    /** HTD-IT's global search ("Search everything…"): up to 6 hits per kind of record of the acting company, grouped; each hit
+     *  opens its list with ?linked=<id>&qv=1 (the record's form). Passwords only with the vault permission, never a secret.
+     *  GET itadmin/search?q= */
+    public function globalSearch(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['groups' => []]);
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $per = 6;
+        $t = fn ($table) => DB::table($table)->where('company_id', $cid);
+        $any = fn ($query, array $cols) => $query->where(function ($w) use ($cols, $like) {
+            foreach ($cols as $c) {
+                $w->orWhere($c, 'like', $like);
+            }
+        });
+        $groups = [];
+        $add = function (string $key, array $label, string $icon, string $color, $rows, callable $map) use (&$groups) {
+            if ($rows->count()) {
+                $groups[] = ['key' => $key, 'label' => $label, 'icon' => $icon, 'color' => $color, 'items' => $rows->map($map)->values()];
+            }
+        };
+        $sub = fn (...$p) => implode(' · ', array_filter(array_map('strval', $p), fn ($x) => $x !== ''));
+        $link = fn ($path, $id) => "/itadmin/{$path}?linked={$id}&qv=1";
+
+        $rows = $any($t('it_assets'), ['asset_tag', 'serial_number', 'model', 'manufacturer', 'ip_address', 'wifi_ip_address', 'wan_ip_address', 'notes'])
+            ->orderBy('asset_tag')->limit($per)->get(['id', 'asset_tag', 'type', 'model', 'ip_address']);
+        $add('assets', ['Devices', 'Equipos'], 'fa-solid fa-cubes', '#0078d4', $rows, fn ($r) => ['title' => $r->asset_tag,
+            'sub' => $sub($r->type, $r->model, $r->ip_address), 'to' => $link('assets', $r->id)]);
+
+        $rows = DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->where(function ($w) use ($like) {
+            $w->where(DB::raw("CONCAT_WS(' ', firstname, lastname)"), 'like', $like)->orWhere('email', 'like', $like)->orWhere('username', 'like', $like)->orWhere('phone', 'like', $like);
+        })->orderBy('firstname')->limit($per)->get(['id', 'firstname', 'lastname', 'email']);
+        $add('employees', ['Employees', 'Empleados'], 'fa-solid fa-users', '#107c10', $rows, fn ($r) => ['title' => trim("{$r->firstname} {$r->lastname}"),
+            'sub' => (string) $r->email, 'to' => "/itadmin/employees/{$r->id}"]);
+
+        $rows = $any($t('it_networks'), ['name', 'network_address', 'gateway', 'type'])->orderBy('name')->limit($per)->get(['id', 'name', 'type', 'network_address', 'cidr']);
+        $add('networks', ['Networks IP', 'Redes IP'], 'fa-solid fa-sitemap', '#5c2d91', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => $sub($r->type, "{$r->network_address}/{$r->cidr}"), 'to' => $link('networks', $r->id)]);
+
+        $rows = $any($t('it_isp_connections'), ['name', 'account_number', 'account_email', 'account_phone', 'connection_type'])->orderBy('name')->limit($per)->get(['id', 'name', 'role', 'connection_type']);
+        $add('isp', ['ISP connections', 'Conexiones ISP'], 'fa-solid fa-globe', '#0063b1', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => $sub($r->role, $r->connection_type), 'to' => $link('isp', $r->id)]);
+
+        $rows = $any($t('it_vpn_tunnels'), ['name', 'tunnel_type', 'a_public_ip', 'a_label'])->orderBy('name')->limit($per)->get(['id', 'name', 'tunnel_type']);
+        $add('vpn', ['VPN tunnels', 'Túneles VPN'], 'fa-solid fa-shield-halved', '#a21caf', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => (string) $r->tunnel_type, 'to' => $link('vpn', $r->id)]);
+
+        $rows = $any($t('it_services'), ['name', 'category', 'description', 'support_phone', 'support_email', 'account_number'])->orderBy('name')->limit($per)->get(['id', 'name', 'category', 'support_phone']);
+        $add('services', ['Services', 'Servicios'], 'fa-solid fa-headset', '#038387', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => $sub($r->category, $r->support_phone), 'to' => $link('services', $r->id)]);
+
+        $rows = $any($t('it_providers'), ['name', 'provider_code', 'service_type', 'phone', 'email', 'support_phone', 'account_number'])->orderBy('name')->limit($per)->get(['id', 'name', 'service_type']);
+        $add('providers', ['Providers', 'Proveedores'], 'fa-solid fa-network-wired', '#b45309', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => (string) $r->service_type, 'to' => $link('providers', $r->id)]);
+
+        $rows = $any($t('it_applications'), ['name', 'category', 'url', 'description'])->orderBy('name')->limit($per)->get(['id', 'name', 'category']);
+        $add('applications', ['Applications', 'Aplicaciones'], 'fa-solid fa-grip', '#8764b8', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => (string) $r->category, 'to' => $link('applications', $r->id)]);
+
+        $rows = $any($t('it_kb_articles'), ['title', 'subtitle', 'category', 'content', 'number'])->orderBy('title')->limit($per)->get(['id', 'number', 'title', 'category']);
+        $add('kb', ['Knowledge Base', 'Base de conocimiento'], 'fa-solid fa-book', '#0f766e', $rows, fn ($r) => ['title' => ($r->number ? "#{$r->number} " : '') . $r->title,
+            'sub' => (string) $r->category, 'to' => "/itadmin/knowledge-base?article={$r->id}"]);
+
+        $rows = $any($t('it_licenses'), ['product', 'license_code', 'type', 'account', 'notes'])->orderBy('product')->limit($per)->get(['id', 'product', 'license_code', 'type', 'account']);
+        $add('licenses', ['Licenses', 'Licencias'], 'fa-solid fa-key', '#c2410c', $rows, fn ($r) => ['title' => $r->product ?: $r->license_code,
+            'sub' => $sub($r->type, $r->account), 'to' => $link('licenses', $r->id)]);
+
+        $rows = $any($t('it_locations'), ['name', 'code', 'address', 'main_phone', 'phone'])->orderBy('name')->limit($per)->get(['id', 'name', 'code', 'main_phone']);
+        $add('locations', ['Locations', 'Ubicaciones'], 'fa-solid fa-building', '#475569', $rows, fn ($r) => ['title' => $r->name,
+            'sub' => $sub($r->code, $r->main_phone), 'to' => "/itadmin/locations/{$r->id}"]);
+
+        if ($this->can($request, 'itadmin_passwords')) {
+            $rows = $any($t('it_credentials'), ['name', 'username', 'url', 'category'])->orderBy('name')->limit($per)->get(['id', 'name', 'category', 'username']);
+            $add('passwords', ['Passwords', 'Contraseñas'], 'fa-solid fa-lock', '#d13438', $rows, fn ($r) => ['title' => $r->name,
+                'sub' => $sub($r->category, $r->username), 'to' => $link('passwords', $r->id)]);
+        }
+
+        return response()->json(['groups' => $groups]);
+    }
+
     /** HTD-IT's "How <location> is connected" strip on the ISP list: how many internet lines, firewalls, network devices,
      *  IP networks, servers and devices the location has (active ones). GET itadmin/locations/{id}/chain */
     public function locationChain(Request $request, int $id)

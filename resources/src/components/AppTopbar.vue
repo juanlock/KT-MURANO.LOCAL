@@ -29,6 +29,8 @@
 
     <!-- The page's own title, when it asked for the bar (ui.barTitle), in bold next to the company. -->
     <span v-if="ui.barTitle && !topNav" class="tb-page-title">{{ ui.barTitle }}</span>
+    <!-- IT Admin (HTD-IT): "Search everything…" on every IT screen -->
+    <ItGlobalSearch v-if="isItAdmin && !isPhoneBar" />
 
     <!-- Side menu collapsed (user's rule, 2026-11-10): its groups as buttons here, items in a popup. -->
     <SidebarMenu v-if="topNav" horizontal :theme="ui.dark ? 'dark' : 'light'" />
@@ -391,6 +393,7 @@ import { useIsPhone } from '../lib/useIsPhone';
 import TodaySummary from './TodaySummary.vue';
 import ManualDrawer from './ManualDrawer.vue';
 import SidebarMenu from './SidebarMenu.vue';
+import ItGlobalSearch from '../pages/itadmin/components/ItGlobalSearch.vue';
 import { isLightLogo } from '../lib/logoTone';
 import LoginsDrawer from './LoginsDrawer.vue';
 import { KeyOutlined } from '@ant-design/icons-vue';
@@ -452,6 +455,7 @@ watch(canClock, v => { if (v) loadClock(); }, { immediate: true });
 const pending = usePendingWorkStore();
 const company = useCompanyStore();
 const router = useRouter();
+const isItAdmin = computed(() => router.currentRoute.value.path.startsWith('/itadmin'));
 
 // ---------------- project questions (2026-11-23) ----------------
 // From the user's payload (UserController my_questions); the window opens by itself once per browser session while some
