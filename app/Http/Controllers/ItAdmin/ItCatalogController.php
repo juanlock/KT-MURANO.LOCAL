@@ -1021,8 +1021,19 @@ class ItCatalogController extends ItAdminController
         $assets = $live(DB::table('it_assets as a')->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
             ->where('a.company_id', $cid)->where('a.location_id', $id), 'a.status', 'Retired')
             ->orderBy('a.type')->orderBy('a.asset_tag')
-            ->get(['a.id', 'a.asset_tag', 'a.type', 'a.manufacturer', 'a.model', 'a.ip_address', 'a.mgmt_ip_address', 'a.employee_id', 'a.status', 'a.details', 'a.serial_number',
+            ->get(['a.id', 'a.asset_tag', 'a.type', 'a.manufacturer', 'a.model', 'a.ip_address', 'a.mgmt_ip_address', 'a.wifi_ip_address', 'a.no_ip', 'a.employee_id', 'a.assigned_note',
+                'a.status', 'a.details', 'a.serial_number', 'a.notes', 'e.phone as employee_phone', 'e.email as employee_email',
                 DB::raw("TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,''))) as employee")]);
+        // Each device's logins from the vault (HTD's area rows: Logins / VPN client), names only -- the password is revealed
+        // on demand through vault/{id}/reveal (logged), and only to who has itadmin_passwords.
+        $canPins = $this->can($request, 'itadmin_passwords');
+        $logins = $assets->isEmpty() ? collect() : DB::table('it_credentials')->where('company_id', $cid)->whereIn('asset_id', $assets->pluck('id'))
+            ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'Inactive'))->orderBy('name')
+            ->get(['id', 'asset_id', 'name', 'category', 'username', 'url', DB::raw('password IS NOT NULL as has_password')])->groupBy('asset_id');
+        $assets->each(function ($a) use ($logins, $canPins) {
+            $a->logins = ($logins[$a->id] ?? collect())->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'category' => $c->category,
+                'username' => $canPins ? $c->username : null, 'url' => $c->url, 'has_password' => (bool) $c->has_password])->values();
+        });
         $area = ['Firewall' => 'internet', 'Router' => 'internet', 'Modem' => 'internet', 'Phone' => 'telephony', 'Mobile Phone' => 'telephony', 'Tablet' => 'telephony'];
         $isps = $live(DB::table('it_isp_connections as i')->leftJoin('it_providers as p', 'p.id', '=', 'i.provider_id')
             ->where('i.company_id', $cid)->where('i.location_id', $id), 'i.status')->orderByRaw("FIELD(i.role, 'Primary', 'Backup', 'Failover')")
@@ -1041,7 +1052,19 @@ class ItCatalogController extends ItAdminController
             ->get(['id', 'name', 'service_type', 'phone', 'support_phone', 'email', 'account_number', 'website']);
         $allNets = $live(DB::table('it_networks')->where('company_id', $cid)->where('location_id', $id))
             ->orderByRaw("FIELD(type, 'WAN', 'LAN', 'GUEST', 'VPN', 'LAN-HOME')")->orderBy('name')
-            ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'is_wifi', 'wifi24_ssid', 'wifi5_ssid', 'dhcp_enabled', 'home_employee_id', 'home_address', 'home_isp', 'linked_asset_id']);
+            ->get(['id', 'name', 'type', 'network_address', 'cidr', 'vlan', 'gateway', 'dns1', 'dns2', 'is_wired', 'is_wifi', 'wifi24_enabled', 'wifi24_ssid', 'wifi5_enabled', 'wifi5_ssid',
+                'wifi6_enabled', 'wifi6_ssid', 'dhcp_enabled', 'dhcp_start', 'dhcp_end', 'dhcp_server_asset_id', 'managed_by_asset_id', 'isp_id', 'isp_mode', 'notes',
+                'home_employee_id', 'home_address', 'home_isp', 'linked_asset_id']);
+        // Names for the network rows (firewall / managed by / DHCP server / ISP line).
+        $tagOf = DB::table('it_assets')->where('company_id', $cid)->whereIn('id', $allNets->pluck('linked_asset_id')->merge($allNets->pluck('managed_by_asset_id'))
+            ->merge($allNets->pluck('dhcp_server_asset_id'))->filter()->unique())->pluck('asset_tag', 'id');
+        $ispOf = DB::table('it_isp_connections')->where('company_id', $cid)->whereIn('id', $allNets->pluck('isp_id')->filter()->unique())->pluck('name', 'id');
+        $allNets->each(function ($n) use ($tagOf, $ispOf) {
+            $n->linked_tag = $tagOf[$n->linked_asset_id] ?? null;
+            $n->managed_tag = $tagOf[$n->managed_by_asset_id] ?? null;
+            $n->dhcp_server_tag = $tagOf[$n->dhcp_server_asset_id] ?? null;
+            $n->isp_name = $ispOf[$n->isp_id] ?? null;
+        });
         $networks = $allNets->where('type', '<>', 'LAN-HOME')->values();
         $homes = $allNets->where('type', 'LAN-HOME')->values()->map(function ($n) {
             $e = $n->home_employee_id ? DB::table('employees')->where('id', $n->home_employee_id)->first(['firstname', 'lastname', 'phone']) : null;

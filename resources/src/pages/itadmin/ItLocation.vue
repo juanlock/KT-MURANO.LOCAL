@@ -123,20 +123,21 @@
             </div>
           </div>
           <p v-if="!d.areas.internet.isps.length" class="itl-none">{{ L('No internet line recorded', 'Sin líneas de internet registradas') }}</p>
-          <ItlRows :title="L('Firewalls / routers', 'Firewalls / routers')" icon="fa-shield-halved" :rows="devRows(d.areas.internet.devices)" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaRows kind="device" :title="L('Firewalls / routers', 'Firewalls / routers')" icon="fa-shield-halved" :items="d.areas.internet.devices" :can-pins="!!can.passwords" :empty="L('No firewall or router', 'Sin firewall ni router')" @open="(u, t) => frame(u, t, true)" />
           <ItlRows :title="L('VPN tunnels', 'Túneles VPN')" icon="fa-route" :rows="d.areas.internet.vpns.map(v => ({ open: `/itadmin/vpn?open=${v.id}`, name: v.name, sub: [v.tunnel_type, v.other].filter(Boolean).join(' · '), right: [v.a_public_ip, v.b_public_ip].filter(Boolean).join(' ⇄ ') }))" @open="r => frame(r.open, r.name, true)" />
           <ItlRows :title="L('Services', 'Servicios')" icon="fa-handshake" :rows="svcRows(d.areas.internet.services)" @open="r => frame(r.open, r.name, true)" />
         </template>
 
         <template #telephony>
           <ItlRows :title="L('Services', 'Servicios')" icon="fa-phone-volume" :rows="svcRows(d.areas.telephony.services)" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Desk phones', 'Teléfonos de escritorio')" icon="fa-phone" :rows="devRows(d.areas.telephony.devices)" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Mobiles', 'Móviles')" icon="fa-mobile-screen" :rows="devRows(d.areas.telephony.mobiles)" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaRows kind="phone" :title="L('Desk phones', 'Teléfonos de escritorio')" icon="fa-phone" :items="d.areas.telephony.devices" :empty="L('No desk phone', 'Sin teléfonos de escritorio')" @open="(u, t) => frame(u, t, true)" />
+          <ItAreaRows kind="phone" :title="L('Mobiles', 'Móviles')" icon="fa-mobile-screen" :items="d.areas.telephony.mobiles" :empty="L('No mobile', 'Sin móviles')" @open="(u, t) => frame(u, t, true)" />
         </template>
 
         <template #systems>
-          <ItlRows :title="L('Networks IP', 'Redes IP')" icon="fa-sitemap" :rows="d.areas.systems.networks.map(n => ({ open: `/itadmin/networks?open=${n.id}`, name: n.name, sub: [n.type, n.vlan ? 'VLAN ' + n.vlan : null, n.wifi24_ssid || n.wifi5_ssid ? 'Wi-Fi ' + [n.wifi24_ssid, n.wifi5_ssid].filter(Boolean).join(' / ') : null].filter(Boolean).join(' · '), right: `${n.network_address}/${n.cidr}`, mono: true }))" @open="r => frame(r.open, r.name, true)" />
-          <ItlRows :title="L('Network devices & servers', 'Equipos de red y servidores')" icon="fa-network-wired" :rows="devRows(d.areas.systems.devices.filter(a => a.type !== 'Computer' && a.type !== 'Printer'))" @open="r => frame(r.open, r.name, true)" />
+          <ItAreaRows kind="device" :title="L('Switches & access points', 'Switches y puntos de acceso')" icon="fa-network-wired" :items="d.areas.systems.devices.filter(a => !['Computer', 'Printer', 'Server'].includes(a.type))" :can-pins="!!can.passwords" :empty="L('No switch or access point', 'Sin switches ni puntos de acceso')" @open="(u, t) => frame(u, t, true)" />
+          <ItAreaRows kind="device" :title="L('Servers', 'Servidores')" icon="fa-server" :items="d.areas.systems.devices.filter(a => a.type === 'Server')" :can-pins="!!can.passwords" :empty="L('No server', 'Sin servidores')" @open="(u, t) => frame(u, t, true)" />
+          <ItAreaRows kind="network" :title="L('Networks IP', 'Redes IP')" icon="fa-sitemap" :items="d.areas.systems.networks.map(n => ({ ...n, location_id: l.id }))" :empty="L('No network at this location yet', 'Todavía no hay redes en esta ubicación')" :add-url="`/itadmin/networks?new=1&location_id=${l.id}`" :add-label="L('Network', 'Red')" @open="(u, t) => frame(u, t, true)" />
           <ItlRows :title="L('Computers & printers', 'Computadoras e impresoras')" icon="fa-desktop" :rows="devRows(d.areas.systems.devices.filter(a => a.type === 'Computer' || a.type === 'Printer'))" @open="r => frame(r.open, r.name, true)" />
           <ItlRows :title="L('Services', 'Servicios')" icon="fa-server" :rows="svcRows(d.areas.systems.services)" @open="r => frame(r.open, r.name, true)" />
         </template>
@@ -169,6 +170,7 @@ import { useBarTitle } from '../../composables/useBarTitle';
 import { useFormat } from '../../composables/useFormat';
 import { useTr } from '../../lib/useTr';
 import ItTabs from './components/ItTabs.vue';
+import ItAreaRows from './components/ItAreaRows.vue';
 import ItNetworkMap from './ItNetworkMap.vue';
 import ItFloorMap from './ItFloorMap.vue';
 import ItMonitoring from './ItMonitoring.vue';
