@@ -407,5 +407,8 @@
     "Code: letters, numbers, dots and dashes only, no spaces.": "Código: solo letras, números, puntos y guiones, sin espacios.",
     "Another location already uses this name.": "Otra ubicación ya usa este nombre.",
     "Employee not found in this company.": "Empleado no encontrado en esta compañía.",
-    "Saved": "Guardado"
+    "Saved": "Guardado",
+    "This is not a SEP devices export (no \"Device ID\" / \"Device Name\" / \"Hostname\" columns).": "Esto no es un export de equipos de SEP (faltan las columnas \"Device ID\" / \"Device Name\" / \"Hostname\").",
+    "This is not a GoTo devices export (no \"Device name\" / \"Host name\" / \"Status\" columns).": "Esto no es un export de equipos de GoTo (faltan las columnas \"Device name\" / \"Host name\" / \"Status\").",
+    "The file is gone — upload it again.": "El archivo ya no está; súbelo de nuevo."
 }

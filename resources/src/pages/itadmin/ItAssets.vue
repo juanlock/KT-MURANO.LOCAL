@@ -11,6 +11,16 @@
       :params="tableParams" :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" @loaded="p => (payload = p)">
       <template #add>
         <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
+        <!-- HTD-IT's endpoint imports (antivirus:import-sep, computers:import-goto), from the screen: checked first, then imported. -->
+        <a-dropdown v-if="opts.can?.manage && ['', 'computers', 'devices'].includes(category || '')" :trigger="['click']">
+          <button class="itl-btn"><i class="fa-solid fa-file-import" /> {{ L('Import', 'Importar') }} ▾</button>
+          <template #overlay>
+            <a-menu @click="({ key }) => Object.assign(ep, { open: true, tool: key, res: null })">
+              <a-menu-item key="sep"><i class="fa-solid fa-shield-halved" /> {{ L('Antivirus — SEP devices (CSV)', 'Antivirus — equipos de SEP (CSV)') }}</a-menu-item>
+              <a-menu-item key="goto"><i class="fa-solid fa-headset" /> {{ L('Remote access — GoTo devices (xlsx / CSV)', 'Acceso remoto — equipos de GoTo (xlsx / CSV)') }}</a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
       </template>
       <template #toolbar>
         <a-select v-model:value="filters.location_id" allow-clear size="small" :placeholder="L('Location', 'Ubicación')" :options="locationOptions"
@@ -109,7 +119,48 @@
         </a-form>
         </template>
         <template #monitoring><ItMonitoring v-if="form.id" :asset-id="form.id" /></template>
+        <!-- HTD-IT (assets/edit): read-only, refreshed by Import -> Antivirus / Remote access. -->
+        <template #antivirus>
+          <div v-if="form.av" class="as-ro">
+            <div class="as-ro-head">
+              <span class="as-pill" :class="form.av.security_status === 'SECURE' ? 'as-pill--ok' : 'as-pill--bad'">{{ (form.av.security_status || '').replace('_', ' ') }}</span>
+              <span class="as-pill" :class="form.av.connection_status === 'ONLINE' ? 'as-pill--ok' : 'as-pill--off'">{{ (form.av.connection_status || '').toLowerCase() }}</span>
+            </div>
+            <div class="as-ro-grid">
+              <div v-for="[k, v] in avRows" :key="k"><span>{{ k }}</span><div>{{ v || '—' }}</div></div>
+            </div>
+          </div>
+        </template>
+        <template #remote>
+          <div v-for="ra in form.remote" :key="ra.id" class="as-ro">
+            <div class="as-ro-head">{{ ra.tool }} <span class="as-pill" :class="ra.status === 'ONLINE' ? 'as-pill--ok' : 'as-pill--off'">{{ (ra.status || '').toLowerCase() }}</span></div>
+            <div class="as-ro-grid">
+              <div v-for="[k, v] in raRows(ra)" :key="k"><span>{{ k }}</span><div>{{ v || '—' }}</div></div>
+            </div>
+          </div>
+        </template>
         </ItTabs>
+      </div>
+    </a-modal>
+
+    <a-modal v-model:open="ep.open" :title="ep.tool === 'sep' ? L('Import the SEP devices export', 'Importar el export de equipos de SEP') : L('Import the GoTo devices export', 'Importar el export de equipos de GoTo')"
+      :footer="null" :width="600" destroy-on-close>
+      <p class="as-muted">{{ ep.tool === 'sep'
+        ? L('Symantec Endpoint Protection → Devices → export the CSV. Each row is matched to a device by its SEP id, a MAC address or its hostname; the device gets its Antivirus tab.', 'Symantec Endpoint Protection → Dispositivos → exporta el CSV. Cada fila se empareja con un equipo por su id de SEP, una MAC o su hostname; el equipo recibe su pestaña Antivirus.')
+        : L('GoTo Resolve → Devices → export. Each row is matched to a device by its hostname; PINs and passwords in the labels are never stored.', 'GoTo Resolve → Dispositivos → exportar. Cada fila se empareja con un equipo por su hostname; los PIN y contraseñas de las etiquetas nunca se guardan.') }}</p>
+      <a-upload :show-upload-list="false" :accept="ep.tool === 'sep' ? '.csv,text/csv' : '.xlsx,.xls,.csv'" :before-upload="epCheck">
+        <a-button :loading="ep.busy"><i class="fa-solid fa-file-arrow-up" />&nbsp;{{ L('Choose the file', 'Elegir el archivo') }}</a-button>
+      </a-upload>
+      <div v-if="ep.res" class="as-epres">
+        <b>{{ ep.res.name }}</b>: {{ ep.res.rows }} {{ L('rows', 'filas') }} · {{ ep.res.matched }} {{ L('matched to a device', 'emparejadas con un equipo') }} ·
+        {{ ep.res.unmatched.length }} {{ L('without a device', 'sin equipo') }}
+        <div v-if="ep.res.unmatched.length" class="as-epun">
+          <div class="as-muted">{{ L('Not imported (add the device or fix its hostname / MAC, then import again):', 'No se importan (agrega el equipo o corrige su hostname / MAC y vuelve a importar):') }}</div>
+          <div v-for="(u, i) in ep.res.unmatched" :key="i">{{ u.name || '—' }} <span class="as-muted">· {{ u.hostname || '—' }}</span></div>
+        </div>
+      </div>
+      <div style="text-align: right; margin-top: 12px">
+        <a-button type="primary" :disabled="!ep.res?.matched" :loading="ep.busy" @click="epRun"><i class="fa-solid fa-file-import" />&nbsp;{{ L('Import', 'Importar') }}</a-button>
       </div>
     </a-modal>
   </div>
@@ -136,7 +187,7 @@ import { useTr } from '../../lib/useTr';
 
 const L = useTr();
 const isPhone = useIsPhone();
-const { date } = useFormat();
+const { date, dateTime } = useFormat();
 const route = useRoute();
 const router = useRouter();
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };
@@ -215,7 +266,33 @@ const assetTabs = computed(() => [
   { key: 'details', label: L('Details', 'Detalles'), icon: 'fa fa-pen-to-square', color: '#8764b8' },
   { key: 'files', label: L('Photos & files', 'Fotos y archivos'), icon: 'fa fa-images', color: '#e3008c', hidden: !form.id },
   { key: 'monitoring', label: L('Monitoring', 'Monitoreo'), icon: 'fa-solid fa-heart-pulse', color: '#d13438', hidden: !form.id },
+  { key: 'antivirus', label: 'Antivirus', icon: 'fa-solid fa-shield-halved', color: '#107c10', hidden: !form.av },
+  { key: 'remote', label: L('Remote access', 'Acceso remoto'), icon: 'fa-solid fa-headset', color: '#0063b1', hidden: !form.remote?.length },
 ]);
+const dt = v => (v ? dateTime(v) : '');
+const avRows = computed(() => {
+  const a = form.av || {};
+  return [[L('Product', 'Producto'), `${a.product || ''} ${a.agent_version || ''}`.trim()], [L('Status reason', 'Motivo del estado'), a.status_reason],
+    [L('Last seen', 'Visto por última vez'), dt(a.last_seen_at)], [L('Definitions', 'Definiciones'), a.content_version], [L('Policy group', 'Grupo de políticas'), a.device_group],
+    [L('SEP device name', 'Nombre en SEP'), a.device_name], [L('Logged-on user', 'Usuario conectado'), a.logon_user], ['OS', `${a.os || ''} ${a.os_version || ''}`.trim()],
+    [L('IP(s) reported', 'IP(s) reportadas'), a.ip_addresses], [L('Enrolled', 'Inscrito'), dt(a.enrolled_at)], [L('ESA version', 'Versión ESA'), a.esa_version], [L('Source', 'Origen'), a.source_file]];
+});
+const raRows = ra => [[L(`Name in ${ra.tool}`, `Nombre en ${ra.tool}`), ra.device_name], [L('Status', 'Estado'), ra.status_text], [L('Last seen (approx.)', 'Visto por última vez (aprox.)'), dt(ra.last_seen_at)],
+  [L('Agent version', 'Versión del agente'), ra.agent_version], ['OS', `${ra.os || ''} ${ra.os_version || ''}`.trim()], [L('IP(s) reported', 'IP(s) reportadas'), ra.ip_addresses]];
+const ep = reactive({ open: false, tool: 'sep', busy: false, res: null });
+async function epCheck(file) {
+  ep.busy = true;
+  try { const fd = new FormData(); fd.append('file', file); ep.res = await http.postForm(`itadmin/endpoint-import/${ep.tool}/check`, fd); } catch (e) { ep.res = null; message.error(e?.data?.message || e.message); } finally { ep.busy = false; }
+  return false;
+}
+async function epRun() {
+  ep.busy = true;
+  try {
+    const r = await http.post(`itadmin/endpoint-import/${ep.tool}/run`, { token: ep.res.token });
+    message.success(L(`Imported: ${r.matched} devices updated · ${r.unmatched.length} without a device`, `Importado: ${r.matched} equipos actualizados · ${r.unmatched.length} sin equipo`));
+    ep.open = false; reloadTable();
+  } catch (e) { message.error(e?.data?.message || e.message); } finally { ep.busy = false; }
+}
 const ST_ES = { Active: 'Activo', Spare: 'De repuesto', 'In Storage': 'En almacén', 'In Repair': 'En reparación', Retired: 'Retirado' };
 const statusName = s => L(s, ST_ES[s] || s);
 const statusOptions = computed(() => (opts.value.statuses || []).map(s => ({ value: s, label: statusName(s) })));
@@ -238,11 +315,12 @@ const blank = () => ({ asset_tag: '', type: (opts.value.categories || []).find(c
   location_id: filters.location_id, manufacturer: '', model: '', serial_number: '', employee_id: null, work_mode: 'Office',
   ip_address: '', ip_network_id: null, wifi_ip_address: '', wifi_network_id: null, wan_ip_address: '', wan_network_id: null, mgmt_ip_address: '', mgmt_network_id: null,
   no_ip: false, uplink_asset_id: null, uplink_medium: null, room_id: null, purchase_date: null, warranty_end: null, assigned_note: '', notes: '', details: {}, macs: [], extra_ips: [] });
-const form = reactive({ open: false, id: null, saving: false, d: blank(), source: '' });
+const form = reactive({ open: false, id: null, saving: false, d: blank(), source: '', av: null, remote: [] });
 async function openForm(r, prefill = null) {
   form.id = r?.id || null;
   form.d = blank();
   form.source = '';
+  form.av = null; form.remote = [];
   if (r) {
     const { asset: a } = await http.get(`itadmin/assets/${r.id}`);
     Object.keys(form.d).forEach(k => { if (a[k] !== undefined && a[k] !== null) form.d[k] = a[k]; });
@@ -251,6 +329,8 @@ async function openForm(r, prefill = null) {
     form.d.macs = (a.macs || []).map(m => ({ mac: m.mac, label: m.label }));
     form.d.extra_ips = (a.extra_ips || []).map(x => ({ ip_address: x.ip_address, network_id: x.network_id, label: x.label }));
     form.source = a.source_note || '';
+    form.av = a.antivirus || null;
+    form.remote = a.remote_access || [];
   }
   if (prefill) Object.entries(prefill).forEach(([k, v]) => { if (v !== undefined && v !== '') form.d[k] = v; });
   form.open = true;
@@ -296,6 +376,18 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.as-ro { margin-bottom: 12px; }
+.as-ro-head { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 8px; }
+.as-ro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; }
+.as-ro-grid span { display: block; font-size: 11.5px; color: #605e5c; }
+.as-ro-grid div > div { font-size: 13px; word-break: break-word; }
+.as-pill { padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
+.as-pill--ok { background: #dff6dd; color: #107c10; }
+.as-pill--bad { background: #fde7e9; color: #a4262c; }
+.as-pill--off { background: #edebe9; color: #605e5c; }
+.as-muted { color: #605e5c; font-size: 12px; }
+.as-epres { margin-top: 12px; padding: 8px 10px; border: 1px solid #edebe9; border-radius: 8px; font-size: 13px; }
+.as-epun { margin-top: 6px; max-height: 220px; overflow: auto; }
 .as-cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .as-cat { border: 1px solid #e5e7eb; border-radius: 16px; padding: 3px 12px; font-size: 12px; color: #374151; background: #fff; }
 .as-cat b { margin-left: 4px; color: #6b7280; }

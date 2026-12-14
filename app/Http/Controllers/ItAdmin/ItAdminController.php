@@ -655,8 +655,53 @@ class ItAdminController extends Controller
         $this->allow($request, 'itadmin_view');
         $a = ItAssets::find($this->company($request), $id);
         abort_unless($a, 404);
+        // HTD-IT's read-only Antivirus / Remote access tabs (ItEndpointImport).
+        $a->antivirus = DB::table('it_asset_antivirus')->where('asset_id', $id)->first();
+        $a->remote_access = DB::table('it_asset_remote_access')->where('asset_id', $id)->orderBy('tool')->get();
 
         return response()->json(['asset' => $a]);
+    }
+
+    /**
+     * Antivirus (SEP devices CSV) / Remote access (GoTo devices xlsx) export, as HTD-IT's imports: step 1 = check (dry run,
+     * the file kept private under storage/), step 2 = import. POST itadmin/endpoint-import/{sep|goto}/check | run.
+     */
+    public function endpointCheck(Request $request, string $tool)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $request->validate(['file' => 'required|file|mimes:csv,txt,xlsx,xls|max:20480']);
+        $f = $request->file('file');
+        $token = (string) \Illuminate\Support\Str::uuid();
+        $ext = strtolower($f->getClientOriginalExtension()) === 'csv' ? 'csv' : (strtolower($f->getClientOriginalExtension()) ?: 'csv');
+        $dir = storage_path("app/itadmin-endpoint-import/$cid");
+        is_dir($dir) || mkdir($dir, 0775, true);
+        $f->move($dir, "$token.$ext");
+        file_put_contents("$dir/$token.name", mb_substr($f->getClientOriginalName(), 0, 191));
+        $r = \App\Support\ItAdmin\ItEndpointImport::run($cid, $tool, "$dir/$token.$ext", "x.$ext", false);
+        if ($r['error']) {
+            @unlink("$dir/$token.$ext");
+            @unlink("$dir/$token.name");
+            abort(422, $r['error']);
+        }
+
+        return response()->json(['token' => $token, 'name' => $f->getClientOriginalName()] + $r);
+    }
+
+    public function endpointRun(Request $request, string $tool)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $token = $request->validate(['token' => 'required|uuid'])['token'];
+        $dir = storage_path("app/itadmin-endpoint-import/$cid");
+        $path = collect(glob("$dir/$token.*"))->first(fn ($p) => ! str_ends_with($p, '.name'));
+        abort_unless($path && is_file($path), 422, __('The file is gone — upload it again.'));
+        $name = @file_get_contents("$dir/$token.name") ?: basename($path);
+        $r = DB::transaction(fn () => \App\Support\ItAdmin\ItEndpointImport::run($cid, $tool, $path, $name, true));
+        @unlink($path);
+        @unlink("$dir/$token.name");
+
+        return response()->json($r + ['success' => true]);
     }
 
     /** The list's Status switch: Active <-> Retired (HTD-IT table standard). */

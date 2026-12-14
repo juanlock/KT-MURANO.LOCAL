@@ -135,10 +135,10 @@
             style="min-width: 160px" @keydown.esc="cancelEdit" @press-enter="saveEdit" @blur="onEditorBlur" />
         </span>
         <template v-else>
-          <slot name="cell" v-bind="slotProps">
-            <span class="itl-cellwrap" :class="{ 'itl-cell-error': ed.errorAt === cellId(slotProps.record, slotProps.column) }"
+          <span class="itl-cellwrap" :class="{ 'itl-cell-error': ed.errorAt === cellId(slotProps.record, slotProps.column) }"
               :title="ed.errorAt === cellId(slotProps.record, slotProps.column) ? ed.error : undefined"
               @dblclick="canEdit(slotProps.column) && openEdit(slotProps.record, slotProps.column)">
+            <slot name="cell" v-bind="slotProps">
               <router-link v-if="slotProps.column.to && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell" :to="slotProps.column.to(slotProps.record)"
                 @click.stop>{{ cellText(slotProps.record, slotProps.column) }}</router-link>
               <span
@@ -148,10 +148,10 @@
                 :title="cellText(slotProps.record, slotProps.column)"
                 @click="slotProps.column.key === firstDataKey && quickView && quickView(slotProps.record)"
               >{{ cellText(slotProps.record, slotProps.column) }}</span>
+            </slot>
               <button v-if="canEdit(slotProps.column)" type="button" class="itl-cell-edit" :title="tr('Edit (or double-click the cell)', 'Editar (o doble clic en la celda)')"
                 @click.stop="openEdit(slotProps.record, slotProps.column)">✎</button>
-            </span>
-          </slot>
+          </span>
         </template>
       </template>
     </a-table>
