@@ -121,14 +121,33 @@
         <template v-else-if="slotProps.column.key === '__actions'">
           <span class="itl-actions" @click.stop><slot name="actions" :record="slotProps.record" /></span>
         </template>
+        <!-- HTD-IT's inline editing (htd-table.js decorateEditable): ✎ or double-click; Enter / leaving saves, Esc cancels. -->
+        <span v-else-if="isEditing(slotProps.record, slotProps.column)" class="itl-editor" @click.stop @dblclick.stop>
+          <a-select v-if="slotProps.column.editable.type === 'select'" ref="editorEl" v-model:value="ed.value" size="small" show-search allow-clear
+            option-filter-prop="label" :options="ed.options" :loading="ed.loadingOpts" :default-open="true" style="width: 100%; min-width: 200px"
+            :dropdown-style="{ minWidth: '260px' }" @change="saveEdit" @keydown.esc="cancelEdit" @blur="onEditorBlur" />
+          <a-textarea v-else-if="slotProps.column.editable.type === 'textarea'" ref="editorEl" v-model:value="ed.value" :rows="3" size="small"
+            style="min-width: 260px" @keydown.esc="cancelEdit" @keydown.enter.ctrl="saveEdit" @blur="onEditorBlur" />
+          <a-input v-else ref="editorEl" v-model:value="ed.value" size="small" :type="slotProps.column.editable.type === 'date' ? 'date' : 'text'"
+            style="min-width: 160px" @keydown.esc="cancelEdit" @press-enter="saveEdit" @blur="onEditorBlur" />
+        </span>
         <template v-else>
           <slot name="cell" v-bind="slotProps">
-            <span
-              class="itl-cell"
-              :class="[{ 'itl-first': slotProps.column.key === firstDataKey && quickView }, slotProps.column.cellClass ? slotProps.column.cellClass(slotProps.record) : '']"
-              :title="cellText(slotProps.record, slotProps.column)"
-              @click="slotProps.column.key === firstDataKey && quickView && quickView(slotProps.record)"
-            >{{ cellText(slotProps.record, slotProps.column) }}</span>
+            <span class="itl-cellwrap" :class="{ 'itl-cell-error': ed.errorAt === cellId(slotProps.record, slotProps.column) }"
+              :title="ed.errorAt === cellId(slotProps.record, slotProps.column) ? ed.error : undefined"
+              @dblclick="canEdit(slotProps.column) && openEdit(slotProps.record, slotProps.column)">
+              <router-link v-if="slotProps.column.to && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell" :to="slotProps.column.to(slotProps.record)"
+                @click.stop>{{ cellText(slotProps.record, slotProps.column) }}</router-link>
+              <span
+                v-else
+                class="itl-cell"
+                :class="[{ 'itl-first': slotProps.column.key === firstDataKey && quickView }, slotProps.column.cellClass ? slotProps.column.cellClass(slotProps.record) : '']"
+                :title="cellText(slotProps.record, slotProps.column)"
+                @click="slotProps.column.key === firstDataKey && quickView && quickView(slotProps.record)"
+              >{{ cellText(slotProps.record, slotProps.column) }}</span>
+              <button v-if="canEdit(slotProps.column)" type="button" class="itl-cell-edit" :title="tr('Edit (or double-click the cell)', 'Editar (o doble clic en la celda)')"
+                @click.stop="openEdit(slotProps.record, slotProps.column)">✎</button>
+            </span>
           </slot>
         </template>
       </template>
@@ -173,6 +192,10 @@ const props = defineProps({
   actionsWidth: { type: Number, default: 84 },
   hasStatus: { type: Boolean, default: true },
   exportName: { type: String, default: '' },
+  // Inline editing: POST <inlineUrl with :id> { field, value }; a column opts in with
+  // editable: { field, type: 'text' | 'textarea' | 'select' | 'date', options: [{ value, label }] | () => Promise<options> }
+  // and the row carries the current value in row._raw[field] (else row[field]).
+  inlineUrl: { type: String, default: '' },
 });
 const emit = defineEmits(['loaded']);
 const tr = useTr();
@@ -358,10 +381,60 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { ro && ro.disconnect(); window.removeEventListener('it:frame-saved', onFrameSaved); });
 
+// ---------- inline editing (HTD-IT htd-table.js openEditor) ----------
+const editorEl = ref(null);
+const ed = reactive({ rowId: null, key: null, col: null, value: null, current: null, options: [], loadingOpts: false, saving: false, errorAt: null, error: '' });
+const cellId = (row, col) => `${row[props.rowKey]}:${col.key}`;
+const canEdit = col => !!(props.inlineUrl && col.editable);
+const isEditing = (row, col) => ed.key === col.key && ed.rowId === row[props.rowKey] && !!col.editable;
+async function openEdit(row, col) {
+  if (ed.saving) return;
+  const e = col.editable;
+  const raw = row._raw && e.field in row._raw ? row._raw[e.field] : row[e.field];
+  Object.assign(ed, { rowId: row[props.rowKey], key: col.key, col, current: raw ?? null, value: raw ?? (e.type === 'select' ? undefined : ''), options: [] });
+  if (e.type === 'select') {
+    if (typeof e.options === 'function') {
+      ed.loadingOpts = true;
+      try { ed.options = await e.options(row); } catch { ed.options = []; } finally { ed.loadingOpts = false; }
+    } else ed.options = e.options || [];
+  }
+  await nextTick();
+  editorEl.value?.focus?.();
+}
+function cancelEdit() { ed.rowId = null; ed.key = null; ed.col = null; }
+function onEditorBlur() { setTimeout(() => { if (ed.key && !ed.saving) saveEdit(); }, 150); }
+async function saveEdit() {
+  if (!ed.key || ed.saving) return; // Enter then blur: one request only
+  const norm = v => (v === undefined || v === null ? '' : String(v).trim());
+  if (norm(ed.value) === norm(ed.current)) return cancelEdit();
+  const id = ed.rowId, at = `${id}:${ed.key}`;
+  ed.saving = true;
+  try {
+    const r = await http.post(props.inlineUrl.replace(':id', id), { field: ed.col.editable.field, value: ed.value ?? '' });
+    message.success(r?.message || tr('Saved', 'Guardado'));
+    cancelEdit();
+    reload();
+  } catch (e) {
+    const errs = e?.data?.errors;
+    const msg = (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message || tr('Not saved', 'No se guardó');
+    message.error(msg);
+    cancelEdit();
+    // The cell that was refused stays red for a moment (its message on hover).
+    ed.errorAt = at; ed.error = msg;
+    setTimeout(() => { if (ed.errorAt === at) ed.errorAt = null; }, 8000);
+  } finally { ed.saving = false; }
+}
+
 defineExpose({ reload, rows, total, colFilters });
 </script>
 
 <style scoped>
+.itl-cellwrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.itl-cell-edit { border: 0; background: none; color: #605e5c; cursor: pointer; padding: 0 2px; font-size: 12px; line-height: 1; opacity: 0; }
+:deep(tr:hover) .itl-cell-edit { opacity: .8; }
+.itl-cell-edit:hover { color: #0078d4; opacity: 1; }
+.itl-cell-error { outline: 1px solid #d13438; background: #fde7e9; border-radius: 2px; }
+.itl-editor { display: inline-block; width: 100%; }
 .itl-title { display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px; white-space: nowrap; }
 .itl-name { font-size: 18px; font-weight: 600; color: #0f172a; }
 .itl-count { color: #64748b; }

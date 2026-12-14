@@ -4,7 +4,7 @@
     <!-- HTD-IT's list (locations/index): Status · Actions · Name · Slug · Order · Manager · Main phone · Service address · counts · Created. -->
     <ItTable ref="tbl" endpoint="itadmin/locations" storage-id="locations" :title="L('Locations list', 'Lista de ubicaciones')" :columns="columns"
       :params="() => ({ itt: 1 })" :status-toggle="can.manage ? toggleStatus : null" :quick-view="r => router.push(`/itadmin/locations/${r.id}`)"
-      :export-name="L('Locations', 'Ubicaciones')">
+      :export-name="L('Locations', 'Ubicaciones')" :inline-url="can.manage ? 'itadmin/locations/:id/inline' : ''">
       <template #add>
         <button v-if="can.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
       </template>
@@ -14,11 +14,6 @@
           <a class="lo-act" :title="L('Edit', 'Editar')" @click="editRow(record)"><i class="fa fa-pen" /></a>
           <a class="lo-act lo-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
         </template>
-      </template>
-      <template #cell="{ column, record }">
-        <router-link v-if="column.key === 'networks_count'" :to="`/itadmin/networks?location_id=${record.id}`">{{ record.networks_count }}</router-link>
-        <span v-else class="itl-cell" :class="{ 'itl-first': column.key === 'name' }" :title="cellOf(record, column)"
-          @click="column.key === 'name' && router.push(`/itadmin/locations/${record.id}`)">{{ cellOf(record, column) }}</span>
       </template>
     </ItTable>
 
@@ -64,18 +59,19 @@ const opts = ref({});
 const can = computed(() => opts.value.can || {});
 const n = (key, en, es) => ({ key, title: L(en, es), type: 'num', align: 'center' });
 const columns = computed(() => [
-  { key: 'name', title: L('Name', 'Nombre'), core: true }, { key: 'code', title: L('Slug', 'Código') },
-  { key: 'sort_order', title: L('Order', 'Orden'), type: 'num' }, { key: 'manager', title: L('Manager', 'Responsable') },
-  { key: 'main_phone', title: L('Main phone', 'Teléfono principal') }, { key: 'address', title: L('Service address', 'Dirección de servicio') },
+  { key: 'name', title: L('Name', 'Nombre'), core: true, editable: { field: 'name' } }, { key: 'code', title: L('Slug', 'Código'), editable: { field: 'code' } },
+  { key: 'sort_order', title: L('Order', 'Orden'), type: 'num', editable: { field: 'sort_order' } },
+  { key: 'manager', title: L('Manager', 'Responsable'), editable: { field: 'manager_employee_id', type: 'select', options: employeeOptions.value } },
+  { key: 'main_phone', title: L('Main phone', 'Teléfono principal'), editable: { field: 'main_phone' } },
+  { key: 'address', title: L('Service address', 'Dirección de servicio'), editable: { field: 'address', type: 'textarea' } },
   n('employees_count', 'Employees', 'Empleados'), n('assets_count', 'Assets #', 'Equipos #'), n('printers_count', 'Printers', 'Impresoras'),
   n('servers_count', 'Servers', 'Servidores'), n('phones_count', 'Phones', 'Teléfonos'), n('licenses_count', 'Licenses #', 'Licencias #'),
-  n('providers_count', 'Providers #', 'Proveedores #'), n('isp_count', 'ISP', 'ISP'), n('networks_count', 'IP networks', 'Redes IP'),
+  n('providers_count', 'Providers #', 'Proveedores #'), n('isp_count', 'ISP', 'ISP'), { ...n('networks_count', 'IP networks', 'Redes IP'), to: r => `/itadmin/networks?location_id=${r.id}` },
   ...(can.value.passwords ? [n('passwords_count', 'Passwords', 'Contraseñas')] : []),
   { key: 'created_at', title: L('Created', 'Creada'), type: 'date', code: true, format: r => (r.created_at ? dateTime(r.created_at) : '') },
   { key: 'billing_address', title: L('Billing address', 'Dirección de facturación'), hidden: true },
   { key: 'phone', title: L('Other phone', 'Otro teléfono'), hidden: true },
 ]);
-const cellOf = (r, c) => (c.format ? c.format(r) : (r[c.key] ?? ''));
 const toggleStatus = (r, on) => http.post(`itadmin/locations/${r.id}/status`, { active: on ? 1 : 0 });
 async function editRow(r) {
   const { locations } = await http.get('itadmin/locations');

@@ -116,7 +116,7 @@ class ItAdminController extends Controller
             if ($this->can($request, 'itadmin_passwords')) {
                 $cols['passwords_count'] = ['sql' => $cnt('it_credentials', $live), 'type' => 'num'];
             }
-            $select = ['l.id', 'l.status'];
+            $select = ['l.id', 'l.status', 'l.manager_employee_id'];
             foreach ($cols as $k => $c) {
                 if ($k !== 'id') {
                     $select[] = DB::raw("{$c['sql']} as `$k`");
@@ -163,6 +163,37 @@ class ItAdminController extends Controller
         }
 
         return response()->json(['success' => true, 'id' => $id]);
+    }
+
+    /**
+     * HTD-IT's inline editing of the locations list (LocationsController::inlineUpdate): one field at a time.
+     * POST itadmin/locations/{id}/inline { field, value }.
+     */
+    public function locationInline(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $loc = DB::table('it_locations')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($loc, 404);
+        $rules = ['name' => 'required|string|max:191', 'code' => 'nullable|string|max:20|regex:/^[A-Za-z0-9.\-]*$/',
+            'sort_order' => 'required|integer|min:0|max:65000', 'manager_employee_id' => 'nullable|integer', 'main_phone' => 'nullable|string|max:40',
+            'phone' => 'nullable|string|max:40', 'address' => 'nullable|string|max:1000', 'billing_address' => 'nullable|string|max:1000',
+            'status' => 'required|in:Active,Inactive'];
+        $field = (string) $request->input('field');
+        abort_unless(isset($rules[$field]), 422, __('This field cannot be edited here.'));
+        $value = $request->input('value');
+        $value = is_string($value) ? trim($value) : $value;
+        $value = $value === '' ? null : $value;
+        validator(['value' => $value], ['value' => $rules[$field]], ['value.regex' => __('Code: letters, numbers, dots and dashes only, no spaces.')])->validate();
+        if ($field === 'name' && DB::table('it_locations')->where('company_id', $cid)->where('name', $value)->where('id', '<>', $id)->exists()) {
+            $this->fail('value', __('Another location already uses this name.'));
+        }
+        if ($field === 'manager_employee_id' && $value && ! DB::table('employees')->where('company_id', $cid)->where('id', $value)->exists()) {
+            $this->fail('value', __('Employee not found in this company.'));
+        }
+        DB::table('it_locations')->where('id', $id)->update([$field => $value, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
     }
 
     /** HTD-IT's Status switch in the locations list. */

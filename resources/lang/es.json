@@ -402,5 +402,10 @@
     "A check run by the local agent needs a location.": "Un chequeo que corre el agente local necesita una ubicación.",
     "Only a problem can be acknowledged.": "Solo se puede reconocer un problema.",
     "This check runs on the local agent: it is checked again on the agent's next run.": "Este chequeo lo corre el agente local: se revisa de nuevo en la próxima corrida del agente.",
-    "Linked": "Vinculado"
+    "Linked": "Vinculado",
+    "This field cannot be edited here.": "Este campo no se puede editar aquí.",
+    "Code: letters, numbers, dots and dashes only, no spaces.": "Código: solo letras, números, puntos y guiones, sin espacios.",
+    "Another location already uses this name.": "Otra ubicación ya usa este nombre.",
+    "Employee not found in this company.": "Empleado no encontrado en esta compañía.",
+    "Saved": "Guardado"
 }
