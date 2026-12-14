@@ -192,7 +192,7 @@ function textOf(c, r) {
   if (c.bool) return v == null ? '' : (v && v !== '0' ? L('Yes', 'Sí') : L('No', 'No'));
   return v ?? (c.empty ? L(...c.empty) : '');
 }
-const columns = computed(() => cfg.value.columns.map(c => ({ key: c.key, title: L(...c.label), hidden: !!c.hidden, core: !!c.main,
+const columns = computed(() => cfg.value.columns.map(c => ({ key: c.key, title: L(...c.label), hidden: !!c.hidden, core: !!c.main, lead: !!c.lead,
   type: c.date ? 'date' : c.num || c.money ? 'num' : 'text', code: !!(c.mono || c.date || c.tag), format: r => textOf(c, r),
   // HTD-IT's pills: dates red when past / orange within the column's days (Expires 60, Cancel by 30); tags in their colour.
   cellClass: c.pill ? r => (pillOf(c.key, r) ? `ct-pill ${pillOf(c.key, r)}` : '') : c.tag ? r => (r[c.key] ? `ct-pill ct-pill--${tagColor(r[c.key]) || 'default'}` : '') : undefined,

@@ -144,9 +144,11 @@ export const KINDS = {
   },
   purchases: {
     title: ['Purchases', 'Compras'],
-    // HTD-IT's list (2026-12-13): Date · Brand · Model · Item · Qty · Unit price · Assets · Bought by · State, the rest hidden.
+    // HTD-IT's list (2026-12-13): State (fixed, before Actions, isStatus) · Date · Brand · Model · Item · Qty · Unit price · Assets ·
+    // Bought by, the rest hidden; newest order first.
     noStatus: true,
     columns: [
+      { key: 'state', label: ['State', 'Estado'], tag: true, lead: true },
       { key: 'order_date', label: ['Date', 'Fecha'], date: true, sort: true, main: true }, { key: 'brand', label: ['Brand', 'Marca'] }, { key: 'model', label: ['Model', 'Modelo'] },
       { key: 'title', label: ['Item', 'Artículo'] }, { key: 'quantity', label: ['Qty', 'Cant.'], num: true, align: 'center' },
       { key: 'unit_price', label: ['Unit price', 'Precio unitario'], money: true, align: 'right' }, { key: 'total', label: ['Total', 'Total'], money: true, align: 'right', hidden: true },
@@ -157,7 +159,6 @@ export const KINDS = {
       { key: 'category', label: ['Product category', 'Categoría del producto'], hidden: true }, { key: 'is_device', label: ['Device', 'Equipo'], bool: true, hidden: true },
       { key: 'received_date', label: ['Received', 'Recibido'], date: true, hidden: true }, { key: 'handled_by', label: ['Handled by', 'Atendido por'], hidden: true },
       { key: 'handled_at', label: ['Handled at', 'Atendido el'], date: true, hidden: true }, { key: 'created_at', label: ['Created', 'Creado'], date: true, hidden: true },
-      { key: 'state', label: ['State', 'Estado'], tag: true },
     ],
     sections: [
       { fields: [

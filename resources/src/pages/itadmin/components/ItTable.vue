@@ -229,7 +229,7 @@ const suggestions = reactive({});
 const busyId = ref(null);
 
 const shownColumns = computed(() => props.columns.filter(c => !hidden.value.includes(c.key)));
-const firstDataKey = computed(() => shownColumns.value[0]?.key);
+const firstDataKey = computed(() => shownColumns.value.find(c => !c.lead)?.key);
 const hiddenCount = computed(() => hidden.value.length);
 const filterColumns = computed(() => shownColumns.value.filter(c => c.filter !== false));
 const activeFilterCount = computed(() => Object.entries(colFilters).filter(([k, v]) => v && String(v).trim() && !hidden.value.includes(k)).length);
@@ -305,16 +305,20 @@ async function toggleStatus(row, on) {
 const tableColumns = computed(() => {
   const cols = [];
   if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64, fixed: 'left' });
-  if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: props.actionsWidth, fixed: 'left' });
-  for (const c of shownColumns.value) {
+  // lead: a list's own status column (HTD-IT isStatus, e.g. Purchases' State) -- fixed, before Actions.
+  const lead = shownColumns.value.filter(c => c.lead);
+  const push = (c, extra = {}) => {
     const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
     cols.push({
       key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: c.width, type: c.type, format: c.format, cellClass: c.cellClass,
       ellipsis: true, className: c.code ? 'itl-code' : '',
       sorter: c.sorter === false ? false : { multiple: 1 },
-      sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null,
+      sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null, ...extra,
     });
-  }
+  };
+  lead.forEach(c => push(c, { fixed: 'left' }));
+  if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: props.actionsWidth, fixed: 'left' });
+  for (const c of shownColumns.value.filter(x => !x.lead)) push(c);
   return cols;
 });
 function onTableChange(pag, _f, sorter) {
