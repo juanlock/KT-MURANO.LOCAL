@@ -14,20 +14,21 @@ export const KINDS = {
     // Contract end · Auto renew · Contract status; every other field hidden. Providers Multi-Location = the same list, ?multi.
     title: ['Providers', 'Proveedores'],
     columns: [
-      { key: 'provider_code', label: ['Code', 'Código'], sort: true, main: true }, { edit: true, key: 'name', label: ['Name', 'Nombre'] },
-      { key: 'area', label: ['IT area', 'Área IT'], map: 'areas' }, { edit: true, key: 'service_type', label: ['Service type', 'Tipo de servicio'] },
-      { edit: 'location_id', key: 'locations', label: ['Location', 'Ubicación'] }, { edit: true, key: 'bandwidth', label: ['Bandwidth', 'Ancho de banda'] },
+      { edit: true, key: 'name', label: ['Name', 'Nombre'], sort: true, main: true }, { edit: true, key: 'service_type', label: ['Service type', 'Tipo de servicio'] },
+      { edit: true, key: 'bandwidth', label: ['Bandwidth', 'Ancho de banda'] },
       { edit: true, key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], money: true, align: 'right' },
       { edit: true, key: 'contract_end', label: ['Contract end', 'Fin de contrato'], date: true, pill: 60 }, { edit: true, key: 'auto_renew', label: ['Auto renew', 'Renovación automática'], bool: true },
       { edit: true, key: 'contract_status', label: ['Contract status', 'Estado del contrato'] },
-      ...[['all_locations', 'Serves every location', 'Atiende todas las ubicaciones', { bool: true }], ['service_description', 'Service description', 'Descripción del servicio'],
-        ['account_number', 'Account #', 'N.º de cuenta'], ['circuit_id', 'Circuit ID', 'ID de circuito'], ['static_ip_block', 'Static IP block', 'Bloque de IPs fijas'],
+      { key: 'all_locations', label: ['Serves every location', 'Atiende todas las ubicaciones'], bool: true }, { key: 'service_description', label: ['Service description', 'Descripción del servicio'] },
+      { key: 'source_note', label: ['Source', 'Origen'] }, { key: 'area', label: ['IT area', 'Área IT'], map: 'areas' },
+      { key: 'provider_code', label: ['Code', 'Código'], hidden: true }, { edit: 'location_id', key: 'locations', label: ['Location', 'Ubicación'], hidden: true },
+      ...[['account_number', 'Account #', 'N.º de cuenta'], ['circuit_id', 'Circuit ID', 'ID de circuito'], ['static_ip_block', 'Static IP block', 'Bloque de IPs fijas'],
         ['contract_start', 'Contract start', 'Inicio de contrato', { date: true }], ['support_phone', 'Support phone', 'Teléfono de soporte'],
         ['support_email', 'Support e-mail', 'Correo de soporte'], ['portal_url', 'Portal URL', 'URL del portal'], ['account_rep', 'Account rep', 'Ejecutivo de cuenta'],
         ['rep_phone', 'Rep phone', 'Teléfono del ejecutivo'], ['sla', 'SLA', 'SLA'], ['other_service_types', 'Also provides', 'También provee'], ['address', 'Address', 'Dirección'],
         ['website', 'Website', 'Sitio web'], ['billing_address', 'Billing address', 'Dirección de facturación'], ['billing_phone', 'Billing phone', 'Teléfono de facturación'],
         ['billing_email', 'Billing e-mail', 'Correo de facturación'], ['phone', 'Phone', 'Teléfono'], ['email', 'E-mail', 'Correo'], ['notes', 'Notes', 'Notas'],
-        ['source_note', 'Source', 'Origen'], ['created_at', 'Created', 'Creado', { date: true }]]
+        ['created_at', 'Created', 'Creado', { date: true }]]
         .map(([key, en, es, x]) => ({ key, label: [en, es], hidden: true, ...(x || {}) })),
     ],
     sections: [
@@ -76,15 +77,16 @@ export const KINDS = {
     // Expires · Cancel by · Monthly · Status; the rest hidden. The key stays encrypted (never a list column).
     title: ['Licenses', 'Licencias'],
     columns: [
-      { key: 'license_code', label: ['Code', 'Código'], sort: true, main: true },
-      { edit: true, key: 'type', label: ['Type', 'Tipo'] }, { edit: true, key: 'product', label: ['License Description', 'Descripción de la licencia'] },
-      { edit: true, key: 'account', label: ['Account', 'Cuenta'] }, { key: 'people_names', label: ['Assigned to', 'Asignada a'] },
-      { edit: 'location_id', key: 'location', label: ['Location', 'Ubicación'] }, { edit: true, key: 'date_added', label: ['Assigned Date', 'Fecha de asignación'], date: true },
-      { edit: 'provider_id', key: 'provider', label: ['Provider', 'Proveedor'] },
+      { edit: true, key: 'product', label: ['License Description', 'Descripción de la licencia'], sort: true, main: true },
+      { edit: true, key: 'account', label: ['Account', 'Cuenta'] }, { edit: true, key: 'date_added', label: ['Assigned Date', 'Fecha de asignación'], date: true },
+      { key: 'people_names', label: ['Assigned to', 'Asignada a'] }, { edit: true, key: 'status', label: ['Status', 'Estado'], tag: true },
+      { edit: 'provider_id', key: 'provider', label: ['Provider', 'Proveedor'] }, { edit: true, key: 'notes', label: ['Notes', 'Notas'] },
       { edit: true, key: 'expiration_date', label: ['Expires', 'Vence'], date: true, pill: 60 }, { edit: true, key: 'cancel_by', label: ['Cancel by', 'Cancelar antes de'], date: true, pill: 30 },
-      { edit: true, key: 'monthly_cost', label: ['Monthly', 'Mensual'], money: true, align: 'right' }, { edit: true, key: 'status', label: ['Status', 'Estado'], tag: true },
+      { edit: true, key: 'monthly_cost', label: ['Monthly', 'Mensual'], money: true, align: 'right' },
+      { edit: true, key: 'type', label: ['Type', 'Tipo'], hidden: true }, { key: 'license_code', label: ['Code', 'Código'], hidden: true },
+      { edit: 'location_id', key: 'location', label: ['Location', 'Ubicación'], hidden: true },
       { key: 'application', label: ['Application', 'Aplicación'], hidden: true }, { key: 'auto_renew', label: ['Auto-renew', 'Renovación automática'], hidden: true, bool: true },
-      { edit: true, key: 'notes', label: ['Notes', 'Notas'], hidden: true }, { key: 'source_note', label: ['Source', 'Origen'], hidden: true },
+      { key: 'source_note', label: ['Source', 'Origen'], hidden: true },
     ],
     sections: [
       { title: ['License', 'Licencia'], fields: [

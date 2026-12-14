@@ -50,7 +50,7 @@
             <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
           </template>
         </ItTable>
-        <ItAppCards v-if="cfg.cards && view === 'cards'" :rows="payload?.rows || []" @edit="openForm" />
+        <ItAppCards v-if="cfg.cards && view === 'cards'" :rows="payload?.rows || []" :can-add="!!opts.can?.manage" @edit="openForm" @add="openForm()" />
       </a-col>
 
       <!-- The record opens in a modal over the full-width list (HTD-IT: the list never shrinks). -->

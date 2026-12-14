@@ -9,6 +9,8 @@
       </div>
       <!-- HTD-IT's list (passwords/index): Status · Actions · Name · Category · Application · Location · Provider · Device · Employee ·
            Username · Phone linked · URL · Updated; never a password (Actions -> reveal, logged). -->
+      <div v-if="tab === 'list'" class="vt-note"><i class="fa-solid fa-lock" /> {{ L('Passwords are stored encrypted and never shown in this list. Use', 'Las contraseñas se guardan cifradas y nunca se muestran en esta lista. Usa') }}
+        <EyeOutlined /> {{ L('to show one — every view is logged.', 'para ver una — cada vista queda registrada.') }}</div>
       <ItTable v-if="tab === 'list'" ref="tbl" endpoint="itadmin/vault" inline-url="itadmin/vault/:id/inline" storage-id="vault" :title="L('Passwords', 'Contraseñas')" :columns="columns"
         :params="tableParams" :status-toggle="toggleStatus" :quick-view="r => openForm(r)" :actions-width="96" :export-name="L('Passwords', 'Contraseñas')">
         <template #add>
@@ -172,8 +174,8 @@ const columns = computed(() => [
   { key: 'provider', title: L('Provider', 'Proveedor'), editable: lk('provider_id', 'providers') }, { key: 'asset', title: L('Device', 'Equipo'), editable: lk('asset_id', 'devices') },
   { key: 'employee', title: L('Employee', 'Empleado') },
   { key: 'username', title: L('Username', 'Usuario'), code: true, editable: { field: 'username' } },
-  { key: 'phone', title: L('Phone linked', 'Teléfono vinculado'), editable: { field: 'phone' } }, { key: 'url', title: 'URL', editable: { field: 'url' } },
-  { key: 'updated_at', title: L('Updated', 'Actualizada'), type: 'date', code: true, format: r => (r.updated_at ? dateTime(r.updated_at) : '') },
+  { key: 'phone', title: L('Phone linked', 'Teléfono vinculado'), editable: { field: 'phone' } }, { key: 'url', title: 'URL', code: true, href: r => (/^https?:\/\//i.test(r.url) ? r.url : `https://${r.url}`), editable: { field: 'url' } },
+  { key: 'updated_at', title: L('Updated', 'Actualizada'), type: 'date', code: true, format: r => (r.updated_at ? dateTime(r.updated_at).slice(0, 10) : '') },
   { key: 'isp', title: L('ISP connection', 'Conexión ISP'), hidden: true }, { key: 'vpn', title: L('VPN tunnel', 'Túnel VPN'), hidden: true },
   { key: 'service', title: L('Service', 'Servicio'), hidden: true }, { key: 'notes', title: L('Notes', 'Notas'), hidden: true },
   { key: 'source_note', title: L('Source', 'Origen'), hidden: true }, { key: 'created_by_name', title: L('Created by', 'Creada por'), hidden: true },
@@ -288,6 +290,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.vt-note { margin: 4px 0 8px; padding: 10px 14px; border: 1px solid #b3d7f2; border-radius: 6px; background: #eff7fd; color: #0f4c81; font-size: 13px; }
+.vt-url { color: #0078d4; font-weight: 600; }
 .vt-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
 .vt-tab { border: 1px solid #e5e7eb; border-radius: 16px; padding: 3px 12px; font-size: 12px; color: #374151; background: #fff; }
 .vt-tab.on { border-color: #1677ff; background: #e6f4ff; color: #0958d9; }

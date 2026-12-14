@@ -5,9 +5,12 @@
     <button v-for="a in rows" :key="a.id" type="button" class="ac-card" :class="{ off: a.status === 'Inactive' }" @click="openInfo(a)">
       <span class="ac-logo"><img v-if="a.logo_url" :src="a.logo_url" alt="" /><i v-else class="fa-solid fa-cube" /></span>
       <b>{{ a.name }}</b>
-      <small>{{ a.category || '' }}</small>
     </button>
-    <div v-if="!rows.length" class="ac-empty">{{ L('No applications', 'Sin aplicaciones') }}</div>
+    <button v-if="canAdd" type="button" class="ac-card ac-new" @click="emit('add')">
+      <span class="ac-logo"><i class="fa-solid fa-plus" /></span>
+      <b>{{ L('New application', 'Nueva aplicación') }}</b>
+    </button>
+    <div v-if="!rows.length && !canAdd" class="ac-empty">{{ L('No applications', 'Sin aplicaciones') }}</div>
   </div>
 
   <a-modal v-model:open="info.open" :width="860" :footer="null" destroy-on-close :title="null">
@@ -73,8 +76,8 @@ import { openFrame } from './frameModal';
 import http from '../../../lib/http';
 import { useTr } from '../../../lib/useTr';
 
-const props = defineProps({ rows: { type: Array, default: () => [] } });
-const emit = defineEmits(['edit']);
+const props = defineProps({ rows: { type: Array, default: () => [] }, canAdd: { type: Boolean, default: false } });
+const emit = defineEmits(['edit', 'add']);
 const L = useTr();
 const errorOf = e => e?.data?.message || e.message;
 const info = reactive({ open: false, loading: false, app: null, logins: null, procedures: [] });
@@ -102,13 +105,17 @@ function edit() { const a = info.app; info.open = false; emit('edit', a); }
 </script>
 
 <style scoped>
-.ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
-.ac-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; cursor: pointer; text-align: center; }
+.ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 8px; }
+.ac-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: 128px; padding: 16px 8px 12px;
+  border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; cursor: pointer; text-align: center; }
 .ac-card:hover { border-color: #0078d4; box-shadow: 0 2px 8px rgba(0, 120, 212, .15); }
 .ac-card.off { opacity: .5; }
-.ac-card b { font-size: 13px; }
-.ac-card small { color: #64748b; font-size: 11px; }
-.ac-logo { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.ac-card b { font-size: 14px; font-weight: 600; color: #1e293b; line-height: 1.25; }
+.ac-new { border-style: dashed; border-color: #b7dfc4; }
+.ac-new .ac-logo { background: #e6f6ec; border-color: #b7dfc4; }
+.ac-new .ac-logo i { color: #107c10; }
+.ac-new b { color: #107c10; }
+.ac-logo { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
 .ac-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ac-logo i { font-size: 30px; color: #8764b8; }
 .ac-logo--big { width: 64px; height: 64px; }

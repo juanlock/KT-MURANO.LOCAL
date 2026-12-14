@@ -147,6 +147,8 @@
               <router-link v-if="slotProps.column.to && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell"
                 :class="slotProps.column.cellClass ? slotProps.column.cellClass(slotProps.record) : ''" :to="slotProps.column.to(slotProps.record)"
                 @click.stop>{{ cellText(slotProps.record, slotProps.column) }}</router-link>
+              <a v-else-if="slotProps.column.href && cellText(slotProps.record, slotProps.column) !== ''" class="itl-cell" :href="slotProps.column.href(slotProps.record)"
+                target="_blank" rel="noopener" @click.stop>{{ cellText(slotProps.record, slotProps.column) }}</a>
               <span
                 v-else
                 class="itl-cell"
@@ -326,13 +328,14 @@ const tableColumns = computed(() => {
     if (total > room) {
       // Share the room in proportion to the natural widths: code columns (IPs) weigh 1.4, the main column 1.2; each column
       // keeps at least 56 px and never grows past its natural width. Two passes hand back what the small ones didn't use.
-      const weight = c => (c.code ? 1.4 : c.core ? 1.2 : 1);
+      const weight = c => (c.code || /phone|^support|tel$/i.test(c.key) ? 1.4 : c.core ? 1.2 : 1);
       let free = data.slice(), left = room;
       for (let pass = 0; pass < 3 && free.length; pass++) {
         const sum = free.reduce((t, c) => t + nat(c) * weight(c), 0);
         const k = left / (sum || 1);
         const next = [];
-        free.forEach(c => { widths[c.key] = Math.max(56, Math.min(nat(c), Math.floor(nat(c) * weight(c) * k))); });
+        const floor = c => (c.type === 'date' ? Math.min(nat(c), 96) : 56);
+        free.forEach(c => { widths[c.key] = Math.max(floor(c), Math.min(nat(c), Math.floor(nat(c) * weight(c) * k))); });
         left = room - data.reduce((t, c) => t + widths[c.key], 0);
         free.forEach(c => { if (widths[c.key] < nat(c)) next.push(c); });
         if (left <= 4) break;
@@ -352,7 +355,7 @@ const tableColumns = computed(() => {
   const push = (c, extra = {}) => {
     const sortIdx = sorts.value.findIndex(s => s[0] === c.key);
     cols.push({
-      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: codeWidth(c), type: c.type, format: c.format, cellClass: c.cellClass,
+      key: c.key, dataIndex: c.dataIndex || c.key, title: c.title, width: codeWidth(c), type: c.type, format: c.format, cellClass: c.cellClass, to: c.to, href: c.href,
       ellipsis: true, className: c.code ? 'itl-code' : '',
       sorter: c.sorter === false ? false : { multiple: 1 },
       sortOrder: sortIdx >= 0 ? (sorts.value[sortIdx][1] === 'desc' ? 'descend' : 'ascend') : null, ...extra,
