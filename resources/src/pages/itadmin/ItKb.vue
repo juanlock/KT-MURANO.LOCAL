@@ -149,7 +149,7 @@
               <template #secrets>
                 <p v-if="!can.passwords" class="kb-muted">{{ L('Only people who can open the passwords vault can change these passwords.', 'Solo quien puede abrir el baúl de contraseñas puede cambiar estas contraseñas.') }}</p>
                 <template v-else>
-                  <table class="it-ptbl" v-if="d.secrets.some(s => s.id)" class="kb-steps" style="margin-bottom: 12px">
+                  <table v-if="d.secrets.some(s => s.id)" class="it-ptbl kb-steps" style="margin-bottom: 12px">
                     <thead><tr><th>{{ L('Label', 'Etiqueta') }}</th><th>{{ L('New value', 'Valor nuevo') }}</th><th>{{ L('Code', 'Código') }}</th><th>{{ L('Remove', 'Quitar') }}</th></tr></thead>
                     <tbody>
                       <tr v-for="s in d.secrets.filter(s => s.id)" :key="s.id">
