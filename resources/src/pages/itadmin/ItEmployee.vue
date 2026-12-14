@@ -98,7 +98,7 @@
           <!-- Licenses -->
           <section v-if="tab === 'licenses'" class="es-pane" style="--s: #5c2d91">
             <h3><i class="fa-solid fa-key"></i> {{ L('Licenses', 'Licencias') }} <small>{{ d.licenses.length }}</small></h3>
-            <table v-if="d.licenses.length" class="es-pwt">
+            <table v-if="d.licenses.length" class="it-ptbl es-pwt">
               <thead><tr><th>{{ L('License', 'Licencia') }}</th><th>{{ L('Application', 'Aplicación') }}</th><th>{{ L('Type', 'Tipo') }}</th><th>{{ L('Serial', 'Serie') }}</th><th>{{ L('Account', 'Cuenta') }}</th><th>{{ L('Assigned', 'Asignada') }}</th><th>{{ L('Expires', 'Vence') }}</th><th>Status</th></tr></thead>
               <tbody>
                 <tr v-for="x in d.licenses" :key="x.id" :class="{ 'is-off': x.status === 'Inactive' }">
@@ -150,7 +150,7 @@
           <!-- Passwords (no secret here: Show / Copy go through the vault's logged reveal) -->
           <section v-if="tab === 'passwords'" class="es-pane" style="--s: #ca5010">
             <h3><i class="fa-solid fa-lock"></i> {{ L('Passwords', 'Contraseñas') }} <small>{{ d.passwords.length }}</small></h3>
-            <table v-if="d.passwords.length" class="es-pwt">
+            <table v-if="d.passwords.length" class="it-ptbl es-pwt">
               <thead><tr><th>{{ L('Name', 'Nombre') }}</th><th>{{ L('Type', 'Tipo') }}</th><th>{{ L('App / Device', 'App / Equipo') }}</th><th>{{ L('User', 'Usuario') }}</th><th>{{ L('Password', 'Contraseña') }}</th><th>{{ L('Registered', 'Registrada') }}</th></tr></thead>
               <tbody>
                 <tr v-for="p in d.passwords" :key="p.id" :class="{ 'is-off': p.status === 'Inactive' }">
@@ -184,7 +184,7 @@
             <template v-if="att.leaves.length">
               <div class="es-lvtitle">{{ L('Days off', 'Días libres') }} <span>({{ att.leaves.length }})</span>
                 <em v-if="schedDays" class="es-lvkey">{{ L('scheduled (future)', 'programados (futuro)') }}</em></div>
-              <table class="es-lv">
+              <table class="it-ptbl es-lv">
                 <thead>
                   <tr><th colspan="2" class="is-grp">{{ L('Start Date', 'Inicio') }}</th><th colspan="2" class="is-grp">{{ L('End Date', 'Fin') }}</th>
                     <th rowspan="2" class="is-num">{{ L('Days', 'Días') }}</th><th rowspan="2">{{ L('Type', 'Tipo') }}</th><th rowspan="2">{{ L('Description', 'Descripción') }}</th></tr>
@@ -214,6 +214,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';

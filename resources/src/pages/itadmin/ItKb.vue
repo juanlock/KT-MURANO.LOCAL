@@ -131,7 +131,7 @@
               </template>
 
               <template #files>
-                <table v-if="form.files.length" class="kb-steps" style="margin-bottom: 12px">
+                <table v-if="form.files.length" class="it-ptbl kb-steps" style="margin-bottom: 12px">
                   <thead><tr><th>{{ L('File', 'Archivo') }}</th><th>{{ L('Code to use in a step', 'Código para usar en un paso') }}</th><th>{{ L('Size', 'Tamaño') }}</th><th>{{ L('Remove', 'Quitar') }}</th></tr></thead>
                   <tbody>
                     <tr v-for="f in form.files" :key="f.id">
@@ -149,7 +149,7 @@
               <template #secrets>
                 <p v-if="!can.passwords" class="kb-muted">{{ L('Only people who can open the passwords vault can change these passwords.', 'Solo quien puede abrir el baúl de contraseñas puede cambiar estas contraseñas.') }}</p>
                 <template v-else>
-                  <table v-if="d.secrets.some(s => s.id)" class="kb-steps" style="margin-bottom: 12px">
+                  <table class="it-ptbl" v-if="d.secrets.some(s => s.id)" class="kb-steps" style="margin-bottom: 12px">
                     <thead><tr><th>{{ L('Label', 'Etiqueta') }}</th><th>{{ L('New value', 'Valor nuevo') }}</th><th>{{ L('Code', 'Código') }}</th><th>{{ L('Remove', 'Quitar') }}</th></tr></thead>
                     <tbody>
                       <tr v-for="s in d.secrets.filter(s => s.id)" :key="s.id">
@@ -205,7 +205,7 @@
             <!-- eslint-disable-next-line vue/no-v-html -- sanitized on save (HTMLPurifier) and here (DOMPurify) -->
             <div v-if="art.content" class="kb-content" v-html="render(art.content)" />
             <div v-if="!art.steps.length && !art.content" class="kb-placeholder"><i class="fa fa-file-lines" />{{ L('This procedure has no content yet.', 'Este procedimiento aún no tiene contenido.') }}</div>
-            <table v-if="art.steps.length" class="kb-steps">
+            <table v-if="art.steps.length" class="it-ptbl kb-steps">
               <thead><tr><th>{{ L('Step', 'Paso') }}</th><th>{{ L('Description', 'Descripción') }}</th><th>{{ L('Notes', 'Notas') }}</th></tr></thead>
               <tbody>
                 <tr v-for="(s, i) in art.steps" :key="s.id">
@@ -238,6 +238,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /** Knowledge Base (itadmin/kb*, ItKbController) as HTD-IT's: picker page + Table Mode + procedure + form. */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

@@ -9,7 +9,7 @@
 
       <h3>{{ L('Wi-Fi networks', 'Redes Wi-Fi') }} <span>({{ d.networks.reduce((s, n) => s + Math.max(1, n.bands.length), 0) }})</span></h3>
       <p v-if="!d.networks.length" class="wf-empty">{{ L('No Wi-Fi network registered for this location.', 'No hay redes Wi-Fi registradas para esta ubicación.') }}</p>
-      <table v-else class="wf-table">
+      <table v-else class="it-ptbl wf-table">
         <thead><tr><th>{{ L('Network', 'Red') }}</th><th>{{ L('Range', 'Rango') }}</th><th>{{ L('Band', 'Banda') }}</th><th>SSID</th><th>{{ L('Password', 'Contraseña') }}</th><th>{{ L('On', 'Activa') }}</th><th>{{ L('Broadcast by', 'Emitida por') }}</th></tr></thead>
         <tbody>
           <template v-for="n in d.networks" :key="n.id">
@@ -37,7 +37,7 @@
 
       <h3>{{ L('Wi-Fi in Passwords', 'Wi-Fi en Contraseñas') }} <span>({{ d.vault.length }})</span></h3>
       <p v-if="!d.vault.length" class="wf-empty">{{ L('No Wi-Fi entry in Passwords for this location.', 'No hay entradas Wi-Fi en Contraseñas para esta ubicación.') }}</p>
-      <table v-else class="wf-table">
+      <table v-else class="it-ptbl wf-table">
         <thead><tr><th>{{ L('Name', 'Nombre') }}</th><th>{{ L('SSID / user', 'SSID / usuario') }}</th><th>{{ L('Password', 'Contraseña') }}</th><th>{{ L('Notes', 'Notas') }}</th></tr></thead>
         <tbody>
           <tr v-for="c in d.vault" :key="c.id">
@@ -58,6 +58,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { message } from 'ant-design-vue';

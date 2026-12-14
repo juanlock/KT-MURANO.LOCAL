@@ -34,7 +34,7 @@
         </template>
         <template #logins>
           <div v-if="info.logins === null" class="ac-muted">{{ L('Only whoever opens the passwords vault sees the logins.', 'Solo quien abre la bóveda de contraseñas ve los accesos.') }}</div>
-          <table v-else class="ac-tbl">
+          <table v-else class="it-ptbl ac-tbl">
             <tr v-for="g in info.logins" :key="g.id" :class="{ off: g.status === 'Inactive' }">
               <td>{{ g.location || '—' }}</td><td><b>{{ g.name }}</b></td><td class="ac-mono">{{ g.username }}</td>
               <td class="ac-mono">
@@ -65,6 +65,7 @@
 </template>
 
 <script setup>
+import '../itLook.css';
 import { computed, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 import ItTabs from './ItTabs.vue';

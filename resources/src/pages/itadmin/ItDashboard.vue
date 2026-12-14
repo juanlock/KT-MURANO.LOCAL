@@ -49,7 +49,7 @@
               </div>
             </div>
             <details class="itd-table"><summary>{{ L('Table', 'Tabla') }}</summary>
-              <table><thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th v-for="s in data.deviceSeries" :key="s.key">{{ devName(s) }}</th><th>Total</th></tr></thead>
+              <table class="it-ptbl"><thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th v-for="s in data.deviceSeries" :key="s.key">{{ devName(s) }}</th><th>Total</th></tr></thead>
                 <tbody><tr v-for="r in data.rows" :key="r.id"><td>{{ r.name }}</td><td v-for="s in data.deviceSeries" :key="s.key">{{ r.devices[s.key] }}</td><td><b>{{ r.deviceTotal }}</b></td></tr></tbody></table>
             </details>
           </section>
@@ -74,7 +74,7 @@
               </div>
             </div>
             <details class="itd-table"><summary>{{ L('Table', 'Tabla') }}</summary>
-              <table><thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th>{{ L('Primary', 'Principal') }}</th><th>{{ L('Backup', 'Respaldo') }}</th></tr></thead>
+              <table class="it-ptbl"><thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th>{{ L('Primary', 'Principal') }}</th><th>{{ L('Backup', 'Respaldo') }}</th></tr></thead>
                 <tbody><tr v-for="r in data.rows" :key="r.id"><td>{{ r.name }}</td><td>{{ num(r.primaryMbps) }}</td><td>{{ num(r.backupMbps) }}</td></tr></tbody></table>
             </details>
           </section>
@@ -95,7 +95,7 @@
               </div>
             </div>
             <details class="itd-table"><summary>{{ L('Table', 'Tabla') }}</summary>
-              <table><thead><tr><th>{{ L('Month', 'Mes') }}</th><th v-for="s in data.renewalSeries" :key="s.key">{{ renName(s.key) }}</th></tr></thead>
+              <table class="it-ptbl"><thead><tr><th>{{ L('Month', 'Mes') }}</th><th v-for="s in data.renewalSeries" :key="s.key">{{ renName(s.key) }}</th></tr></thead>
                 <tbody><tr v-for="m in data.months" :key="m.label + m.year"><td>{{ monthName(m) }} {{ m.year }}</td><td v-for="s in data.renewalSeries" :key="s.key">{{ m.n[s.key] }}</td></tr></tbody></table>
             </details>
           </section>
@@ -107,7 +107,7 @@
                 <span class="is-warning"><i class="fa-solid fa-triangle-exclamation"></i> {{ L('check', 'revisar') }}</span>
                 <span class="is-critical"><i class="fa-solid fa-circle-xmark"></i> {{ L('fix', 'corregir') }}</span></small></h3>
             <div class="itd-health-wrap">
-              <table class="itd-health">
+              <table class="it-ptbl itd-health">
                 <thead><tr><th>{{ L('Location', 'Ubicación') }}</th><th v-for="(c, k) in CHECKS" :key="k"><i class="fa-solid" :class="c[2]"></i> {{ L(c[0], c[1]) }}</th></tr></thead>
                 <tbody>
                   <tr v-for="r in data.rows" :key="r.id">
@@ -159,6 +159,7 @@
 </template>
 
 <script setup>
+import './itLook.css';
 /**
  * IT Admin -> IT Dashboard (rebuilt 2026-12-12 identical to HTD-IT's board; data: ItDashboardController).
  * HTD's "Nagios alerts" = the KPI Monitoring alerts (own monitor, 2026-12-13). "Open tickets" is not here: IT Admin has no tickets.
