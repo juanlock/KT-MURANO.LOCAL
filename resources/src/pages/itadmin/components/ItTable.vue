@@ -194,7 +194,7 @@ const props = defineProps({
   exportName: { type: String, default: '' },
   // Inline editing: POST <inlineUrl with :id> { field, value }; a column opts in with
   // editable: { field, type: 'text' | 'textarea' | 'select' | 'date', options: [{ value, label }] | () => Promise<options> }
-  // and the row carries the current value in row._raw[field] (else row[field]).
+  // and the row carries the current value in row[editable.raw], row._raw[field] or row[field].
   inlineUrl: { type: String, default: '' },
 });
 const emit = defineEmits(['loaded']);
@@ -390,7 +390,7 @@ const isEditing = (row, col) => ed.key === col.key && ed.rowId === row[props.row
 async function openEdit(row, col) {
   if (ed.saving) return;
   const e = col.editable;
-  const raw = row._raw && e.field in row._raw ? row._raw[e.field] : row[e.field];
+  const raw = e.raw ? row[e.raw] : row._raw && e.field in row._raw ? row._raw[e.field] : row[e.field];
   Object.assign(ed, { rowId: row[props.rowKey], key: col.key, col, current: raw ?? null, value: raw ?? (e.type === 'select' ? undefined : ''), options: [] });
   if (e.type === 'select') {
     if (typeof e.options === 'function') {

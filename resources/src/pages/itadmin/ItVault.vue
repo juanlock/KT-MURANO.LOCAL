@@ -9,7 +9,7 @@
       </div>
       <!-- HTD-IT's list (passwords/index): Status · Actions · Name · Category · Application · Location · Provider · Device · Employee ·
            Username · Phone linked · URL · Updated; never a password (Actions -> reveal, logged). -->
-      <ItTable v-if="tab === 'list'" ref="tbl" endpoint="itadmin/vault" storage-id="vault" :title="L('Passwords', 'Contraseñas')" :columns="columns"
+      <ItTable v-if="tab === 'list'" ref="tbl" endpoint="itadmin/vault" inline-url="itadmin/vault/:id/inline" storage-id="vault" :title="L('Passwords', 'Contraseñas')" :columns="columns"
         :params="tableParams" :status-toggle="toggleStatus" :quick-view="r => openForm(r)" :actions-width="96" :export-name="L('Passwords', 'Contraseñas')">
         <template #add>
           <button class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
@@ -161,11 +161,16 @@ const reloadTable = () => tbl.value?.reload();
 const toggleStatus = (r, on) => http.post(`itadmin/vault/${r.id}/status`, { active: on ? 1 : 0 });
 const CATEGORIES = ['Application', 'Cloud / Hosting', 'Domain / DNS', 'E-mail', 'Firewall', 'ISP / Router', 'Network device', 'Phone system', 'Printer', 'Server',
   'Software license', 'VPN', 'VPN client', 'Portal', 'Website', 'Wi-Fi', 'Other'];
+const lk = (field, src) => ({ field, type: 'select', raw: '_' + field, options: linkOptions(src) });
 const columns = computed(() => [
-  { key: 'name', title: L('Name', 'Nombre'), core: true }, { key: 'category', title: L('Category', 'Categoría') },
-  { key: 'application', title: L('Application', 'Aplicación') }, { key: 'location', title: L('Location', 'Ubicación') },
-  { key: 'provider', title: L('Provider', 'Proveedor') }, { key: 'asset', title: L('Device', 'Equipo') }, { key: 'employee', title: L('Employee', 'Empleado') },
-  { key: 'username', title: L('Username', 'Usuario'), code: true }, { key: 'phone', title: L('Phone linked', 'Teléfono vinculado') }, { key: 'url', title: 'URL' },
+  { key: 'name', title: L('Name', 'Nombre'), core: true, editable: { field: 'name' } },
+  { key: 'category', title: L('Category', 'Categoría'), editable: { field: 'category', type: 'select', options: catOptions.value } },
+  { key: 'application', title: L('Application', 'Aplicación'), editable: lk('application_id', 'applications') },
+  { key: 'location', title: L('Location', 'Ubicación'), editable: lk('location_id', 'locations') },
+  { key: 'provider', title: L('Provider', 'Proveedor'), editable: lk('provider_id', 'providers') }, { key: 'asset', title: L('Device', 'Equipo'), editable: lk('asset_id', 'devices') },
+  { key: 'employee', title: L('Employee', 'Empleado') },
+  { key: 'username', title: L('Username', 'Usuario'), code: true, editable: { field: 'username' } },
+  { key: 'phone', title: L('Phone linked', 'Teléfono vinculado'), editable: { field: 'phone' } }, { key: 'url', title: 'URL', editable: { field: 'url' } },
   { key: 'updated_at', title: L('Updated', 'Actualizada'), type: 'date', code: true, format: r => (r.updated_at ? dateTime(r.updated_at) : '') },
   { key: 'isp', title: L('ISP connection', 'Conexión ISP'), hidden: true }, { key: 'vpn', title: L('VPN tunnel', 'Túnel VPN'), hidden: true },
   { key: 'service', title: L('Service', 'Servicio'), hidden: true }, { key: 'notes', title: L('Notes', 'Notas'), hidden: true },

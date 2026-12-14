@@ -15,7 +15,7 @@
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
-          :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
+          :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :inline-url="opts.can?.manage ? `itadmin/c/${kind}/:id/inline` : ''" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
           <template #add>
             <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
             <!-- Purchases: upload an Amazon Business order report (checked first, then imported) -->
@@ -195,7 +195,17 @@ function textOf(c, r) {
 const columns = computed(() => cfg.value.columns.map(c => ({ key: c.key, title: L(...c.label), hidden: !!c.hidden, core: !!c.main,
   type: c.date ? 'date' : c.num || c.money ? 'num' : 'text', code: !!(c.mono || c.date || c.tag), format: r => textOf(c, r),
   // HTD-IT's pills: dates red when past / orange within the column's days (Expires 60, Cancel by 30); tags in their colour.
-  cellClass: c.pill ? r => (pillOf(c.key, r) ? `ct-pill ${pillOf(c.key, r)}` : '') : c.tag ? r => (r[c.key] ? `ct-pill ct-pill--${tagColor(r[c.key]) || 'default'}` : '') : undefined })));
+  cellClass: c.pill ? r => (pillOf(c.key, r) ? `ct-pill ${pillOf(c.key, r)}` : '') : c.tag ? r => (r[c.key] ? `ct-pill ct-pill--${tagColor(r[c.key]) || 'default'}` : '') : undefined,
+  editable: c.edit ? editorOf(c) : undefined })));
+// HTD-IT's inline editing: a column with edit: true (its own key) or edit: '<form field>' edits that field with the form's own
+// input (select + its options, date, textarea, switch = Yes / No, else text).
+function editorOf(c) {
+  const key = c.edit === true ? c.key : c.edit;
+  const f = (cfg.value.sections || []).flatMap(sec => sec.fields || []).find(x => x.key === key) || { key };
+  if (f.type === 'select') return { field: key, type: 'select', options: optionsFor(f) };
+  if (f.type === 'switch') return { field: key, type: 'select', options: [{ value: 1, label: L('Yes', 'Sí') }, { value: 0, label: L('No', 'No') }] };
+  return { field: key, type: f.type === 'date' ? 'date' : f.type === 'textarea' ? 'textarea' : 'text' };
+}
 const statusOptions = computed(() => [{ value: 'Active', label: L('Active', 'Activo') }, { value: 'Inactive', label: L('Inactive', 'Inactivo') }]);
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const pillOf = (key, r) => {

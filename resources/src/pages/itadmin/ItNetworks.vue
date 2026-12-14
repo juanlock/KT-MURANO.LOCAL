@@ -2,7 +2,7 @@
   <div class="page">
     <!-- IT Admin -> Networks IP (2026-11-28, from HTD-IT): the networks of each location, their IP list and "Scan this network". -->
     <!-- HTD-IT table standard: HTD's columns (Network range, Usable range, Firewall, Medium...), 14 hidden; the IP list and the scan in Actions. -->
-    <ItTable v-if="opts.locations" ref="tbl" :key="home ? 'home' : 'nets'" endpoint="itadmin/networks" :storage-id="home ? 'home-networks' : 'networks'"
+    <ItTable v-if="opts.locations" ref="tbl" :inline-url="opts.can?.manage ? 'itadmin/networks/:id/inline' : ''" :key="home ? 'home' : 'nets'" endpoint="itadmin/networks" :storage-id="home ? 'home-networks' : 'networks'"
       :title="home ? L('Home Networks', 'Redes de casa') : L('IP Networks', 'Redes IP')" :columns="columns" :params="tableParams"
       :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" :actions-width="118">
       <template #add>
@@ -217,16 +217,16 @@ const assetsAll = ref([]);
 // HTD-IT's columns (ip-networks/index.blade.php) in its order; "~" = hidden. Home Networks adds whose home first.
 const ISP_MODE = { all: ['All the firewall\'s ISPs', 'Todos los ISP del firewall'], one: ['One ISP', 'Un ISP'], none: ['No internet', 'Sin internet'] };
 const columns = computed(() => [
-  { key: 'name', title: L('Name', 'Nombre'), core: true },
+  { key: 'name', title: L('Name', 'Nombre'), core: true, editable: { field: 'name' } },
   ...(home.value ? [{ key: 'home_employee', title: L('Home of', 'Casa de') }, { key: 'home_isp', title: L('Home ISP', 'ISP de la casa') }, { key: 'home_address', title: L('Home address', 'Dirección de la casa'), hidden: true }] : []),
   { key: 'location', title: L('Location', 'Ubicación') },
   { key: 'range', title: L('Network range', 'Rango de red'), code: true },
   { key: 'usable_range', title: L('Usable range', 'Rango utilizable'), code: true, filter: false, sorter: false },
-  { key: 'gateway', title: L('Gateway', 'Puerta de enlace'), code: true },
-  { key: 'vlan', title: 'VLAN' },
-  { key: 'dhcp_enabled', title: 'DHCP', type: 'bool' },
-  { key: 'firewall', title: 'Firewall' },
-  { key: 'type', title: L('Type', 'Tipo') },
+  { key: 'gateway', title: L('Gateway', 'Puerta de enlace'), code: true, editable: { field: 'gateway' } },
+  { key: 'vlan', title: 'VLAN', editable: { field: 'vlan' } },
+  { key: 'dhcp_enabled', title: 'DHCP', type: 'bool', editable: { field: 'dhcp_enabled', type: 'select', options: [{ value: 1, label: L('Yes', 'Sí') }, { value: 0, label: 'No' }] } },
+  { key: 'firewall', title: 'Firewall', editable: { field: 'linked_asset_id', type: 'select', options: () => http.get('itadmin/assets', { limit: -1 }).then(p => sortByLabel((p.assets || []).map(a => ({ value: a.id, label: [a.asset_tag, a.type].filter(Boolean).join(' · ') })))) } },
+  { key: 'type', title: L('Type', 'Tipo'), editable: { field: 'type', type: 'select', options: ['LAN', 'WAN', 'GUEST', 'LAN-HOME', 'VPN'].map(v => ({ value: v, label: v })) } },
   { key: 'medium', title: L('Medium', 'Medio'), format: r => [r.is_wired ? L('Wired', 'Cable') : '', r.is_wifi ? 'Wi-Fi' : ''].filter(Boolean).join(' + ') },
   { key: 'network_address', title: L('Network address', 'Dirección de red'), hidden: true, code: true },
   { key: 'cidr', title: L('Prefix (CIDR)', 'Prefijo (CIDR)'), hidden: true, type: 'num' },

@@ -1240,6 +1240,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::get('networks/{id}', [$it, 'network'])->whereNumber('id');
         Route::post('networks', [$it, 'saveNetwork']);
         Route::put('networks/{id}', [$it, 'saveNetwork'])->whereNumber('id');
+        Route::post('networks/{id}/inline', [$it, 'networkInline'])->whereNumber('id');
         Route::delete('networks/{id}', [$it, 'deleteNetwork'])->whereNumber('id');
         Route::put('networks/{id}/status', [$it, 'networkStatus'])->whereNumber('id');
         Route::get('networks/{id}/ips', [$it, 'ips'])->whereNumber('id');
@@ -1251,6 +1252,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::get('assets/{id}', [$it, 'asset'])->whereNumber('id');
         Route::post('assets', [$it, 'saveAsset']);
         Route::put('assets/{id}', [$it, 'saveAsset'])->whereNumber('id');
+        Route::post('assets/{id}/inline', [$it, 'assetInline'])->whereNumber('id');
         Route::delete('assets/{id}', [$it, 'deleteAsset'])->whereNumber('id');
         Route::post('assets/{id}/status', [$it, 'assetStatus'])->whereNumber('id');
         Route::get('scans', [$sc, 'index']);
@@ -1268,6 +1270,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('c/{kind}', [$ct, 'save'])->where('kind', $kinds);
         Route::put('c/{kind}/{id}', [$ct, 'save'])->where('kind', $kinds)->whereNumber('id');
         Route::post('c/{kind}/{id}/status', [$ct, 'status'])->where('kind', $kinds)->whereNumber('id');
+        Route::post('c/{kind}/{id}/inline', [$ct, 'inline'])->where('kind', $kinds)->whereNumber('id');
         Route::delete('c/{kind}/{id}', [$ct, 'destroy'])->where('kind', $kinds)->whereNumber('id');
         // Home Networks as HTD-IT (2026-12-13): the list and the Home office form.
         $ho = \App\Http\Controllers\ItAdmin\ItHomeOfficeController::class;
@@ -1314,6 +1317,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::delete('vault/{id}', [$vt, 'destroy'])->whereNumber('id');
         Route::post('vault/{id}/reveal', [$vt, 'reveal'])->whereNumber('id');
         Route::post('vault/{id}/status', [$vt, 'status'])->whereNumber('id');
+        Route::post('vault/{id}/inline', [$vt, 'inline'])->whereNumber('id');
         Route::get('vault/{id}/history', [$vt, 'history'])->whereNumber('id');
         Route::post('vault/{id}/files', [$vt, 'uploadFile'])->whereNumber('id');
         Route::get('vault/files/{fid}', [$vt, 'downloadFile'])->whereNumber('fid');
@@ -1334,6 +1338,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('kb/{id}/status', [$kb, 'status'])->whereNumber('id');
         Route::post('kb', [$kb, 'save']);
         Route::put('kb/{id}', [$kb, 'save'])->whereNumber('id');
+        Route::post('kb/{id}/inline', [$kb, 'inline'])->whereNumber('id');
         Route::delete('kb/{id}', [$kb, 'destroy'])->whereNumber('id');
         Route::post('kb/{id}/files', [$kb, 'uploadFile'])->whereNumber('id');
         Route::get('kb/files/{fid}', [$kb, 'downloadFile'])->whereNumber('fid');

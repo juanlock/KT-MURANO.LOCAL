@@ -66,7 +66,7 @@ class ItVaultController extends ItAdminController
                 'service' => ['sql' => $sub('it_services', 'name', 'service_id')], 'notes' => ['sql' => 'c.notes'], 'source_note' => ['sql' => 'c.source_note'],
                 'created_by_name' => ['sql' => $usr('created_by')], 'updated_by_name' => ['sql' => $usr('updated_by')],
                 'created_at' => ['sql' => 'c.created_at', 'type' => 'date'], 'id' => ['sql' => 'c.id', 'type' => 'num']];
-            $select = ['c.id', 'c.status', DB::raw('c.password IS NOT NULL as has_password'), DB::raw('c.secret IS NOT NULL as has_secret')];
+            $select = ['c.id', 'c.status', ...array_map(fn ($f) => "c.$f as _$f", array_keys(self::LINKS)), DB::raw('c.password IS NOT NULL as has_password'), DB::raw('c.secret IS NOT NULL as has_secret')];
             foreach ($cols as $k => $c) {
                 if ($k !== 'id') {
                     $select[] = DB::raw("{$c['sql']} as `$k`");
@@ -132,6 +132,23 @@ class ItVaultController extends ItAdminController
 
         return response()->json(['rows' => DB::table('it_credential_logs as g')->leftJoin('users as u', 'u.id', '=', 'g.user_id')->where('g.company_id', $cid)
             ->orderByDesc('g.id')->limit(300)->get(['g.credential_id', 'g.credential_name', 'g.action', 'g.ip', 'g.created_at', 'u.username'])]);
+    }
+
+    /** HTD-IT's inline editing of the passwords list: never a password or a secret; logged as every change. POST itadmin/vault/{id}/inline */
+    public function inline(Request $request, int $id)
+    {
+        [$cid, $c] = $this->entry($request, $id);
+        $rules = ['name' => 'required|string|max:191', 'category' => 'nullable|string|max:50', 'url' => 'nullable|string|max:255',
+            'username' => 'nullable|string|max:191', 'phone' => 'nullable|string|max:60'];
+        $refs = [];
+        foreach (self::LINKS as $f => $t) {
+            $rules[$f] = 'nullable|integer';
+            $refs[$f] = $t;
+        }
+        [$field] = \App\Support\ItAdmin\ItInline::apply($request, $cid, 'it_credentials', $c->id, $rules, $refs);
+        $this->log($request, $cid, $c, 'Edited ' . $field . ' (inline)');
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
     }
 
     public function save(Request $request, ?int $id = null)

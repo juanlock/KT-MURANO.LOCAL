@@ -194,6 +194,18 @@ class ItKbController extends ItAdminController
         return preg_replace('#https://kb-file\.invalid/(\d+)#', 'kb-file:$1', $html);
     }
 
+    /** HTD-IT's inline editing of the procedures list. POST itadmin/kb/{id}/inline */
+    public function inline(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        \App\Support\ItAdmin\ItInline::apply($request, $this->company($request), 'it_kb_articles', $id, [
+            'number' => 'nullable|integer|min:1', 'title' => 'required|string|max:255', 'subtitle' => 'nullable|string|max:255',
+            'category' => 'nullable|string|max:80', 'frequency' => 'nullable|string|max:80', 'last_reviewed' => 'nullable|date',
+        ]);
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
+    }
+
     public function save(Request $request, ?int $id = null)
     {
         $this->allow($request, 'itadmin_manage');

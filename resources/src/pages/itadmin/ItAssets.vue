@@ -7,7 +7,7 @@
       </router-link>
     </div>
     <!-- HTD-IT table standard: Status (Active <-> Retired) + Actions, every field a column, the type's details as d_{key}. -->
-    <ItTable v-if="opts.types" ref="tbl" :key="category" endpoint="itadmin/assets" :storage-id="`assets-${category || 'all'}`" :title="title" :columns="columns"
+    <ItTable v-if="opts.types" ref="tbl" :inline-url="opts.can?.manage ? 'itadmin/assets/:id/inline' : ''" :key="category" endpoint="itadmin/assets" :storage-id="`assets-${category || 'all'}`" :title="title" :columns="columns"
       :params="tableParams" :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" @loaded="p => (payload = p)">
       <template #add>
         <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
@@ -174,22 +174,22 @@ const columns = computed(() => {
   const c = category.value;
   const fmtDate = k => r => (r[k] ? date(r[k]) : '');
   return [
-    { key: 'asset_tag', title: L('Asset Tag', 'Etiqueta'), core: true },
+    { key: 'asset_tag', title: L('Asset Tag', 'Etiqueta'), core: true, editable: { field: 'asset_tag' } },
     { key: 'hostname', title: 'Hostname', core: true, code: true },
-    { key: 'type', title: L('Type', 'Tipo') },
-    { key: 'manufacturer', title: L('Manufacturer', 'Fabricante') },
-    { key: 'model', title: L('Model', 'Modelo') },
-    { key: 'serial_number', title: L('Serial #', 'N.º de serie'), code: true },
+    { key: 'type', title: L('Type', 'Tipo'), editable: { field: 'type', type: 'select', options: typeOptions.value } },
+    { key: 'manufacturer', title: L('Manufacturer', 'Fabricante'), editable: { field: 'manufacturer' } },
+    { key: 'model', title: L('Model', 'Modelo'), editable: { field: 'model' } },
+    { key: 'serial_number', title: L('Serial #', 'N.º de serie'), code: true, editable: { field: 'serial_number' } },
     { key: 'ip_address', title: L('LAN IP', 'IP LAN'), code: true },
     { key: 'duplicate_ip', title: L('Duplicate IP', 'IP duplicada'), filter: false, sorter: false },
     ...detailCols.value,
-    ...(c === 'computers' ? [{ key: 'work_mode', title: L('Workplace', 'Lugar de trabajo') }] : []),
+    ...(c === 'computers' ? [{ key: 'work_mode', title: L('Workplace', 'Lugar de trabajo'), editable: { field: 'work_mode', type: 'select', options: (opts.value.work_modes || []).map(v => ({ value: v, label: v })) } }] : []),
     ...(['firewalls', 'network'].includes(c) ? [] : [{ key: 'wifi_ip_address', title: 'Wi-Fi IP', code: true }, { key: 'wan_ip_address', title: L('ISP IP', 'IP del ISP'), code: true }]),
     { key: 'macs_text', title: L('MAC address(es)', 'Dirección(es) MAC'), code: true },
     { key: 'location', title: L('Location', 'Ubicación') },
-    { key: 'employee', title: L('Assigned to', 'Asignado a'), core: true },
-    { key: 'purchase_date', title: L('Purchased', 'Comprado'), type: 'date', code: true, format: fmtDate('purchase_date') },
-    { key: 'warranty_end', title: L('Warranty end', 'Fin de garantía'), type: 'date', code: true, format: fmtDate('warranty_end') },
+    { key: 'employee', title: L('Assigned to', 'Asignado a'), core: true, editable: { field: 'employee_id', type: 'select', options: employeeOptions.value } },
+    { key: 'purchase_date', title: L('Purchased', 'Comprado'), type: 'date', code: true, format: fmtDate('purchase_date'), editable: { field: 'purchase_date', type: 'date' } },
+    { key: 'warranty_end', title: L('Warranty end', 'Fin de garantía'), type: 'date', code: true, format: fmtDate('warranty_end'), editable: { field: 'warranty_end', type: 'date' } },
     { key: 'mgmt_ip_address', title: 'Mgmt IP', hidden: true, code: true },
     { key: 'no_ip', title: L('No IP', 'Sin IP'), hidden: true, type: 'bool' },
     { key: 'uplink', title: 'Uplink', hidden: true },

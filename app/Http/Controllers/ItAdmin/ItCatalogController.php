@@ -622,6 +622,30 @@ class ItCatalogController extends ItAdminController
     }
 
     /** The Status switch of the list (HTD-IT table standard): Active <-> Inactive in place. */
+    /**
+     * HTD-IT's inline editing of the lists (htd-table.js): one field at a time, with the kind's own rules.
+     * POST itadmin/c/{kind}/{id}/inline { field, value }. Never an encrypted field (keys, passwords).
+     */
+    public function inline(Request $request, string $kind, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $k = $this->kind($kind);
+        $field = (string) $request->input('field');
+        abort_unless(isset($k['fields'][$field]) && ! in_array($field, $k['encrypted'] ?? [], true)
+            && ! preg_match('/password|secret|psk|_key$/', $field), 422, __('This field cannot be edited here.'));
+        abort_unless(DB::table($k['table'])->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        $value = $request->input('value');
+        $value = is_string($value) ? trim($value) : $value;
+        $value = $value === '' ? null : $value;
+        [$rules, $refs] = $this->rules([$field => $k['fields'][$field]]);
+        $data = validator([$field => $value], $rules)->validate();
+        $this->checkRefs($cid, $refs, $data);
+        DB::table($k['table'])->where('id', $id)->update([$field => $data[$field] ?? null, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
+    }
+
     public function status(Request $request, string $kind, int $id)
     {
         $this->allow($request, 'itadmin_manage');

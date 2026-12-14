@@ -5,7 +5,7 @@
          left = category drop list + search + the procedure list; right = the chosen procedure (?article=ID) or its form.
          Table Mode = every procedure in the IT Admin table. ?only=1 (an application's Procedures) = just the procedure. -->
     <template v-if="mode === 'table'">
-      <ItTable ref="tbl" endpoint="itadmin/kb" storage-id="kb" :title="L('Knowledge Base — all procedures', 'Base de conocimiento — todos los procedimientos')"
+      <ItTable ref="tbl" endpoint="itadmin/kb" :inline-url="can.manage ? 'itadmin/kb/:id/inline' : ''" storage-id="kb" :title="L('Knowledge Base — all procedures', 'Base de conocimiento — todos los procedimientos')"
         :columns="tableColumns" :status-toggle="can.manage ? toggleStatus : null" :quick-view="r => pickArticle(r.id)" :export-name="L('Knowledge Base', 'Base de conocimiento')">
         <template #add>
           <button class="itl-btn" @click="setMode('picker')"><i class="fa-solid fa-arrow-left" /> {{ L('Procedures', 'Procedimientos') }}</button>
@@ -276,10 +276,10 @@ const appName = id => apps.value.find(a => a.id === id)?.name || '#' + id;
 // ---- Table Mode (HTD-IT's list.blade.php columns; every other field hidden)
 const D = k => r => (r[k] ? date(r[k]) : '');
 const tableColumns = computed(() => [
-  { key: 'number', title: '#', type: 'num', core: true, format: r => (r.number ? '#' + r.number : '') },
-  { key: 'title', title: L('Procedure', 'Procedimiento'), core: true, width: 300, cellClass: r => (r.highlight ? 'kbt-' + r.highlight : 'kbt-link') },
-  { key: 'subtitle', title: L('Subtitle', 'Subtítulo'), width: 200 }, { key: 'category', title: L('Category', 'Categoría') },
-  { key: 'frequency', title: L('Frequency', 'Frecuencia') }, { key: 'last_reviewed', title: L('Last updated', 'Última actualización'), type: 'date', format: D('last_reviewed') },
+  { key: 'number', title: '#', type: 'num', core: true, format: r => (r.number ? '#' + r.number : ''), editable: { field: 'number' } },
+  { key: 'title', title: L('Procedure', 'Procedimiento'), core: true, width: 300, cellClass: r => (r.highlight ? 'kbt-' + r.highlight : 'kbt-link'), editable: { field: 'title' } },
+  { key: 'subtitle', title: L('Subtitle', 'Subtítulo'), width: 200, editable: { field: 'subtitle' } }, { key: 'category', title: L('Category', 'Categoría'), editable: { field: 'category' } },
+  { key: 'frequency', title: L('Frequency', 'Frecuencia'), editable: { field: 'frequency' } }, { key: 'last_reviewed', title: L('Last updated', 'Última actualización'), type: 'date', format: D('last_reviewed'), editable: { field: 'last_reviewed', type: 'date' } },
   { key: 'steps_count', title: L('Steps', 'Pasos'), type: 'num' }, { key: 'files_count', title: L('Files', 'Archivos'), type: 'num' },
   { key: 'secrets_count', title: L('Passwords', 'Contraseñas'), type: 'num', format: r => (r.secrets_count ? '🔒 ' + r.secrets_count : '') },   // a count, never a secret
   { key: 'applications', title: L('Applications', 'Aplicaciones'), hidden: true }, { key: 'highlight', title: L('Highlight', 'Destacado'), hidden: true, format: r => hlLabel(r.highlight) },

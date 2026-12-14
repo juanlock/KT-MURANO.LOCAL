@@ -330,6 +330,19 @@ class ItAdminController extends Controller
         return response()->json($p ? ['ok' => true] + IpCalc::summary($p[0], $p[1]) + ['cidr' => $p[1]] : ['ok' => false]);
     }
 
+    /** HTD-IT's inline editing of the IP networks list (the address and the location stay in the form). POST itadmin/networks/{id}/inline */
+    public function networkInline(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        \App\Support\ItAdmin\ItInline::apply($request, $cid, 'it_networks', $id, [
+            'name' => 'required|string|max:191', 'type' => 'required|in:' . implode(',', self::NETWORK_TYPES), 'vlan' => 'nullable|string|max:50',
+            'gateway' => 'nullable|ipv4', 'dhcp_enabled' => 'required|boolean', 'linked_asset_id' => 'nullable|integer',
+        ], ['linked_asset_id' => 'it_assets']);
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
+    }
+
     public function saveNetwork(Request $request, ?int $id = null)
     {
         $this->allow($request, 'itadmin_manage');
@@ -648,6 +661,25 @@ class ItAdminController extends Controller
         abort_unless($n, 404);
 
         return response()->json(['success' => true]);
+    }
+
+    /** HTD-IT's inline editing of the devices list: simple fields only (IPs, location, MACs stay in the form). POST itadmin/assets/{id}/inline */
+    public function assetInline(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        \App\Support\ItAdmin\ItInline::apply($request, $cid, 'it_assets', $id, [
+            'asset_tag' => 'required|string|max:60', 'type' => 'required|in:' . implode(',', array_keys(ItAssetTypes::types())),
+            'manufacturer' => 'nullable|string|max:191', 'model' => 'nullable|string|max:191', 'serial_number' => 'nullable|string|max:191',
+            'work_mode' => 'nullable|in:' . implode(',', ItAssetTypes::WORK_MODES), 'employee_id' => 'nullable|integer',
+            'purchase_date' => 'nullable|date', 'warranty_end' => 'nullable|date', 'status' => 'required|in:' . implode(',', ItAssetTypes::STATUSES),
+        ], ['employee_id' => 'employees'], function ($f, $v) use ($cid, $id) {
+            if ($f === 'asset_tag' && DB::table('it_assets')->where('company_id', $cid)->where('asset_tag', $v)->where('id', '<>', $id)->exists()) {
+                $this->fail('value', __('Another device already has the tag :tag.', ['tag' => $v]));
+            }
+        });
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
     }
 
     public function saveAsset(Request $request, ?int $id = null)
