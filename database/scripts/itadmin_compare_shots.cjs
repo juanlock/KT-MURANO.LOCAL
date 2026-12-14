@@ -18,6 +18,7 @@ const PAIRS = [
   ['licenses', '/admin/licenses', '/next/itadmin/licenses'], ['applications', '/admin/applications', '/next/itadmin/applications'],
   ['passwords', '/admin/passwords', '/next/itadmin/passwords'], ['kb', '/admin/knowledge-base/list', '/next/itadmin/knowledge-base'],
   ['purchases', '/admin/purchases', '/next/itadmin/purchases'], ['gallery', '/admin/gallery', '/next/itadmin/gallery'],
+  ['netnoloc', '/admin/networks', '/next/itadmin/network-map'],
   ['locpage', '/admin/networks?location=2', '/next/itadmin/locations/37'],
   ['netmap', '/admin/networks?location=2', '/next/itadmin/network-map?location_id=37'],
   ['droplists', '/admin/settings/droplists', '/next/itadmin/droplists'], ['employees', '/admin/employees', '/next/itadmin/employees'],

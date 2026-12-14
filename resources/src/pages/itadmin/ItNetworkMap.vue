@@ -107,6 +107,11 @@ async function load() {
 }
 onMounted(async () => {
   try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(e?.data?.message || e.message); }
+  // HTD-IT: the menu's Branch Locations (networks, no location) opens the FIRST location's page, not a bare map.
+  if (!props.embedLocation && !locationId.value) {
+    const first = (opts.value.locations || []).find(x => x.status !== 'Inactive') || opts.value.locations?.[0];
+    if (first) { router.replace(`/itadmin/locations/${first.id}`); return; }
+  }
   locationId.value ||= opts.value.locations?.[0]?.id || null;
   load();
 });
