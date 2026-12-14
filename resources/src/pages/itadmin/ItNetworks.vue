@@ -27,6 +27,7 @@
     <a-modal v-model:open="form.open" :title="form.id ? form.d.name || L('Edit network', 'Editar red') : L('New network', 'Nueva red')" :width="isPhone ? '100%' : 940"
       :confirm-loading="form.saving" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" :ok-button-props="{ disabled: !opts.can?.manage }" destroy-on-close @ok="saveForm">
       <ItNetFlow step="network" :record-id="form.id || null" :location-id="form.d.location_id || null" />
+      <div v-if="form.id && opts.can?.manage" class="nt-merge"><a-button size="small" @click="mg.open = true"><i class="fa-solid fa-code-merge" /> {{ L('Merge a duplicate into this network', 'Fusionar un duplicado en esta red') }}</a-button></div>
       <a-form layout="vertical" class="it-form" :disabled="!opts.can?.manage">
         <section class="it-sec" style="--c: #0078d4">
           <h3><i class="fa fa-building" /> {{ L('Network', 'Red') }}</h3>
@@ -177,6 +178,7 @@
 
     <ItScanModal v-model:open="scan.open" :network="scan.network" @done="reloadTable()" />
   </div>
+    <ItMergeModal v-model:open="mg.open" kind="networks" :id="form.id || null" @merged="() => { form.open = false; reloadTable(); }" />
 </template>
 
 <script setup>
@@ -191,6 +193,7 @@ import { message, Modal } from 'ant-design-vue';
 import { HistoryOutlined, ScanOutlined } from '@ant-design/icons-vue';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import ItTable from './components/ItTable.vue';
+import ItMergeModal from './components/ItMergeModal.vue';
 import ItNetFlow from './components/ItNetFlow.vue';
 import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
@@ -214,6 +217,7 @@ const filters = reactive({ location_id: route.query.location_id ? Number(route.q
 const tbl = ref(null);
 const tableParams = () => ({ itt: 1, ...filters, type: home.value ? 'LAN-HOME' : filters.type, exclude_home: home.value ? undefined : 1 });
 const reloadTable = () => tbl.value?.reload();
+const mg = reactive({ open: false });
 const toggleStatus = (r, on) => http.put(`itadmin/networks/${r.id}/status`, { active: on ? 1 : 0 });
 const opts = ref({});
 const assetsAll = ref([]);
@@ -382,6 +386,7 @@ onMounted(async () => { await loadOptions(); if (Number(route.query.open)) openF
 </script>
 
 <style scoped>
+.nt-merge { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .it-muted { color: #6b7280; font-size: 12px; }
 .it-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .it-calc { display: flex; flex-wrap: wrap; gap: 6px 16px; background: #f0f7ff; border: 1px solid #cfe3ff; border-radius: 6px; padding: 6px 10px; margin: -6px 0 10px; font-size: 12px; }

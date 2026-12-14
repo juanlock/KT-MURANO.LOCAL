@@ -338,6 +338,47 @@ class ItAdminController extends Controller
         return response()->json(\App\Support\ItAdmin\ItNetFlow::linked($this->company($request), $type, $id));
     }
 
+    /** HTD-IT's record merge (App\Support\ItAdmin\ItMerge). GET itadmin/merge/{kind}/{id}/search?q= */
+    public function mergeSearch(Request $request, string $kind, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $this->mergeVault($request, $kind);
+
+        return response()->json(['rows' => \App\Support\ItAdmin\ItMerge::search($this->company($request), $kind, $id, (string) $request->query('q', ''))]);
+    }
+
+    /** GET itadmin/merge/{kind}/{id}/{other} -- the differing fields and what moves */
+    public function mergePreview(Request $request, string $kind, int $id, int $other)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $this->mergeVault($request, $kind);
+
+        return response()->json(\App\Support\ItAdmin\ItMerge::preview($this->company($request), $kind, $id, $other));
+    }
+
+    /** POST itadmin/merge/{kind}/{id}/{other} {take: [fields taken from the other]} -- the other is deleted */
+    public function mergeRun(Request $request, string $kind, int $id, int $other)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $this->mergeVault($request, $kind);
+        $take = array_values(array_filter((array) $request->input('take', []), 'is_string'));
+        $u = $request->user('api');
+        $kept = \App\Support\ItAdmin\ItMerge::merge($this->company($request), $kind, $id, $other, $take, (string) ($u->username ?? $u->name ?? 'user'));
+        if ($kind === 'passwords') {
+            DB::table('it_credential_logs')->insert(['company_id' => $this->company($request), 'credential_id' => $id, 'credential_name' => $kept['title'],
+                'user_id' => $u->id ?? null, 'action' => 'Merged #' . $other . ' into this one', 'ip' => $request->ip(), 'created_at' => now()]);
+        }
+
+        return response()->json(['ok' => true, 'kept' => $kept]);
+    }
+
+    private function mergeVault(Request $request, string $kind): void
+    {
+        if ($kind === 'passwords') {
+            $this->allow($request, 'itadmin_passwords');
+        }
+    }
+
     /** HTD-IT's global search ("Search everything…"): up to 6 hits per kind of record of the acting company, grouped; each hit
      *  opens its list with ?linked=<id>&qv=1 (the record's form). Passwords only with the vault permission, never a secret.
      *  GET itadmin/search?q= */

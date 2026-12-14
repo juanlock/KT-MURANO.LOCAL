@@ -45,6 +45,7 @@
           <div class="vt-ptitle">
             <b>{{ form.id ? form.d.name : L('New password', 'Nueva contraseña') }}</b>
             <a-space>
+              <a-button v-if="form.id" size="small" :title="L('Merge a duplicate into this record', 'Fusionar un duplicado en este registro')" @click="mg.open = true"><i class="fa-solid fa-code-merge" /> {{ L('Merge', 'Fusionar') }}</a-button>
               <a-button v-if="form.id" danger size="small" @click="remove()"><DeleteOutlined /></a-button>
               <a-button type="primary" size="small" :loading="form.saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
               <a-button size="small" @click="closeForm">✕</a-button>
@@ -128,6 +129,7 @@
     </template>
 
   </div>
+    <ItMergeModal v-model:open="mg.open" kind="passwords" :id="form.id || null" @merged="() => { form.open = false; reloadTable(); }" />
 </template>
 
 <script setup>
@@ -139,6 +141,7 @@ import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { CopyOutlined, DeleteOutlined, EyeOutlined, PaperClipOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
+import ItMergeModal from './components/ItMergeModal.vue';
 import { inFrame, markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
@@ -162,6 +165,7 @@ const route = useRoute();
 const tbl = ref(null);
 const tableParams = () => ({ itt: 1, ...filters });
 const reloadTable = () => tbl.value?.reload();
+const mg = reactive({ open: false });
 const toggleStatus = (r, on) => http.post(`itadmin/vault/${r.id}/status`, { active: on ? 1 : 0 });
 const CATEGORIES = ['Application', 'Cloud / Hosting', 'Domain / DNS', 'E-mail', 'Firewall', 'ISP / Router', 'Network device', 'Phone system', 'Printer', 'Server',
   'Software license', 'VPN', 'VPN client', 'Portal', 'Website', 'Wi-Fi', 'Other'];

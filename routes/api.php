@@ -1242,6 +1242,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('networks/{id}', [$it, 'saveNetwork'])->whereNumber('id');
         Route::post('networks/{id}/inline', [$it, 'networkInline'])->whereNumber('id');
         Route::get('search', [$it, 'globalSearch']);
+        Route::get('merge/{kind}/{id}/search', [$it, 'mergeSearch'])->whereNumber('id');
+        Route::get('merge/{kind}/{id}/{other}', [$it, 'mergePreview'])->whereNumber('id')->whereNumber('other');
+        Route::post('merge/{kind}/{id}/{other}', [$it, 'mergeRun'])->whereNumber('id')->whereNumber('other');
         Route::get('locations/{id}/chain', [$it, 'locationChain'])->whereNumber('id');
         Route::get('netflow/{type}/{id}', [$it, 'netFlow'])->whereIn('type', ['isp', 'firewall', 'network', 'device'])->whereNumber('id');
         Route::delete('networks/{id}', [$it, 'deleteNetwork'])->whereNumber('id');

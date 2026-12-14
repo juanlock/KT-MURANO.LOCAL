@@ -59,6 +59,7 @@
             <a v-if="opts.can?.manage" class="ct-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
           </template>
         </ItTable>
+        <ItMergeModal v-model:open="mg.open" :kind="kind" :id="form.id || null" @merged="onMerged" />
         <ItAppCards v-if="cfg.cards && view === 'cards'" :rows="payload?.rows || []" :can-add="!!opts.can?.manage" @edit="openForm" @add="openForm()" />
       </a-col>
 
@@ -68,6 +69,7 @@
           <div class="ct-ptitle">
             <b>{{ form.id ? (form.d.name || form.d.username || form.d.license_code || form.d.product || form.d.title) : L('New', 'Nuevo') + ' · ' + L(...cfg.title) }}</b>
             <a-space>
+              <a-button v-if="form.id && opts.can?.manage && MERGE_KINDS.includes(kind)" size="small" :title="L('Merge a duplicate into this record', 'Fusionar un duplicado en este registro')" @click="mg.open = true"><i class="fa-solid fa-code-merge" /> {{ L('Merge', 'Fusionar') }}</a-button>
               <a-button v-if="form.id && opts.can?.manage" danger size="small" @click="remove()"><DeleteOutlined /></a-button>
               <a-button v-if="opts.can?.manage" type="primary" size="small" :loading="form.saving" @click="save">{{ L('Save', 'Guardar') }}</a-button>
               <a-button size="small" @click="form.open = false">✕</a-button>
@@ -129,6 +131,7 @@ import { useRoute } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
+import ItMergeModal from './components/ItMergeModal.vue';
 import ItField from './components/ItField.vue';
 import ItAppCards from './components/ItAppCards.vue';
 import ItIspForm from './components/ItIspForm.vue';
@@ -165,6 +168,10 @@ const multi = computed(() => !!route.meta.multi);
 const pf = reactive({ pstate: 'pending', pkind: 'devices' });   // Purchases: HTD-IT's State / Kind filters, on by default
 const tableParams = () => ({ itt: 1, ...filters, ...(kind.value === 'purchases' ? pf : {}), ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
 const reloadTable = () => tbl.value?.reload();
+// HTD-IT's [Merge] (ItMerge): kinds it knows; after a merge the form reloads the kept record
+const MERGE_KINDS = ['providers', 'isp', 'licenses', 'applications', 'services'];
+const mg = reactive({ open: false });
+function onMerged() { reloadTable(); loadOptions(); if (form.id) openForm({ id: form.id }); }
 // HTD-IT ISP page: "How <location> is connected" when one location is chosen
 const chain = ref(null);
 async function loadChain() {
