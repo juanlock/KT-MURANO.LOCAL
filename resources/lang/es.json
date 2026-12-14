@@ -410,5 +410,6 @@
     "Saved": "Guardado",
     "This is not a SEP devices export (no \"Device ID\" / \"Device Name\" / \"Hostname\" columns).": "Esto no es un export de equipos de SEP (faltan las columnas \"Device ID\" / \"Device Name\" / \"Hostname\").",
     "This is not a GoTo devices export (no \"Device name\" / \"Host name\" / \"Status\" columns).": "Esto no es un export de equipos de GoTo (faltan las columnas \"Device name\" / \"Host name\" / \"Status\").",
-    "The file is gone — upload it again.": "El archivo ya no está; súbelo de nuevo."
+    "The file is gone — upload it again.": "El archivo ya no está; súbelo de nuevo.",
+    "That room is not in the location of this device.": "Esa sala no está en la ubicación de este equipo."
 }

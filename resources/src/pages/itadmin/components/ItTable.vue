@@ -118,7 +118,9 @@
           </span>
         </template>
         <template v-else-if="slotProps.column.key === '__status'">
-          <a-switch size="small" :checked="isActive(slotProps.record)" :loading="busyId === slotProps.record[rowKey]"
+          <!-- a list's own Status cell (Assets: HTD-IT's Online / Spare · room pill) replaces the switch -->
+          <span v-if="slots.status" @click.stop><slot name="status" :record="slotProps.record" /></span>
+          <a-switch v-else size="small" :checked="isActive(slotProps.record)" :loading="busyId === slotProps.record[rowKey]"
             @click="(v, e) => { e.stopPropagation(); toggleStatus(slotProps.record, v); }" />
         </template>
         <template v-else-if="slotProps.column.key === '__delete'">
@@ -319,7 +321,7 @@ const tableColumns = computed(() => {
     const data = shownColumns.value.filter(c => !c.width);
     const nat = c => Math.min(c.code ? 240 : 260, Math.round(Math.max(String(c.title || '').length * 0.8,
       ...rows.value.map(r => String(cellText(r, c) ?? '').length)) * 7.2 + 28));
-    const room = Math.max(400, tableWidth.value - (props.hasActions ? props.actionsWidth : 0) - (props.hasStatus && props.statusToggle ? 64 : 0) - (slots.delete ? 64 : 0) - 24 - 2 * shownColumns.value.length);
+    const room = Math.max(400, tableWidth.value - (props.hasActions ? props.actionsWidth : 0) - (props.hasStatus && (props.statusToggle || slots.status) ? (slots.status ? 120 : 64) : 0) - (slots.delete ? 64 : 0) - 24 - 2 * shownColumns.value.length);
     data.forEach(c => { widths[c.key] = nat(c); });
     const total = data.reduce((t, c) => t + widths[c.key], 0);
     if (total > room) {
@@ -348,7 +350,7 @@ const tableColumns = computed(() => {
   if (props.hasActions) cols.push({ key: '__actions', title: tr('Actions', 'Acciones'), width: props.actionsWidth, fixed: 'left' });
   for (const c of shownColumns.value.filter(x => !x.lead)) push(c);
   shownColumns.value.filter(c => c.lead).forEach(c => push(c));
-  if (props.hasStatus && props.statusToggle) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: 64 });
+  if (props.hasStatus && (props.statusToggle || slots.status)) cols.push({ key: '__status', title: tr('Status', 'Estado'), width: slots.status ? 120 : 64 });
   if (slots.delete) cols.push({ key: '__delete', title: tr('Delete', 'Eliminar'), width: 64, align: 'center' });
   return cols;
 });

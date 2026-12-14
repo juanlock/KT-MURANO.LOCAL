@@ -8,7 +8,7 @@
     </div>
     <!-- HTD-IT table standard: Status (Active <-> Retired) + Actions, every field a column, the type's details as d_{key}. -->
     <ItTable v-if="opts.types" ref="tbl" :inline-url="opts.can?.manage ? 'itadmin/assets/:id/inline' : ''" :key="category" endpoint="itadmin/assets" :storage-id="`assets-${category || 'all'}`" :title="title" :columns="columns"
-      :params="tableParams" :status-toggle="opts.can?.manage ? toggleStatus : null" :quick-view="r => openForm(r)" @loaded="p => (payload = p)">
+      :params="tableParams" :status-toggle="null" :quick-view="r => openForm(r)" @loaded="p => (payload = p)">
       <template #add>
         <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
         <!-- HTD-IT's endpoint imports (antivirus:import-sep, computers:import-goto), from the screen: checked first, then imported. -->
@@ -28,6 +28,28 @@
       </template>
       <template #actions="{ record }">
         <a :title="L('Edit', 'Editar')" @click="openForm(record)"><i class="fa fa-pen" /></a>
+      </template>
+      <!-- HTD-IT's Status cell: what the device is doing now (Online / Spare / In Storage / In Repair / Deactivated); Spare and
+           In Storage show the room where it is kept ("no room yet"); a click changes it. -->
+      <template #status="{ record }">
+        <a-popover trigger="click" placement="left" :open="cond.id === record.id" @open-change="v => (v ? openCond(record) : (cond.id = null))">
+          <button type="button" class="as-cond" :style="{ '--k': COND[record.status]?.[1] || '#107c10' }" :disabled="!opts.can?.manage">
+            <span>{{ condLabel(record.status) }}</span>
+            <small v-if="['Spare', 'In Storage'].includes(record.status)">{{ record.room || L('no room yet', 'sin sala aún') }}</small>
+          </button>
+          <template #content>
+            <div class="as-cond-pop">
+              <a-radio-group v-model:value="cond.status" size="small" button-style="solid">
+                <a-radio-button v-for="(v, k) in COND" :key="k" :value="k">{{ condLabel(k) }}</a-radio-button>
+              </a-radio-group>
+              <div v-if="['Spare', 'In Storage'].includes(cond.status)" style="margin-top: 8px">
+                <a-select v-model:value="cond.room_id" allow-clear size="small" style="width: 100%" :placeholder="L('Room where it is kept', 'Sala donde se guarda')"
+                  :options="condRooms" :dropdown-style="{ minWidth: '260px' }" />
+              </div>
+              <div style="text-align: right; margin-top: 8px"><a-button type="primary" size="small" :loading="cond.saving" @click="saveCond">{{ L('Save', 'Guardar') }}</a-button></div>
+            </div>
+          </template>
+        </a-popover>
       </template>
       <template #delete="{ record }">
         <a v-if="opts.can?.manage" class="as-del" :title="L('Delete', 'Eliminar')" @click="remove(record)"><i class="fa fa-trash" /></a>
@@ -207,7 +229,17 @@ const tbl = ref(null);
 const payload = ref({});
 const tableParams = () => ({ itt: 1, ...filters, ...urlFilter, category: category.value || undefined });
 const reloadTable = () => tbl.value?.reload();
-const toggleStatus = (r, on) => http.post(`itadmin/assets/${r.id}/status`, { active: on ? 1 : 0 });
+const COND = { Active: ['Online', '#107c10'], Spare: ['Spare', '#ca5010'], 'In Storage': ['In Storage', '#0891b2'], 'In Repair': ['In Repair', '#c2410c'], Retired: ['Deactivated', '#64748b'] };
+const COND_ES = { Online: 'En línea', Spare: 'De repuesto', 'In Storage': 'En almacén', 'In Repair': 'En reparación', Deactivated: 'Desactivado' };
+const condLabel = st => { const en = COND[st]?.[0] || st || 'Online'; return L(en, COND_ES[en] || en); };
+const cond = reactive({ id: null, status: 'Active', room_id: null, location_id: null, saving: false });
+const condRooms = computed(() => sortByLabel((opts.value.rooms || []).filter(r => r.location_id === cond.location_id).map(r => ({ value: r.id, label: r.name }))));
+function openCond(r) { if (!opts.value.can?.manage) return; Object.assign(cond, { id: r.id, status: r.status || 'Active', room_id: r.room_id || null, location_id: r.location_id, saving: false }); }
+async function saveCond() {
+  cond.saving = true;
+  try { await http.post(`itadmin/assets/${cond.id}/condition`, { status: cond.status, room_id: cond.room_id }); message.success(L('Saved', 'Guardado')); cond.id = null; reloadTable(); }
+  catch (e) { message.error(errorOf(e)); } finally { cond.saving = false; }
+}
 const allAssets = ref([]);
 const title = computed(() => (category.value ? L((opts.value.categories || []).find(c => c.key === category.value)?.label || '', CAT_ES[category.value]) : L('Assets', 'Equipos')));
 
@@ -381,6 +413,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.as-cond { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 1px 8px; border: 1px solid var(--k); border-radius: 6px; background: #fff; color: var(--k); font-size: 12px; font-weight: 600; line-height: 1.25; cursor: pointer; }
+.as-cond small { font-weight: 400; font-size: 10.5px; }
+.as-cond:disabled { cursor: default; }
+.as-cond-pop { width: 330px; }
 .as-ro { margin-bottom: 12px; }
 .as-ro-head { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 8px; }
 .as-ro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; }

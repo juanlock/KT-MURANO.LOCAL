@@ -1254,6 +1254,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('assets', [$it, 'saveAsset']);
         Route::put('assets/{id}', [$it, 'saveAsset'])->whereNumber('id');
         Route::post('assets/{id}/inline', [$it, 'assetInline'])->whereNumber('id');
+        Route::post('assets/{id}/condition', [$it, 'assetCondition'])->whereNumber('id');
         Route::post('endpoint-import/{tool}/check', [$it, 'endpointCheck'])->whereIn('tool', ['sep', 'goto']);
         Route::post('endpoint-import/{tool}/run', [$it, 'endpointRun'])->whereIn('tool', ['sep', 'goto']);
         Route::delete('assets/{id}', [$it, 'deleteAsset'])->whereNumber('id');

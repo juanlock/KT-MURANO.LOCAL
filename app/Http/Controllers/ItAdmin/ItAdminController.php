@@ -704,6 +704,27 @@ class ItAdminController extends Controller
         return response()->json($r + ['success' => true]);
     }
 
+    /**
+     * HTD-IT's Status cell of the devices lists (AssetsController::condition): what the device is doing now -- Online (Active) /
+     * Spare / In Storage / In Repair / Deactivated (Retired); Spare and In Storage say in which room of its location it is kept.
+     * POST itadmin/assets/{id}/condition { status, room_id }.
+     */
+    public function assetCondition(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['status' => 'required|in:' . implode(',', ItAssetTypes::STATUSES), 'room_id' => 'nullable|integer']);
+        $a = DB::table('it_assets')->where('company_id', $cid)->where('id', $id)->first(['id', 'location_id', 'room_id']);
+        abort_unless($a, 404);
+        $room = in_array($d['status'], ['Spare', 'In Storage'], true) ? ($d['room_id'] ?? null) : $a->room_id;
+        if ($room && $room !== $a->room_id && ! DB::table('it_rooms')->where('company_id', $cid)->where('id', $room)->where('location_id', $a->location_id)->exists()) {
+            $this->fail('room_id', __('That room is not in the location of this device.'));
+        }
+        DB::table('it_assets')->where('id', $id)->update(['status' => $d['status'], 'room_id' => $room, 'updated_at' => now()]);
+
+        return response()->json(['success' => true]);
+    }
+
     /** The list's Status switch: Active <-> Retired (HTD-IT table standard). */
     public function assetStatus(Request $request, int $id)
     {
