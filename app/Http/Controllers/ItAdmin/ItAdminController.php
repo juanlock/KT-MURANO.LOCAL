@@ -338,6 +338,30 @@ class ItAdminController extends Controller
         return response()->json(\App\Support\ItAdmin\ItNetFlow::linked($this->company($request), $type, $id));
     }
 
+    /** HTD-IT's "How <location> is connected" strip on the ISP list: how many internet lines, firewalls, network devices,
+     *  IP networks, servers and devices the location has (active ones). GET itadmin/locations/{id}/chain */
+    public function locationChain(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $loc = DB::table('it_locations')->where('company_id', $cid)->where('id', $id)->first(['id', 'name']);
+        abort_unless($loc, 404);
+        $active = fn ($q, $t) => \Illuminate\Support\Facades\Schema::hasColumn($t, 'status') ? $q->where('status', '!=', 'Retired')->where('status', '!=', 'Inactive') : $q;
+        $base = fn ($t) => $active(DB::table($t)->where('company_id', $cid)->where('location_id', $id), $t);
+        $types = DB::table('it_assets')->where('company_id', $cid)->where('location_id', $id)->where('status', '!=', 'Retired')
+            ->selectRaw('type, COUNT(*) n')->groupBy('type')->pluck('n', 'type');
+
+        return response()->json([
+            'location' => $loc->name,
+            'isp' => $base('it_isp_connections')->count(),
+            'firewall' => (int) ($types['Firewall'] ?? 0),
+            'netdev' => (int) (($types['Router'] ?? 0) + ($types['Switch'] ?? 0) + ($types['Access Point'] ?? 0)),
+            'network' => $base('it_networks')->count(),
+            'server' => (int) ($types['Server'] ?? 0),
+            'device' => (int) $types->sum(),
+        ]);
+    }
+
     /** HTD-IT's inline editing of the IP networks list (the address and the location stay in the form). POST itadmin/networks/{id}/inline */
     public function networkInline(Request $request, int $id)
     {

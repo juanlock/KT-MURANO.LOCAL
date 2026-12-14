@@ -13,7 +13,7 @@ const ms = JSON.parse(fs.readFileSync(path.join(process.env.TEMP, 'murano_check_
 const hs = JSON.parse(fs.readFileSync(S + '/htd_sess.json', 'utf8'));
 const PAIRS = [
   ['locations', '/admin/locations', '/next/itadmin/locations'], ['assets', '/admin/assets', '/next/itadmin/assets'],
-  ['networks', '/admin/ip-networks', '/next/itadmin/networks'], ['isp', '/admin/isp-connections', '/next/itadmin/isp'],
+  ['networks', '/admin/ip-networks', '/next/itadmin/networks'], ['isp', '/admin/isp-connections', '/next/itadmin/isp'], ['isploc', '/admin/isp-connections', '/next/itadmin/isp?location_id=26'],
   ['services', '/admin/it-services', '/next/itadmin/services'], ['providers', '/admin/providers', '/next/itadmin/providers'],
   ['licenses', '/admin/licenses', '/next/itadmin/licenses'], ['applications', '/admin/applications', '/next/itadmin/applications'],
   ['passwords', '/admin/passwords', '/next/itadmin/passwords'], ['kb', '/admin/knowledge-base/list', '/next/itadmin/knowledge-base'],

@@ -12,6 +12,15 @@
     </div>
     <a-row :gutter="12">
       <a-col :span="24" :class="{ 'ct-cardsmode': cfg.cards && view === 'cards' }">
+        <!-- HTD-IT's ISP page, one location chosen: how it is connected (counts, each a link) + Full map -->
+        <div v-if="kind === 'isp' && chain" class="ct-chain">
+          <span class="ct-chain-h"><i class="fa-solid fa-diagram-project" /> {{ L('How', 'Cómo está conectada') }} <b>{{ chain.location }}</b> {{ L('is connected', '') }}</span>
+          <template v-for="(st, i) in chainSteps" :key="st.k">
+            <i v-if="i" class="fa-solid fa-arrow-right ct-chain-arrow" />
+            <router-link :to="st.to" class="ct-chain-step" :class="{ zero: !chain[st.k] }"><i :class="st.icon" /> <b>{{ chain[st.k] }}</b> {{ st.label }}</router-link>
+          </template>
+          <router-link :to="`/itadmin/network-map?location_id=${filters.location_id}`" class="itl-btn ct-chain-map"><i class="fa-solid fa-map" /> {{ L('Full map', 'Mapa completo') }}</router-link>
+        </div>
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
@@ -156,6 +165,25 @@ const multi = computed(() => !!route.meta.multi);
 const pf = reactive({ pstate: 'pending', pkind: 'devices' });   // Purchases: HTD-IT's State / Kind filters, on by default
 const tableParams = () => ({ itt: 1, ...filters, ...(kind.value === 'purchases' ? pf : {}), ...urlFilter, area: kind.value === 'services' ? area.value || undefined : undefined, multi: multi.value ? 1 : undefined });
 const reloadTable = () => tbl.value?.reload();
+// HTD-IT ISP page: "How <location> is connected" when one location is chosen
+const chain = ref(null);
+async function loadChain() {
+  chain.value = null;
+  if (kind.value !== 'isp' || !filters.location_id) return;
+  try { chain.value = await http.get(`itadmin/locations/${filters.location_id}/chain`); } catch { chain.value = null; }
+}
+watch(() => [kind.value, filters.location_id], loadChain, { immediate: true });
+const chainSteps = computed(() => {
+  const q = `?location_id=${filters.location_id}`;
+  return [
+    { k: 'isp', icon: 'fa-solid fa-globe', label: L('Internet lines', 'Líneas de internet'), to: `/itadmin/isp${q}` },
+    { k: 'firewall', icon: 'fa-solid fa-shield-halved', label: L('Firewalls', 'Firewalls'), to: `/itadmin/assets/firewalls${q}` },
+    { k: 'netdev', icon: 'fa-solid fa-network-wired', label: L('Network devices', 'Equipos de red'), to: `/itadmin/assets/network${q}` },
+    { k: 'network', icon: 'fa-solid fa-sitemap', label: L('Networks IP', 'Redes IP'), to: `/itadmin/networks${q}` },
+    { k: 'server', icon: 'fa-solid fa-server', label: L('Servers', 'Servidores'), to: `/itadmin/assets/servers${q}` },
+    { k: 'device', icon: 'fa-solid fa-laptop', label: L('Devices', 'Equipos'), to: `/itadmin/assets${q}` },
+  ];
+});
 const hasStatus = computed(() => cfg.value.sections.some(sec => sec.fields.some(f => f.key === 'status')));
 // Services rows that are ISP connections (src isp) are saved / switched / opened as ISP connections.
 const kindOf = r => (r?.src === 'isp' ? 'isp' : kind.value);
@@ -367,6 +395,13 @@ async function upRun() {
 </script>
 
 <style scoped>
+.ct-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; padding: 8px 12px; border: 1px solid #b3d7f2; border-radius: 8px; background: #f3f9fe; font-size: 13px; }
+.ct-chain-h { color: #0f4c81; margin-right: 6px; }
+.ct-chain-step { padding: 3px 10px; border: 1px solid #cfe3f5; border-radius: 14px; background: #fff; color: #0078d4; text-decoration: none; }
+.ct-chain-step:hover { border-color: #0078d4; }
+.ct-chain-step.zero { color: #94a3b8; }
+.ct-chain-arrow { color: #94a3b8; font-size: 11px; }
+.ct-chain-map { margin-left: auto; text-decoration: none; }
 .ct-pur-new { color: #107c10 !important; }
 .ct-pur-link { color: #0063b1 !important; }
 .ct-pur-skip { color: #64748b !important; }
