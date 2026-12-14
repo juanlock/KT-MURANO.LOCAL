@@ -24,6 +24,7 @@
          Device linked · DHCP · Wi-Fi · Notes. -->
     <a-modal v-model:open="form.open" :title="form.id ? form.d.name || L('Edit network', 'Editar red') : L('New network', 'Nueva red')" :width="isPhone ? '100%' : 940"
       :confirm-loading="form.saving" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" :ok-button-props="{ disabled: !opts.can?.manage }" destroy-on-close @ok="saveForm">
+      <ItNetFlow step="network" :record-id="form.id || null" :location-id="form.d.location_id || null" />
       <a-form layout="vertical" class="it-form" :disabled="!opts.can?.manage">
         <section class="it-sec" style="--c: #0078d4">
           <h3><i class="fa fa-building" /> {{ L('Network', 'Red') }}</h3>
@@ -188,6 +189,7 @@ import { message, Modal } from 'ant-design-vue';
 import { HistoryOutlined, ScanOutlined } from '@ant-design/icons-vue';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import ItTable from './components/ItTable.vue';
+import ItNetFlow from './components/ItNetFlow.vue';
 import { markFrameSaved } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';

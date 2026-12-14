@@ -330,6 +330,14 @@ class ItAdminController extends Controller
         return response()->json($p ? ['ok' => true] + IpCalc::summary($p[0], $p[1]) + ['cidr' => $p[1]] : ['ok' => false]);
     }
 
+    /** HTD-IT's network flow of one record (ItNetFlow): GET itadmin/netflow/{isp|firewall|network|device}/{id}. */
+    public function netFlow(Request $request, string $type, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+
+        return response()->json(\App\Support\ItAdmin\ItNetFlow::linked($this->company($request), $type, $id));
+    }
+
     /** HTD-IT's inline editing of the IP networks list (the address and the location stay in the form). POST itadmin/networks/{id}/inline */
     public function networkInline(Request $request, int $id)
     {

@@ -38,6 +38,9 @@
             <a-button size="small" @click="form.open = false">✕</a-button>
           </a-space>
         </div>
+        <!-- HTD-IT (assets/edit): the network flow follows the type -- Firewall = firewall step, router / switch / AP = device step. -->
+        <ItNetFlow :step="form.d.type === 'Firewall' ? 'firewall' : ['Router', 'Switch', 'Access Point'].includes(form.d.type) ? 'device' : null"
+          :record-id="form.id || null" :location-id="form.d.location_id || null" />
         <ItTabs id="asset" :tabs="assetTabs">
         <template #files><ItAssetPhotos v-if="form.id" :asset-id="form.id" :location-id="form.d.location_id" :can-manage="!!opts.can?.manage" /></template>
         <template #details>
@@ -119,6 +122,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import { DeleteOutlined } from '@ant-design/icons-vue';
 import ItTable from './components/ItTable.vue';
+import ItNetFlow from './components/ItNetFlow.vue';
 import ItTabs from './components/ItTabs.vue';
 import ItMonitoring from './ItMonitoring.vue';
 import ItAssetPhotos from './components/ItAssetPhotos.vue';
