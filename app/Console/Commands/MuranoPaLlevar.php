@@ -142,7 +142,9 @@ class MuranoPaLlevar extends Command
         $pushed = false;
         if (! $this->option('no-deploy')) {
             [$c, $o] = $this->script('protocol_prod_deploy.php', '$apply = true;', 1800);
-            $failed = $c !== 0 || (bool) preg_grep('/REFUSED|refusing|NOT deployed|nothing deployed|pull first|login failed|Missing \.env|Exception|ERROR/i', $o);
+            // The commit list it prints ("  0e7f7f2ef <message>") is not checked: a message saying "refused" stopped a good deploy (2026-12-14).
+            $checked = preg_grep('/^\s*[0-9a-f]{9} /', $o, PREG_GREP_INVERT);
+            $failed = $c !== 0 || (bool) preg_grep('/REFUSED|refusing|NOT deployed|nothing deployed|pull first|login failed|Missing \.env|Exception|ERROR/i', $checked);
             $this->say('deploy'.($failed ? ' FAILED -- decide with the user on $rollback = true' : '').':', $this->pick($o, [
                 '/^production/i', '/Production already/', '/composer install/', '/site check/', '/Migrat|DONE|Nothing to migrate/i',
                 '/WARNING|REFUSED|refusing|NOT|failed|Missing|Exception|ERROR/i',
