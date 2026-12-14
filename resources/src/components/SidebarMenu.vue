@@ -48,7 +48,7 @@ import { looseTranslation } from '../i18n';
 import { proposedShort } from '../config/menuShort';
 import { resolveTarget } from '../config/menu';
 import { MENU_ICONS, fallbackIcon } from '../config/menuIcons';
-import { MENU_ITEM_ICONS } from '../config/menuItemIcons';
+import { MENU_ITEM_ICONS, NAMED_ITEM_ICONS } from '../config/menuItemIcons';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
 import { useMenuStore } from '../stores/menu';
@@ -185,7 +185,7 @@ function tr(key) {
 }
 
 function icon(name) {
-  const Cmp = MENU_ICONS[name];
+  const Cmp = MENU_ICONS[name] || NAMED_ITEM_ICONS[name];
   return Cmp ? () => h(Cmp, { size: 16 }) : undefined;
 }
 
@@ -235,7 +235,7 @@ function labelNode(entry) {
  * submenu item shows one.
  */
 function itemIcon(entry, groupIconName) {
-  const Cmp = MENU_ITEM_ICONS[entry.to] || MENU_ICONS[groupIconName];
+  const Cmp = MENU_ITEM_ICONS[entry.to] || NAMED_ITEM_ICONS[entry.icon] || MENU_ICONS[groupIconName];
   return Cmp ? () => h(Cmp, { size: 15 }) : undefined;
 }
 
@@ -263,7 +263,8 @@ function leafItem(groupKey, entry, withIcon) {
     // a systemOnly page stops highlighting/auto-expanding it in the sidebar.
     key: `${groupKey}|${target.type}|${target.path}${markOf(entry)}`,
     label: labelNode(entry),
-    icon: withIcon ? itemIcon(entry, withIcon) : undefined,
+    // an entry with its own named icon shows it at any depth (IT Admin as HTD-IT, 2026-12-14)
+    icon: withIcon || NAMED_ITEM_ICONS[entry.icon] ? itemIcon(entry, withIcon) : undefined,
   };
 }
 
@@ -297,7 +298,8 @@ function buildChildNode(entry, groupKey, containerKey, moduleIcon, depth) {
     return {
       key: subKey,
       icon: icon(entry.icon) || (depth === 0 ? icon(moduleIcon) : undefined),
-      label: label(entry),
+      // A subgroup with `to` is also a link (HTD-IT's "Branch Locations"): its title opens the page AND unfolds it.
+      label: entry.to ? h('span', { class: 'sb-grouplink', onClick: () => { const t = resolveTarget(entry.to); onClick({ key: `x|${t.type}|${t.path}` }); } }, label(entry)) : label(entry),
       children: entry.children
         .map(c => buildChildNode(c, groupKey, subKey, moduleIcon, depth + 1))
         .filter(Boolean),

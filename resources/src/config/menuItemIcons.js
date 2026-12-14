@@ -418,3 +418,21 @@ export const MENU_ITEM_ICONS = {
     "/app/b2b/reports": FileSpreadsheet,
     "/app/b2b/setup": Settings,
 };
+
+/**
+ * Named icons a menu entry can carry itself (`icon: 'network'`), at any depth -- IT Admin's HTD-IT menu (2026-12-14):
+ * every row has its own glyph. Kept apart from MENU_ICONS so the modules' hashed fallback icons do not shift.
+ */
+import {
+    LayoutDashboard as LdIt, BookOpen, AppWindow, Users as UsersIt, Network, Globe as GlobeIt, Phone, Server, Handshake, DoorOpen as DoorIt,
+    Headset as HeadsetIt, Layers as LayersIt, ShoppingCart as CartIt, Monitor, Printer, Cpu, KeyRound, Lock as LockIt, Radar, HeartPulse as PulseIt,
+    Smartphone, Shield as ShieldIt, Route, MapPinned, Wifi, ListChecks as ChecksIt, Settings2, Building2, Router, Antenna, Truck as TruckIt,
+} from 'lucide-vue-next';
+
+export const NAMED_ITEM_ICONS = {
+    'it-dashboard': LdIt, 'book-open': BookOpen, 'app-window': AppWindow, users: UsersIt, network: Network, globe: GlobeIt, phone: Phone, server: Server,
+    handshake: Handshake, 'door-open': DoorIt, images: Images, headset: HeadsetIt, layers: LayersIt, 'shopping-cart': CartIt, monitor: Monitor,
+    printer: Printer, cpu: Cpu, key: KeyRound, lock: LockIt, house: House, radar: Radar, 'heart-pulse': PulseIt, smartphone: Smartphone,
+    shield: ShieldIt, route: Route, 'map-pinned': MapPinned, wifi: Wifi, 'list-checks': ChecksIt, 'settings-2': Settings2, building: Building2,
+    router: Router, antenna: Antenna, truck: TruckIt,
+};
