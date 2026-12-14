@@ -2,28 +2,41 @@
   <!-- A device's "Photos & files" tab (HTD-IT assets/_files.blade.php): its pictures in the location's gallery (it_photos.asset_id). -->
   <div class="iap">
     <div class="iap-bar">
-      <span class="iap-muted">{{ L('Pictures of this device (also in the location\'s gallery).', 'Fotos de este equipo (también en la galería de la ubicación).') }}</span>
-      <a-upload v-if="canManage" multiple accept="image/*" :show-upload-list="false" :before-upload="queue">
+      <span class="iap-muted">{{ L('Pictures (also in the location\'s gallery) and documents of this record: PDF, Word, Excel, CSV, TXT, ZIP.', 'Fotos (también en la galería de la ubicación) y documentos de este registro: PDF, Word, Excel, CSV, TXT, ZIP.') }}</span>
+      <a-upload v-if="canManage" multiple :accept="ACCEPT" :show-upload-list="false" :before-upload="queue">
         <a-button size="small" type="primary" :loading="busy"><i class="fa fa-upload" />&nbsp;{{ L('Upload', 'Subir') }}</a-button>
       </a-upload>
     </div>
     <a-spin :spinning="loading">
-      <div v-if="photos.length" class="iap-grid">
-        <figure v-for="p in photos" :key="p.id" class="iap-item">
+      <!-- HTD-IT model photo: shown while the device has no picture of its own -->
+      <div v-if="assetId && modelUrl && !images.length" class="iap-model">
+        <img :src="modelUrl" alt="" /><span>{{ L('Model photo — the same for every device of this model.', 'Foto del modelo — la misma para todos los equipos de este modelo.') }}</span>
+      </div>
+      <div v-if="docs.length" class="iap-docs">
+        <div v-for="p in docs" :key="p.id" class="iap-doc">
+          <i class="fa-regular fa-file-lines" />
+          <a @click="openDoc(p)">{{ p.file_name }}</a>
+          <span class="iap-muted">{{ (p.created_at || '').slice(0, 10) }}</span>
+          <a v-if="canManage" class="iap-del" :title="L('Delete', 'Eliminar')" @click="remove(p)"><i class="fa fa-trash" /></a>
+        </div>
+      </div>
+      <div v-if="images.length" class="iap-grid">
+        <figure v-for="p in images" :key="p.id" class="iap-item">
           <a v-if="urls[p.id]" :href="urls[p.id]" target="_blank" rel="noopener"><img :src="urls[p.id]" :alt="p.caption || ''" /></a>
           <figcaption>
             <a-input v-model:value="p.caption" size="small" :disabled="!canManage" :placeholder="L('Caption', 'Descripción')" @blur="saveCaption(p)" />
+            <a v-if="canManage && assetId && p.media_type === 'image'" class="iap-star" :title="L('Use as the photo of this model (every device of the same model)', 'Usar como foto de este modelo (todos los equipos del mismo modelo)')" @click="setModel(p)"><i class="fa-regular fa-star" /></a>
             <a v-if="canManage" class="iap-del" :title="L('Delete', 'Eliminar')" @click="remove(p)"><i class="fa fa-trash" /></a>
           </figcaption>
         </figure>
       </div>
-      <a-empty v-else-if="!loading" :description="L('No pictures yet.', 'Todavía sin fotos.')" />
+      <a-empty v-if="!loading && !photos.length && !modelUrl" :description="L('No pictures yet.', 'Todavía sin fotos.')" />
     </a-spin>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { message, Modal } from 'ant-design-vue';
 import http from '../../../lib/http';
 import { useTr } from '../../../lib/useTr';
@@ -38,7 +51,11 @@ const photos = ref([]);
 const urls = ref({});
 const loading = ref(false);
 const busy = ref(false);
-const freeUrls = () => { Object.values(urls.value).forEach(u => URL.revokeObjectURL(u)); urls.value = {}; };
+const ACCEPT = 'image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.msg,.eml';
+const images = computed(() => photos.value.filter(p => p.media_type !== 'file'));
+const docs = computed(() => photos.value.filter(p => p.media_type === 'file'));
+const modelUrl = ref('');
+const freeUrls = () => { Object.values(urls.value).forEach(u => URL.revokeObjectURL(u)); urls.value = {}; if (modelUrl.value) URL.revokeObjectURL(modelUrl.value); modelUrl.value = ''; };
 
 async function load() {
   loading.value = true;
@@ -46,7 +63,8 @@ async function load() {
   try {
     const by = props.networkId ? { network_id: props.networkId } : { asset_id: props.assetId };
     photos.value = ((await http.get('itadmin/photos', by)).rows || []).filter(p => (props.networkId ? p.network_id === props.networkId : p.asset_id === props.assetId));
-    await Promise.all(photos.value.map(async p => {
+    if (props.assetId) { try { modelUrl.value = URL.createObjectURL(await http.blob(`itadmin/assets/${props.assetId}/model-photo${cq()}`, true)); } catch (e) { /* no model photo */ } }
+    await Promise.all(images.value.map(async p => {
       try { urls.value[p.id] = URL.createObjectURL(await http.blob(`itadmin/photos/${p.id}/file${cq()}`, true)); } catch (e) { /* missing file */ }
     }));
   } catch (e) { message.error(errorOf(e)); } finally { loading.value = false; }
@@ -77,8 +95,17 @@ async function upload() {
 async function saveCaption(p) {
   try { await http.put(`itadmin/photos/${p.id}`, { caption: p.caption, room_id: p.room_id || null, asset_id: p.asset_id }); } catch (e) { message.error(errorOf(e)); }
 }
+async function openDoc(p) {
+  try { const u = URL.createObjectURL(await http.blob(`itadmin/photos/${p.id}/file${cq()}`, true)); const a = document.createElement('a'); a.href = u; a.target = '_blank';
+    if (!/\.pdf$/i.test(p.file_name || '')) a.download = p.file_name || 'file'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  catch (e) { message.error(errorOf(e)); }
+}
+async function setModel(p) {
+  try { const r = await http.post(`itadmin/assets/${props.assetId}/model-photo/${p.id}`); message.success(r.message || L('Model photo set', 'Foto del modelo guardada')); load(); }
+  catch (e) { message.error(errorOf(e)); }
+}
 function remove(p) {
-  Modal.confirm({ title: L('Delete this picture?', '¿Eliminar esta foto?'), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'),
+  Modal.confirm({ title: L('Delete this file?', '¿Eliminar este archivo?'), okType: 'danger', okText: L('Delete', 'Eliminar'), cancelText: L('Cancel', 'Cancelar'),
     async onOk() { try { await http.delete(`itadmin/photos/${p.id}`); load(); } catch (e) { message.error(errorOf(e)); } } });
 }
 watch(() => props.assetId, load, { immediate: true });
@@ -93,4 +120,10 @@ onBeforeUnmount(freeUrls);
 .iap-item img { width: 100%; height: 120px; object-fit: cover; display: block; }
 .iap-item figcaption { display: flex; gap: 4px; align-items: center; padding: 4px; }
 .iap-del { color: #d13438; padding: 0 4px; }
+.iap-star { color: #ca8a04; padding: 0 2px; }
+.iap-model { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px; border: 1px dashed #cbd5e1; border-radius: 8px; color: #64748b; font-size: 12px; }
+.iap-model img { width: 120px; height: 90px; object-fit: contain; background: #fff; }
+.iap-docs { margin-bottom: 10px; border: 1px solid #e5e7eb; border-radius: 8px; }
+.iap-doc { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; }
+.iap-doc a:first-of-type { flex: 1; color: #0078d4; cursor: pointer; }
 </style>

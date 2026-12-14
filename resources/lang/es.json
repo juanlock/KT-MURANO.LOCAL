@@ -411,5 +411,9 @@
     "This is not a SEP devices export (no \"Device ID\" / \"Device Name\" / \"Hostname\" columns).": "Esto no es un export de equipos de SEP (faltan las columnas \"Device ID\" / \"Device Name\" / \"Hostname\").",
     "This is not a GoTo devices export (no \"Device name\" / \"Host name\" / \"Status\" columns).": "Esto no es un export de equipos de GoTo (faltan las columnas \"Device name\" / \"Host name\" / \"Status\").",
     "The file is gone — upload it again.": "El archivo ya no está; súbelo de nuevo.",
-    "That room is not in the location of this device.": "Esa sala no está en la ubicación de este equipo."
+    "That room is not in the location of this device.": "Esa sala no está en la ubicación de este equipo.",
+    "Give the device a model first.": "Primero ponle un modelo al equipo.",
+    "Only a photo can be the model photo.": "Solo una foto puede ser la foto del modelo.",
+    "Model photo set for :n device(s) :m.": "Foto del modelo guardada para :n equipo(s) :m.",
+    "Pick another record.": "Elige otro registro."
 }

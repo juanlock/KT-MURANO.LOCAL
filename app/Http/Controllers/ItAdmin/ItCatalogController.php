@@ -746,6 +746,9 @@ class ItCatalogController extends ItAdminController
 
     private const GAL_VIDEOS = ['mp4', 'mov', 'm4v', 'webm'];
 
+    /** Documents a device's / home office's "Photos & files" also takes (HTD-IT asset files); they never show in the gallery. */
+    private const GAL_DOCS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'zip', 'msg', 'eml'];
+
     /** Gallery index: one card per location with its photos / videos and whether it has a Main photo. */
     public function galleryLocations(Request $request)
     {
@@ -770,7 +773,8 @@ class ItCatalogController extends ItAdminController
             ->when($request->filled('location_id'), fn ($q) => $q->where('p.location_id', (int) $request->location_id))
             ->when($request->filled('room_id'), fn ($q) => $q->where('p.room_id', (int) $request->room_id))
             ->when($request->filled('asset_id'), fn ($q) => $q->where('p.asset_id', (int) $request->asset_id))
-            ->when($request->filled('network_id'), fn ($q) => $q->where('p.network_id', (int) $request->network_id));
+            ->when($request->filled('network_id'), fn ($q) => $q->where('p.network_id', (int) $request->network_id))
+            ->when(! $request->filled('asset_id') && ! $request->filled('network_id'), fn ($q) => $q->where('p.media_type', '!=', 'file'));
         $name = "COALESCE(p.file_name, SUBSTRING_INDEX(p.path, '/', -1))";
         match ((string) $request->query('sort')) {
             'oldest' => $q->orderBy('p.created_at')->orderBy('p.id'),
@@ -795,7 +799,8 @@ class ItCatalogController extends ItAdminController
         $max = (int) floor(\Illuminate\Http\UploadedFile::getMaxFilesize() / 1024);
         $d = $request->validate(['location_id' => 'required|integer', 'room_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'network_id' => 'nullable|integer',
             'caption' => 'nullable|string|max:191', 'kind' => 'nullable|in:photo,main',
-            'files' => 'required|array|max:30', 'files.*' => 'file|max:' . $max . '|mimes:' . implode(',', array_merge(self::GAL_IMAGES, self::GAL_VIDEOS))],
+            'files' => 'required|array|max:30', 'files.*' => 'file|max:' . $max . '|mimes:' . implode(',', array_merge(self::GAL_IMAGES, self::GAL_VIDEOS,
+                $request->filled('asset_id') || $request->filled('network_id') ? self::GAL_DOCS : []))],
             ['files.*.mimes' => __('Only JPG, PNG, WEBP images and MP4, MOV, M4V, WEBM videos are allowed.'), 'files.*.uploaded' => __('The file is larger than the server upload limit.')]);
         abort_unless(DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists(), 422, __('Location not found in this company.'));
         $made = 0;
@@ -807,14 +812,15 @@ class ItCatalogController extends ItAdminController
                 continue;
             }
             $video = in_array(strtolower($file->getClientOriginalExtension()), self::GAL_VIDEOS, true) || str_starts_with((string) $file->getMimeType(), 'video/');
-            $kind = ! $video && ($d['kind'] ?? 'photo') === 'main' ? 'main' : 'photo';
+            $doc = in_array(strtolower($file->getClientOriginalExtension()), self::GAL_DOCS, true);
+            $kind = ! $video && ! $doc && ($d['kind'] ?? 'photo') === 'main' ? 'main' : 'photo';
             if ($kind === 'main') {
                 DB::table('it_photos')->where('company_id', $cid)->where('location_id', $d['location_id'])->where('kind', 'main')->update(['kind' => 'photo']);
             }
             $name = $file->getClientOriginalName();
             $path = CompanyFiles::putUpload($cid, 'itadmin/gallery', $file, true);
             DB::table('it_photos')->insert(['company_id' => $cid, 'location_id' => $d['location_id'], 'room_id' => $d['room_id'] ?? null, 'asset_id' => $d['asset_id'] ?? null,
-                'network_id' => $d['network_id'] ?? null, 'path' => $path, 'kind' => $kind, 'media_type' => $video ? 'video' : 'image', 'file_name' => mb_substr($name, 0, 191),
+                'network_id' => $d['network_id'] ?? null, 'path' => $path, 'kind' => $kind, 'media_type' => $doc ? 'file' : ($video ? 'video' : 'image'), 'file_name' => mb_substr($name, 0, 191),
                 'caption' => $d['caption'] ?? null, 'hash' => $hash, 'uploaded_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
             $made++;
         }
@@ -977,6 +983,49 @@ class ItCatalogController extends ItAdminController
     }
 
     /** A private photo / video, served only to whoever may see IT Admin of that company (videos can seek: Range). */
+    /** HTD-IT's model photo: one of the device's pictures becomes the photo of its manufacturer + model (a copy), shown by every
+     *  device of that model without a picture of its own. POST itadmin/assets/{id}/model-photo/{photo} */
+    public function setModelPhoto(Request $request, int $id, int $photo)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $a = DB::table('it_assets')->where('company_id', $cid)->where('id', $id)->first(['id', 'manufacturer', 'model']);
+        abort_unless($a, 404);
+        abort_if(trim((string) $a->model) === '', 422, __('Give the device a model first.'));
+        $p = DB::table('it_photos')->where('company_id', $cid)->where('asset_id', $id)->where('id', $photo)->first();
+        abort_unless($p && $p->media_type === 'image' && CompanyFiles::owns($p->path, $cid, 'itadmin'), 422, __('Only a photo can be the model photo.'));
+        $man = trim((string) $a->manufacturer);
+        $model = trim((string) $a->model);
+        $dir = CompanyFiles::dir($cid, 'itadmin/models', true);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(public_path($dir));
+        $name = \Illuminate\Support\Str::slug(trim("$man $model")) . '-' . \Illuminate\Support\Str::random(5) . '.' . strtolower(pathinfo($p->path, PATHINFO_EXTENSION));
+        copy(public_path($p->path), public_path("$dir/$name"));
+        $old = DB::table('it_model_photos')->where('company_id', $cid)->where('manufacturer', $man)->where('model', $model)->value('path');
+        if ($old && CompanyFiles::owns($old, $cid, 'itadmin') && is_file(public_path($old))) {
+            @unlink(public_path($old));
+        }
+        DB::table('it_model_photos')->updateOrInsert(['company_id' => $cid, 'manufacturer' => $man, 'model' => $model],
+            ['path' => "$dir/$name", 'updated_at' => now(), 'created_at' => now()]);
+        CompanyFiles::protect(public_path(CompanyFiles::dir($cid, 'itadmin', true)));
+        $n = DB::table('it_assets')->where('company_id', $cid)->where('manufacturer', $a->manufacturer)->where('model', $a->model)->count();
+
+        return response()->json(['success' => true, 'message' => __('Model photo set for :n device(s) :m.', ['n' => $n, 'm' => trim("$man $model")])]);
+    }
+
+    /** The model photo of a device (404 when its model has none). GET itadmin/assets/{id}/model-photo */
+    public function modelPhoto(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $a = DB::table('it_assets')->where('company_id', $cid)->where('id', $id)->first(['manufacturer', 'model']);
+        abort_unless($a && trim((string) $a->model) !== '', 404);
+        $path = DB::table('it_model_photos')->where('company_id', $cid)->where('manufacturer', trim((string) $a->manufacturer))->where('model', trim((string) $a->model))->value('path');
+        abort_unless($path && CompanyFiles::owns($path, $cid, 'itadmin') && is_file(public_path($path)), 404);
+        $mime = ['png' => 'image/png', 'webp' => 'image/webp'][strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'image/jpeg';
+
+        return response()->file(public_path($path), ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=3600']);
+    }
+
     public function photoFile(Request $request, int $id)
     {
         $this->allow($request, 'itadmin_view');
@@ -985,10 +1034,14 @@ class ItCatalogController extends ItAdminController
         abort_unless($p && CompanyFiles::owns($p->path, $cid, 'itadmin'), 404);
         $mime = [
             'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
-            'mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm',
-        ][strtolower(pathinfo($p->path, PATHINFO_EXTENSION))] ?? 'image/jpeg';
+            'mp4' => 'video/mp4', 'm4v' => 'video/mp4', 'mov' => 'video/quicktime', 'webm' => 'video/webm', 'pdf' => 'application/pdf', 'txt' => 'text/plain', 'csv' => 'text/csv',
+        ][strtolower(pathinfo($p->path, PATHINFO_EXTENSION))] ?? ($p->media_type === 'file' ? 'application/octet-stream' : 'image/jpeg');
+        $head = ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=86400'];
+        if ($p->media_type === 'file') {
+            $head['Content-Disposition'] = ($mime === 'application/pdf' ? 'inline' : 'attachment') . '; filename="' . str_replace('"', '', (string) ($p->file_name ?: basename($p->path))) . '"';
+        }
 
-        return response()->file(public_path($p->path), ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=86400']);
+        return response()->file(public_path($p->path), $head);
     }
 
     // -------------------------------------------------------------- network map
