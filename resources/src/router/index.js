@@ -832,7 +832,7 @@ const routes = [
             { path: 'itadmin/telephony/:category(phones|mobiles)', name: 'itadmin-telephony-assets', component: () => import('../pages/itadmin/ItAssets.vue'), meta: { title: 'IT_Assets', permission: 'itadmin_view' } },
             { path: 'itadmin/systems/:category(network|servers)', name: 'itadmin-systems-assets', component: () => import('../pages/itadmin/ItAssets.vue'), meta: { title: 'IT_Assets', permission: 'itadmin_view' } },
             // HTD-IT's "Employees" entry: HRM's Employees screen under IT Admin's own address (a menu entry is keyed by its link).
-            { path: 'itadmin/employees', name: 'itadmin-employees', component: Employees, meta: { title: 'Employees', permission: 'view_employee' } },
+            { path: 'itadmin/employees', name: 'itadmin-employees', component: () => import('../pages/itadmin/ItEmployees.vue'), meta: { title: 'Employees', permission: 'itadmin_view' } },
             // Phase 2 (2026-11-29): one screen (ItCatalog) for the list + form kinds; the gallery, the network map, home networks.
             { path: 'itadmin/providers', name: 'itadmin-providers', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Providers', permission: 'itadmin_view', kind: 'providers' } },
             { path: 'itadmin/rooms', name: 'itadmin-rooms', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Rooms', permission: 'itadmin_view', kind: 'rooms' } },

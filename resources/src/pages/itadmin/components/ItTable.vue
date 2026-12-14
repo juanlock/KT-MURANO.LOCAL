@@ -320,6 +320,7 @@ const tableColumns = computed(() => {
   const widths = {};
   if (autosize.value) {
     const data = shownColumns.value.filter(c => !c.width);
+    const titleFloor = c => Math.round(Math.max(0, ...String(c.title || '').split(/[\s/·]+/).map(w => w.length)) * 7.4 + 34);
     const nat = c => Math.min(c.code ? 240 : 260, Math.round(Math.max(String(c.title || '').length * 0.8,
       ...rows.value.map(r => String(cellText(r, c) ?? '').length)) * 7.2 + 28));
     const room = Math.max(400, tableWidth.value - (props.hasActions ? props.actionsWidth : 0) - (props.hasStatus && (props.statusToggle || slots.status) ? (slots.status ? 120 : 64) : 0) - (slots.delete ? 64 : 0) - 24 - 2 * shownColumns.value.length);
@@ -334,7 +335,8 @@ const tableColumns = computed(() => {
         const sum = free.reduce((t, c) => t + nat(c) * weight(c), 0);
         const k = left / (sum || 1);
         const next = [];
-        const floor = c => (c.type === 'date' ? Math.min(nat(c), 96) : 56);
+        // HTD-IT: a title is never cut -- it wraps to two lines, so a column keeps at least its longest title word (+ sorter)
+        const floor = c => Math.max(c.type === 'date' ? Math.min(nat(c), 96) : 56, titleFloor(c));
         free.forEach(c => { widths[c.key] = Math.max(floor(c), Math.min(nat(c), Math.floor(nat(c) * weight(c) * k))); });
         left = room - data.reduce((t, c) => t + widths[c.key], 0);
         free.forEach(c => { if (widths[c.key] < nat(c)) next.push(c); });
@@ -346,7 +348,7 @@ const tableColumns = computed(() => {
       let over = data.reduce((t, c) => t + widths[c.key], 0) - room;
       for (const c of data.slice().sort((x, y) => widths[y.key] - widths[x.key])) {
         if (over <= 0) break;
-        const cut = Math.min(over, Math.max(0, widths[c.key] - 90));
+        const cut = Math.min(over, Math.max(0, widths[c.key] - Math.max(90, titleFloor(c))));
         widths[c.key] -= cut; over -= cut;
       }
     }
@@ -541,7 +543,8 @@ defineExpose({ reload, rows, total, colFilters });
 .itl-f-end { display: flex; gap: 6px; align-items: flex-end; }
 
 /* Rows are ONE line; code columns keep their natural width; the first data column is bold blue (quick view). */
-.itl-table :deep(th), .itl-table :deep(.ant-table-column-title) { white-space: nowrap; }
+.itl-table :deep(th), .itl-table :deep(.ant-table-column-title) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+.itl-table :deep(th.ant-table-cell-ellipsis) { white-space: normal; overflow: visible; }
 .itl-table :deep(td) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .itl-table :deep(th) { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; white-space: normal; word-break: keep-all; font-size: 12px; }
 .itl-table :deep(.ant-table-column-sorter) { color: #cbd5e1; }

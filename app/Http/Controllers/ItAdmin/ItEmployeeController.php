@@ -24,6 +24,57 @@ class ItEmployeeController extends ItAdminController
         return $e;
     }
 
+    /**
+     * HTD-IT's Employees list (employees/index, 2026-12-14): Photo · Name · Email · Designation · Gender · Ext · Group · Main office
+     * number · At work · Status. Ext = their own, else their desk phone's; the office = the location of their devices.
+     */
+    public function index(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $q = DB::table('employees as e')->leftJoin('designations as d', 'd.id', '=', 'e.designation_id')
+            ->leftJoin('it_employee_info as i', 'i.employee_id', '=', 'e.id')->where('e.company_id', $cid)->whereNull('e.deleted_at');
+        $loc = "(SELECT x.location_id FROM it_assets x WHERE x.employee_id = e.id AND x.location_id IS NOT NULL ORDER BY (x.type = 'Phone') DESC, x.id LIMIT 1)";
+        $phoneExt = "(SELECT JSON_UNQUOTE(JSON_EXTRACT(x.details, '$.extension')) FROM it_assets x WHERE x.employee_id = e.id AND x.type = 'Phone' AND x.details IS NOT NULL LIMIT 1)";
+        $months = 'TIMESTAMPDIFF(MONTH, e.joining_date, COALESCE(e.leaving_date, CURDATE()))';
+        $cols = [
+            'name' => ['sql' => "TRIM(CONCAT(COALESCE(e.firstname,''),' ',COALESCE(e.lastname,'')))"], 'email' => ['sql' => 'e.email'],
+            'designation' => ['sql' => 'd.designation'], 'gender' => ['sql' => 'e.gender'],
+            'ext' => ['sql' => "COALESCE(NULLIF(i.ext, ''), $phoneExt)"], 'ring_groups' => ['sql' => 'i.ring_groups'],
+            'main_phone' => ['sql' => "(SELECT l.main_phone FROM it_locations l WHERE l.id = $loc)", 'type' => 'phone'],
+            'location' => ['sql' => "(SELECT l.name FROM it_locations l WHERE l.id = $loc)"],
+            'at_work' => ['sql' => "IF(e.joining_date IS NULL, NULL, TRIM(CONCAT(IF(FLOOR($months / 12) = 0, '', CONCAT(FLOOR($months / 12), ' y ')), IF(MOD($months, 12) = 0, '', CONCAT(MOD($months, 12), ' m')))))"],
+            'mobile' => ['sql' => 'e.phone', 'type' => 'phone'], 'did_phone' => ['sql' => 'i.did_phone', 'type' => 'phone'],
+            'home_phone' => ['sql' => 'i.home_phone', 'type' => 'phone'], 'ad_username' => ['sql' => 'i.ad_username'],
+            'joining_date' => ['sql' => 'e.joining_date', 'type' => 'date'], 'id' => ['sql' => 'e.id', 'type' => 'num'],
+        ];
+        $select = ['e.id', 'e.avatar', DB::raw("IF(e.leaving_date IS NOT NULL AND e.leaving_date <= CURDATE(), 'Inactive', 'Active') as status")];
+        foreach ($cols as $k => $c) {
+            if ($k !== 'id') {
+                $select[] = DB::raw("{$c['sql']} as `$k`");
+            }
+        }
+
+        return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, ['select' => $select, 'countKey' => 'e.id',
+            'status' => '(e.leaving_date IS NULL OR e.leaving_date > CURDATE())', 'defaultSort' => ['name', 'asc']]);
+    }
+
+    /** Inline editing of the list (HTD-IT): Ext and Group (it_employee_info). */
+    public function inline(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $this->employee($cid, $id);
+        $rules = ['ext' => 'nullable|string|max:20', 'ring_groups' => 'nullable|string|max:2000'];
+        $field = (string) $request->input('field');
+        abort_unless(isset($rules[$field]), 422, __('This field cannot be edited here.'));
+        $value = trim((string) $request->input('value')) ?: null;
+        validator([$field => $value], [$field => $rules[$field]])->validate();
+        DB::table('it_employee_info')->updateOrInsert(['employee_id' => $id], ['company_id' => $cid, $field => $value, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'value' => $value]);
+    }
+
     public function show(Request $request, int $id)
     {
         $this->allow($request, 'itadmin_view');

@@ -1301,6 +1301,8 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::delete('photos/{id}', [$ct, 'deletePhoto'])->whereNumber('id');
         Route::get('photos/{id}/file', [$ct, 'photoFile'])->whereNumber('id');
         $em = \App\Http\Controllers\ItAdmin\ItEmployeeController::class;
+        Route::get('employees-list', [$em, 'index']);
+        Route::post('employees-list/{id}/inline', [$em, 'inline'])->whereNumber('id');
         Route::get('employees/{id}/summary', [$em, 'show'])->whereNumber('id');
         Route::post('employees/{id}/summary/{section}', [$em, 'save'])->whereNumber('id');
         $fm = \App\Http\Controllers\ItAdmin\ItFloorMapController::class;

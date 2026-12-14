@@ -1125,7 +1125,7 @@ export const MENU = [
                     { label: 'IT_Dashboard', to: '/app/itadmin/dashboard', permissions: ['itadmin_view'] },
                     { label: 'IT_KnowledgeBase', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
                     { label: 'IT_Applications', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },
-                    { label: 'Employees', to: '/app/itadmin/employees', permissions: ['view_employee'] },
+                    { label: 'Employees', to: '/app/itadmin/employees', permissions: ['itadmin_view'] },
                     {
                         // 2026-12-12: HTD-IT's tree as of 2026-12-09 ("Branch Locations" with the 4 areas, Providers
                         // Multi-Location and Purchases inside it; Licenses / Passwords / Computers / Printers / Devices /

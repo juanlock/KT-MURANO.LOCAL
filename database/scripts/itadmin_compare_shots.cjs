@@ -8,7 +8,7 @@
  */
 const { chromium } = require('D:/WEBSITES-LOCAL/KT-MURANO.LOCAL/node_modules/playwright');
 const fs = require('fs'), path = require('path');
-const S = 'C:/Users/juanl/AppData/Local/Temp/claude/s/356664917448/scratchpad';
+const S = process.env.SHOTS_DIR || 'C:/Users/juanl/AppData/Local/Temp/claude/s/332323746341/scratchpad';
 const ms = JSON.parse(fs.readFileSync(path.join(process.env.TEMP, 'murano_check_sess.json'), 'utf8'));
 const hs = JSON.parse(fs.readFileSync(S + '/htd_sess.json', 'utf8'));
 const PAIRS = [
@@ -18,6 +18,7 @@ const PAIRS = [
   ['licenses', '/admin/licenses', '/next/itadmin/licenses'], ['applications', '/admin/applications', '/next/itadmin/applications'],
   ['passwords', '/admin/passwords', '/next/itadmin/passwords'], ['kb', '/admin/knowledge-base/list', '/next/itadmin/knowledge-base'],
   ['purchases', '/admin/purchases', '/next/itadmin/purchases'], ['gallery', '/admin/gallery', '/next/itadmin/gallery'],
+  ['droplists', '/admin/settings/droplists', '/next/itadmin/droplists'], ['employees', '/admin/employees', '/next/itadmin/employees'],
   ['dashboard', '/admin/location-dashboard', '/next/itadmin/dashboard'], ['monitoring', '/admin/monitoring', '/next/itadmin/monitoring'],
 ];
 const only = process.argv[2] ? process.argv[2].split(',') : null;

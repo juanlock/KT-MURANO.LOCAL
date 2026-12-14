@@ -286,7 +286,7 @@ onUnmounted(() => { freeUrls(); clearInterval(playTimer); window.removeEventList
 </script>
 
 <style scoped>
-.gal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 8px; }
+.gal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; margin-top: 8px; }
 .gal-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 136px; padding: 16px; text-align: center;
   border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
 .gal-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
