@@ -1125,7 +1125,8 @@ router.beforeEach(async (to, from) => {
     // never "Page not available". Checked before the permission gate below.
     if (to.name === 'dashboard') {
         // On a phone, a role with the phone board opens it instead (2026-12-01, Julio); ?full=1 = the full dashboard.
-        if (!to.query.full && window.matchMedia?.('(max-width: 768px)').matches && auth.can('transport_mobile_board')) {
+        // Not the SuperAdmin (2026-12-14): it holds every permission, so it would always land on Turismo's board.
+        if (!to.query.full && auth.user?.type !== 'SuperAdmin' && window.matchMedia?.('(max-width: 768px)').matches && auth.can('transport_mobile_board')) {
             return '/transport/movil';
         }
         const roleHome = auth.user?.role_home;
