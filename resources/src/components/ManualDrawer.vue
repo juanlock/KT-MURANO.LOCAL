@@ -71,6 +71,9 @@
         <a-button v-if="hasOwnFlyer" type="primary" block :loading="ownLoading === 'flyer'" style="margin-bottom: 8px" @click="openOwn('flyer')">
           <DownloadOutlined /> {{ L(`${company}'s flyer (PDF)`, `Flyer de ${company} (PDF)`) }}
         </a-button>
+        <a-button v-if="hasOwnMarketing" type="primary" ghost block :loading="ownLoading === 'marketing'" style="margin-bottom: 8px" @click="openOwn('marketing')">
+          <DownloadOutlined /> {{ L('Marketing flyer (PDF)', 'Flyer Marketing (PDF)') }}
+        </a-button>
         <a-button v-if="hasOwnManual" :type="hasOwnFlyer ? 'default' : 'primary'" block :loading="ownLoading === 'manual'" style="margin-bottom: 8px" @click="openOwn('manual')">
           <DownloadOutlined /> {{ L(`${company}'s manual (PDF)`, `Manual de ${company} (PDF)`) }}
         </a-button>
@@ -189,6 +192,8 @@ const hasOwnManual = computed(() => !!auth.user?.company_manual && (!pickedType.
 // Only the Manager and the SuperAdmin (the server sets company_flyer for them only, 2026-11-13).
 // Its own documents also when the SuperAdmin's type selector shows the company's own type.
 const ownType = computed(() => !pickedType.value || pickedType.value === companyType.value);
+// The company's marketing flyer for the web (2026-12-14): every user of the company.
+const hasOwnMarketing = computed(() => !!auth.user?.company_marketing && ownType.value);
 const hasOwnFlyer = computed(() => !!auth.user?.company_flyer && ownType.value);
 // A company with its own flyer never gets the type's generic one (2026-11-13: it downloaded the old 2-page flyer).
 const hideTypeFlyer = computed(() => !!auth.user?.company_has_flyer && ownType.value);

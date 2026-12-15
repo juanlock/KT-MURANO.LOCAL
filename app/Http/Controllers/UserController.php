@@ -327,6 +327,9 @@ class UserController extends BaseController
             // The company has one at all (then nobody gets the type's generic 2-page flyer instead).
             'company_has_flyer' => \App\Http\Controllers\CompanyManualsController::ownPath(
                 $user->type === 'SuperAdmin' ? (int) $this->resolveActingCompanyId($request) : (int) $user->company_id, 'es', 'flyer') !== null,
+            // Its marketing flyer for the web (2026-12-14): no sensitive data, every user of the company sees it.
+            'company_marketing' => \App\Http\Controllers\CompanyManualsController::ownPath(
+                $user->type === 'SuperAdmin' ? (int) $this->resolveActingCompanyId($request) : (int) $user->company_id, 'es', 'marketing') !== null,
             'company_flyer' => \App\Http\Controllers\CompanyManualsController::seesFlyer($user) && \App\Http\Controllers\CompanyManualsController::ownPath(
                 $user->type === 'SuperAdmin' ? (int) $this->resolveActingCompanyId($request) : (int) $user->company_id, 'es', 'flyer') !== null,
             // Else the company's business-type start page (hospital -> Hospital dashboard, 2026-10-20).

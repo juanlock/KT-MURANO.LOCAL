@@ -35,10 +35,11 @@ class CompanyManualsController extends Controller
      * The book icon's "Download the manual" opens it instead of the type's PDF. It may hold the
      * company's figures, so only roles with the dashboard permission get it.
      */
-    /** $kind: manual (the guide) or flyer (2026-11-13: the owner's flyer, files/company_{id}/manual/flyer-{lang}.pdf). */
+    /** $kind: manual (the guide), flyer (2026-11-13: the owner's flyer, files/company_{id}/manual/flyer-{lang}.pdf) or
+     *  marketing (2026-12-14: the flyer for the web, fictitious figures only -- any user of the company may open it). */
     public static function ownPath(int $companyId, string $lang = 'es', string $kind = 'manual'): ?string
     {
-        $kind = $kind === 'flyer' ? 'flyer' : 'manual';
+        $kind = in_array($kind, ['flyer', 'marketing'], true) ? $kind : 'manual';
         foreach (array_unique([$lang === 'en' ? 'en' : 'es', 'es', 'en']) as $l) {
             $rel = 'files/company_'.$companyId.'/manual/'.$kind.'-'.$l.'.pdf';
             if (is_file(public_path($rel))) {
@@ -57,8 +58,8 @@ class CompanyManualsController extends Controller
     {
         $user = $request->user('api');
         abort_unless($user, 401);
-        abort_unless($user->type === 'SuperAdmin' || $user->roles()->first()?->permissions->contains('name', 'dashboard'), 403);
         $kind = (string) $request->input('kind', 'manual');
+        abort_unless($kind === 'marketing' || $user->type === 'SuperAdmin' || $user->roles()->first()?->permissions->contains('name', 'dashboard'), 403);
         abort_if($kind === 'flyer' && ! self::seesFlyer($user), 403);
         $companyId = \App\Support\CompanyFiles::actingCompanyId($request);
         $rel = self::ownPath($companyId, (string) $request->input('lang', 'es'), $kind);
@@ -79,7 +80,7 @@ class CompanyManualsController extends Controller
     private static function downloadName(int $companyId, string $file): string
     {
         $company = \Illuminate\Support\Str::slug((string) DB::table('companies')->where('id', $companyId)->value('name')) ?: 'empresa';
-        $kind = str_starts_with($file, 'flyer') ? 'Flyer' : 'Manual';
+        $kind = str_starts_with($file, 'marketing') ? 'Flyer-Marketing' : (str_starts_with($file, 'flyer') ? 'Flyer' : 'Manual');
 
         return str_replace(' ', '-', \Illuminate\Support\Str::title(str_replace('-', ' ', $company))).'-'.$kind;
     }
@@ -88,7 +89,7 @@ class CompanyManualsController extends Controller
     public function file(Request $request, int $company, string $name)
     {
         $file = (string) $request->query('file');
-        abort_unless(preg_match('/^(manual|flyer)-(es|en)\.pdf$/', $file), 404);
+        abort_unless(preg_match('/^(manual|flyer|marketing)-(es|en)\.pdf$/', $file), 404);
         $rel = 'files/company_'.$company.'/manual/'.$file;
         abort_unless(is_file(public_path($rel)), 404);
 
