@@ -43,7 +43,7 @@ class MuranoPaLlevar extends Command
         $this->say('build: ok');
 
         // 2. local backup + copies for the external backup program -------------------------------------------
-        [, $o] = $this->script('protocol_copia_bd.php', "\$backupTag = 'pallevar';", 1800, '2G');
+        [, $o] = $this->script('protocol_copia_bd.php', "\$backupTag = 'pallevar';", 1800, '-1');
         $files = [];
         foreach ($o as $l) {
             if (preg_match('/Backup written to: (.+?\.zip) \(([\d.]+) MB/', $l, $m)) {
@@ -152,7 +152,7 @@ class MuranoPaLlevar extends Command
             if ($failed) {
                 return 1;
             }
-            [$c, $o] = $this->script('protocol_prod_push.php', '$apply = true;', 1800);
+            [$c, $o] = $this->script('protocol_prod_push.php', '$apply = true;', 1800, '2G');
             $pushed = $c === 0 && ! preg_grep('/No production pull|gave new ids|Nothing sent to the production|deploy the code first|Exception|ERROR/i', $o);
             $this->say('dev data -> production'.($pushed ? '' : ' (NOT sent)').':', $this->pick($o, [
                 '/companies in production/', '/not sent|nothing to send|Sent\./i', '/new id/i', '/CONFLICT/i', '/: new [1-9]|inserted|updated/',
