@@ -50,6 +50,18 @@ export const TYPES = {
       P('Portfolio and documents', 'Portafolio y documentos', 'Show your work on your website and keep contracts and manuals in the archive.', 'Muestre su trabajo en su web y guarde contratos y manuales en el archivo.'),
     ],
   },
+  it_admin: {
+    label: { en: 'IT administration (own network)', es: 'Administración de TI (red propia)' },
+    tagline: { en: 'Your whole network, devices and providers in one place.', es: 'Toda su red, equipos y proveedores en un solo lugar.' },
+    intro: { en: 'For companies that run their own offices, network and IT.', es: 'Para empresas que administran sus propias oficinas, red y sistemas.' },
+    points: [
+      P('Each location at a glance', 'Cada ubicación de un vistazo', 'Address with the map, Internet lines, networks, devices, people and who to call, in one page.', 'Dirección con el mapa, líneas de Internet, redes, equipos, personas y a quién llamar, en una sola ficha.'),
+      P('Networks and devices', 'Redes y equipos', 'IP networks, scans that find what is connected, and every device with its IP, room and person.', 'Redes IP, escaneos que encuentran lo conectado y cada equipo con su IP, sala y persona.'),
+      P('Providers, licenses and purchases', 'Proveedores, licencias y compras', 'Contracts, accounts and support numbers per location; licenses and purchases linked to the devices.', 'Contratos, cuentas y teléfonos de soporte por ubicación; licencias y compras vinculadas a los equipos.'),
+      P('Passwords vault and procedures', 'Bóveda de contraseñas y procedimientos', 'Encrypted passwords with a log of who saw them; step-by-step IT procedures.', 'Contraseñas cifradas con registro de quién las vio; procedimientos de TI paso a paso.'),
+      P('Monitoring', 'Monitoreo', 'Devices and Internet lines checked all the time, with alerts.', 'Equipos y líneas de Internet revisados todo el tiempo, con alertas.'),
+    ],
+  },
   landscaping: {
     label: { en: 'Landscaping / lawn care', es: 'Jardinería / paisajismo' },
     tagline: { en: 'Crews, routes and invoices without paperwork.', es: 'Cuadrillas, rutas y facturas sin papeleo.' },
@@ -265,6 +277,7 @@ const F = (icon, en, es) => ({ icon, t: { en, es } });
 export const FLYER = {
   general: { icon: '🏢', color: '#4f46e5', flow: [F('🧾', 'Quote', 'Cotiza'), F('🛒', 'Sell', 'Vende'), F('💳', 'Get paid', 'Cobra'), F('📊', 'Measure', 'Mide')] },
   it_services: { icon: '💻', color: '#2563eb', flow: [F('📩', 'Request', 'Solicitud'), F('🗂️', 'Project', 'Proyecto'), F('🛠️', 'Service', 'Servicio'), F('🔁', 'Monthly billing', 'Cobro mensual')] },
+  it_admin: { icon: '🖧', color: '#0078d4', flow: [F('📍', 'Location', 'Ubicación'), F('🌐', 'Network', 'Red'), F('💻', 'Devices', 'Equipos'), F('🔔', 'Alerts', 'Alertas')] },
   landscaping: { icon: '🌿', color: '#16a34a', flow: [F('📅', 'Schedule', 'Programa'), F('🚚', 'Crew on route', 'Cuadrilla en ruta'), F('✅', 'Job done', 'Trabajo hecho'), F('💵', 'Invoice', 'Factura')] },
   salon: { icon: '💇', color: '#db2777', flow: [F('📱', 'Online booking', 'Reserva en línea'), F('📸', 'Choose the style', 'Elige el estilo'), F('✂️', 'Service', 'Servicio'), F('💳', 'Pay with PIN', 'Cobro con PIN')] },
   barber: { icon: '💈', color: '#0f766e', flow: [F('📱', 'Booking', 'Reserva'), F('📸', 'Pick the cut', 'Elige el corte'), F('✂️', 'Barber', 'Barbero'), F('💵', 'Commission', 'Comisión')] },

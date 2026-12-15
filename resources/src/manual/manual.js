@@ -957,6 +957,106 @@ export const MANUAL = [
           es: ['**Reporte de salidas**: las salidas del día por agencia como en el Excel de la propia agencia: embarques, horas, pasajeros, ingresos y ocupación de cada bus.', '**Rentabilidad por ruta**: por viaje, pasajes y encomiendas menos tripulación, planilla, combustible, mantenimiento, depreciación, peajes, agencia y el refrigerio VIP. Los datos que faltan se listan, nunca se inventan; un viaje programado está "pendiente", no es una pérdida.', '**Indicadores** y **Riesgos**: las mismas cifras en gráficos, y las alertas cuando una ruta o un bus cruza un límite.', '**Reclamos**: cuántos reclamos llegan, nunca quién reclamó ni qué escribió.', '**Resumen del negocio**: ingresos y pasajes de hoy y del mes por agencia, rutas más vendidas y lo que vence en los buses.', '**General**: el resto del panel. Todo usa el filtro de fechas de arriba.'],
         },
       },
+      {
+        id: 'tr-boards-new', perms: ['transport_profit', 'transport_monitor'], paths: ['dashboard'],
+        title: { en: 'Boards added in December', es: 'Tableros nuevos de diciembre' },
+        steps: {
+          en: ['**Channels**: sales by channel (ticket office, web, agencies, apps) with the real figures Jelaf reports; a red band says when Jelaf data does not cover the chosen period.', '**Refunds**: refunds and cancellations per route and channel, with the same red band.', '**Suppliers** (Administration): who we buy from the most, who we owe the most and the spend per month; a click on the name opens the supplier\'s card (purchases, payments, owed).', '**Programming**: live chips; a click lists those departures. **Production** filters by direction.', 'Every board keeps one colour per figure, so the same card has the same colour on every board.'],
+          es: ['**Canales**: ventas por canal (boletería, web, agencias, apps) con las cifras reales que informa Jelaf; una franja roja avisa cuando los datos de Jelaf no cubren el período elegido.', '**Devoluciones**: devoluciones y anulaciones por ruta y canal, con la misma franja roja.', '**Proveedores** (Administración): a quién más le compramos, a quién más le debemos y el gasto por mes; un clic en el nombre abre la ficha del proveedor (compras, pagos, por pagar).', '**Programación**: chips en vivo; un clic lista esas salidas. **Producción** filtra por sentido.', 'Cada tablero mantiene un color por cifra: la misma tarjeta tiene el mismo color en todos los tableros.'],
+        },
+      },
+      {
+        id: 'tr-passengers', perms: ['transport_profit', 'transport_aurasoft_import'], paths: ['transport/passengers'],
+        title: { en: 'Passengers', es: 'Pasajeros' },
+        steps: {
+          en: ['**Transport › Passengers**: every passenger of a departure from Jelaf (after the detailed settlement), with seat, document and boarding.', 'In **Today\'s sales**, a click on Passengers or Seats opens that departure\'s passengers, tickets and boarding.', 'Blocked seats with a made-up document are left out, so the counts match the bus.'],
+          es: ['**Transporte › Pasajeros**: cada pasajero de una salida tomado de Jelaf (después de la liquidación detallada), con asiento, documento y abordaje.', 'En **Ventas del día**, un clic en Pasajeros o Asientos abre los pasajeros, boletos y abordaje de esa salida.', 'Los asientos bloqueados con un documento inventado se dejan fuera, para que los totales coincidan con el bus.'],
+        },
+      },
+      {
+        id: 'tr-jelaf', perms: ['transport_aurasoft_import'], paths: ['transport/jelaf'],
+        title: { en: 'Jelaf reports', es: 'Reportes de Jelaf' },
+        steps: {
+          en: ['**Transport › Jelaf**: one tab per Jelaf report (programming, departures schedule, times between stops, crew lists, catalogs…). Each tab shows its source and its last run.', '**Update all** brings every report and shows one result row per report; **Import now** brings just that one.', 'Production downloads them by itself; the history keeps every run.'],
+          es: ['**Transporte › Jelaf**: una pestaña por reporte de Jelaf (programación, rol de salidas, tiempos entre paradas, listas de pilotos y terramozas, catálogos…). Cada pestaña muestra su fuente y su última corrida.', '**Actualizar todo** trae todos los reportes y muestra una fila de resultado por reporte; **Importar ahora** trae solo ese.', 'Producción los descarga sola; el historial guarda cada corrida.'],
+        },
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------ itadmin
+  {
+    key: 'itadmin', module: 'itadmin', perms: ['itadmin_view'], paths: ['itadmin'],
+    title: { en: 'IT Admin', es: 'IT Admin' },
+    intro: {
+      en: 'The company\'s own network and IT: locations, Internet lines, networks, devices, providers, licenses, passwords and procedures, as in HTD-IT.',
+      es: 'La red y el área de sistemas de la empresa: ubicaciones, líneas de Internet, redes, equipos, proveedores, licencias, contraseñas y procedimientos, como en HTD-IT.',
+    },
+    sections: [
+      {
+        id: 'it-menu', paths: ['itadmin/dashboard', 'itadmin/locations'],
+        title: { en: 'The menu and a location\'s page', es: 'El menú y la ficha de una ubicación' },
+        steps: {
+          en: ['**IT Admin › Branch Locations** opens the first location\'s page and unfolds **1 · Internet**, **2 · Telephony**, **3 · Network**, **4 · Services**, **Providers Multi-Location** and **Purchases**.', 'The page has tabs: **General** (address with Google Maps, front photo, main phone and each person\'s ext, a tile per kind of record with its count, who to call), **NetMap**, **FloorMap**, the 4 areas, **Employees**, **Home Networks** and **Alerts**.', 'A tile opens its list already filtered to that location.'],
+          es: ['**IT Admin › Branch Locations** abre la ficha de la primera ubicación y despliega **1 · Internet**, **2 · Telefonía**, **3 · Red**, **4 · Servicios**, **Providers Multi-Location** y **Purchases**.', 'La ficha tiene pestañas: **General** (dirección con Google Maps, foto de fachada, teléfono principal y el anexo de cada persona, un mosaico por tipo de registro con su contador, a quién llamar), **NetMap**, **FloorMap**, las 4 áreas, **Employees**, **Home Networks** y **Alerts**.', 'Un mosaico abre su lista ya filtrada por esa ubicación.'],
+        },
+      },
+      {
+        id: 'it-lists', paths: ['itadmin/assets', 'itadmin/networks', 'itadmin/isp', 'itadmin/providers', 'itadmin/licenses', 'itadmin/services', 'itadmin/purchases', 'itadmin/employees'],
+        title: { en: 'Lists: filters, inline editing, merge', es: 'Listas: filtros, edición en la celda, fusionar' },
+        steps: {
+          en: ['Every list filters by any column, groups, sorts and exports. Inactive records are hidden until you turn them on.', 'A pencil (or a double-click) edits a cell in place; Enter saves, Esc cancels.', '**Merge** (in the form) joins a duplicate: choose which value stays per field; its linked records move and the duplicate is deleted.', '**Search everything** in the top bar finds devices, people, networks, providers, licenses… (passwords only with the vault permission).'],
+          es: ['Cada lista filtra por cualquier columna, agrupa, ordena y exporta. Los registros inactivos se ocultan hasta que los activa.', 'El lápiz (o doble clic) edita una celda en el lugar; Enter guarda, Esc cancela.', '**Merge** (en el formulario) une un duplicado: elija qué valor queda en cada campo; sus registros vinculados se mueven y el duplicado se elimina.', '**Search everything** en la barra de arriba encuentra equipos, personas, redes, proveedores, licencias… (contraseñas solo con el permiso de la bóveda).'],
+        },
+      },
+      {
+        id: 'it-devices', paths: ['itadmin/assets'],
+        title: { en: 'Devices', es: 'Equipos' },
+        steps: {
+          en: ['Each device has its IPs, network, room, person and status (Online, Spare, In storage, In repair, Deactivated).', '**Photos & files** takes pictures and documents (PDF, Word, Excel…). The star makes a picture the photo of its model, shown by every device of that model.', '**Import** brings the antivirus (SEP CSV) and remote access (GoTo) lists and matches them to the devices.'],
+          es: ['Cada equipo tiene sus IP, red, sala, persona y estado (Online, Spare, In storage, In repair, Deactivated).', '**Photos & files** recibe fotos y documentos (PDF, Word, Excel…). La estrella hace de una foto la foto de su modelo, que muestran todos los equipos de ese modelo.', '**Import** trae las listas de antivirus (CSV de SEP) y de acceso remoto (GoTo) y las cruza con los equipos.'],
+        },
+      },
+      {
+        id: 'it-close', perms: ['itadmin_manage'], paths: ['itadmin/locations'],
+        title: { en: 'Switch off or delete a location', es: 'Apagar o eliminar una ubicación' },
+        steps: {
+          en: ['Switching a location off (or deleting it) first asks **where does everything go**: for each kind of record (devices, networks, ISP, providers, services, licenses, passwords, provider tabs) move it to another location, keep it as history or deactivate it.', 'Deleting moves everything; its rooms, floor maps, scans and monitoring are deleted with it. Each moved record notes where it came from.'],
+          es: ['Apagar una ubicación (o eliminarla) pregunta primero **a dónde va todo**: para cada tipo de registro (equipos, redes, ISP, proveedores, servicios, licencias, contraseñas, pestañas de proveedores) moverlo a otra ubicación, dejarlo como historial o desactivarlo.', 'Al eliminar se mueve todo; sus salas, planos, escaneos y monitoreo se eliminan con ella. Cada registro movido anota de dónde vino.'],
+        },
+      },
+      {
+        id: 'it-vault', perms: ['itadmin_passwords'], paths: ['itadmin/passwords'],
+        title: { en: 'Passwords vault', es: 'Bóveda de contraseñas' },
+        steps: {
+          en: ['Only roles with the vault permission see it. Passwords are stored encrypted; each reveal or change is logged, with its history.'],
+          es: ['Solo los roles con el permiso de la bóveda la ven. Las contraseñas se guardan cifradas; cada vez que se muestran o cambian queda registrado, con su historial.'],
+        },
+      },
+      {
+        id: 'it-monitor', paths: ['itadmin/monitoring'],
+        title: { en: 'Monitoring (Alerts)', es: 'Monitoreo (Alertas)' },
+        steps: {
+          en: ['Checks (ping, port, web, certificate, DNS) on devices and Internet lines: OK, warning, critical or unknown, with alerts, acknowledge and planned downtime.', 'Public targets are checked by the server; the LAN by a small agent on a PC of the location.'],
+          es: ['Chequeos (ping, puerto, web, certificado, DNS) a equipos y líneas de Internet: OK, advertencia, crítico o desconocido, con alertas, reconocimiento y mantenimiento programado.', 'Los destinos públicos los revisa el servidor; la red local, un pequeño agente en una PC de la ubicación.'],
+        },
+      },
+      {
+        id: 'it-lists-edit', perms: ['itadmin_lists'], paths: ['itadmin/droplists'],
+        title: { en: 'Droplists', es: 'Listas desplegables' },
+        steps: {
+          en: ['**IT Admin › Droplists**: the drop lists of the forms, per company: add, rename (the records follow), switch off, order and, for service types, the IT area.', 'An option in use cannot be removed, only switched off. Locked options are used by the system.'],
+          es: ['**IT Admin › Droplists**: las listas desplegables de los formularios, por empresa: agregar, renombrar (los registros cambian con ella), apagar, ordenar y, en los tipos de servicio, el área IT.', 'Una opción en uso no se puede quitar, solo apagar. Las bloqueadas las usa el sistema.'],
+        },
+      },
+      {
+        id: 'it-tickets', paths: ['itadmin/dashboard'],
+        title: { en: 'Tickets', es: 'Tickets' },
+        steps: {
+          en: ['IT tickets go in the **Help desk** module.'],
+          es: ['Los tickets de IT van en el módulo **Mesa de ayuda**.'],
+        },
+      },
     ],
   },
 
