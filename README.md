@@ -204,6 +204,8 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
 ### 2026-12-14 (Optimum)
+- Manuales: capítulo de IT Admin (menú, listas, equipos, cierre de ubicación, bóveda, monitoreo, Droplists; tickets por Helpdesk) y Turismo al día; manuales y flyers por tipo regenerados.
+- Menú Manual → Su empresa: botón «Flyer Marketing (PDF)», el flyer para la web (sin datos sensibles, cifras ficticias), para todos los usuarios de la empresa.
 
 - IT Admin igual a HTD-IT: listas desplegables editables por compañía (Droplists), cerrar / eliminar una ubicación preguntando a dónde va cada registro, grupos de timbrado del empleado, lista propia de Empleados de IT.
 - IT Admin: fusionar duplicados, búsqueda global, documentos y foto del modelo en los equipos.
