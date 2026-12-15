@@ -203,6 +203,16 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-15 (Home)
+- Tablero de Turismo → Operaciones: nueva pestaña **Rol de salidas** (Jelaf Programación): piloto de cada salida, salidas que partieron sin piloto y las de los próximos 7 días, carga y horas de cada piloto, y cuándo queda libre cada bus (llegada según los tiempos entre oficinas de Jelaf).
+- Administración: nueva pestaña **Liq. por bus** (pasajes y encomiendas por placa, comisión y neto); en Caja, **Cobros y gastos de Jelaf** (gastos por punto y concepto, tarjetas, excesos); en Devoluciones, **boletos postergados**; en Canales, **ventas por internet** (plataformas, días de anticipación y rutas).
+- Integración → Jelaf → AuraSoft: **una pestaña por archivo** también para los del catálogo (G07, G08, G10, G12, G17, G18, G21, GX20 y GX29), cada una con su historial, su descarga y «Importar ahora»; todas las pestañas permiten importar a mano.
+- Al pie de cada tablero, la línea **«Jelaf:»** dice de qué menú y opción de Jelaf salen sus datos.
+- Jelaf → nueva pestaña **Estadísticas**: una fila por cada corrida nocturna (inicio, fin, tiempos, reportes, archivos y registros) con su detalle en un modal.
+- Jelaf deja de pedir los 4 reportes que llegaban vacíos (sus carpetas pasan a «--VACIO-EXCLUIDO»); las detracciones se piden una vez al mes.
+- Todos los reportes de Jelaf cubren desde el 01-01: se cargó el año de Caja, el catálogo, los 6 reportes nuevos, Pasajeros Frecuentes y el Rol de salidas.
+- Setup: `npm run build`. El año de Jelaf se carga en producción aparte (respaldo antes).
+
 ### 2026-12-14 (Optimum)
 - Manuales: capítulo de IT Admin (menú, listas, equipos, cierre de ubicación, bóveda, monitoreo, Droplists; tickets por Helpdesk) y Turismo al día; manuales y flyers por tipo regenerados.
 - Menú Manual → Su empresa: botón «Flyer Marketing (PDF)», el flyer para la web (sin datos sensibles, cifras ficticias), para todos los usuarios de la empresa.
@@ -237,16 +247,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - El grupo de menú **SuperAdmin** sale en orden alfabético.
 - **El aspecto del menú es de cada usuario:** color, tipo de menú, contraído y demás se guardan en la cuenta; otro login abierto en el mismo navegador ya no lo cambia.
 - Setup: Optimum tiene ahora Git para Windows instalado.
-
-### 2026-12-10 (Optimum)
-- **Carpetas de Jelaf ordenadas como su menú:** una carpeta por reporte con el mismo número y nombre (R1, R2, G01…G22; GX24 y GX34 para los que no salen en el menú), cada una con «Bajados por Juan» y «Bajados por Jarvis--AUTOMATICO», y un LEEME con el enlace, las variables y el horario.
-- **Más reportes automáticos de Jelaf:** ventas web, boletos postergados, excesos, liquidación de unidades, informes de caja, tarjetas de crédito y 13 reportes más del menú (fecha abierta, consolidado de pasajes, etc.), uno por uno y con pausas.
-- Jelaf corre **una sola vez al día, 22:00 hora de Perú**, en producción.
-- La bajada de todo el año (desde el 01-01) corre aparte en DreamHost, sin cargar a producción.
-- Tablero de Turismo → Administración: pestañas nuevas **Canales** (venta por canal, forma de pago, puntos, cajeros, servicio, por día y alertas de asientos con DNI inventado) y **Devoluciones** (notas de crédito, reintegros, fecha abierta, por cobrar, detracciones), vivas: cada tarjeta y fila abre su detalle.
-- **Pasajeros** ya muestra diciembre (pasajes de Jelaf) y carga en ~1 s; el aviso de demora sale desde 3 s.
-- Franja roja abajo cuando faltan datos, con los días que hay y los huecos reales. Grupos de pestañas en una sola línea.
-- Webs importadas en su propio dominio con direcciones cortas (`/about.html`). New Era, Ruba, Guimac y kcoltech.net ya se sirven desde Murano.
 
 ## Session protocols
 

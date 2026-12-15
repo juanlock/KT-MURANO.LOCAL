@@ -871,7 +871,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/day-sales/passengers', 'daySalesPassengers')->middleware('dashtab:transport_daysales');
         Route::get('/point-sales', 'pointSales')->middleware('dashtab:transport_pointsales');
         Route::get('/cashbook', 'cashbook')->middleware('dashtab:transport_cashbook');
-        Route::get('/jelaf-board/{board}', 'jelafBoard')->whereIn('board', ['channels', 'refunds', 'detail'])->middleware('dashtab:transport_channels,transport_refunds');
+        Route::get('/jelaf-board/{board}', 'jelafBoard')->whereIn('board', ['channels', 'refunds', 'detail', 'cash-extras', 'units', 'roster'])->middleware('dashtab:transport_channels,transport_refunds,transport_cashbook,transport_units,transport_roster');
         Route::get('/aura-parcels', 'auraParcels')->middleware('dashtab:transport_aura_parcels');
         Route::get('/report-sources', 'reportSources');
         Route::get('/customers-board', 'customers')->middleware('dashtab:transport_customers');
@@ -921,6 +921,8 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/', 'index');
         Route::get('/runs', 'runs');
         Route::get('/runs/{id}/download', 'download')->whereNumber('id');
+        Route::get('/stats', 'stats');
+        Route::get('/stats/{day}', 'statsDay');
         Route::post('/run', 'run');
         Route::post('/ips/check', 'checkIps');
         Route::put('/ips', 'saveIps');

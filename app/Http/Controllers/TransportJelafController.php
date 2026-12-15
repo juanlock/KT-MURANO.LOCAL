@@ -49,6 +49,17 @@ class TransportJelafController extends Controller
             }
         }
         foreach (JelafSync::REPORTS as $key => [$name, $what]) {
+            // One tab per catalog file (user, 2026-12-15: "cada archivo tiene su tab"): G07, G08... each with its own history.
+            if ($key === 'catalog') {
+                foreach (\App\Services\JelafCatalog::active() as $code => $item) {
+                    [$last, $lastOk] = $this->codeLast($cid, $code);
+                    $reports[] = ['key' => "catalog:$code", 'name' => $item['folder'], 'what' => $item['what'] ?? '', 'last' => $last, 'last_ok' => $lastOk,
+                        'source' => ['screen' => $item['screen'], 'api' => $item['api'], 'vars' => array_map(fn ($v) => $v === '' ? 'vacío = todos' : str_replace('{d}', 'el día (dd/mm/aaaa)', (string) $v), $item['body'] ?? [])],
+                        'site' => $site, 'dated' => true, 'max_days' => 31, 'monthly' => in_array($code, \App\Services\JelafCatalog::MONTHLY, true)];
+                }
+
+                continue;
+            }
             $last = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->orderByDesc('id')->first();
             $lastOk = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', $key)->where('status', 'ok')->orderByDesc('id')->first();
             $prog = in_array($key, JelafSync::GROUPS['programacion'][1], true);
@@ -59,6 +70,7 @@ class TransportJelafController extends Controller
 
         $groups = [];
         foreach (JelafSync::GROUPS as $key => [$name, $keys]) {
+            $keys = array_merge(...array_map(fn ($k) => $k === 'catalog' ? array_map(fn ($c) => "catalog:$c", array_keys(\App\Services\JelafCatalog::active())) : [$k], $keys));
             $groups[] = ['key' => $key, 'name' => $name, 'reports' => $keys];
         }
 
@@ -120,7 +132,10 @@ class TransportJelafController extends Controller
         $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $q = DB::table('transport_jelaf_runs as r')->leftJoin('users as u', 'u.id', '=', 'r.user_id')->where('r.company_id', $cid);
         // One report's history (2026-12-02: each report in its own tab).
-        if (array_key_exists((string) $request->input('report'), JelafSync::REPORTS)) {
+        $code = $this->catalogCode((string) $request->input('report'));
+        if ($code) {
+            $q->where('r.report', 'catalog')->where('r.summary', 'like', '%"'.$code.'":%');
+        } elseif (array_key_exists((string) $request->input('report'), JelafSync::REPORTS)) {
             $q->where('r.report', $request->input('report'));
         }
         if ($s = trim((string) $request->input('search'))) {
@@ -130,15 +145,98 @@ class TransportJelafController extends Controller
         $limit = max(1, min(200, (int) $request->input('limit', 20)));
         $rows = $q->orderBy("r.$field", $dir)->orderByDesc('r.id')->forPage(max(1, (int) $request->input('page', 1)), $limit)
             ->get(['r.*', DB::raw("TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))) as user_name")])
-            ->map(function ($r) {
+            ->map(function ($r) use ($code) {
                 $r->summary = json_decode((string) $r->summary, true);
                 $r->report_name = JelafSync::REPORTS[$r->report][0] ?? $r->report;
+                if ($code) {
+                    $this->narrowToCode($r, $code);
+                }
                 $r->file_count = count($this->runFiles($r));
 
                 return $r;
             });
 
         return response()->json(['rows' => $rows, 'totalRows' => $total]);
+    }
+
+    /**
+     * Estadísticas (user, 2026-12-15): one row per nightly update -- day, date, start / end, time, files and rows -- of the
+     * reports that feed a board only (STATS_REPORTS / STATS_CODES below).
+     */
+    // 2026-12-15: the six file-only reports now feed boards (Caja, Canales, Devoluciones, Liquidación por bus) and count;
+    // GX29 is asked once a month. The excluded catalog codes (JelafCatalog::EXCLUDED) are no longer downloaded.
+    private const STATS_REPORTS = ['production', 'boarding', 'ahead', 'passengers', 'roster', 'times', 'cash', 'catalog',
+        'web', 'excess', 'cards', 'boxbook', 'postponed', 'units'];
+
+    private const STATS_CODES = ['G07', 'G08', 'G10', 'G12', 'G17', 'G18', 'G21', 'GX20', 'GX29'];
+
+    /** The night runs of the boards' reports, the catalog counted only for its used codes. */
+    private function nightRuns(int $cid, ?string $day = null)
+    {
+        $q = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('trigger', 'night')
+            ->whereIn('report', self::STATS_REPORTS)->whereNotNull('finished_at');
+        $day ? $q->whereDate('started_at', $day) : $q->where('started_at', '>=', now()->subDays(400)->toDateString());
+
+        return $q->orderBy('started_at')->get()->map(function ($r) {
+            $r->secs = max(0, strtotime((string) $r->finished_at) - strtotime((string) $r->started_at));
+            $r->codes = [];
+            if ($r->report === 'catalog') {
+                $sum = json_decode((string) $r->summary, true) ?: [];
+                $files = $rows = 0;
+                foreach (self::STATS_CODES as $code) {
+                    $cf = $cr = 0;
+                    foreach ((array) ($sum[$code] ?? []) as $res) {
+                        if (preg_match('/^ok \((\d+)\)/', (string) $res, $m)) {
+                            $cf++;
+                            $cr += (int) $m[1];
+                        }
+                    }
+                    $r->codes[] = ['code' => $code, 'name' => \App\Services\JelafCatalog::ITEMS[$code]['folder'] ?? $code, 'files' => $cf, 'rows' => $cr];
+                    $files += $cf;
+                    $rows += $cr;
+                }
+                $r->files = $files;
+                $r->rows = $rows;
+            }
+
+            return $r;
+        });
+    }
+
+    /** GET transport/jelaf/stats?page&limit&SortType -- one row per night. */
+    public function stats(Request $request)
+    {
+        $cid = $this->company($request);
+        $nights = $this->nightRuns($cid)->groupBy(fn ($r) => substr((string) $r->started_at, 0, 10))->map(function ($runs, $day) {
+            $start = $runs->min('started_at');
+            $end = $runs->max('finished_at');
+
+            return ['day' => $day, 'started_at' => $start, 'finished_at' => $end,
+                'wall_secs' => max(0, strtotime((string) $end) - strtotime((string) $start)), 'secs' => (int) $runs->sum('secs'),
+                'reports' => $runs->pluck('report')->unique()->count(), 'runs' => $runs->count(),
+                'ok' => $runs->where('status', 'ok')->count(), 'nodata' => $runs->where('status', 'nodata')->count(),
+                'failed' => $runs->where('status', 'failed')->count(), 'files' => (int) $runs->sum('files'), 'rows' => (int) $runs->sum('rows')];
+        })->values();
+        $asc = strtolower((string) $request->input('SortType')) === 'asc';
+        $field = in_array($request->input('SortField'), ['day', 'secs', 'wall_secs', 'files', 'rows'], true) ? $request->input('SortField') : 'day';
+        $nights = $asc ? $nights->sortBy($field)->values() : $nights->sortByDesc($field)->values();
+        $limit = max(1, min(200, (int) $request->input('limit', 20)));
+
+        return response()->json(['rows' => $nights->forPage(max(1, (int) $request->input('page', 1)), $limit)->values(), 'totalRows' => $nights->count()]);
+    }
+
+    /** GET transport/jelaf/stats/{day} -- that night's runs, one row per report (the catalog with its codes), and totals. */
+    public function statsDay(Request $request, string $day)
+    {
+        $cid = $this->company($request);
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $day), 422);
+        $rows = $this->nightRuns($cid, $day)->map(fn ($r) => ['id' => $r->id, 'report' => $r->report, 'name' => JelafSync::REPORTS[$r->report][0] ?? $r->report,
+            'date_from' => $r->date_from, 'date_to' => $r->date_to, 'started_at' => $r->started_at, 'finished_at' => $r->finished_at,
+            'secs' => $r->secs, 'files' => (int) $r->files, 'rows' => (int) $r->rows, 'status' => $r->status, 'message' => $r->message,
+            'codes' => $r->codes])->values();
+
+        return ['day' => $day, 'rows' => $rows, 'total' => ['secs' => $rows->sum('secs'), 'files' => $rows->sum('files'), 'rows' => $rows->sum('rows'),
+            'started_at' => $rows->min('started_at'), 'finished_at' => $rows->max('finished_at')]];
     }
 
     /**
@@ -187,6 +285,17 @@ class TransportJelafController extends Controller
                     $add($f);
                 }
             }
+        } elseif (str_starts_with($r->report, 'catalog')) {
+            foreach (\App\Services\JelafCatalog::active() as $c => $item) {
+                if ($r->report !== 'catalog' && $r->report !== "catalog:$c") {
+                    continue;
+                }
+                $dir = JelafSync::archiveDir(\App\Services\JelafCatalog::folder($c).'/'.JelafSync::SUB);
+                foreach ($days as $day) {
+                    $add("$dir/$c $day.xlsx");
+                    $add("$dir/$c ".date('Y-m', strtotime(substr($day, 0, 7).'-01 -1 month')).'.xlsx');   // monthly (GX29): the month before
+                }
+            }
         } elseif ($r->report === 'postponed') {
             foreach ($days as $day) {
                 $add(JelafSync::autoFile('postponed', "Postergados $day.xlsx"));
@@ -211,6 +320,9 @@ class TransportJelafController extends Controller
         $cid = $this->company($request);
         $run = DB::table('transport_jelaf_runs')->where('id', $id)->where('company_id', $cid)->first();
         abort_unless($run, 404);
+        if ($code = $this->catalogCode((string) $request->input('report'))) {
+            $this->narrowToCode($run, $code);   // a catalog code's tab downloads only that code's files
+        }
         $files = $this->runFiles($run);
         abort_unless($files, 404, __('The files of this import are no longer on the server.'));
         if (count($files) === 1) {
@@ -232,7 +344,10 @@ class TransportJelafController extends Controller
     public function run(Request $request)
     {
         $cid = $this->company($request);
+        $code = $this->catalogCode((string) $request->input('report'));
+        $code && $request->merge(['report' => 'catalog']);
         $d = $request->validate(['report' => 'required|in:'.implode(',', array_keys(JelafSync::REPORTS)), 'from' => 'required|date', 'to' => 'required|date|after_or_equal:from']);
+        JelafSync::$catalogOnly = $code ? [$code] : null;
         if (in_array($d['report'], ['ahead', 'passengers', 'roster'], true) && $d['to'] > now()->toDateString()) {
             // Seats sold ahead: from today up to 14 days on.
             abort_if(($d['report'] === 'ahead' && $d['from'] < now()->toDateString()) || $d['to'] > now()->addDays(14)->toDateString(), 422, __('Between today and 14 days ahead.'));
@@ -245,6 +360,57 @@ class TransportJelafController extends Controller
         abort_unless(JelafClient::envFile(), 422, __('The Jelaf login is not set on this server.'));
         @set_time_limit(600);
 
-        return ['run' => JelafSync::run($cid, $d['report'], $d['from'], $d['to'], 'manual', (int) $request->user('api')->id)];
+        $run = JelafSync::run($cid, $d['report'], $d['from'], $d['to'], 'manual', (int) $request->user('api')->id);
+        if ($code && $run) {
+            $this->narrowToCode($run, $code);
+        }
+
+        return ['run' => $run];
+    }
+
+    /** "catalog:G07" -> "G07" when it is an active catalog report, else null. */
+    private function catalogCode(string $key): ?string
+    {
+        $code = str_starts_with($key, 'catalog:') ? substr($key, 8) : null;
+
+        return $code && isset(\App\Services\JelafCatalog::active()[$code]) ? $code : null;
+    }
+
+    /**
+     * A catalog run seen from one code's tab: its status, files and rows are that code's alone (the run's summary keeps
+     * one result per day: "ok (n)", "sin datos" or "error: ...").
+     */
+    private function narrowToCode(object $r, string $code): void
+    {
+        $sum = is_array($r->summary) ? $r->summary : (json_decode((string) $r->summary, true) ?: []);
+        $days = (array) ($sum[$code] ?? []);
+        $files = $rows = $errors = 0;
+        foreach ($days as $v) {
+            if (str_starts_with((string) $v, 'ok')) {
+                $files++;
+                $rows += preg_match('/\((\d+)\)/', (string) $v, $m) ? (int) $m[1] : 0;
+            } elseif (str_starts_with((string) $v, 'error')) {
+                $errors++;
+            }
+        }
+        $r->report = "catalog:$code";
+        $r->report_name = \App\Services\JelafCatalog::ITEMS[$code]['folder'] ?? $code;
+        $r->summary = $days;
+        $r->files = $files;
+        $r->rows = $rows;
+        if ($r->status !== 'running') {
+            $r->status = $files ? 'ok' : ($errors ? 'failed' : 'nodata');
+            $r->message = $errors ? implode(' · ', array_unique(array_filter(array_map(fn ($v) => str_starts_with((string) $v, 'error') ? (string) $v : null, $days)))) : $r->message;
+        }
+    }
+
+    /** The last catalog run that asked for $code, and the last one that brought it. */
+    private function codeLast(int $cid, string $code): array
+    {
+        $runs = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', 'catalog')->where('summary', 'like', '%"'.$code.'":%')
+            ->orderByDesc('id')->limit(15)->get();
+        $runs->each(fn ($r) => $this->narrowToCode($r, $code));
+
+        return [$runs->first(), $runs->firstWhere('status', 'ok')];
     }
 }

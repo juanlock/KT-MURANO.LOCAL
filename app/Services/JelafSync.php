@@ -30,12 +30,12 @@ class JelafSync
         'roster' => ['Rol de salidas (tripulación)', 'Por cada salida: bus y placa, piloto, copiloto y terramoza con sus licencias, ruta, servicio, hora y hora de taller. De 7 días atrás a 14 adelante.'],
         'times' => ['Tiempos entre oficinas', 'Cuánto dura cada ruta por servicio (origen, destino, horas de viaje). Para la hora de llegada esperada.'],
         'catalog' => ['Resto del menú de Jelaf (catálogo)', 'Los demás reportes del menú (fecha abierta, notas de crédito, depósitos, ocupabilidad, comisiones, por cajero...), un archivo por reporte y día. Ver JelafCatalog.'],
-        'cards' => ['Tarjetas de crédito (venta y encomiendas)', 'Cada cobro con tarjeta de pasajes, encomiendas y exceso: fecha, oficina, punto de venta, cajero, tarjeta, comprobante e importe. Solo archivo por ahora.'],
-        'excess' => ['Liquidación Detallada Excesos', 'Cada cobro de exceso de equipaje y custodia: fecha, sucursal, punto de venta, cajero, comprobante, cliente, importe, tipo de pago y qué se cobró. Solo archivo por ahora.'],
-        'units' => ['Liquidación de Unidades', 'Por bus y salida: lo vendido en pasajes, encomiendas y giros (resumido, detallado y por boleto). Solo archivo por ahora.'],
-        'boxbook' => ['Informes de Caja (gastos e ingresos)', 'Los gastos y los ingresos de caja de cada día por oficina y punto de venta. Solo archivo por ahora.'],
-        'postponed' => ['Boletos Postergados', 'Cada boleto al que se le cambió la fecha de viaje: punto de venta, cliente, precio, destino, fechas de venta, de viaje y de postergación, quién lo recibió y quién lo postergó. Solo archivo por ahora.'],
-        'web' => ['Ventas Web (web, RedBus, Kupos)', 'Cada boleto vendido por internet: fecha de venta, documento, pasajero, fecha de viaje, ruta, servicio, orden e importe, agrupado por canal (Web, RedBus, Kupos, kiosco). Solo archivo por ahora.'],
+        'cards' => ['Tarjetas de crédito (venta y encomiendas)', 'Cada cobro con tarjeta de pasajes, encomiendas y exceso: fecha, oficina, punto de venta, cajero, tarjeta, comprobante e importe. Llena la conciliación de tarjetas del tab Caja.'],
+        'excess' => ['Liquidación Detallada Excesos', 'Cada cobro de exceso de equipaje y custodia: fecha, sucursal, punto de venta, cajero, comprobante, cliente, importe, tipo de pago y qué se cobró. Llena el exceso de equipaje del tab Caja.'],
+        'units' => ['Liquidación de Unidades', 'Por bus, salida y boleto: lo vendido en pasajes y encomiendas, la comisión y el neto (solo el formato por boleto). Llena Liquidación por bus.'],
+        'boxbook' => ['Informes de Caja (gastos e ingresos)', 'Los gastos y los ingresos de caja de cada día por oficina y punto de venta. Llena gastos e ingresos del tab Caja y los gastos con bus de Liquidación por bus.'],
+        'postponed' => ['Boletos Postergados', 'Cada boleto al que se le cambió la fecha de viaje: punto de venta, cliente, precio, destino, fechas de venta, de viaje y de postergación, quién lo recibió y quién lo postergó. Llena Postergados del tab Devoluciones y cambios.'],
+        'web' => ['Ventas Web (web, RedBus, Kupos)', 'Cada boleto vendido por internet: fecha de venta, documento, pasajero, fecha de viaje, ruta, servicio, orden e importe, agrupado por canal (Web, RedBus, Kupos, kiosco). Llena Ventas por internet del tab Canales.'],
         'cash' => ['Caja (punto de venta y anulados)', 'Por cada punto de venta y día: pasajes, encomiendas y exceso con efectivo, Yape y tarjetas, ingresos y egresos de caja; y los boletos anulados con su cajero. Llena el tab Caja.'],
     ];
 
@@ -142,6 +142,11 @@ class JelafSync
         '05 Pasajeros Frecuentes/' => 'G05 Pasajeros Frecuentes--AUTOMATICO/'.self::SUB.'/',
         '06 Control de Embarque/' => '06 Control de Embarque--AUTOMATICO/'.self::SUB.'/',
         '08 Programacion/' => '08 Programacion--AUTOMATICO/'.self::SUB.'/',
+        // Reports no longer asked for (2026-12-15): the server's old folder lands in the --VACIO-EXCLUIDO one.
+        'G15 Reporte Descuento Boletos--AUTOMATICO/' => 'G15 Reporte Descuento Boletos--VACIO-EXCLUIDO/',
+        'G22 Reporte De Deposito--AUTOMATICO/' => 'G22 Reporte De Deposito--VACIO-EXCLUIDO/',
+        'GX17 Reporte Cliente Credito--AUTOMATICO/' => 'GX17 Reporte Cliente Credito--VACIO-EXCLUIDO/',
+        'GX23 Reporte De Ocupabilidad--AUTOMATICO/' => 'GX23 Reporte De Ocupabilidad--VACIO-EXCLUIDO/',
     ];
 
     /** Report folders before -> after taking the number and name of Jelaf's menu as the user sees it (2026-12-09). */
@@ -257,6 +262,13 @@ class JelafSync
                     $target = $t;
                 }
             }
+            // Reports no longer asked for (2026-12-15): their folder ends in --VACIO-EXCLUIDO; the old LEEME goes.
+            foreach (JelafCatalog::EXCLUDED as $code) {
+                if (in_array($top, [JelafCatalog::ITEMS[$code]['folder'].'--AUTOMATICO', JelafCatalog::folder($code)], true)) {
+                    $target = JelafCatalog::folder($code);
+                    @unlink("$root/$top/LEEME--AUTOMATICO.txt");
+                }
+            }
             $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$top", \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             foreach ($it as $file) {
                 $path = str_replace('\\', '/', $file->getPathname());
@@ -265,7 +277,7 @@ class JelafSync
 
                     continue;
                 }
-                if (str_ends_with($path, '.part') || $file->getFilename() === 'LEEME--AUTOMATICO.txt') {
+                if (str_ends_with($path, '.part') || in_array($file->getFilename(), ['LEEME--AUTOMATICO.txt', 'LEEME--VACIO-EXCLUIDO.txt'], true)) {
                     continue;
                 }
                 $name = $file->getFilename();
@@ -305,7 +317,7 @@ class JelafSync
             'cancel' => ['Todos los días a las 22:00 (hora de Perú), junto con Punto de Venta', 'ayer y hoy, un archivo por día'],
             'cards' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy, máximo 7 días por archivo; pasajes, encomiendas y exceso'],
             'excess' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy (fecha de cobro), máximo 7 días por archivo'],
-            'units' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy, máximo 7 días por archivo; resumido, detallado y por boleto'],
+            'units' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy, máximo 7 días por archivo; solo el formato por boleto'],
             'boxbook' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy, un archivo de ingresos y uno de gastos por día'],
             'postponed' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy (fecha de postergación), un archivo por día'],
             'web' => ['Todos los días a las 22:00 (hora de Perú)', 'ayer y hoy (fecha de venta), máximo 7 días por archivo'],
@@ -359,7 +371,26 @@ class JelafSync
             }
         }
 
-        foreach (JelafCatalog::ITEMS as $code => $item) {
+        // The reports no longer asked for (2026-12-15): their folder stays, named --VACIO-EXCLUIDO, saying why.
+        foreach (JelafCatalog::EXCLUDED as $code) {
+            $item = JelafCatalog::ITEMS[$code];
+            $dir = self::archiveDir(JelafCatalog::folder($code));
+            @mkdir($dir, 0775, true);
+            $out = "REPORTE EXCLUIDO -- MURANO YA NO LO PIDE\r\n(archivo generado por Murano -- no editar a mano)\r\n\r\n"
+                .$item['folder']."\r\n".$item['what']."\r\n\r\n"
+                ."Desde el 15-12-2026 la corrida de las 22:00 ya no lo pide (pedido de Juan: \"dejar de pedir los que llegan vacíos\").\r\n"
+                .($code === 'GX17' ? "Motivo: Jelaf respondía con su propio error (\"Object reference not set to an instance of an object\").\r\n"
+                    : "Motivo: todas las noches llegaba vacío (\"sin datos\").\r\n")
+                .'Pantalla de Jelaf: '.$base.'/'.$item['screen']."/Index\r\n"
+                ."Para volver a pedirlo: quitarlo de JelafCatalog::EXCLUDED.\r\n";
+            $f = "$dir/LEEME--VACIO-EXCLUIDO.txt";
+            if (! is_file($f) || file_get_contents($f) !== $out) {
+                file_put_contents($f, $out);
+                $n++;
+            }
+        }
+
+        foreach (JelafCatalog::active() as $code => $item) {
             $dir = self::archiveDir(JelafCatalog::folder($code));
             @mkdir($dir, 0775, true);
             $out = "QUÉ BAJA MURANO SOLO EN ESTE FOLDER\r\n(archivo generado por Murano -- no editar a mano; se reescribe en cada Wake-up / Pa Llevar)\r\n\r\n"
@@ -518,12 +549,41 @@ class JelafSync
                 $rows = 0;
                 $sum = [];
                 $first = true;
-                foreach (JelafCatalog::ITEMS as $code => $item) {
+                foreach (JelafCatalog::active() as $code => $item) {
                     if (self::$catalogOnly && ! in_array($code, self::$catalogOnly, true)) {
                         continue;
                     }
                     $dir = self::archiveDir(JelafCatalog::folder($code).'/'.self::SUB);
                     @mkdir($dir, 0775, true);
+                    // Monthly ones (2026-12-15, GX29): the previous month in one call, only on the run that holds a day 1.
+                    if (in_array($code, JelafCatalog::MONTHLY, true)) {
+                        for ($d = strtotime($from); $d <= strtotime($to); $d += 86400) {
+                            if (date('d', $d) !== '01' && ! self::$catalogOnly) {
+                                continue;
+                            }
+                            $month = date('Y-m', strtotime(date('Y-m-01', $d).' -1 month'));
+                            if (isset($sum[$code][$month])) {
+                                continue;
+                            }
+                            $first || sleep(20);
+                            $first = false;
+                            try {
+                                $n = $client->export($item['api'], JelafCatalog::monthBody($code, $month), "$dir/$code $month.xlsx");
+                                $sum[$code][$month] = $n ? 'ok' : 'sin datos';
+                                if ($n) {
+                                    $files++;
+                                    $lines = \App\Support\JelafCatalogImport::importFile(self::companyId(), $code, "$month-01", "$dir/$code $month.xlsx");
+                                    $rows += $lines;
+                                    $sum[$code][$month] .= " ($lines)";
+                                }
+                            } catch (\Throwable $e) {
+                                $sum[$code][$month] = 'error: '.mb_substr($e->getMessage(), 0, 120);
+                            }
+                            $say("catalog $code $month: ".$sum[$code][$month]);
+                        }
+
+                        continue;
+                    }
                     for ($d = strtotime($from); $d <= strtotime($to); $d += 86400) {
                         if (! $first) {
                             sleep(20);
@@ -578,7 +638,8 @@ class JelafSync
                             $calls[] = ['ReporteLiqDetExcesos/get-reporte-liquidacionDE-excel-list', ['sucursal' => 0, 'empresa' => 0, 'usuario' => 0, 'Pventa' => 0, 'tipoDocumento' => '',
                                 'fecha' => $d->format('d/m/Y'), 'fecha1' => $e->format('d/m/Y'), 'razonsocial' => 'TODOS'], "Excesos $span$stamp"];
                         } else {
-                            foreach (['1' => 'RESUMIDO', '2' => 'DETALLADO', '3' => 'POR BOLETO'] as $tip => $label) {
+                            // Only POR BOLETO since 2026-12-15: the summary and the detail are its sums (Liquidación por bus adds them up).
+                            foreach (['3' => 'POR BOLETO'] as $tip => $label) {
                                 $calls[] = ['LiqUnidades/liquidacion-unidades-list-excel', ['Emp_Idx' => '1', 'Org_Und' => '', 'PVt_Idx' => '', 'Des_Idx' => '', 'Pro_Idx' => '', 'Und_Idx' => '',
                                     'Usr_Idx' => '', 'Tip_Flt' => '0', 'Tip_Rpt' => (string) $tip, 'Fec_Ini' => $d->format('d/m/Y'), 'Fec_Fin' => $e->format('d/m/Y'), 'Origen_Desc' => '',
                                     'PuntoVenta_Desc' => '', 'Destino_Desc' => '', 'Tipo' => '1', 'Empresa_Desc' => '', 'opcion' => (string) $tip, 'ExcluirOrg_Idx' => []], "LiquidacionUnidades $label $span$stamp"];
@@ -586,40 +647,44 @@ class JelafSync
                         }
                     }
                 }
-                $files = 0;
+                $files = $rows = 0;
                 foreach ($calls as $i => [$api, $payload, $name]) {
                     $client->export($api, $payload, "$dir/$name") && $files++;
-                    $say("$report $name: ".(is_file("$dir/$name") ? 'saved' : 'none'));
+                    // Loaded for the boards since 2026-12-15 (Caja, Liquidación por bus).
+                    $lines = is_file("$dir/$name") ? max(0, \App\Support\JelafExtraImport::importPath($cid, "$dir/$name")) : 0;
+                    $rows += $lines;
+                    $say("$report $name: ".(is_file("$dir/$name") ? "saved ($lines)" : 'none'));
                     if ($i < count($calls) - 1) {
                         sleep(20);
                     }
                 }
 
-                return $done($files ? 'ok' : 'nodata', $files, 0);
+                return $done($files ? 'ok' : 'nodata', $files, $rows);
             }
             // Boletos Postergados (2026-12-09, user: G13): one file per day of postponement, file only for now.
             if ($report === 'postponed') {
                 $dir = self::archiveDir(self::AUTO['postponed']);
                 @mkdir($dir, 0775, true);
-                $files = 0;
+                $files = $rows = 0;
                 for ($d = strtotime($from); $d <= strtotime($to); $d += 86400) {
                     $day = date('Y-m-d', $d);
                     $file = "$dir/Postergados $day.xlsx";
                     $client->export('BoletosPostergados/boletos-postergados-list-excel', ['Emp_Idx' => '1', 'Suc_Idx' => '', 'PVt_Idx' => '', 'Usr_Idx' => '',
                         'Fec_Ini' => date('d/m/Y', $d), 'Fec_Fin' => date('d/m/Y', $d)], $file) && $files++;
+                    $rows += is_file($file) ? max(0, \App\Support\JelafExtraImport::importPath($cid, $file)) : 0;
                     $say("postponed $day: ".(is_file($file) ? 'saved' : 'none'));
                     if ($d < strtotime($to)) {
                         sleep(20);
                     }
                 }
 
-                return $done($files ? 'ok' : 'nodata', $files, 0);
+                return $done($files ? 'ok' : 'nodata', $files, $rows);
             }
             // Ventas Web (2026-12-09, user: "empecemos el 02"): every online ticket by sale date, 7 days per call, file only for now.
             if ($report === 'web') {
                 $dir = self::archiveDir(self::AUTO['web']);
                 @mkdir($dir, 0775, true);
-                $files = 0;
+                $files = $rows = 0;
                 for ($d = \Illuminate\Support\Carbon::parse($from); $d->lte(\Illuminate\Support\Carbon::parse($to)); $d->addDays(7)) {
                     $e = $d->copy()->addDays(6)->min(\Illuminate\Support\Carbon::parse($to));
                     $file = "$dir/VentasWeb {$d->toDateString()}_{$e->toDateString()} (bajado ".now()->format('Y-m-d').').xlsx';
@@ -627,13 +692,14 @@ class JelafSync
                         'COD_PVENTA' => 0, 'PUNTO_VENTA' => '', 'COD_USER' => 0, 'USUARIO' => '', 'RD_FECHA' => '0', 'FECHA_VENTA_INI' => $d->format('d/m/Y'),
                         'FECHA_VENTA_FIN' => $e->format('d/m/Y'), 'COD_ORIGEN' => 0, 'ORIGEN' => '', 'COD_DEST' => 0, 'DESTINO' => '', 'FECHA_VIAJE_INI' => '01/01/1900',
                         'FECHA_VIAJE_FIN' => '01/01/1900', 'AGENCIA' => '', 'CHK_ANUL' => true, 'CHK_ACTIVO' => true, 'CHK_FECHA_ABIERTA' => true, 'CHK_ORDEMITIDA' => true], $file) && $files++;
+                    $rows += is_file($file) ? max(0, \App\Support\JelafExtraImport::importPath($cid, $file)) : 0;
                     $say("web {$d->toDateString()}..{$e->toDateString()}: ".(is_file($file) ? 'saved' : 'no file'));
                     if ($e->lt(\Illuminate\Support\Carbon::parse($to))) {
                         sleep(20);
                     }
                 }
 
-                return $done($files ? 'ok' : 'nodata', $files, 0);
+                return $done($files ? 'ok' : 'nodata', $files, $rows);
             }
             // Caja (2026-12-09): Punto de Venta y Sucursal + Documentos Anulados of each sale day, one call each.
             if ($report === 'cash') {

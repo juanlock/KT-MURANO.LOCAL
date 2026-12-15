@@ -4,6 +4,9 @@
        detail in the (i) popup, so the board still fits one screen. -->
   <!-- Each board's purpose at its foot, on a tinted background (the user, 2026-11-26). -->
   <div v-if="goal" class="rsb-goal"><b>{{ info.title }}:</b> {{ goal }}</div>
+  <!-- Which Jelaf menu and option fills the board (user, 2026-12-15: "en cada tablero, en la parte de abajo, de qué menú,
+       opción de Jelaf se usa para llenar esta información"). -->
+  <div class="rsb-jelaf"><b>Jelaf:</b> {{ jelafLine }}</div>
   <div v-if="!noLine" class="rsb">
     <span class="rsb-title">{{ info.title }}</span>
     <span class="rsb-sep">·</span>
@@ -108,6 +111,11 @@ const BOARDS = {
   transport_contacts: { t: ['Contact us', 'Contáctenos'], s: () => L('Murano Forms: the website\'s contact form', 'Formularios de Murano: el formulario de contacto del website'), files: [], date: 'range' },
   transport_monitor: { t: ['BusTrack', 'BusTrack'], s: () => L('the pilots\' reports in My trip and the phones\' GPS', 'los reportes de los pilotos en «Mi viaje» y el GPS de sus teléfonos'), files: [], date: 'none',
     n: () => L('Its own day picker is inside the board.', 'El día se elige dentro del tablero.') },
+  transport_channels: { t: ['Channels', 'Canales'], s: () => L('Jelaf reports downloaded every night', 'reportes de Jelaf bajados cada noche'), files: [], date: 'range' },
+  transport_refunds: { t: ['Refunds and changes', 'Devoluciones y cambios'], s: () => L('Jelaf reports downloaded every night', 'reportes de Jelaf bajados cada noche'), files: [], date: 'range' },
+  transport_units: { t: ['Bus settlement', 'Liquidación por bus'], s: () => L('Jelaf reports downloaded every night', 'reportes de Jelaf bajados cada noche'), files: [], date: 'range' },
+  transport_roster: { t: ['Roster', 'Rol de salidas'], s: () => L('Jelaf Programación, downloaded every night and during the day', 'Jelaf Programación, bajado cada noche y durante el día'), files: [], date: 'range' },
+  transport_hr: { t: ['Staff', 'Personal'], s: () => L('Murano HR', 'Recursos Humanos de Murano'), files: [], date: 'none' },
   transport: { t: ['Agencies', 'Agencias'], s: () => L('Murano departures, buses and crews', 'salidas, buses y tripulaciones de Murano'), files: [], date: 'range' },
 };
 
@@ -135,9 +143,44 @@ const GOALS = {
   transport_monitor: ['follows live the buses on the road (the pilot\'s phone GPS), their delay and their departure and arrival reports.', 'sigue en vivo los buses en ruta (GPS del celular del piloto), su atraso y sus reportes de salida y llegada.'],
   transport: ['shows each agency with its departures, terminals and incidents, the fleet right now and the routes with distance, time, tolls and fuel.', 'muestra cada agencia con sus salidas, terminales e incidencias, la flota de ahora y las rutas con su distancia, tiempo, peajes y combustible.'],
   transport_fleet: ['is for knowing each bus: how much it is used, where it is, how full it travels and what keeps it off the road (workshop, papers due), to pick the right one when programming.', 'sirve para conocer cada bus: cuánto se usa, dónde está, qué tan lleno viaja y qué lo saca de la ruta (taller, papeles por vencer), para escoger el adecuado al programar.'],
+  transport_channels: ['shows how the tickets are sold: by channel, point of sale, payment and cashier, what each channel costs in commission, and the online sales per platform.', 'muestra cómo se venden los pasajes: por canal, punto de venta, forma de pago y cajero, cuánto cuesta cada canal en comisión, y las ventas por internet por plataforma.'],
+  transport_refunds: ['shows the money that goes back or changes: credit notes, refunds, open-date tickets, postponed tickets and documents still to collect.', 'muestra el dinero que se devuelve o cambia: notas de crédito, reintegros, fecha abierta, boletos postergados y documentos por cobrar.'],
+  transport_roster: ['shows who drives each departure, the departures without a pilot (gone and in the next 7 days), each pilot\'s load and when each bus is free.', 'muestra quién maneja cada salida, las salidas sin piloto (ya partidas y de los próximos 7 días), la carga de cada piloto y cuándo queda libre cada bus.'],
+  transport_units: ['shows what each bus produced in Jelaf\'s settlement: tickets and parcels, the commission taken off and the net, per bus, destination and day.', 'muestra lo que produjo cada bus según la liquidación de Jelaf: pasajes y encomiendas, la comisión descontada y el neto, por bus, destino y día.'],
   transport_programming: ['is for programming the buses: the week with what each departure sold and is expected to carry, whether it made or lost money, and changing bus, time or terminal per date.', 'sirve para programar los buses: muestra la semana con lo vendido y lo esperado de cada salida, si ganó o perdió dinero, y permite cambiar bus, hora o terminal por fecha.'],
 };
 const goal = computed(() => (GOALS[props.board] ? L(...GOALS[props.board]) : ''));
+
+// Jelaf menu -> option behind each board. RG = Reporte Gerencial (scautivo.2jelaf.net.pe); GX = in Jelaf but hidden in
+// the user's menu (Jelaf's own number); PROG = Jelaf SoftProgramación; LIQ = tscautivo.jelaf.net.pe, uploaded by hand.
+const RG = 'Reporte Gerencial';
+const J = {
+  G01: `${RG} → G01 Reporte Producción Para Bus`, G02: `${RG} → G02 Reporte Ventas Web`, G03: `${RG} → G03 Liquidación Detallada Excesos`,
+  G04: `${RG} → G04 Tarjetas de Crédito (venta y encomiendas)`, G05: `${RG} → G05 Pasajeros Frecuentes`, G06: `${RG} → G06 Documentos Anulados`,
+  G07: `${RG} → G07 Pasajeros en Fecha Abierta`, G08: `${RG} → G08 Consolidado Pasajes`, G09: `${RG} → G09 Informes de Caja (gastos e ingresos)`,
+  G10: `${RG} → G10 Conciliación Dctos. por Cobrar`, G12: `${RG} → G12 Nota de Crédito`, G13: `${RG} → G13 Boletos Postergados`,
+  G17: `${RG} → G17 Reintegros`, G18: `${RG} → G18 Históricos Fecha Abierta`, G21: `${RG} → G21 Listado de Boletos por Módulo`,
+  GX20: `${RG} → GX20 Lista Boletos Comisión`, GX24: `${RG} → GX24 Reporte por Punto de Venta y Sucursal`, GX29: `${RG} → GX29 Detracciones Encomiendas (mensual)`,
+  GX34: `${RG} → GX34 Liquidación de Unidades (por boleto)`,
+  R1: 'Reportes Pasajes → R1 Control de Embarque Resumido', R2: 'Reportes Pasajes → R2 Control de Embarque Detallado',
+  ROL: 'SoftProgramación → Rol de salidas', TIMES: 'SoftProgramación → Tiempos entre oficinas',
+  LIQG: () => L('Liquidación General (tscautivo, uploaded by hand)', 'Liquidación General (tscautivo, se sube a mano)'),
+  LIQD: () => L('Liquidación Detallada (tscautivo, uploaded by hand)', 'Liquidación Detallada (tscautivo, se sube a mano)'),
+  KARDEX: () => L('Kardex de encomiendas (uploaded by hand)', 'Kardex de encomiendas (se sube a mano)'),
+};
+const JELAF = {
+  transport_daysales: ['G01'], transport_production: ['G01'], transport_departures: ['G01'], transport_owner: ['G01'], transport_profit: ['G01'],
+  transport_indicators: ['G01'], transport_risks: ['G01'], transport_parcels: ['G01'],
+  transport_pointsales: ['LIQG'], transport_cashbook: ['LIQD', 'GX24', 'G06', 'G09', 'G04', 'G03'], transport_customers: ['LIQD', 'G05'],
+  transport_aura_parcels: ['KARDEX'], transport_programming: ['R2'], transport_outlook: ['R2'], transport_fleet: ['R1', 'R2'],
+  transport_channels: ['G08', 'G21', 'GX20', 'G02'], transport_refunds: ['G07', 'G10', 'G12', 'G13', 'G17', 'G18', 'GX29'],
+  transport_units: ['GX34'], transport_roster: ['ROL', 'TIMES'],
+};
+const jelafLine = computed(() => {
+  const list = JELAF[props.board];
+  if (!list) return L('this board does not use Jelaf reports.', 'este tablero no usa reportes de Jelaf.');
+  return list.map(k => (typeof J[k] === 'function' ? J[k]() : J[k])).join(' · ');
+});
 const info = computed(() => {
   const b = BOARDS[props.board] || { t: [props.board, props.board], s: () => 'Murano', files: [], date: 'range' };
   return { title: L(...b.t), source: b.s(), note: b.n ? b.n() : '', date: b.date, files: b.files };
@@ -171,4 +214,6 @@ const filterText = computed(() => {
 .rsb-per { margin-top: 2px; opacity: 0.85; }
 .rsb-goal { margin: 10px 0 6px; padding: 8px 14px; border-radius: 8px; background: #eef5ff; border: 1px solid #d6e6fb; font-size: 13px; color: #1f2a3c; line-height: 1.45; }
 .rsb-goal b { color: #12239e; }
+.rsb-jelaf { margin: 0 0 6px; padding: 5px 14px; border-radius: 8px; background: #f6f7f9; border: 1px solid #e4e7ec; font-size: 12px; color: #475467; line-height: 1.45; }
+.rsb-jelaf b { color: #344054; }
 </style>

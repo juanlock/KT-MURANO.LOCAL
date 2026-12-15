@@ -819,14 +819,19 @@ class TransportOperationsController extends Controller
 
         if ($board === 'detail') {
             $code = (string) $request->input('code');
-            abort_unless(isset(\App\Support\JelafCatalogImport::MAP[$code]), 422);
+            abort_unless(isset(\App\Support\JelafCatalogImport::MAP[$code]) || isset(\App\Support\JelafExtraImport::MAP[$code]) || $code === 'G04', 422);
 
             return response()->json(\App\Services\TransportJelafBoards::detail($cid, $code, $from, $to, (string) $request->input('field', 'all'), $request->input('value')));
         }
 
-        return response()->json($board === 'channels'
-            ? \App\Services\TransportJelafBoards::channels($cid, $from, $to)
-            : \App\Services\TransportJelafBoards::refunds($cid, $from, $to));
+        // 2026-12-15: Caja's cobros y gastos (G03 / G04 / G09) and Liquidación por bus (GX34).
+        return response()->json(match ($board) {
+            'channels' => \App\Services\TransportJelafBoards::channels($cid, $from, $to),
+            'cash-extras' => \App\Services\TransportJelafBoards::cashExtras($cid, $from, $to),
+            'units' => \App\Services\TransportJelafBoards::units($cid, $from, $to),
+            'roster' => \App\Services\TransportJelafBoards::roster($cid, $from, $to),
+            default => \App\Services\TransportJelafBoards::refunds($cid, $from, $to),
+        });
     }
 
     /** "Clientes" (2026-11-24): who buys, from the Liquidación Detallada's DNI / RUC. */

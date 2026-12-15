@@ -60,6 +60,23 @@ class JelafCatalog
                 'P_PendEntPP' => false, 'P_EntrgadoPP' => false, 'P_PendIng' => false]],
     ];
 
+    /**
+     * Not requested any more (user, 2026-12-15: "dejar de pedir los que llegan vacíos"): every night they came back empty
+     * (G15, G22, GX23) or with Jelaf's own error (GX17). Their folders end in --VACIO-EXCLUIDO instead of --AUTOMATICO.
+     */
+    public const EXCLUDED = ['G15', 'G22', 'GX17', 'GX23'];
+
+    /** Almost always empty (54 rows in 2026): asked once a month, the whole previous month, on the run that holds day 1. */
+    public const MONTHLY = ['GX29'];
+
+    public const EXCLUDED_SUFFIX = '--VACIO-EXCLUIDO';
+
+    /** The reports the catalog run asks for (the excluded ones never). */
+    public static function active(): array
+    {
+        return array_diff_key(self::ITEMS, array_flip(self::EXCLUDED));
+    }
+
     /** The request of one item for one day. */
     public static function body(string $code, string $day): array
     {
@@ -68,8 +85,22 @@ class JelafCatalog
         return array_map(fn ($v) => $v === '{d}' ? $dmy : $v, self::ITEMS[$code]['body']);
     }
 
+    /** The request of a monthly item for a whole month (YYYY-MM). */
+    public static function monthBody(string $code, string $month): array
+    {
+        $first = date('d/m/Y', strtotime("$month-01"));
+        $last = date('t/m/Y', strtotime("$month-01"));
+        $b = self::ITEMS[$code]['body'];
+        $out = [];
+        foreach ($b as $k => $v) {
+            $out[$k] = $v === '{d}' ? (preg_match('/(Fin|_fin|F$|final|1$)/i', $k) ? $last : $first) : $v;
+        }
+
+        return $out;
+    }
+
     public static function folder(string $code): string
     {
-        return self::ITEMS[$code]['folder'].'--AUTOMATICO';
+        return self::ITEMS[$code]['folder'].(in_array($code, self::EXCLUDED, true) ? self::EXCLUDED_SUFFIX : '--AUTOMATICO');
     }
 }

@@ -70,7 +70,7 @@ class TransportJelafSync extends Command
         ];
         if ($this->option('from')) {
             // A backfill by hand (with --only): every day-by-day report takes the range given.
-            foreach (['cash', 'web', 'postponed', 'excess', 'units', 'boxbook', 'cards', 'catalog'] as $k) {
+            foreach (['passengers', 'roster', 'cash', 'web', 'postponed', 'excess', 'units', 'boxbook', 'cards', 'catalog'] as $k) {
                 $plan[$k] = [$this->option('from'), $this->option('to') ?: now()->toDateString()];
             }
         }

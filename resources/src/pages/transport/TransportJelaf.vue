@@ -55,8 +55,62 @@
     <!-- One tab per report (user, 2026-12-02: "conviértelo en tab cada uno, así no se logra ver bien"): its import and its
          own history; "Actualizar todo" above still runs them all. -->
     <!-- Two sources (user, 2026-12-07: "crea un tab para estos nuevos módulos"): AuraSoft's reports site and Jelaf Programación. -->
-    <a-segmented v-if="info?.groups?.length" v-model:value="group" class="grp" :options="info.groups.map(g => ({ value: g.key, label: g.name }))" @change="onGroup" />
-    <a-tabs v-model:activeKey="tab" class="rep-tabs" @change="onTab">
+    <a-segmented v-if="info?.groups?.length" v-model:value="group" class="grp" :options="groupOptions" @change="onGroup" />
+    <!-- Estadísticas (user, 2026-12-15): one row per nightly update; a row opens that night's report in a modal.
+         Only the reports that feed a board (the file-only ones are left out for now). -->
+    <a-card v-if="group === STATS" size="small" class="stats">
+      <template #title>
+        <span class="hist-t">{{ L('Statistics — nightly updates', 'Estadísticas — actualizaciones nocturnas') }}</span>
+        <a-tooltip :title="L('Only the reports that feed a board (since 2026-12-15 also Web sales, Excess, Cards, Cash reports, Postponed and Bus settlement); the catalog without the codes that came empty (G15, G22, GX17, GX23 are no longer asked for). Click a row to see that night report by report.', 'Solo los reportes que alimentan un tablero (desde el 15-12 también Ventas web, Excesos, Tarjetas, Informes de caja, Postergados y Liquidación de unidades); el catálogo sin los que llegaban vacíos (G15, G22, GX17 y GX23 ya no se piden). Haga clic en una fila para ver esa noche reporte por reporte.')"><InfoCircleOutlined class="i" /></a-tooltip>
+      </template>
+      <DataTable :crud="stats" :columns="statColumns" compact-toolbar table-key="jelaf-stats" :row-click="openDay">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'weekday'">{{ weekday(record.day) }}</template>
+          <template v-else-if="column.key === 'day'">{{ date(record.day) }}</template>
+          <template v-else-if="column.key === 'started_at'">{{ hm(record.started_at) }}</template>
+          <template v-else-if="column.key === 'finished_at'">{{ hm(record.finished_at) }}</template>
+          <template v-else-if="column.key === 'secs'"><span class="n">{{ mmss(record.secs) }}</span></template>
+          <template v-else-if="column.key === 'wall_secs'"><span class="n">{{ mmss(record.wall_secs) }}</span></template>
+          <template v-else-if="column.key === 'status'">
+            <span class="st st-ok">{{ record.ok }}</span>
+            <span v-if="record.nodata" class="st st-nodata">{{ record.nodata }}</span>
+            <span v-if="record.failed" class="st st-failed">{{ record.failed }}</span>
+          </template>
+          <template v-else-if="column.key === 'files' || column.key === 'rows'"><span class="n">{{ num(record[column.key]) }}</span></template>
+        </template>
+      </DataTable>
+    </a-card>
+    <a-modal v-model:open="dayOpen" :title="L('Nightly update', 'Actualización nocturna') + (dayData ? ' — ' + weekday(dayData.day) + ' ' + date(dayData.day) : '')" :footer="null" width="1000px">
+      <a-spin :spinning="dayLoading">
+        <table v-if="dayData" class="res-t day-t">
+          <thead><tr>
+            <th>{{ L('Report', 'Reporte') }}</th><th>{{ L('Dates', 'Fechas') }}</th><th>{{ L('Start', 'Inicio') }}</th><th>{{ L('End', 'Fin') }}</th>
+            <th class="r">{{ L('Time', 'Tiempo') }}</th><th class="r">{{ L('Files', 'Archivos') }}</th><th class="r">{{ L('Rows', 'Registros') }}</th><th>{{ L('Status', 'Estado') }}</th>
+          </tr></thead>
+          <tbody>
+            <template v-for="x in dayData.rows" :key="x.id">
+              <tr>
+                <td><b>{{ x.name }}</b></td>
+                <td class="nowrap">{{ date(x.date_from) }} – {{ date(x.date_to) }}</td>
+                <td>{{ hm(x.started_at) }}</td><td>{{ hm(x.finished_at) }}</td>
+                <td class="r n">{{ mmss(x.secs) }}</td><td class="r n">{{ num(x.files) }}</td><td class="r n">{{ num(x.rows) }}</td>
+                <td><a-tooltip :title="x.message"><span :class="['st', 'st-' + x.status]">{{ statusLabel(x.status) }}</span></a-tooltip></td>
+              </tr>
+              <tr v-for="c in x.codes" :key="x.id + c.code" class="sub">
+                <td>{{ c.name }}</td><td /><td /><td /><td class="r muted">{{ L('in the catalog', 'en el catálogo') }}</td>
+                <td class="r n">{{ num(c.files) }}</td><td class="r n">{{ num(c.rows) }}</td><td />
+              </tr>
+            </template>
+          </tbody>
+          <tfoot><tr>
+            <td><b>{{ L('TOTAL', 'TOTAL') }}</b></td><td />
+            <td>{{ hm(dayData.total.started_at) }}</td><td>{{ hm(dayData.total.finished_at) }}</td>
+            <td class="r n"><b>{{ mmss(dayData.total.secs) }}</b></td><td class="r n"><b>{{ num(dayData.total.files) }}</b></td><td class="r n"><b>{{ num(dayData.total.rows) }}</b></td><td />
+          </tr></tfoot>
+        </table>
+      </a-spin>
+    </a-modal>
+    <a-tabs v-show="group !== STATS" v-model:activeKey="tab" class="rep-tabs" @change="onTab">
       <a-tab-pane v-for="r in groupReports" :key="r.key">
         <template #tab>
           <span :class="['tdot', 'dot-' + (r.last?.status || 'none')]" />{{ r.name }}
@@ -84,7 +138,7 @@
     </a-tabs>
 
     <!-- History header (user, 2026-12-05): title + the report's last run beside it, its dates and Import now at the far right. -->
-    <a-card size="small" class="mt hist">
+    <a-card v-show="group !== STATS" size="small" class="mt hist">
       <template #title>
         <div class="hist-h">
           <span class="hist-t">{{ L('History', 'Historial') + (curName ? ' — ' + curName : '') }}</span>
@@ -167,6 +221,8 @@ const statusLabel = s => ({ ok: L('OK', 'Correcto'), nodata: L('No data', 'Sin d
 const detail = r => {
   const s = (typeof r.summary === 'string' ? (() => { try { return JSON.parse(r.summary); } catch (e) { return {}; } })() : r.summary) || {};
   if (r.status === 'failed') return r.message || '';
+  // A catalog file's tab (2026-12-15): what each day brought.
+  if (String(r.report).startsWith('catalog:')) return Object.entries(s).map(([d, v]) => `${d.length === 10 ? date(d) : d}: ${v}`).join(' · ');
   if (r.report === 'production') return L(`new ${s.new ?? 0}, changed ${s.changed ?? 0}, same ${s.same ?? 0}`, `nuevas ${s.new ?? 0}, cambiadas ${s.changed ?? 0}, iguales ${s.same ?? 0}`);
   if (r.report === 'passengers') return L(`${num(s.rows)} tickets with their document (new ${num(s.new)})`, `${num(s.rows)} pasajes con su documento (nuevos ${num(s.new)})`);
   if (r.report === 'ahead') return L(`${s.days ?? 0} days, ${num(s.tickets)} tickets sold so far, ${s.departures ?? 0} departures`, `${s.days ?? 0} días, ${num(s.tickets)} pasajes vendidos a hoy, ${s.departures ?? 0} salidas`);
@@ -188,8 +244,36 @@ const groupReports = computed(() => {
   const g = (info.value?.groups || []).find(x => x.key === group.value);
   return (info.value?.reports || []).filter(r => !g || g.reports.includes(r.key));
 });
+// The Estadísticas tab (2026-12-15) sits beside the two sources in the same bar.
+const STATS = 'stats';
+const groupOptions = computed(() => [...(info.value?.groups || []).map(g => ({ value: g.key, label: g.name })), { value: STATS, label: L('Statistics', 'Estadísticas') }]);
+const stats = useCrudTable('transport/jelaf/stats', { rowsKey: 'rows', sortField: 'day', sortType: 'desc', limit: 20 });
+const statColumns = computed(() => [
+  { title: L('Day', 'Día'), key: 'weekday', width: 100 },
+  { title: L('Date', 'Fecha'), key: 'day', dataIndex: 'day', sorter: true, width: 110 },
+  { title: L('Start', 'Inicio'), key: 'started_at', width: 80 },
+  { title: L('End', 'Fin'), key: 'finished_at', width: 80 },
+  { title: L('Import time', 'Tiempo de importación'), key: 'secs', dataIndex: 'secs', sorter: true, width: 160, align: 'right' },
+  { title: L('Start to end', 'De inicio a fin'), key: 'wall_secs', dataIndex: 'wall_secs', sorter: true, width: 130, align: 'right' },
+  { title: L('Reports', 'Reportes'), key: 'reports', dataIndex: 'reports', width: 90, align: 'right' },
+  { title: L('OK / no data / failed', 'Correctos / sin datos / fallos'), key: 'status', width: 210 },
+  { title: L('Files', 'Archivos'), key: 'files', dataIndex: 'files', sorter: true, width: 90, align: 'right' },
+  { title: L('Rows', 'Registros'), key: 'rows', dataIndex: 'rows', sorter: true, width: 110, align: 'right' },
+]);
+const WD = { en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], es: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] };
+const weekday = d => (d ? L(WD.en, WD.es)[dayjs(d).day()] : '');
+const hm = t => (t ? String(t).slice(11, 16) : '');
+const mmss = s => { s = Number(s || 0); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const dayOpen = ref(false);
+const dayLoading = ref(false);
+const dayData = ref(null);
+async function openDay(r) {
+  dayOpen.value = true; dayLoading.value = true; dayData.value = null;
+  try { dayData.value = await http.get(`transport/jelaf/stats/${r.day}`); } catch (e) { message.error(L('Could not load.', 'No se pudo cargar.')); } finally { dayLoading.value = false; }
+}
 function onGroup(g) {
   try { localStorage.setItem(GROUP_KEY, g); } catch (e) { /* storage off */ }
+  if (g === STATS) { stats.fetchRows(); return; }
   const first = groupReports.value[0]?.key;
   if (first && groupOf(tab.value) !== g) { tab.value = first; onTab(first); }
 }
@@ -215,13 +299,15 @@ async function download(r) {
   dl.value = r.id;
   try {
     const name = r.file_count > 1 ? `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.zip` : `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.xlsx`;
-    await http.download(`transport/jelaf/runs/${r.id}/download`, name);
+    await http.download(`transport/jelaf/runs/${r.id}/download?report=${encodeURIComponent(r.report)}`, name);
   } catch (e) { message.error(L('The file could not be downloaded.', 'No se pudo descargar el archivo.')); } finally { dl.value = null; }
 }
 
 async function load() {
   info.value = await http.get('transport/jelaf');
-  group.value = groupOf(tab.value) || group.value;   // the group of the remembered report
+  // Every report can be imported by hand (2026-12-15): the ones without their own default take yesterday and today.
+  (info.value?.reports || []).forEach(r => { if (!form[r.key]) form[r.key] = { from: yesterday, to: today }; });
+  if (group.value !== STATS) group.value = groupOf(tab.value) || group.value;   // the group of the remembered report
 }
 async function runNow(r) {
   const f = form[r.key];
@@ -289,7 +375,7 @@ async function saveIps() {
     message.success(L('Saved.', 'Guardado.'));
   } catch (e) { message.error(e?.data?.message || L('Could not save.', 'No se pudo guardar.')); } finally { ipBusy.value = ''; }
 }
-onMounted(() => { load(); crud.fetchRows(); });
+onMounted(() => { load(); crud.fetchRows(); if (group.value === STATS) stats.fetchRows(); });
 </script>
 
 <style scoped>
@@ -368,4 +454,8 @@ code.bad { color: #cf1322; font-weight: 700; }
 .tdot.dot-failed { background: #cf1322; }
 .tdot.dot-running { background: #1677ff; }
 .tspin { margin-left: 6px; }
+.stats .i { margin-left: 6px; }
+.day-t td, .day-t th { white-space: nowrap; }
+.day-t tr.sub td { font-size: 11.5px; color: #667085; padding-left: 22px; }
+.day-t tfoot td { border-top: 2px solid #d0d5dd; background: #fffbe6; }
 </style>

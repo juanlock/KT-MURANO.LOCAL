@@ -43,7 +43,7 @@ class MuranoPaLlevar extends Command
         $this->say('build: ok');
 
         // 2. local backup + copies for the external backup program -------------------------------------------
-        [, $o] = $this->script('protocol_copia_bd.php', "\$backupTag = 'pallevar';", 1800);
+        [, $o] = $this->script('protocol_copia_bd.php', "\$backupTag = 'pallevar';", 1800, '2G');
         $files = [];
         foreach ($o as $l) {
             if (preg_match('/Backup written to: (.+?\.zip) \(([\d.]+) MB/', $l, $m)) {

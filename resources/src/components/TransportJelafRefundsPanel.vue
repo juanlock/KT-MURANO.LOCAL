@@ -1,5 +1,5 @@
 <template>
-  <!-- "Devoluciones" (2026-12-10): Jelaf's credit notes (G12), refunds (G17), open-date tickets (G07 / G18), documents to
+  <!-- "Devoluciones" (2026-12-10; postergados G13 since 2026-12-15): Jelaf's credit notes (G12), refunds (G17), open-date tickets (G07 / G18), documents to
        collect (G10) and parcel detractions (GX29). App\Services\TransportJelafBoards::refunds. By the report's day. -->
   <div>
     <a-card v-if="data.enabled" :bordered="false" :body-style="{ padding: '8px' }">
@@ -64,6 +64,8 @@ const sections = computed(() => [
   { key: 'reasons', code: 'G17', field: 'channel', title: tr('Refunds by reason', 'Reintegros por motivo'), first: tr('Reason', 'Motivo'), rows: data.value.refund_reasons },
   { key: 'points', code: 'G17', field: 'point_only', title: tr('Refunds by point of sale', 'Reintegros por punto de venta'), first: tr('Point of sale', 'Punto de venta'), rows: data.value.refund_points },
   { key: 'collect', code: 'G10', field: 'channel', title: tr('To collect, by payment', 'Por cobrar, por forma de pago'), first: tr('Payment', 'Pago'), rows: data.value.collect_types },
+  // Postergados (2026-12-15, Jelaf G13): tickets whose travel date was changed.
+  { key: 'postponed', code: 'G13', field: 'point_only', title: tr('Postponed, by point of sale', 'Postergados por punto de venta'), first: tr('Point of sale', 'Punto de venta'), rows: data.value.postponed_points },
 ]);
 const open = (s, r) => { detail.value = { title: `${s.title}: ${r.name}`, params: { code: s.code, field: s.field, value: r.name } }; };
 const tileOpen = (title, code, field = 'all') => () => { detail.value = { title, params: { code, field } }; };
@@ -74,6 +76,7 @@ const lists = computed(() => {
     { key: 'credits', title: tr('Credit notes', 'Notas de crédito'), n: t.credit?.n || 0, rows: data.value.credits, params: { code: 'G12', field: 'all' } },
     { key: 'open', title: tr('Open date', 'Fecha abierta'), n: t.open?.n || 0, rows: data.value.open, params: { code: 'G07', field: 'all' } },
     { key: 'pending', title: tr('Not paid yet', 'Sin pagar'), n: t.pending?.n || 0, rows: data.value.pending, params: { code: 'G10', field: 'pending' } },
+    { key: 'postponed', title: tr('Postponed', 'Postergados'), n: data.value.postponed?.n || 0, rows: data.value.postponed_list, params: { code: 'G13', field: 'all' } },
   ];
 });
 onMounted(load);
@@ -122,6 +125,7 @@ const tiles = computed(() => {
     { label: tr('Open-date tickets used', 'Fecha abierta usados'), value: two(t.open_used), onClick: tileOpen(tr('Open-date tickets used', 'Fecha abierta usados'), 'G18'), help: tr('Open-date tickets that got a trip (Jelaf G18).', 'Boletos de fecha abierta que ya tomaron un viaje (Jelaf G18).') },
     { label: tr('Documents to collect', 'Documentos por cobrar'), value: two(t.collect), onClick: tileOpen(tr('Documents to collect', 'Documentos por cobrar'), 'G10'), help: tr('Parcels paid at destination or on credit (Jelaf G10).', 'Encomiendas con pago en destino o a crédito (Jelaf G10).') },
     { label: tr('Not paid yet', 'Aún sin pagar'), value: two(t.pending), onClick: tileOpen(tr('Not paid yet', 'Aún sin pagar'), 'G10', 'pending') },
+    { label: tr('Postponed', 'Postergados'), value: ` · `, onClick: tileOpen(tr('Postponed', 'Postergados'), 'G13'), help: tr('Tickets whose travel date was changed, and their share of the tickets sold (Jelaf G13).', 'Boletos a los que se les cambió la fecha de viaje, y su parte de los pasajes vendidos (Jelaf G13).') },
     { label: tr('Detractions', 'Detracciones'), value: `${money(t.detraction?.amount || 0)} · ${t.detraction?.n || 0}`, onClick: tileOpen(tr('Detractions', 'Detracciones'), 'GX29'), help: tr('SUNAT detraction on parcels (Jelaf GX29).', 'Detracción SUNAT de encomiendas (Jelaf GX29).') },
   ];
 });
@@ -130,9 +134,9 @@ const tiles = computed(() => {
 <style scoped>
 .j-red-band { margin: 8px 0 0; padding: 7px 12px; border-radius: 6px; background: #cf1322; color: #fff; font-size: 13px; font-weight: 600; text-align: center; }
 .jr-note { font-size: 11.5px; opacity: 0.65; margin: 4px 0; }
-.jr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.jr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .jr-box { min-width: 0; }
-.jr-wide { grid-column: span 3; }
+.jr-wide { grid-column: span 4; }
 .jr-table :deep(.ant-table-thead > tr > th) { padding: 3px 5px !important; font-size: 11.5px; background: color-mix(in srgb, var(--kt-primary) 12%, #fff) !important; color: var(--kt-primary) !important; }
 .jr-table :deep(.ant-table-tbody > tr > td) { padding: 2px 5px !important; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Lively sections (user, 2026-12-10: "las secciones ponlas vivas"): each one a card with its own colour. */

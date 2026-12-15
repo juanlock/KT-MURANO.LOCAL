@@ -31,6 +31,13 @@
               </a-tooltip>
             </div>
           </div>
+          <!-- Ventas por internet (2026-12-15, Jelaf G02 Ventas Web): per platform, with how many days ahead people buy. -->
+          <div v-if="data.web?.n" class="jc-box">
+            <h3 class="sec-h">{{ tr('Online sales', 'Ventas por internet') }} <small>{{ data.web.n }} · {{ money(data.web.amount) }} · {{ tr(`bought ${data.web.ahead} days ahead`, `compran ${data.web.ahead} días antes`) }}</small></h3>
+            <a-table :columns="webCols" :data-source="data.web.platforms" row-key="name" size="small" :pagination="false" class="jc-table"
+              :custom-row="r => ({ onClick: () => detail = { title: `${tr('Online sales', 'Ventas por internet')}: ${r.name}`, params: { code: 'G02', field: 'channel', value: r.name } }, class: 'jc-click' })" />
+            <a class="jc-all" @click="all = { title: tr('Online sales by route', 'Ventas por internet por ruta'), rows: data.web.routes, cols: cols(tr('Route', 'Ruta')), web: true }">{{ tr(`By route (${data.web.routes.length})`, `Por ruta (${data.web.routes.length})`) }}</a>
+          </div>
         </div>
         <!-- Alerts (user, 2026-12-10): seats sold with a made-up DNI; they stay in the totals above. -->
         <div v-if="data.blocked?.length" class="jc-alert jc-box" style="--sc: #cf1322">
@@ -39,7 +46,7 @@
           <a-table :columns="blkCols" :data-source="data.blocked" row-key="doc" size="small" :pagination="false" class="jc-table"
             :custom-row="r => ({ onClick: () => detail = { title: `DNI ${r.doc}`, params: { code: 'G08', field: 'dni', value: r.doc } }, class: 'jc-click' })" />
         </div>
-        <JelafDetailModal v-if="all" :title="all.title" :groups="all.rows" :group-cols="all.cols" @close="all = null" @pick="r => { const s = all; all = null; open(s, r); }" />
+        <JelafDetailModal v-if="all" :title="all.title" :groups="all.rows" :group-cols="all.cols" @close="all = null" @pick="r => { const s = all; all = null; s.web ? (detail = { title: `${s.title}: ${r.name}`, params: { code: 'G02', field: 'route', value: r.name } }) : open(s, r); }" />
         <JelafDetailModal v-if="detail" :title="detail.title" :params="{ ...period(), ...detail.params }" @close="detail = null" />
         <div v-if="gapNote" class="j-red-band">{{ gapNote }}</div>
       </a-spin>
@@ -122,6 +129,13 @@ const chCols = computed(() => [
   { title: '%', key: 'pct', align: 'right', width: 60, customRender: ({ record }) => `${pct(record.amount)} %` },
 ]);
 
+const webCols = computed(() => [
+  { title: tr('Platform', 'Plataforma'), key: 'name', dataIndex: 'name', ellipsis: true },
+  { title: tr('Tickets', 'Pasajes'), key: 'n', dataIndex: 'n', align: 'right', width: 70 },
+  num('amount', tr('Sales', 'Venta')),
+  num('avg', tr('Avg.', 'Prom.'), 70),
+  { title: tr('Days ahead', 'Días antes'), key: 'ahead', dataIndex: 'ahead', align: 'right', width: 80 },
+]);
 const blockedTot = computed(() => (data.value.blocked || []).reduce((a, b) => ({ tickets: a.tickets + b.tickets, amount: a.amount + b.amount }), { tickets: 0, amount: 0 }));
 const blkCols = computed(() => [
   { title: 'DNI', key: 'doc', dataIndex: 'doc', width: 100 },
