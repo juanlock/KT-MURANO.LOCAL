@@ -203,6 +203,15 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-16 (Home)
+- Tableros de Turismo (web y móvil): debajo de cada tablero con datos de Jelaf, una línea roja «No es en tiempo real: última actualización …» para no confundir con datos al momento.
+- «Sin piloto» pasa a **«Por programar piloto»** en las próximas salidas (web y móvil).
+- Debajo de los botones de periodo (Hoy, Ayer, 7 días, Este mes, Mes pasado) una nota compacta del rango elegido: «Del Lun 10 Dic a Mié 16 Dic».
+- Correo de la compañía: si el puerto 465 del servidor SMTP no responde, el envío sale por 587 (ya no se queda colgado).
+- Links de acceso (celular / tablet): al vincularse guardan el equipo (tipo, sistema, navegador, modelo, pantalla, idioma, IP); al tocar el link en Logins se ve todo en un modal.
+- Página de bienvenida del link: manual ilustrado paso a paso para crear el icono de Murano en iPad, iPhone y Android.
+- Setup: migración de `login_links` (device_info, last_ip), corre sola en el deploy; `npm run build`.
+
 ### 2026-12-15 (Home)
 - Tablero de Turismo → Operaciones: nueva pestaña **Rol de salidas** (Jelaf Programación): piloto de cada salida, salidas que partieron sin piloto y las de los próximos 7 días, carga y horas de cada piloto, y cuándo queda libre cada bus (llegada según los tiempos entre oficinas de Jelaf).
 - Administración: nueva pestaña **Liq. por bus** (pasajes y encomiendas por placa, comisión y neto); en Caja, **Cobros y gastos de Jelaf** (gastos por punto y concepto, tarjetas, excesos); en Devoluciones, **boletos postergados**; en Canales, **ventas por internet** (plataformas, días de anticipación y rutas).
@@ -238,15 +247,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **El dominio propio de una compañía abre su website** en la raíz (www.vanclem.com), sin pasar por la tienda online.
 - La página "You're offline" del POS se repara sola cuando el equipo tiene internet.
 - Vanclem y Giselle Dulces con su dominio en Murano; giselledulces.com servido como website importado.
-
-### 2026-12-11 (Optimum)
-- **Logins de acceso iguales en todas las compañías:** IT Admin (el SuperAdmin de la compañía) = `{compañía}-admin@kcoltech.com` con su clave estándar sin pedir cambio; Manager (todos los módulos) = info@ de su dominio (Hordex: hordex@qnet.com.pe); Helpdesk = helpdesk@ de su dominio. Se eliminan los logins y roles Info y Website. Turismo y KcolTech Net reciben su info@; los usuarios personales no cambian.
-- El IT Admin y el Manager de las compañías nuevas entran con su email (Guimac no podía).
-- **Agregar / Editar compañía con los mismos pasos:** en el paso 1 van la clave del Manager, el login y la clave del IT Admin; en Helpdesk, un solo email (recibe los correos y es el login del agente); en Defaults, también la clave de proveedores, vendedores y tienda. Al crear, todo viene lleno con los valores estándar para confirmar o cambiar. El Servidor local salió del modal (botón propio en la lista).
-- **SuperAdmin → Logins Empresas** (nueva): los logins de acceso de todas las compañías con email, usuario, rol (cambiable), acceso, si entra con email, la clave si es estándar y botón para cambiarla.
-- El grupo de menú **SuperAdmin** sale en orden alfabético.
-- **El aspecto del menú es de cada usuario:** color, tipo de menú, contraído y demás se guardan en la cuenta; otro login abierto en el mismo navegador ya no lo cambia.
-- Setup: Optimum tiene ahora Git para Windows instalado.
 
 ## Session protocols
 
