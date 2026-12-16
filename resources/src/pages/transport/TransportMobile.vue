@@ -29,6 +29,8 @@
       <div v-if="view === 'cobertura'" class="mv-chips">
         <button v-for="c in COVER" :key="c.key" :class="{ on: cover === c.key }" @click="setCover(c.key)">{{ c.label }}</button>
       </div>
+      <!-- From which day to which, right under the period buttons (user, 2026-12-16: "debajo del row de hoy, ayer, 7 días..."). -->
+      <div v-if="periodNote" class="mv-period">📅 {{ periodNote }}</div>
       <div v-if="view === 'ventas'" class="mv-day">
         <button :disabled="!sales?.prev" @click="loadSales(sales.prev)"><LeftOutlined /></button>
         <b>{{ dayLabel(salesDate) }}</b>
@@ -218,8 +220,6 @@
         </template>
 
         <!-- Not live: the last update in bold red under every view fed by Jelaf (user, 2026-12-16). Reclamos is live. -->
-        <!-- From which day to which (user, 2026-12-16: "si es de lunes a domingo, de ahora en adelante o de hoy hacia atrás"). -->
-        <div v-if="periodNote" class="mv-period">📅 {{ periodNote }}</div>
         <div v-if="freshNote" class="mv-fresh">⏱ {{ freshNote }}</div>
 
         <!-- RECLAMOS -->
@@ -521,13 +521,20 @@ const periodNote = computed(() => {
   let a; let b;
   if (usesPeriod.value) [a, b] = range();
   else if (view.value === 'cobertura') { const r = coverRange(); a = dayjs(r.from); b = a.add(r.days - 1, 'day'); } else return '';
-  const today = dayjs().format('YYYY-MM-DD');
-  if (a.isSame(b, 'day')) return `${tr('Day', 'Día')} ${dayLabel(a)}${b.format('YYYY-MM-DD') === today ? tr(' (today)', ' (hoy)') : ''}.`;
-  let how = '';
-  if (a.day() === 1 && b.day() === 0 && b.diff(a, 'day') === 6) how = tr('Monday to Sunday', 'de lunes a domingo');
-  else if (b.format('YYYY-MM-DD') === today) how = tr('from today backwards', 'de hoy hacia atrás');
-  else if (a.format('YYYY-MM-DD') === today) how = tr('from today onwards', 'de hoy en adelante');
-  return `${tr('From', 'Del')} ${dayLabel(a)} ${tr('to', 'al')} ${dayLabel(b)}${how ? ` (${how})` : ''}.`;
+  // The words follow the button pressed (user, 2026-12-16: "el mensaje debe cambiar acorde a la selección").
+  const n = b.diff(a, 'day') + 1;
+  const HOW = usesPeriod.value ? {
+    today: tr('today', 'hoy'), yesterday: tr('yesterday', 'ayer'),
+    week: tr(`last ${n} days, from today backwards`, `últimos ${n} días, de hoy hacia atrás`),
+    month: tr('this month, from the 1st to today', 'este mes, del 1 a hoy'),
+    last: tr('last month, the whole month', 'mes pasado, el mes completo'),
+  }[period.value] : {
+    next7: tr('next 7 days, from today onwards', 'próximos 7 días, de hoy en adelante'),
+    week: tr(`rest of this week, from today to Sunday (${n} days)`, `lo que queda de esta semana, de hoy al domingo (${n} días)`),
+    nextweek: tr('next week, Monday to Sunday', 'siguiente semana, de lunes a domingo'),
+  }[cover.value];
+  if (a.isSame(b, 'day')) return `${tr('Day', 'Día')} ${dayLabel(a)}${HOW ? ` (${HOW})` : ''}.`;
+  return `${tr('From', 'Del')} ${dayLabel(a)} ${tr('to', 'al')} ${dayLabel(b)}${HOW ? ` (${HOW})` : ''}.`;
 });
 // When each view's data last arrived: Jelaf's 22:00 import, or Turismo's PC at 18:00 for Puntos de venta.
 const fresh = ref(null);
@@ -623,7 +630,7 @@ async function shareImage() {
 .pos { color: #12873a !important; }
 .neg { color: #c62828 !important; }
 .mut { color: #6b7280; font-size: 12px; font-weight: 400; }
-.mv-period { margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: #344054; }
+.mv-period { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: #344054; }
 .mv-fresh { margin: 10px 4px 4px; font-size: 13px; font-weight: 700; color: #cf1322; line-height: 1.4; }
 .mv-empty { color: #9ca3af; padding: 10px 0; font-size: 14px; }
 .mv-note { font-size: 13px; color: #6b7280; margin: 4px 2px 0; }
