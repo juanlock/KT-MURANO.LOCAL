@@ -34,15 +34,21 @@ class CompanyMail
         }
 
         $port = (int) ($srv->port ?: 587);
-        $mailer = Mail::build([
-            'transport' => 'smtp',
-            'host' => $srv->host,
-            'port' => $port,
-            'scheme' => ($srv->encryption === 'ssl' || $port === 465) ? 'smtps' : 'smtp',
-            'username' => $srv->username,
-            'password' => $srv->password,
-            'timeout' => 20,
-        ]);
+        $smtp = fn (int $p, string $scheme, int $timeout) => [
+            'transport' => 'smtp', 'host' => $srv->host, 'port' => $p, 'scheme' => $scheme,
+            'username' => $srv->username, 'password' => $srv->password, 'timeout' => $timeout,
+        ];
+        $main = $smtp($port, ($srv->encryption === 'ssl' || $port === 465) ? 'smtps' : 'smtp', 10);
+        if ($port === 465) {
+            // smtp2go's SSL port sometimes hangs on the handshake (2026-12-16: a sign-in link waited 20 s and failed, the
+            // retry went out). Same server on 587 (STARTTLS) when 465 does not answer, so the user is not left waiting.
+            $a = "company_smtp_{$srv->id}_main";
+            $b = "company_smtp_{$srv->id}_587";
+            config(["mail.mailers.$a" => $main, "mail.mailers.$b" => $smtp(587, 'smtp', 15)]);
+            $mailer = Mail::build(['transport' => 'failover', 'mailers' => [$a, $b], 'retry_after' => 60]);
+        } else {
+            $mailer = Mail::build($main);
+        }
         $from = $srv->sender_email
             ?: DB::table('settings')->where('company_id', $companyId)->whereNull('deleted_at')->value('email')
             ?: config('mail.from.address');
