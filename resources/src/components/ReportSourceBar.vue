@@ -9,8 +9,6 @@
   <div class="rsb-jelaf"><b>Jelaf:</b> {{ jelafLine }}</div>
   <!-- Not live (user, 2026-12-16: "un mensaje abajo de cada tablero que no tiene la información al momento ... la última
        actualización, en un texto rojo negritas"). -->
-  <!-- Which days the filter covers (user, 2026-12-16: "cuando uno selecciona 7 días, de qué día a qué día"). -->
-  <div v-if="periodText" class="rsb-period">📅 {{ periodText }}</div>
   <div v-if="freshText" class="rsb-fresh">⏱ {{ freshText }}</div>
   <div v-if="!noLine" class="rsb">
     <span class="rsb-title">{{ info.title }}</span>
@@ -54,7 +52,6 @@ const fresh = { p: null, at: 0 };
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { InfoCircleOutlined } from '@ant-design/icons-vue';
-import dayjs from 'dayjs';
 import http from '../lib/http';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
@@ -191,22 +188,6 @@ const jelafLine = computed(() => {
   if (!list) return L('this board does not use Jelaf reports.', 'este tablero no usa reportes de Jelaf.');
   return list.map(k => (typeof J[k] === 'function' ? J[k]() : J[k])).join(' · ');
 });
-// The filter's days spelled out: from which weekday to which, and whether it looks back from today, ahead from today or
-// is a Monday-to-Sunday week.
-const DOW = { es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
-const periodText = computed(() => {
-  const r = props.range;
-  if (info.value.date === 'none' || !r || !r[0] || !r[1]) return '';
-  const a = dayjs(r[0]); const b = dayjs(r[1]); const today = dayjs().format('YYYY-MM-DD');
-  const day = d => `${DOW[es.value ? 'es' : 'en'][d.day()]} ${fmt.date(d.format('YYYY-MM-DD'))}`;
-  if (info.value.date === 'day' || a.isSame(b, 'day')) return `${L('Day', 'Día')}: ${day(b)}${b.format('YYYY-MM-DD') === today ? L(' (today)', ' (hoy)') : ''}.`;
-  let how = '';
-  if (a.day() === 1 && b.day() === 0 && b.diff(a, 'day') === 6) how = L('Monday to Sunday', 'de lunes a domingo');
-  else if (b.format('YYYY-MM-DD') === today) how = L('from today backwards', 'de hoy hacia atrás');
-  else if (a.format('YYYY-MM-DD') === today) how = L('from today onwards', 'de hoy en adelante');
-  const n = b.diff(a, 'day') + 1;
-  return `${L('From', 'Del')} ${day(a)} ${L('to', 'al')} ${day(b)} · ${n} ${L('days', 'días')}${how ? ` (${how})` : ''}.`;
-});
 // When the board's Jelaf data arrived: the server's 22:00 import, Turismo's PC (18:00) or files uploaded by hand.
 const freshText = computed(() => {
   const list = JELAF[props.board];
@@ -257,6 +238,5 @@ const filterText = computed(() => {
 .rsb-goal b { color: #12239e; }
 .rsb-jelaf { margin: 0 0 6px; padding: 5px 14px; border-radius: 8px; background: #f6f7f9; border: 1px solid #e4e7ec; font-size: 12px; color: #475467; line-height: 1.45; }
 .rsb-jelaf b { color: #344054; }
-.rsb-period { margin: 0 0 4px; padding: 0 14px; font-size: 12px; font-weight: 600; color: #344054; line-height: 1.45; }
 .rsb-fresh { margin: 0 0 6px; padding: 2px 14px; font-size: 12px; font-weight: 700; color: #cf1322; line-height: 1.45; }
 </style>

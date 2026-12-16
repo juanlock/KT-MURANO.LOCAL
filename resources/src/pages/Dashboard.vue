@@ -78,6 +78,8 @@
           </a-button>
         </div>
       </div>
+      <!-- The chosen days, short, right under the date buttons (user, 2026-12-16: "del Lun 13 Nov a Mié 20 Nov"). -->
+      <div v-if="periodLine" class="dash-period">📅 {{ periodLine }}</div>
     </div>
 
     <!-- Demo-data notice -->
@@ -1250,6 +1252,15 @@ const customRange = ref({ from: '', to: '' });
 const queryRange = () => (period.value ? rangeFor(period.value) : customRange.value);
 const activeRange = computed(() => (period.value === 'all' ? allRange.value : queryRange()));
 const rangeFields = computed(() => (activeRange.value.from ? [activeRange.value.from, activeRange.value.to] : null));
+const DOW3 = { es: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const MON3 = { es: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
+const periodLine = computed(() => {
+  const r = rangeFields.value;
+  if (!r || !r[0] || !r[1]) return '';
+  const k = es.value ? 'es' : 'en';
+  const d = s => { const x = dayjs(s); return `${DOW3[k][x.day()]} ${x.date()} ${MON3[k][x.month()]}`; };
+  return r[0] === r[1] ? d(r[0]) : `${es.value ? 'Del' : 'From'} ${d(r[0])} ${es.value ? 'a' : 'to'} ${d(r[1])}`;
+});
 function onRangeEdit(range) {
   period.value = range ? presetOf(range[0], range[1]) : 'all';
   if (!period.value) customRange.value = { from: range[0], to: range[1] };
@@ -1727,6 +1738,7 @@ onMounted(() => { if (boardMode.value) loadSourceEnds(); if (dayOnly.value && pe
 }
 /* The filter bar (2026-11-26): every control 32 px high, the groups apart (Todos | dates | Día | periods | location | actions),
    centred when nothing else shares its row. */
+.dash-period { text-align: center; font-size: 12px; font-weight: 600; color: #344054; margin: 2px 0 0; }
 .dash-filters {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; flex: 1 1 auto;
 }

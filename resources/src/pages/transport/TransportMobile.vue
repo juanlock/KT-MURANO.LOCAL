@@ -521,20 +521,9 @@ const periodNote = computed(() => {
   let a; let b;
   if (usesPeriod.value) [a, b] = range();
   else if (view.value === 'cobertura') { const r = coverRange(); a = dayjs(r.from); b = a.add(r.days - 1, 'day'); } else return '';
-  // The words follow the button pressed (user, 2026-12-16: "el mensaje debe cambiar acorde a la selección").
-  const n = b.diff(a, 'day') + 1;
-  const HOW = usesPeriod.value ? {
-    today: tr('today', 'hoy'), yesterday: tr('yesterday', 'ayer'),
-    week: tr(`last ${n} days, from today backwards`, `últimos ${n} días, de hoy hacia atrás`),
-    month: tr('this month, from the 1st to today', 'este mes, del 1 a hoy'),
-    last: tr('last month, the whole month', 'mes pasado, el mes completo'),
-  }[period.value] : {
-    next7: tr('next 7 days, from today onwards', 'próximos 7 días, de hoy en adelante'),
-    week: tr(`rest of this week, from today to Sunday (${n} days)`, `lo que queda de esta semana, de hoy al domingo (${n} días)`),
-    nextweek: tr('next week, Monday to Sunday', 'siguiente semana, de lunes a domingo'),
-  }[cover.value];
-  if (a.isSame(b, 'day')) return `${tr('Day', 'Día')} ${dayLabel(a)}${HOW ? ` (${HOW})` : ''}.`;
-  return `${tr('From', 'Del')} ${dayLabel(a)} ${tr('to', 'al')} ${dayLabel(b)}${HOW ? ` (${HOW})` : ''}.`;
+  // Short, following the button pressed (user, 2026-12-16: "más compacto: del Lun 13 Nov a Mié 20 Nov").
+  const d = x => dayLabel(x).replace(/ ([a-z])/g, (m, c) => ` ${c.toUpperCase()}`);
+  return a.isSame(b, 'day') ? d(a) : `${tr('From', 'Del')} ${d(a)} ${tr('to', 'a')} ${d(b)}`;
 });
 // When each view's data last arrived: Jelaf's 22:00 import, or Turismo's PC at 18:00 for Puntos de venta.
 const fresh = ref(null);
