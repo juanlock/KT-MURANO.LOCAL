@@ -59,6 +59,7 @@
                    '<b>Agregue Murano a su pantalla de inicio:</b> abra el menú (⋮) y toque «Instalar app» / «Agregar a pantalla de inicio».') !!}
             <button id="install" style="display:none" type="button">{{ $t('Install', 'Instalar') }}</button>
         </div>
+        @include('auth.partials.home_icon_guide')
     </div>
     <script>
         (function () {
