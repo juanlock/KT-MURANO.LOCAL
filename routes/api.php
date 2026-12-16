@@ -878,6 +878,7 @@ Route::get('session-user', [\App\Http\Controllers\CompanyLoginsController::class
         Route::get('/jelaf-board/{board}', 'jelafBoard')->whereIn('board', ['channels', 'refunds', 'detail', 'cash-extras', 'units', 'roster'])->middleware('dashtab:transport_channels,transport_refunds,transport_cashbook,transport_units,transport_roster');
         Route::get('/aura-parcels', 'auraParcels')->middleware('dashtab:transport_aura_parcels');
         Route::get('/report-sources', 'reportSources');
+        Route::get('/jelaf-freshness', 'jelafFreshness');
         Route::get('/customers-board', 'customers')->middleware('dashtab:transport_customers');
         Route::get('/passengers', 'passengers');
         Route::get('/passengers/verify', 'passengersVerify');

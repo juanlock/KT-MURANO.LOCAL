@@ -779,6 +779,22 @@ class TransportOperationsController extends Controller
     }
 
     /** "Ventas por punto de venta" (2026-11-24): AuraSoft's Liquidación General by branch, point of sale and cashier. */
+    /**
+     * GET transport/jelaf-freshness (user, 2026-12-16: "pon un mensaje abajo de cada tablero que no tiene la información al
+     * momento"): when the latest Jelaf data arrived -- night = the server's 22:00 import (a backfill by day doesn't count),
+     * bridge = Turismo's PC (Puente Jelaf, Liquidación General) for yesterday / today.
+     */
+    public function jelafFreshness(Request $request)
+    {
+        $cid = (int) $this->resolveActingCompanyId($request);
+        $runs = fn () => \Illuminate\Support\Facades\DB::table('transport_jelaf_runs')->where('company_id', $cid)->whereIn('status', ['ok', 'nodata']);
+
+        return response()->json([
+            'night' => $runs()->where('trigger', 'night')->max('finished_at'),
+            'bridge' => $runs()->where('trigger', 'bridge')->where('date_from', '>=', now('America/Lima')->subDay()->toDateString())->max('finished_at'),
+        ]);
+    }
+
     public function pointSales(Request $request)
     {
         $this->allow($request, 'transport_profit');

@@ -32,9 +32,9 @@
             </div>
           </div>
           <div class="jr-box">
-            <h3 class="sec-h">{{ tr('Next 7 days without pilot', 'Próximos 7 días sin piloto') }} <small>{{ data.totals?.soon_no_driver || 0 }} / {{ data.totals?.soon || 0 }}</small></h3>
+            <h3 class="sec-h">{{ tr('Next 7 days, pilot to be scheduled', 'Próximos 7 días por programar piloto') }} <small>{{ data.totals?.soon_no_driver || 0 }} / {{ data.totals?.soon || 0 }}</small></h3>
             <a-table :columns="depCols" :data-source="soonNoDriver.slice(0, TOP)" row-key="name" size="small" :pagination="false" class="jr-table" />
-            <a v-if="soonNoDriver.length > TOP" class="jr-all" @click="openList(tr('Next 7 days without pilot', 'Próximos 7 días sin piloto'), soonNoDriver)">{{ tr(`See all (${soonNoDriver.length})`, `Ver todos (${soonNoDriver.length})`) }}</a>
+            <a v-if="soonNoDriver.length > TOP" class="jr-all" @click="openList(tr('Next 7 days, pilot to be scheduled', 'Próximos 7 días por programar piloto'), soonNoDriver)">{{ tr(`See all (${soonNoDriver.length})`, `Ver todos (${soonNoDriver.length})`) }}</a>
           </div>
         </div>
         <div class="jr-note">{{ tr('Arrival = departure + Jelaf\'s time between offices for the route and service. Jelaf\'s roster has no hostess filled in.',
@@ -123,7 +123,7 @@ const tiles = computed(() => {
     { label: tr('Departures', 'Salidas'), value: t.departures || 0, onClick: list(tr('Departures', 'Salidas'), data.value.rows || []) },
     { label: tr('Departed without pilot', 'Salieron sin piloto'), value: t.no_driver_done || 0, onClick: list(tr('Departed without pilot', 'Salieron sin piloto'), data.value.no_driver || []),
       help: tr('Departures of the period already gone whose pilot is not in Jelaf\'s roster.', 'Salidas del período que ya partieron sin piloto registrado en el rol de Jelaf.') },
-    { label: tr('Next 7 days without pilot', 'Próx. 7 días sin piloto'), value: `${t.soon_no_driver || 0} / ${t.soon || 0}`, onClick: list(tr('Next 7 days without pilot', 'Próximos 7 días sin piloto'), soonNoDriver.value) },
+    { label: tr('Next 7 days, pilot to be scheduled', 'Próx. 7 días por programar piloto'), value: `${t.soon_no_driver || 0} / ${t.soon || 0}`, onClick: list(tr('Next 7 days, pilot to be scheduled', 'Próximos 7 días por programar piloto'), soonNoDriver.value) },
     { label: tr('Pilots', 'Pilotos'), value: t.pilots || 0 },
     { label: tr('Departures per pilot', 'Salidas por piloto'), value: t.per_pilot || 0 },
     { label: tr('Buses', 'Buses'), value: t.buses || 0 },

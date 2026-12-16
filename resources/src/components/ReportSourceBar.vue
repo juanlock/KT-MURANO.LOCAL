@@ -7,6 +7,11 @@
   <!-- Which Jelaf menu and option fills the board (user, 2026-12-15: "en cada tablero, en la parte de abajo, de qué menú,
        opción de Jelaf se usa para llenar esta información"). -->
   <div class="rsb-jelaf"><b>Jelaf:</b> {{ jelafLine }}</div>
+  <!-- Not live (user, 2026-12-16: "un mensaje abajo de cada tablero que no tiene la información al momento ... la última
+       actualización, en un texto rojo negritas"). -->
+  <!-- Which days the filter covers (user, 2026-12-16: "cuando uno selecciona 7 días, de qué día a qué día"). -->
+  <div v-if="periodText" class="rsb-period">📅 {{ periodText }}</div>
+  <div v-if="freshText" class="rsb-fresh">⏱ {{ freshText }}</div>
   <div v-if="!noLine" class="rsb">
     <span class="rsb-title">{{ info.title }}</span>
     <span class="rsb-sep">·</span>
@@ -43,11 +48,13 @@
 
 <script>
 const cache = { p: null, at: 0 };
+const fresh = { p: null, at: 0 };
 </script>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { InfoCircleOutlined } from '@ant-design/icons-vue';
+import dayjs from 'dayjs';
 import http from '../lib/http';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
@@ -69,7 +76,10 @@ onMounted(async () => {
   if (!cache.p || Date.now() - cache.at > 60000) { cache.at = Date.now(); cache.p = http.get('transport/report-sources').catch(() => ({})); }
   const r = await cache.p;
   sources.value = r?.sources || {};
+  if (!fresh.p || Date.now() - fresh.at > 60000) { fresh.at = Date.now(); fresh.p = http.get('transport/jelaf-freshness').catch(() => ({})); }
+  freshAt.value = await fresh.p;
 });
+const freshAt = ref(null);
 
 const AURA = {
   production: () => L('AuraSoft "Production per bus" report', 'AuraSoft «Reporte producción por bus»'),
@@ -181,6 +191,37 @@ const jelafLine = computed(() => {
   if (!list) return L('this board does not use Jelaf reports.', 'este tablero no usa reportes de Jelaf.');
   return list.map(k => (typeof J[k] === 'function' ? J[k]() : J[k])).join(' · ');
 });
+// The filter's days spelled out: from which weekday to which, and whether it looks back from today, ahead from today or
+// is a Monday-to-Sunday week.
+const DOW = { es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+const periodText = computed(() => {
+  const r = props.range;
+  if (info.value.date === 'none' || !r || !r[0] || !r[1]) return '';
+  const a = dayjs(r[0]); const b = dayjs(r[1]); const today = dayjs().format('YYYY-MM-DD');
+  const day = d => `${DOW[es.value ? 'es' : 'en'][d.day()]} ${fmt.date(d.format('YYYY-MM-DD'))}`;
+  if (info.value.date === 'day' || a.isSame(b, 'day')) return `${L('Day', 'Día')}: ${day(b)}${b.format('YYYY-MM-DD') === today ? L(' (today)', ' (hoy)') : ''}.`;
+  let how = '';
+  if (a.day() === 1 && b.day() === 0 && b.diff(a, 'day') === 6) how = L('Monday to Sunday', 'de lunes a domingo');
+  else if (b.format('YYYY-MM-DD') === today) how = L('from today backwards', 'de hoy hacia atrás');
+  else if (a.format('YYYY-MM-DD') === today) how = L('from today onwards', 'de hoy en adelante');
+  const n = b.diff(a, 'day') + 1;
+  return `${L('From', 'Del')} ${day(a)} ${L('to', 'al')} ${day(b)} · ${n} ${L('days', 'días')}${how ? ` (${how})` : ''}.`;
+});
+// When the board's Jelaf data arrived: the server's 22:00 import, Turismo's PC (18:00) or files uploaded by hand.
+const freshText = computed(() => {
+  const list = JELAF[props.board];
+  if (!list || !freshAt.value) return '';
+  const when = v => (v ? fmt.dateTime(v) : L('not yet', 'todavía no'));
+  const parts = [];
+  if (list.some(k => !['LIQG', 'LIQD', 'KARDEX'].includes(k))) {
+    parts.push(L(`last update ${when(freshAt.value.night)} (Jelaf, once a day)`, `última actualización ${when(freshAt.value.night)} (Jelaf, una vez al día)`));
+  }
+  if (list.includes('LIQG')) {
+    parts.push(L(`last update ${when(freshAt.value.bridge)} (every day at 18:00 from Turismo's PC)`, `última actualización ${when(freshAt.value.bridge)} (cada día a las 18:00 desde la PC de Turismo)`));
+  }
+  if (list.some(k => ['LIQD', 'KARDEX'].includes(k))) parts.push(L('the hand-uploaded files up to their last upload', 'los archivos que se suben a mano, hasta su última carga'));
+  return L('Not real time: ', 'No es en tiempo real: ') + parts.join('; ') + '.';
+});
 const info = computed(() => {
   const b = BOARDS[props.board] || { t: [props.board, props.board], s: () => 'Murano', files: [], date: 'range' };
   return { title: L(...b.t), source: b.s(), note: b.n ? b.n() : '', date: b.date, files: b.files };
@@ -216,4 +257,6 @@ const filterText = computed(() => {
 .rsb-goal b { color: #12239e; }
 .rsb-jelaf { margin: 0 0 6px; padding: 5px 14px; border-radius: 8px; background: #f6f7f9; border: 1px solid #e4e7ec; font-size: 12px; color: #475467; line-height: 1.45; }
 .rsb-jelaf b { color: #344054; }
+.rsb-period { margin: 0 0 4px; padding: 0 14px; font-size: 12px; font-weight: 600; color: #344054; line-height: 1.45; }
+.rsb-fresh { margin: 0 0 6px; padding: 2px 14px; font-size: 12px; font-weight: 700; color: #cf1322; line-height: 1.45; }
 </style>

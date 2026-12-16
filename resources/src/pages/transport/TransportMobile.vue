@@ -167,7 +167,8 @@
         <template v-if="view === 'salidas' && roster">
           <div class="mv-grid two">
             <div class="mv-card"><span>{{ tr('Next departures', 'Próximas salidas') }}</span><b>{{ num(roster.totals?.soon) }}</b></div>
-            <div class="mv-card"><span>{{ tr('Without pilot', 'Sin piloto') }}</span><b :class="{ neg: roster.totals?.soon_no_driver }">{{ num(roster.totals?.soon_no_driver) }}</b></div>
+            <!-- "Por programar piloto", not "Sin piloto": pilots are assigned during the day (user, 2026-12-16: "para que no se alerte el usuario"). -->
+            <div class="mv-card"><span>{{ tr('Pilot to be scheduled', 'Por programar piloto') }}</span><b>{{ num(roster.totals?.soon_no_driver) }}</b></div>
             <div class="mv-card"><span>{{ tr('Buses on the road', 'Buses en ruta') }}</span><b>{{ num(roster.totals?.on_road) }}</b></div>
             <div class="mv-card"><span>{{ tr('Tight turnarounds', 'Vueltas justas') }}</span><b :class="{ neg: roster.totals?.tight }">{{ num(roster.totals?.tight) }}</b></div>
           </div>
@@ -175,7 +176,7 @@
             <div class="mv-head">{{ tr('Next departures', 'Próximas salidas') }}</div>
             <div v-for="d in (roster.upcoming || []).slice(0, 20)" :key="d.id + d.departure" class="mv-row">
               <span>{{ hour(d.departure) }} {{ d.route }}<br><small class="mut">{{ dayLabel(d.day) }} · {{ tr('Bus', 'Bus') }} {{ d.bus || d.plate || '—' }}</small></span>
-              <b :class="{ neg: !d.driver }" class="mv-small">{{ d.driver || tr('No pilot', 'Sin piloto') }}</b>
+              <b class="mv-small" :class="{ mut: !d.driver }">{{ d.driver || tr('Pilot to be scheduled', 'Por programar piloto') }}</b>
             </div>
             <div v-if="!(roster.upcoming || []).length" class="mv-empty">{{ tr('No departures ahead', 'Sin salidas por delante') }}</div>
           </div>
@@ -215,6 +216,11 @@
             <div v-if="!(pts.branches || []).length" class="mv-empty">{{ tr('No settlement in this period', 'Sin liquidación en este período') }}</div>
           </div>
         </template>
+
+        <!-- Not live: the last update in bold red under every view fed by Jelaf (user, 2026-12-16). Reclamos is live. -->
+        <!-- From which day to which (user, 2026-12-16: "si es de lunes a domingo, de ahora en adelante o de hoy hacia atrás"). -->
+        <div v-if="periodNote" class="mv-period">📅 {{ periodNote }}</div>
+        <div v-if="freshNote" class="mv-fresh">⏱ {{ freshNote }}</div>
 
         <!-- RECLAMOS -->
         <template v-if="view === 'reclamos' && claims">
@@ -511,8 +517,32 @@ function refresh() {
   try { sessionStorage.setItem(REFRESH_KEY, JSON.stringify({ view: view.value, period: period.value, cover: cover.value, date: salesDate.value })); } catch (e) { /* storage blocked */ }
   window.location.reload();
 }
+const periodNote = computed(() => {
+  let a; let b;
+  if (usesPeriod.value) [a, b] = range();
+  else if (view.value === 'cobertura') { const r = coverRange(); a = dayjs(r.from); b = a.add(r.days - 1, 'day'); } else return '';
+  const today = dayjs().format('YYYY-MM-DD');
+  if (a.isSame(b, 'day')) return `${tr('Day', 'Día')} ${dayLabel(a)}${b.format('YYYY-MM-DD') === today ? tr(' (today)', ' (hoy)') : ''}.`;
+  let how = '';
+  if (a.day() === 1 && b.day() === 0 && b.diff(a, 'day') === 6) how = tr('Monday to Sunday', 'de lunes a domingo');
+  else if (b.format('YYYY-MM-DD') === today) how = tr('from today backwards', 'de hoy hacia atrás');
+  else if (a.format('YYYY-MM-DD') === today) how = tr('from today onwards', 'de hoy en adelante');
+  return `${tr('From', 'Del')} ${dayLabel(a)} ${tr('to', 'al')} ${dayLabel(b)}${how ? ` (${how})` : ''}.`;
+});
+// When each view's data last arrived: Jelaf's 22:00 import, or Turismo's PC at 18:00 for Puntos de venta.
+const fresh = ref(null);
+const freshNote = computed(() => {
+  if (!fresh.value || !view.value || view.value === 'reclamos') return '';
+  const bridge = view.value === 'puntos';
+  const at = bridge ? fresh.value.bridge : fresh.value.night;
+  const when = at ? `${dayLabel(at)} ${hour(at)}` : tr('not yet', 'todavía no');
+  return bridge
+    ? tr(`Not real time. Last update: ${when} (every day at 18:00).`, `No es en tiempo real. Última actualización: ${when} (cada día a las 18:00).`)
+    : tr(`Not real time. Last update: ${when} (once a day).`, `No es en tiempo real. Última actualización: ${when} (una vez al día).`);
+});
 onMounted(() => {
   http.get('transport/cost-gaps').then(r => { if (r) gaps.value = r; }).catch(() => {});
+  http.get('transport/jelaf-freshness').then(r => { if (r) fresh.value = r; }).catch(() => {});
   let s = null;
   try { s = JSON.parse(sessionStorage.getItem(REFRESH_KEY) || 'null'); sessionStorage.removeItem(REFRESH_KEY); } catch (e) { s = null; }
   if (!s) return;
@@ -593,6 +623,8 @@ async function shareImage() {
 .pos { color: #12873a !important; }
 .neg { color: #c62828 !important; }
 .mut { color: #6b7280; font-size: 12px; font-weight: 400; }
+.mv-period { margin: 10px 4px 0; font-size: 13px; font-weight: 600; color: #344054; }
+.mv-fresh { margin: 10px 4px 4px; font-size: 13px; font-weight: 700; color: #cf1322; line-height: 1.4; }
 .mv-empty { color: #9ca3af; padding: 10px 0; font-size: 14px; }
 .mv-note { font-size: 13px; color: #6b7280; margin: 4px 2px 0; }
 .mv-foot { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
