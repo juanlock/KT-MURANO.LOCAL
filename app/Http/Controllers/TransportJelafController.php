@@ -68,11 +68,25 @@ class TransportJelafController extends Controller
                 'max_days' => in_array($key, ['boarding', 'ahead'], true) ? 30 : 31];
         }
 
+        // Puente Jelaf (2026-12-16): what Turismo's office PC sends from Jelaf Pasajes (JelafBridge) -- one tab per report, no
+        // "Importar ahora" (this server can't reach those reports; only that PC can).
+        $bridgeKeys = [];
+        foreach (\App\Services\JelafBridge::ITEMS as $code => $it) {
+            $q = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', "bridge:$code");
+            $reports[] = ['key' => "bridge:$code", 'name' => $it['name'], 'what' => $it['what'], 'last' => (clone $q)->orderByDesc('id')->first(),
+                'last_ok' => (clone $q)->where('status', 'ok')->orderByDesc('id')->first(), 'bridge' => true, 'at' => \App\Services\JelafBridge::AT,
+                'source' => ['screen' => 'Pasajes', 'api' => ltrim($it['path'], '/'), 'vars' => array_map(fn ($v) => $v === '' ? 'vacío = todos' : str_replace(['{d}', '{u}'], ['el día (dd/mm/aaaa)', 'el usuario del puente'], (string) $v), $it['body'])],
+                'site' => \App\Services\JelafBridge::PASAJES, 'dated' => true, 'max_days' => 31];
+            $bridgeKeys[] = "bridge:$code";
+        }
+        $bridge = DB::table('transport_jelaf_bridges')->where('company_id', $cid)->whereNull('revoked_at')->orderByDesc('last_seen_at')->first(['id', 'name', 'last_seen_at', 'last_pc']);
+
         $groups = [];
         foreach (JelafSync::GROUPS as $key => [$name, $keys]) {
             $keys = array_merge(...array_map(fn ($k) => $k === 'catalog' ? array_map(fn ($c) => "catalog:$c", array_keys(\App\Services\JelafCatalog::active())) : [$k], $keys));
             $groups[] = ['key' => $key, 'name' => $name, 'reports' => $keys];
         }
+        $groups[] = ['key' => 'bridge', 'name' => 'Puente (PC Turismo)', 'reports' => $bridgeKeys, 'bridge' => $bridge];
 
         return ['reports' => $reports, 'groups' => $groups, 'login_ready' => JelafClient::envFile() !== null, 'night_at' => '22:00', 'ips' => $this->ipsInfo($request)];
     }
@@ -135,6 +149,8 @@ class TransportJelafController extends Controller
         $code = $this->catalogCode((string) $request->input('report'));
         if ($code) {
             $q->where('r.report', 'catalog')->where('r.summary', 'like', '%"'.$code.'":%');
+        } elseif ($bc = \App\Services\JelafBridge::code((string) $request->input('report'))) {
+            $q->where('r.report', "bridge:$bc");
         } elseif (array_key_exists((string) $request->input('report'), JelafSync::REPORTS)) {
             $q->where('r.report', $request->input('report'));
         }
@@ -147,7 +163,7 @@ class TransportJelafController extends Controller
             ->get(['r.*', DB::raw("TRIM(CONCAT(COALESCE(u.firstname, ''), ' ', COALESCE(u.lastname, ''))) as user_name")])
             ->map(function ($r) use ($code) {
                 $r->summary = json_decode((string) $r->summary, true);
-                $r->report_name = JelafSync::REPORTS[$r->report][0] ?? $r->report;
+                $r->report_name = JelafSync::REPORTS[$r->report][0] ?? (\App\Services\JelafBridge::ITEMS[(string) \App\Services\JelafBridge::code($r->report)]['name'] ?? $r->report);
                 if ($code) {
                     $this->narrowToCode($r, $code);
                 }
@@ -260,7 +276,9 @@ class TransportJelafController extends Controller
         for ($d = strtotime((string) $r->date_from); $r->date_from && $d <= strtotime((string) $r->date_to); $d += 86400) {
             $days[] = date('Y-m-d', $d);
         }
-        if ($r->report === 'production') {
+        if (str_starts_with((string) $r->report, 'bridge:')) {
+            $add(\App\Services\JelafBridge::file($r));
+        } elseif ($r->report === 'production') {
             $imp = ! empty($sum['import_id']) ? DB::table('transport_aurasoft_imports')->where('id', (int) $sum['import_id'])->where('company_id', $r->company_id)->first(['file', 'original_name']) : null;
             if ($imp && $imp->file && is_file(public_path($imp->file))) {
                 $out[$imp->original_name ?: basename($imp->file)] = public_path($imp->file);

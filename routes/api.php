@@ -162,6 +162,9 @@ Route::match(['get', 'post'], '/store/sslcommerz/cancel', [\App\Http\Controllers
 
 // Satellites (2026-12-04): a company's local server sends its changes here, signed with its key.
 Route::post('/satellite/sync', [\App\Http\Controllers\SatelliteSyncController::class, 'sync'])->middleware('throttle:120,1');
+// Puente Jelaf (2026-12-16): Turismo's office PC asks what to download and sends each Jelaf file, signed with its key.
+Route::post('/jelaf-bridge/plan', [\App\Http\Controllers\JelafBridgeController::class, 'plan'])->middleware('throttle:30,1');
+Route::post('/jelaf-bridge/upload', [\App\Http\Controllers\JelafBridgeController::class, 'upload'])->middleware('throttle:60,1');
 
 Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', 'project.actor'])->group(function () {
 

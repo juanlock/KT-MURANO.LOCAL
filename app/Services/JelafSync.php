@@ -255,6 +255,12 @@ class JelafSync
             if ($top[0] === '.' || ! is_dir("$root/$top")) {
                 continue;
             }
+            // The Puente's folders (JelafBridge, 2026-12-16) are written only by Murano itself: left as they are.
+            foreach (JelafBridge::ITEMS as $it) {
+                if ($top === $it['folder'].'--AUTOMATICO') {
+                    continue 2;
+                }
+            }
             // Folders renamed like Jelaf's menu (user, 2026-12-09: "el mismo nombre y número").
             $target = self::RENAMED[$top] ?? $top;
             foreach (array_keys($tops) as $t) {

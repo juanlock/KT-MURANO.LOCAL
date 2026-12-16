@@ -107,8 +107,17 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   2026-12-07, it was 16:00 for an hour) and in their own tab **Programación** of Integración -> Jelaf automático
   (`JelafSync::GROUPS`: AuraSoft (reportes) | Programación). Hostesses are almost never registered in Jelaf (1 of 531 in
   Nov). Other readable lists there (not synced yet): Marcas/modelos, fleet units (`MantenimientoUnidades`), pólizas. **Pasajes**
-  (`tscautivo.jelaf.net.pe`, Liquidación General) IS limited by IP and opens with Mayte's user: only from Turismo's PC
-  (plan: an agent there that uploads to Murano -- not built). The dashboard opens on **Reporte de
+  (`tscautivo.jelaf.net.pe/pasajes`) opens ONLY from Turismo's office IP, with a cashier login. **Built 2026-12-16 -- the
+  "Puente Jelaf"** (kt_logs #3207 design): `App\Services\JelafBridge` + `C:\MuranoPuente\puente.ps1` on Dennis's PC
+  (DESKTOP-VDGFI3J, Tailscale + SSH like the satellites #3153 / #3171 -- Jarvis installs and maintains it, the user runs
+  nothing there). Scheduled task "Murano Puente Jelaf" as SYSTEM, daily **18:00** (change: `instalar.ps1 -Hora HH:mm`
+  over SSH). Logs in as Pasajes user **359** (Dennis's; password stored DPAPI-machine-encrypted in config.json, never in
+  git); it coexists with Dennis's own open session (same terminal 800, #3531). Reports: **LIQGEN** Liquidación General
+  (per cashier) and **VENTAWEB** web/RedBus sales -- only JSON travels, Murano re-encodes the rows (no binaries: user's
+  "cuidado con virus"); the PC deletes each file once uploaded. Backfills from 01-01 (60 days per run). One key per PC:
+  `transport:jelaf-bridge-key --url=` (dev tests: this PC's Tailscale IP + host kt-murano.local). Also Jelaf and
+  office-only: FacturaOnline (`seesc.guiamecautivo.com.pe/FacturaOnline`, "Jelaf Integradores", e-invoicing, login
+  DNI/RUC + clave) -- not used yet. Asking Jelaf to widen JUAN LOCK TEMP's profile is **discarded** (they refuse) -- don't propose it again. The dashboard opens on **Reporte de
   salidas** (Mayte and Julio's first board), then **Mando operativo** (`transport_outlook`, also `/transport/outlook`: upcoming
   departures red / amber / green against variable and full cost, booking curve, marketing focus by week). The demo sells
   online ahead (`TransportDemoDay::advance`, 3 weeks: `AHEAD_DAYS`). The client fills the requirement workbooks

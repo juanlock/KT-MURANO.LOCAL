@@ -119,7 +119,7 @@
         <div class="rep-one">
           <div class="rep-h">
             <span class="what">{{ r.what }}</span>
-            <span class="night"><ClockCircleOutlined /> {{ L('every night', 'cada noche') }} {{ info.night_at }}</span>
+            <span class="night"><ClockCircleOutlined /> <template v-if="r.bridge">{{ L('Turismo PC, daily', 'PC de Turismo, cada día') }} {{ r.at }}</template><template v-else>{{ L('every night', 'cada noche') }} {{ info.night_at }}</template></span>
           </div>
           <!-- Where it comes from in Jelaf (user, 2026-12-05): link, screen (form) and the variables Murano sends. -->
           <!-- Two sections (user, 2026-12-05: "compacto, en 2 secciones, que el historial suba"): where | what it sends. -->
@@ -146,13 +146,13 @@
             <template v-if="cur.last">
               <span class="lbl">{{ L('Last run', 'Última corrida') }}:</span>
               <span :class="['st', 'st-' + cur.last.status]">{{ statusLabel(cur.last.status) }}</span>
-              {{ dateTime(cur.last.started_at) }} · {{ cur.last.trigger === 'manual' ? L('by hand', 'a mano') : L('night', 'noche') }}
+              {{ dateTime(cur.last.started_at) }} · {{ trigLabel(cur.last.trigger).toLowerCase() }}
               · {{ date(cur.last.date_from) }} – {{ date(cur.last.date_to) }} · <b>{{ num(cur.last.rows) }}</b> {{ L('rows', 'filas') }}
               <a-tooltip v-if="cur.last.status === 'failed'" :title="cur.last.message"><span class="err"> · {{ L('see error', 'ver error') }}</span></a-tooltip>
             </template>
             <span v-else class="muted">{{ L('Not run yet.', 'Todavía no se ha corrido.') }}</span>
           </span>
-          <span v-if="cur && form[cur.key]" class="run">
+          <span v-if="cur && form[cur.key] && !cur.bridge" class="run">
             <template v-if="cur.dated !== false">
               <a-date-picker v-model:value="form[cur.key].from" value-format="YYYY-MM-DD" size="small" :placeholder="L('From', 'Desde')" style="width: 118px" />
               <a-date-picker v-model:value="form[cur.key].to" value-format="YYYY-MM-DD" size="small" :placeholder="L('To', 'Hasta')" style="width: 118px" />
@@ -167,7 +167,7 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'started_at'">{{ dateTime(record.started_at) }}</template>
           <template v-else-if="column.key === 'report'">{{ record.report_name }}</template>
-          <template v-else-if="column.key === 'trigger'">{{ record.trigger === 'manual' ? L('By hand', 'A mano') + (record.user_name ? ' · ' + record.user_name : '') : L('Night', 'Noche') }}</template>
+          <template v-else-if="column.key === 'trigger'">{{ trigLabel(record.trigger) + (record.trigger === 'manual' && record.user_name ? ' · ' + record.user_name : '') }}</template>
           <template v-else-if="column.key === 'date_from'"><span class="nowrap">{{ date(record.date_from) }} – {{ date(record.date_to) }}</span></template>
           <template v-else-if="column.key === 'status'"><span :class="['st', 'st-' + record.status]">{{ statusLabel(record.status) }}</span></template>
           <template v-else-if="column.key === 'rows'"><span class="n">{{ num(record.rows) }}</span></template>
@@ -298,10 +298,13 @@ const dl = ref(null);
 async function download(r) {
   dl.value = r.id;
   try {
-    const name = r.file_count > 1 ? `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.zip` : `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.xlsx`;
+    const name = r.file_count > 1 ? `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.zip` : `Jelaf ${r.report_name} ${r.date_from}_${r.date_to}.${String(r.report).startsWith('bridge:') ? 'json' : 'xlsx'}`;
     await http.download(`transport/jelaf/runs/${r.id}/download?report=${encodeURIComponent(r.report)}`, name);
   } catch (e) { message.error(L('The file could not be downloaded.', 'No se pudo descargar el archivo.')); } finally { dl.value = null; }
 }
+
+// How a run started: by hand, the nightly import, or Turismo's PC (Puente Jelaf, 2026-12-16).
+function trigLabel(t) { return t === 'manual' ? L('By hand', 'A mano') : t === 'bridge' ? L('Turismo PC', 'PC Turismo') : L('Night', 'Noche'); }
 
 async function load() {
   info.value = await http.get('transport/jelaf');
@@ -327,7 +330,7 @@ async function runNow(r) {
 const allRun = ref(null);
 const allResults = ref([]);
 async function runAll() {
-  const reps = info.value?.reports || [];
+  const reps = (info.value?.reports || []).filter(r => !r.bridge);   // the Puente's come only from Turismo's PC
   const results = [];
   allResults.value = reps.map(r => ({ key: r.key, name: r.name, from: form[r.key]?.from, to: form[r.key]?.to, status: 'pending', rows: 0, detail: '' }));
   for (let i = 0; i < reps.length; i++) {
