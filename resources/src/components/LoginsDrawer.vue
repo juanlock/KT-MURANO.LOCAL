@@ -130,6 +130,10 @@
                   {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[l.state] }}
                 </a-tag>
               </a-tooltip>
+              <!-- Reference of the link (user, 2026-12-16): which phone / tablet uses it; click to change it. -->
+              <a-tooltip :title="tx('Reference: which phone or tablet uses this link (click to change)', 'Referencia: qué celular o tablet usa este link (clic para cambiar)')">
+                <span :class="['lnk-note', { empty: !l.note }]" @click="askNote(record, l)">{{ l.note || tx('+ ref.', '+ ref.') }}</span>
+              </a-tooltip>
               <!-- Remove right after the tag (user, 2026-12-13): with several icons the last one was cut off by the column. -->
               <a-tooltip :title="tx('Remove link', 'Quitar link')">
                 <a-button size="small" type="text" danger @click="removeLink(record, l)"><template #icon><DeleteOutlined /></template></a-button>
@@ -188,6 +192,12 @@
       </div>
     </a-modal>
 
+    <!-- Reference of a link (2026-12-16): asked when a link is made, and editable from its column. -->
+    <a-modal v-model:open="nt.open" :title="(nt.link ? tx('Link reference', 'Referencia del link') : (nt.kind === 'tablet' ? tx('New tablet link', 'Nuevo link de tablet') : tx('New phone link', 'Nuevo link de celular'))) + (nt.row ? ' · ' + (nt.row.name || nt.row.username) : '')"
+      :ok-text="nt.link ? tx('Save', 'Guardar') : tx('Create link', 'Crear link')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="nt.busy" @ok="saveNote">
+      <div class="muted" style="margin-bottom: 6px">{{ tx('Which phone or tablet will use it? E.g. "Julio\'s phone", "Chiclayo counter tablet". Optional.', '¿Qué celular o tablet lo usará? Ej.: «Celular de Julio», «Tablet counter Chiclayo». Opcional.') }}</div>
+      <a-input v-model:value="nt.value" :maxlength="80" allow-clear :placeholder="tx('Reference', 'Referencia')" @press-enter="saveNote" />
+    </a-modal>
     <!-- Murano emails the sign-in link (2026-12-04) -->
     <a-modal v-model:open="em.open" :title="tx('Send the link by email', 'Enviar el link por correo') + (em.row ? ' · ' + (em.row.name || em.row.email) : '')"
              :ok-text="tx('Send', 'Enviar')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="em.busy" @ok="sendEmail">
@@ -496,11 +506,13 @@ function waHref(r, l) {
   return `https://wa.me/${phone.length >= 11 ? phone : ''}?text=${encodeURIComponent(text)}`;
 }
 // Create a link of a kind (phone / tablet). replaceId = make a new one in place of that device's link.
-async function makeLink(r, kind = 'phone', replaceId = null) {
+async function makeLink(r, kind = 'phone', replaceId = null, note = undefined) {
+  // A new link asks its reference first (user, 2026-12-16): which phone / tablet will use it.
+  if (!replaceId && note === undefined) { nt.value = { open: true, row: r, kind, link: null, value: '', busy: false }; return; }
   const go = async () => {
     linkBusy.value = r.id + ':' + kind;
     try {
-      const res = await http.post(`company-logins/${r.id}/link`, { kind, ...(replaceId ? { replace_id: replaceId } : {}) });
+      const res = await http.post(`company-logins/${r.id}/link`, { kind, ...(replaceId ? { replace_id: replaceId } : {}), ...(note ? { note } : {}) });
       await load();
       message.success(tx('Link ready: send it by WhatsApp', 'Link listo: envíelo por WhatsApp'));
       if (res?.url) copy(res.url);
@@ -516,6 +528,18 @@ async function makeLink(r, kind = 'phone', replaceId = null) {
     content: tx('The current link stops working, also on the device where it was opened.', 'El link actual deja de funcionar, también en el equipo donde se abrió.'),
     okText: tx('New link', 'Link nuevo'), cancelText: tx('Cancel', 'Cancelar'), onOk: go,
   });
+}
+const nt = ref({ open: false, row: null, kind: 'phone', link: null, value: '', busy: false });
+function askNote(r, l) { nt.value = { open: true, row: r, kind: l.kind, link: l, value: l.note || '', busy: false }; }
+async function saveNote() {
+  const n = nt.value;
+  if (!n.link) { nt.value.open = false; return makeLink(n.row, n.kind, null, n.value.trim()); }
+  n.busy = true;
+  try {
+    await http.post(`company-logins/${n.row.id}/link-note`, { link_id: n.link.id, note: n.value.trim() });
+    nt.value.open = false;
+    await load();
+  } catch (e) { message.error(e?.data?.message || tx('Could not save it', 'No se pudo guardar')); } finally { n.busy = false; }
 }
 function removeLink(r, l) {
   Modal.confirm({
@@ -556,6 +580,8 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 </script>
 
 <style scoped>
+.lnk-note { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; cursor: pointer; margin-right: 2px; }
+.lnk-note.empty { opacity: .45; }
 .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .note { margin-bottom: 10px; }
 .col-pick { background: #fff; padding: 8px 12px; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; min-width: 260px; }

@@ -163,6 +163,59 @@
           </div>
         </template>
 
+        <!-- SALIDAS (2026-12-16): Jelaf's Rol de salidas -- what leaves next, without pilot, and where each bus is. -->
+        <template v-if="view === 'salidas' && roster">
+          <div class="mv-grid two">
+            <div class="mv-card"><span>{{ tr('Next departures', 'Próximas salidas') }}</span><b>{{ num(roster.totals?.soon) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Without pilot', 'Sin piloto') }}</span><b :class="{ neg: roster.totals?.soon_no_driver }">{{ num(roster.totals?.soon_no_driver) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Buses on the road', 'Buses en ruta') }}</span><b>{{ num(roster.totals?.on_road) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Tight turnarounds', 'Vueltas justas') }}</span><b :class="{ neg: roster.totals?.tight }">{{ num(roster.totals?.tight) }}</b></div>
+          </div>
+          <div class="mv-list">
+            <div class="mv-head">{{ tr('Next departures', 'Próximas salidas') }}</div>
+            <div v-for="d in (roster.upcoming || []).slice(0, 20)" :key="d.id + d.departure" class="mv-row">
+              <span>{{ hour(d.departure) }} {{ d.route }}<br><small class="mut">{{ dayLabel(d.day) }} · {{ tr('Bus', 'Bus') }} {{ d.bus || d.plate || '—' }}</small></span>
+              <b :class="{ neg: !d.driver }" class="mv-small">{{ d.driver || tr('No pilot', 'Sin piloto') }}</b>
+            </div>
+            <div v-if="!(roster.upcoming || []).length" class="mv-empty">{{ tr('No departures ahead', 'Sin salidas por delante') }}</div>
+          </div>
+          <div v-if="(roster.fleet || []).length" class="mv-list">
+            <div class="mv-head">{{ tr('Each bus', 'Cada bus') }}</div>
+            <div v-for="b in roster.fleet" :key="b.plate" class="mv-row">
+              <span>{{ tr('Bus', 'Bus') }} {{ b.bus || b.plate }}<br><small class="mut">{{ b.status === 'road' ? tr('on the road until', 'en ruta hasta') + ' ' + hour(b.free_at) : tr('free', 'libre') + (b.where ? ' ' + tr('in', 'en') + ' ' + b.where : '') }}</small></span>
+              <b class="mv-small">{{ b.next ? hour(b.next) : '—' }}</b>
+            </div>
+          </div>
+        </template>
+
+        <!-- PUNTOS DE VENTA (2026-12-16): the Liquidación General -- income and what each branch / point hands in. -->
+        <template v-if="view === 'puntos' && pts">
+          <div class="mv-big pos">
+            <span>{{ tr('Income', 'Ingresos') }}<template v-if="pts.online_pct != null"> · {{ pts.online_pct }} % {{ tr('online', 'por internet') }}</template></span>
+            <b>S/ {{ money(pts.totals?.income) }}</b>
+          </div>
+          <div class="mv-grid two">
+            <div class="mv-card"><span>{{ tr('Expenses', 'Egresos') }}</span><b>S/ {{ money(pts.totals?.expenses) }}</b></div>
+            <div class="mv-card"><span>{{ tr('They hand in', 'Entregan') }}</span><b>S/ {{ money(pts.totals?.net) }}</b></div>
+          </div>
+          <div class="mv-list">
+            <div class="mv-head">{{ tr('By branch (tap to see its points)', 'Por sucursal (toque para ver sus puntos)') }}</div>
+            <template v-for="b in (pts.branches || [])" :key="b.name">
+              <div class="mv-row" @click="openBranch = openBranch === b.name ? '' : b.name">
+                <span>{{ b.name }}<br><small class="mut">{{ tr('hands in', 'entrega') }} S/ {{ money(b.net) }}</small></span>
+                <b>S/ {{ money(b.income) }}</b>
+              </div>
+              <template v-if="openBranch === b.name">
+                <div v-for="p in b.points" :key="p.name" class="mv-row mv-sub">
+                  <span>{{ p.name }}<br><small class="mut">{{ (p.cashiers || []).length }} {{ tr('cashiers', 'cajeros') }} · {{ tr('hands in', 'entrega') }} S/ {{ money(p.net) }}</small></span>
+                  <b class="mv-small">S/ {{ money(p.income) }}</b>
+                </div>
+              </template>
+            </template>
+            <div v-if="!(pts.branches || []).length" class="mv-empty">{{ tr('No settlement in this period', 'Sin liquidación en este período') }}</div>
+          </div>
+        </template>
+
         <!-- RECLAMOS -->
         <template v-if="view === 'reclamos' && claims">
           <div class="mv-big" :class="claims.total ? 'neg' : 'pos'">
@@ -265,7 +318,7 @@ import { useRouter } from 'vue-router';
 import { message, Modal } from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { LeftOutlined, RightOutlined, ShareAltOutlined, DashboardOutlined, CalendarOutlined, ShoppingCartOutlined,
-  WalletOutlined, CarOutlined, AlertOutlined, ReloadOutlined, LogoutOutlined } from '@ant-design/icons-vue';
+  WalletOutlined, CarOutlined, AlertOutlined, ReloadOutlined, LogoutOutlined, ClockCircleOutlined, ShopOutlined } from '@ant-design/icons-vue';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
 import { useAuthStore } from '../../stores/auth';
@@ -282,6 +335,9 @@ const VIEWS = [
   { key: 'gastos', label: tr('Expenses', 'Gastos'), icon: WalletOutlined, color: '#c2410c' },
   { key: 'produccion', label: tr('Production', 'Producción'), icon: CarOutlined, color: '#6d28d9' },
   { key: 'reclamos', label: tr('Complaints', 'Reclamos'), icon: AlertOutlined, color: '#be185d' },
+  // 2026-12-16 (user: "agrega los tableros nuevos al móvil"): Jelaf's Rol de salidas and the Liquidación General by point of sale.
+  { key: 'salidas', label: tr('Departures', 'Salidas'), icon: ClockCircleOutlined, color: '#0369a1' },
+  { key: 'puntos', label: tr('Points of sale', 'Puntos de venta'), icon: ShopOutlined, color: '#a16207' },
 ];
 const PERIODS = [
   { key: 'today', label: tr('Today', 'Hoy') }, { key: 'yesterday', label: tr('Yesterday', 'Ayer') },
@@ -298,6 +354,9 @@ const exp = ref(null);
 const claims = ref(null);
 const out = ref(null);
 const sales = ref(null);
+const roster = ref(null);
+const pts = ref(null);
+const openBranch = ref('');
 const salesDate = ref(dayjs().format('YYYY-MM-DD'));
 const openDay = ref('');
 const tripOpen = ref(null);
@@ -345,10 +404,11 @@ function range() {
   }
 }
 const q = () => { const [a, b] = range(); return { from: a.format('YYYY-MM-DD'), to: b.format('YYYY-MM-DD') }; };
-const usesPeriod = computed(() => ['resumen', 'gastos', 'produccion', 'reclamos'].includes(view.value));
+const usesPeriod = computed(() => ['resumen', 'gastos', 'produccion', 'reclamos', 'puntos'].includes(view.value));
 const subtitle = computed(() => {
   if (view.value === 'cobertura') return COVER.find(c => c.key === cover.value).label;
   if (view.value === 'ventas') return dayLabel(salesDate.value);
+  if (view.value === 'salidas') return tr('Today and tomorrow', 'Hoy y mañana');
   return PERIODS.find(p => p.key === period.value).label;
 });
 const result = computed(() => Number(prod.value?.totals?.income || 0) - Number(exp.value?.total || 0));
@@ -414,6 +474,8 @@ async function load() {
     else if (view.value === 'reclamos') claims.value = await safe(() => http.get('transport/claims', { ...p, list: 1 }));
     else if (view.value === 'cobertura') out.value = await safe(() => http.get('transport/programming/outlook', coverRange()));
     else if (view.value === 'ventas') await loadSales(salesDate.value, true);
+    else if (view.value === 'salidas') roster.value = await safe(() => http.get('transport/jelaf-board/roster', { from: dayjs().format('YYYY-MM-DD'), to: dayjs().add(1, 'day').format('YYYY-MM-DD') }));
+    else if (view.value === 'puntos') pts.value = await safe(() => http.get('transport/point-sales', p));
   } finally { loading.value = false; }
 }
 async function loadSales(date, inner = false) {
@@ -484,6 +546,8 @@ async function shareImage() {
 </script>
 
 <style scoped>
+.mv-sub { padding-left: 18px !important; opacity: .9; }
+.mv-small { font-size: 14px !important; text-align: right; }
 .mv { max-width: 560px; margin: 0 auto; padding: 0 2px 24px; font-size: 16px; color: #1f2937; }
 .mv-top { display: flex; align-items: center; gap: 10px; padding: 8px 4px 12px; }
 .mv-title { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }

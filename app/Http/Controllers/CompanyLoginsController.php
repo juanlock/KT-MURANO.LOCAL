@@ -164,11 +164,25 @@ class CompanyLoginsController extends Controller
         // phone / tablet (2026-12-04); replace_id = make a new link in place of that one (its device stops working).
         $kind = in_array($request->input('kind'), \App\Support\LoginLinks::KINDS, true) ? $request->input('kind') : 'phone';
         $replaceId = $request->filled('replace_id') ? (int) $request->input('replace_id') : null;
-        $url = \App\Support\LoginLinks::create($target, $user, $kind, $replaceId);
+        $url = \App\Support\LoginLinks::create($target, $user, $kind, $replaceId, $request->input('note'));
         \App\Support\LoginSecurity::event($target, $target->email, 'web', 'link_created', $request,
             'by '.trim($user->firstname.' '.$user->lastname).' (Company logins, '.$kind.')');
 
         return response()->json(['ok' => true, 'url' => $url]);
+    }
+
+    /** POST company-logins/{id}/link-note {link_id, note} (user, 2026-12-16): the reference text of a link (which phone / tablet). */
+    public function linkNote(Request $request, $id)
+    {
+        $user = $request->user('api');
+        abort_unless($this->allowed($user), 403, 'Your role cannot change the company logins.');
+        $target = $this->target($request, (int) $id, $user, true);
+        $note = trim((string) $request->input('note'));
+        $n = \Illuminate\Support\Facades\DB::table('login_links')->where('id', (int) $request->input('link_id'))->where('user_id', $target->id)
+            ->update(['note' => $note !== '' ? mb_substr($note, 0, 80) : null, 'updated_at' => now()]);
+        abort_unless($n, 404);
+
+        return response()->json(['ok' => true]);
     }
 
     /**

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -55,17 +56,18 @@ class LoginLinks
      * than one live link). $kind = phone | tablet. $replaceId revokes that one link first ("link nuevo" on a single row);
      * without it the new link is added next to the others. Returns the link's address.
      */
-    public static function create(object $user, ?object $by, string $kind = 'phone', ?int $replaceId = null): string
+    public static function create(object $user, ?object $by, string $kind = 'phone', ?int $replaceId = null, ?string $note = null): string
     {
         $kind = in_array($kind, self::KINDS, true) ? $kind : 'phone';
         $code = Str::random(32);
-        DB::transaction(function () use ($user, $by, $code, $kind, $replaceId) {
+        DB::transaction(function () use ($user, $by, $code, $kind, $replaceId, $note) {
             if ($replaceId) {
                 DB::table('login_links')->where('id', $replaceId)->where('user_id', $user->id)->whereNull('revoked_at')
                     ->update(['revoked_at' => now(), 'updated_at' => now()]);
             }
             DB::table('login_links')->insert([
                 'company_id' => $user->company_id, 'user_id' => $user->id, 'kind' => $kind,
+                ...(Schema::hasColumn('login_links', 'note') ? ['note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 80) : null] : []),
                 'token_hash' => hash('sha256', $code), 'token_enc' => Crypt::encryptString($code),
                 'expires_at' => now()->addDays(self::UNUSED_DAYS), 'created_by' => $by->id ?? null,
                 'created_at' => now(), 'updated_at' => now(),
@@ -106,7 +108,7 @@ class LoginLinks
             }
             $expired = ! $l->device_hash && $l->expires_at && now()->greaterThan($l->expires_at);
             $out[$l->user_id][] = [
-                'id' => (int) $l->id, 'kind' => $hasKind ? ($l->kind ?: 'phone') : 'phone', 'url' => $url,
+                'id' => (int) $l->id, 'kind' => $hasKind ? ($l->kind ?: 'phone') : 'phone', 'url' => $url, 'note' => $l->note ?? null,
                 'state' => $l->device_hash ? 'bound' : ($expired ? 'expired' : 'pending'),
                 'device' => $l->device_name, 'claimed_ip' => $l->claimed_ip, 'claimed_at' => $l->claimed_at, 'last_used_at' => $l->last_used_at,
                 'uses' => (int) $l->uses, 'expires_at' => $l->expires_at, 'created_at' => $l->created_at,

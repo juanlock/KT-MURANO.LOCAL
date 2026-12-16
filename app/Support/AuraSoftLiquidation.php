@@ -54,11 +54,30 @@ class AuraSoftLiquidation
         $sha = hash_file('sha256', $file->getRealPath());   // before putUpload moves the file
         $path = CompanyFiles::putUpload($companyId, 'transport/aurasoft', $file, true);
 
-        return DB::transaction(function () use ($companyId, $file, $userId, $parsed, $path, $sha) {
+        return self::save($companyId, $parsed, $path, $sha, $file->getClientOriginalName(), $userId);
+    }
+
+    /**
+     * The same report sent by the Puente Jelaf (2026-12-16, JelafBridge LIQGEN): Jelaf Pasajes' JSON already turned into
+     * the sheet's rows (header row FECHA ... + one row per cashier). No file of its own (the archive keeps the JSON).
+     */
+    public static function runRows(int $companyId, array $data, string $name): object
+    {
+        $parsed = self::parse($data);
+        if (! $parsed['rows']) {
+            throw new \RuntimeException('Sin filas en la Liquidación General.');
+        }
+
+        return self::save($companyId, $parsed, '', hash('sha256', json_encode($data)), $name, null);
+    }
+
+    private static function save(int $companyId, array $parsed, string $path, string $sha, string $name, ?int $userId): object
+    {
+        return DB::transaction(function () use ($companyId, $name, $userId, $parsed, $path, $sha) {
             $now = now();
             $dates = array_column($parsed['rows'], 'sale_date');
             $importId = DB::table('transport_aurasoft_imports')->insertGetId([
-                'company_id' => $companyId, 'kind' => 'liquidation', 'file' => $path, 'original_name' => mb_substr($file->getClientOriginalName(), 0, 250),
+                'company_id' => $companyId, 'kind' => 'liquidation', 'file' => $path, 'original_name' => mb_substr($name, 0, 250),
                 'sha256' => $sha, 'company_text' => $parsed['company'], 'period_from' => min($dates), 'period_to' => max($dates),
                 'columns' => json_encode($parsed['headers'], JSON_UNESCAPED_UNICODE), 'skipped' => json_encode($parsed['skipped'], JSON_UNESCAPED_UNICODE),
                 'created_by' => $userId, 'created_at' => $now, 'updated_at' => $now,

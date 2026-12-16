@@ -164,7 +164,7 @@ const J = {
   GX34: `${RG} → GX34 Liquidación de Unidades (por boleto)`,
   R1: 'Reportes Pasajes → R1 Control de Embarque Resumido', R2: 'Reportes Pasajes → R2 Control de Embarque Detallado',
   ROL: 'SoftProgramación → Rol de salidas', TIMES: 'SoftProgramación → Tiempos entre oficinas',
-  LIQG: () => L('Liquidación General (tscautivo, uploaded by hand)', 'Liquidación General (tscautivo, se sube a mano)'),
+  LIQG: () => L('Pasajes → Liquidación → Liquidación General (tscautivo; Turismo\'s PC sends it every day at 18:00, Puente Jelaf)', 'Pasajes → Liquidación → Liquidación General (tscautivo; la envía la PC de Turismo cada día a las 18:00, Puente Jelaf)'),
   LIQD: () => L('Liquidación Detallada (tscautivo, uploaded by hand)', 'Liquidación Detallada (tscautivo, se sube a mano)'),
   KARDEX: () => L('Kardex de encomiendas (uploaded by hand)', 'Kardex de encomiendas (se sube a mano)'),
 };
