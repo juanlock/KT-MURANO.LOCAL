@@ -126,7 +126,7 @@
           <div v-else class="lnk-col">
             <div v-for="l in linksOf(record, column.key)" :key="l.id" class="lnk">
               <a-tooltip :title="linkInfo(l)">
-                <a-tag :color="{ bound: 'green', pending: 'gold', expired: 'red' }[l.state]" class="lnk-tag">
+                <a-tag :color="{ bound: 'green', pending: 'gold', expired: 'red' }[l.state]" class="lnk-tag" style="cursor: pointer" @click="openInfo(record, l)">
                   {{ { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened', 'Sin abrir'), expired: tx('Expired', 'Vencido') }[l.state] }}
                 </a-tag>
               </a-tooltip>
@@ -203,6 +203,13 @@
              :ok-text="tx('Send', 'Enviar')" :cancel-text="tx('Cancel', 'Cancelar')" :confirm-loading="em.busy" @ok="sendEmail">
       <div class="muted" style="margin-bottom: 6px">{{ tx('Murano sends the link to this email. Copy link stays as a fallback.', 'Murano envía el link a este correo. «Copiar link» queda como respaldo.') }}</div>
       <a-input v-model:value="em.value" type="email" :placeholder="tx('email@example.com', 'correo@ejemplo.com')" @pressEnter="sendEmail" />
+    </a-modal>
+    <!-- The device behind a link (user, 2026-12-16: "en el modal de información la IP, nombre de la PC o iPad o más información"). -->
+    <a-modal v-model:open="inf.open" :title="tx('Link information', 'Información del link') + (inf.row ? ' · ' + (inf.row.name || inf.row.username) : '')" :footer="null" width="520px">
+      <table v-if="inf.link" class="inf-t"><tbody>
+        <tr v-for="r in infoRows" :key="r[0]"><th>{{ r[0] }}</th><td>{{ r[1] }}</td></tr>
+      </tbody></table>
+      <div class="muted" style="margin-top: 8px">{{ tx('A web page cannot read the name given to the device (e.g. "Juan\'s iPad"); use the reference to note it.', 'Una página web no puede leer el nombre que se le puso al equipo (ej. «iPad de Juan»); use la referencia para anotarlo.') }}</div>
     </a-modal>
   </component>
 </template>
@@ -530,6 +537,22 @@ async function makeLink(r, kind = 'phone', replaceId = null, note = undefined) {
   });
 }
 const nt = ref({ open: false, row: null, kind: 'phone', link: null, value: '', busy: false });
+const inf = ref({ open: false, row: null, link: null });
+function openInfo(r, l) { inf.value = { open: true, row: r, link: l }; }
+const infoRows = computed(() => {
+  const l = inf.value.link; if (!l) return [];
+  const i = l.info || {};
+  const st = { bound: tx('Linked', 'Vinculado'), pending: tx('Not opened yet', 'Sin abrir todavía'), expired: tx('Expired', 'Vencido') }[l.state];
+  return [[
+    [tx('Status', 'Estado'), st], [tx('Kind', 'Tipo'), l.kind === 'tablet' ? 'Tablet' : tx('Phone', 'Celular')], [tx('Reference', 'Referencia'), l.note],
+    [tx('Device', 'Equipo'), [i.type, i.model].filter(Boolean).join(' · ') || l.device], [tx('System', 'Sistema'), i.os], [tx('Browser', 'Navegador'), i.browser],
+    [tx('Screen', 'Pantalla'), i.screen], [tx('Language', 'Idioma'), i.lang], [tx('Time zone', 'Zona horaria'), i.tz],
+    [tx('IP when linked', 'IP al vincular'), l.claimed_ip], [tx('Last IP', 'Última IP'), l.last_ip],
+    [tx('Linked on', 'Vinculado el'), dt(l.claimed_at)], [tx('Uses', 'Usos'), l.state === 'bound' ? String(l.uses) : ''], [tx('Last use', 'Último uso'), dt(l.last_used_at)],
+    [tx('Created', 'Creado'), dt(l.created_at)], [tx('Expires if not opened', 'Vence si no se abre'), l.state !== 'bound' ? dt(l.expires_at) : ''],
+    [tx('Browser signature', 'Firma del navegador'), i.ua],
+  ]][0].filter(r => r[1]);
+});
 function askNote(r, l) { nt.value = { open: true, row: r, kind: l.kind, link: l, value: l.note || '', busy: false }; }
 async function saveNote() {
   const n = nt.value;
@@ -582,6 +605,10 @@ watch(search, () => { if (group.value !== 'customers') return; clearTimeout(sear
 <style scoped>
 .lnk-note { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; cursor: pointer; margin-right: 2px; }
 .lnk-note.empty { opacity: .45; }
+.inf-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.inf-t th { text-align: left; white-space: nowrap; padding: 4px 12px 4px 0; color: #667085; font-weight: 500; vertical-align: top; width: 150px; }
+.inf-t td { padding: 4px 0; word-break: break-word; }
+.inf-t tr + tr { border-top: 1px solid #f0f1f3; }
 .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .note { margin-bottom: 10px; }
 .col-pick { background: #fff; padding: 8px 12px; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; min-width: 260px; }

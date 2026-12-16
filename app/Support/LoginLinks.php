@@ -112,10 +112,61 @@ class LoginLinks
                 'state' => $l->device_hash ? 'bound' : ($expired ? 'expired' : 'pending'),
                 'device' => $l->device_name, 'claimed_ip' => $l->claimed_ip, 'claimed_at' => $l->claimed_at, 'last_used_at' => $l->last_used_at,
                 'uses' => (int) $l->uses, 'expires_at' => $l->expires_at, 'created_at' => $l->created_at,
+                'info' => isset($l->device_info) && $l->device_info ? json_decode($l->device_info, true) : null, 'last_ip' => $l->last_ip ?? null,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * What can be known of the device that claims a link (user, 2026-12-16): the system and its version, the browser, the
+     * model when the browser tells it (Android; an iPad / iPhone never gives its own name), and what the confirmation
+     * page's script read (screen, language, time zone). A web page can never read the name given to the device.
+     */
+    private static function deviceInfo(Request $request): array
+    {
+        $ua = mb_substr((string) $request->userAgent(), 0, 400);
+        $c = json_decode((string) $request->input('dev', ''), true);
+        $c = is_array($c) ? $c : [];
+        $clean = fn ($k, $n = 60) => isset($c[$k]) && is_scalar($c[$k]) ? mb_substr(strip_tags((string) $c[$k]), 0, $n) : null;
+        $touch = (int) ($c['touch'] ?? 0);
+        $os = match (true) {
+            (bool) preg_match('/iPad.*OS ([\d_]+)/', $ua, $m) => 'iPadOS '.str_replace('_', '.', $m[1]),
+            (bool) preg_match('/iPhone OS ([\d_]+)/', $ua, $m) => 'iOS '.str_replace('_', '.', $m[1]),
+            str_contains($ua, 'Macintosh') && $touch > 1 => 'iPadOS'.(preg_match('/Version\/([\d.]+)/', $ua, $m) ? ' '.$m[1] : ''),
+            (bool) preg_match('/Android ([\d.]+)/', $ua, $m) => 'Android '.$m[1],
+            (bool) preg_match('/Windows NT ([\d.]+)/', $ua, $m) => 'Windows'.($m[1] === '10.0' ? ' 10/11' : ' '.$m[1]),
+            (bool) preg_match('/Mac OS X ([\d_]+)/', $ua, $m) => 'macOS '.str_replace('_', '.', $m[1]),
+            str_contains($ua, 'Linux') => 'Linux',
+            default => null,
+        };
+        $type = match (true) {
+            str_contains($ua, 'iPad') || (str_contains($ua, 'Macintosh') && $touch > 1) => 'iPad',
+            str_contains($ua, 'iPhone') => 'iPhone',
+            str_contains($ua, 'Android') && ! str_contains($ua, 'Mobile') => 'Android tablet',
+            str_contains($ua, 'Android') => 'Android phone',
+            default => 'PC',
+        };
+        $browser = match (true) {
+            (bool) preg_match('/Edg[A-Za-z]*\/([\d.]+)/', $ua, $m) => 'Edge '.$m[1],
+            (bool) preg_match('/CriOS\/([\d.]+)/', $ua, $m) => 'Chrome '.$m[1],
+            (bool) preg_match('/FxiOS\/([\d.]+)/', $ua, $m) => 'Firefox '.$m[1],
+            (bool) preg_match('/Chrome\/([\d.]+)/', $ua, $m) => 'Chrome '.$m[1],
+            (bool) preg_match('/Firefox\/([\d.]+)/', $ua, $m) => 'Firefox '.$m[1],
+            (bool) preg_match('/Version\/([\d.]+).*Safari/', $ua, $m) => 'Safari '.$m[1],
+            default => null,
+        };
+        $model = $clean('model', 60);
+        if (! $model && preg_match('/Android [\d.]+; ([^;)]+?)(?: Build|\))/', $ua, $m) && trim($m[1]) !== 'K') {
+            $model = trim($m[1]);
+        }
+
+        return array_filter([
+            'type' => $type, 'model' => $model, 'os' => $os, 'browser' => $browser,
+            'screen' => $clean('screen', 30), 'lang' => $clean('lang', 20), 'tz' => $clean('tz', 50),
+            'ua' => $ua,
+        ], fn ($v) => $v !== null && $v !== '');
     }
 
     /** Known mail-scanner / datacenter IP prefixes that detonate links (Microsoft Safe Links lives on 2a01:111::/32). */
@@ -181,7 +232,8 @@ class LoginLinks
             if (strlen($key) < 40 || ! hash_equals($link->device_hash, hash('sha256', $key))) {
                 return [$user, 'other_device'];
             }
-            DB::table('login_links')->where('id', $link->id)->update(['last_used_at' => now(), 'uses' => $link->uses + 1, 'updated_at' => now()]);
+            DB::table('login_links')->where('id', $link->id)->update(['last_used_at' => now(), 'uses' => $link->uses + 1, 'updated_at' => now(),
+                ...(Schema::hasColumn('login_links', 'last_ip') ? ['last_ip' => $request->ip()] : [])]);
 
             return [$user, null];
         }
@@ -207,6 +259,7 @@ class LoginLinks
         $claimed = DB::table('login_links')->where('id', $link->id)->whereNull('device_hash')->update([
             'device_hash' => hash('sha256', $key), 'device_name' => mb_substr(NetworkAccess::deviceName((string) $request->userAgent()), 0, 120),
             'claimed_ip' => $request->ip(), 'claimed_at' => now(), 'last_used_at' => now(), 'uses' => 1, 'updated_at' => now(),
+            ...(Schema::hasColumn('login_links', 'device_info') ? ['device_info' => json_encode(self::deviceInfo($request)), 'last_ip' => $request->ip()] : []),
         ]);
 
         return $claimed ? [$user, null] : [$user, 'other_device'];

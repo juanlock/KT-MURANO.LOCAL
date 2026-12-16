@@ -39,6 +39,7 @@
         <p class="warn">{{ $regLine }} {{ $t('The link will not work on any other device.', 'El enlace no funcionará en ningún otro equipo.') }}</p>
         <form id="enter" method="post" action="{{ url('acceso/'.$code) }}">
             @csrf
+            <input type="hidden" name="dev" id="dev" value="">
             <button type="submit" class="ok">{{ $t('Accept', 'Aceptar') }}</button>
         </form>
         <button type="button" class="cancel" onclick="document.getElementById('ask').style.display='none';document.getElementById('bye').style.display='block';">{{ $t('Cancel', 'Cancelar') }}</button>
@@ -48,5 +49,19 @@
         <h1>{{ $t('No problem', 'Sin problema') }}</h1>
         <p>{{ $t('The link is still valid. You can close this and open it again when you are ready.', 'El enlace sigue siendo válido. Puede cerrar esta ventana y abrirlo de nuevo cuando quiera.') }}</p>
     </div>
+    {{-- What the device tells about itself, saved with the link for the Company logins info (user, 2026-12-16). --}}
+    <script>
+        (function () {
+            var d = { screen: screen.width + 'x' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x', lang: navigator.language || '',
+                      touch: navigator.maxTouchPoints || 0 };
+            try { d.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+            var put = function () { document.getElementById('dev').value = JSON.stringify(d); };
+            put();
+            // Android Chrome gives the phone's model on request.
+            if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+                navigator.userAgentData.getHighEntropyValues(['model']).then(function (v) { if (v && v.model) { d.model = v.model; put(); } }).catch(function () {});
+            }
+        })();
+    </script>
 </body>
 </html>

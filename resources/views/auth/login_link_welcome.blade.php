@@ -26,6 +26,10 @@
         a.btn { display: block; padding: 14px 18px; border-radius: 10px; background: #1677ff; color: #fff; text-decoration: none; font-size: 18px; }
         .hint { margin-top: 16px; padding: 14px; background: #f0f6ff; border-radius: 10px; font-size: 15px; color: #1f3a5f; text-align: left; }
         .hint b { color: #0b4ea2; }
+        .hint.ios { font-size: 16px; border: 2px solid #1677ff; }
+        .ios-t { font-weight: 700; font-size: 17px; margin-bottom: 6px; color: #0b4ea2; }
+        .hint ol { margin: 0; padding-left: 22px; } .hint li { margin: 6px 0; }
+        .share { width: 22px; height: 22px; vertical-align: -5px; }
         #install { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #0b4ea2; color: #fff; font-size: 16px; cursor: pointer; }
     </style>
 </head>
@@ -36,9 +40,19 @@
         <p>{{ $t('This device is registered. Next time, just open the link.', 'Este equipo quedó registrado. La próxima vez, solo abra el enlace.') }}</p>
         <a class="btn" href="{{ $home }}">{{ $t('Open Murano', 'Entrar a Murano') }}</a>
 
-        <div id="ios" class="hint" style="display:none">
-            {!! $t('<b>Add Murano to your home screen:</b> tap the Share button and then “Add to Home Screen”.',
-                   '<b>Agregue Murano a su pantalla de inicio:</b> toque el botón Compartir y luego «Añadir a pantalla de inicio».') !!}
+        {{-- iPhone / iPad (user, 2026-12-16: "en mi iPad no me creó ningún icono"): Apple never lets a page add the icon,
+             so the steps are big, with the Share symbol drawn, and the Safari step first (a link opened inside the Outlook /
+             Hotmail / Gmail app has no Share button). --}}
+        <div id="ios" class="hint ios" style="display:none">
+            <div class="ios-t">{{ $t('Create the Murano icon (one time only)', 'Cree el icono de Murano (solo una vez)') }}</div>
+            <ol>
+                <li>{!! $t('If you do not see the <b>Share</b> button, open this page in <b>Safari</b> (from Outlook / Hotmail / Gmail: ⋯ → «Open in Safari»).',
+                           'Si no ve el botón <b>Compartir</b>, abra esta página en <b>Safari</b> (desde Outlook / Hotmail / Gmail: ⋯ → «Abrir en Safari»).') !!}</li>
+                <li>{{ $t('Tap Share', 'Toque Compartir') }}
+                    <svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#1677ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" fill="none" stroke="#1677ff" stroke-width="2" stroke-linecap="round"/></svg>
+                    {{ $t('(top right on the iPad, at the bottom on the iPhone).', '(arriba a la derecha en el iPad, abajo en el iPhone).') }}</li>
+                <li>{!! $t('Choose <b>«Add to Home Screen»</b> and then <b>Add</b>.', 'Elija <b>«Añadir a pantalla de inicio»</b> y luego <b>Añadir</b>.') !!}</li>
+            </ol>
         </div>
         <div id="android" class="hint" style="display:none">
             {!! $t('<b>Add Murano to your home screen:</b> open the menu (⋮) and tap “Install app” / “Add to Home screen”.',
