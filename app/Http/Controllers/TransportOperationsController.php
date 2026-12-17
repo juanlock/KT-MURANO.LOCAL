@@ -792,6 +792,8 @@ class TransportOperationsController extends Controller
         return response()->json([
             'night' => $runs()->where('trigger', 'night')->max('finished_at'),
             'bridge' => $runs()->where('trigger', 'bridge')->where('date_from', '>=', now('America/Lima')->subDay()->toDateString())->max('finished_at'),
+            // Rol de salidas + advance sales, every hour 06:00-23:00 (2026-12-17).
+            'hourly' => $runs()->whereIn('report', ['roster', 'ahead'])->max('finished_at'),
         ]);
     }
 
@@ -1099,7 +1101,7 @@ class TransportOperationsController extends Controller
             return response()->json(['enabled' => false]);
         }
 
-        return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds(), $request->boolean('costs')));
+        return response()->json(\App\Services\TransportProduction::daySales($cid, $request->input('date') ?: now()->toDateString(), $this->warehouseScopeIds(), $request->boolean('costs'), $request->boolean('ahead')));
     }
 
     /**

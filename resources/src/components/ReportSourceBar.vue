@@ -194,7 +194,11 @@ const freshText = computed(() => {
   if (!list || !freshAt.value) return '';
   const when = v => (v ? fmt.dateTime(v) : L('not yet', 'todavía no'));
   const parts = [];
-  if (list.some(k => !['LIQG', 'LIQD', 'KARDEX'].includes(k))) {
+  // Rol de salidas and the advance sales come every hour from 06:00 to 23:00 (2026-12-17).
+  if (list.some(k => ['ROL', 'R2'].includes(k))) {
+    parts.push(L(`Rol de salidas / advance sales ${when(freshAt.value.hourly)} (every hour, 06:00 to 23:00)`, `Rol de salidas / venta anticipada ${when(freshAt.value.hourly)} (cada hora, de 6:00 a 23:00)`));
+  }
+  if (list.some(k => !['LIQG', 'LIQD', 'KARDEX', 'ROL', 'R2'].includes(k))) {
     parts.push(L(`last update ${when(freshAt.value.night)} (Jelaf, once a day)`, `última actualización ${when(freshAt.value.night)} (Jelaf, una vez al día)`));
   }
   if (list.includes('LIQG')) {

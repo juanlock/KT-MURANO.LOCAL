@@ -431,7 +431,7 @@ class JelafSync
         $lock = Cache::lock('jelaf_sync_run', 1800);
         $got = false;
         try {
-            $got = $trigger === 'night' ? $lock->block(900) : $lock->get();
+            $got = in_array($trigger, ['night', 'hourly'], true) ? $lock->block($trigger === 'night' ? 900 : 300) : $lock->get();
         } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
             $got = false;
         }
@@ -439,7 +439,7 @@ class JelafSync
             $busy = DB::table('transport_jelaf_runs')->where('status', 'running')->orderByDesc('id')->first();
             $msg = __('Another Jelaf import is running (:r since :t). Try again in a few minutes.',
                 ['r' => self::REPORTS[$busy->report ?? ''][0] ?? 'Jelaf', 't' => $busy ? substr((string) $busy->started_at, 11, 5) : '—']);
-            abort_if($trigger !== 'night', 409, $msg);
+            abort_if(! in_array($trigger, ['night', 'hourly'], true), 409, $msg);
 
             return (object) ['status' => 'failed', 'files' => 0, 'rows' => 0, 'message' => $msg];
         }

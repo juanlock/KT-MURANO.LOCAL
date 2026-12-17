@@ -101,11 +101,18 @@
         <!-- VENTAS: one day, Lima and Chiclayo -->
         <template v-if="view === 'ventas' && sales">
           <div class="mv-big inc">
-            <span>{{ tr('Sold that day', 'Vendido ese día') }}</span>
+            <span>{{ sales.ahead ? tr('Sold so far (advance sales)', 'Vendido hasta ahora (venta anticipada)') : tr('Sold that day', 'Vendido ese día') }}</span>
             <b>S/ {{ money(salesTotal.amount) }}</b>
           </div>
+          <!-- A day still ahead (user, 2026-12-17): Jelaf's advance sales, tickets only -->
+          <div v-if="sales.ahead" class="mv-ahead">{{ tr('Day still ahead: tickets sold so far according to Jelaf. Parcels, excess baggage and the profit are known after the trip.',
+            'Día por venir: pasajes vendidos hasta ahora según Jelaf. Encomiendas, excesos y la ganancia se conocen después del viaje.') }}</div>
+          <div v-if="sales.ahead" class="mv-grid">
+            <div class="mv-card"><span>{{ tr('Passengers', 'Pasajeros') }}</span><b>{{ num(salesTotal.pax) }}</b></div>
+            <div class="mv-card"><span>{{ tr('Departures', 'Salidas') }}</span><b>{{ (sales.lima || []).length + (sales.chiclayo || []).length }}</b></div>
+          </div>
           <!-- Tickets, parcels and excess baggage apart (Julio, 2026-12-02: "que se agregue la información de encomiendas") -->
-          <div class="mv-grid three">
+          <div v-else class="mv-grid three">
             <div class="mv-card"><span>{{ tr('Tickets', 'Pasajes') }}</span><b>S/ {{ money(salesTotal.tickets) }}</b></div>
             <div class="mv-card"><span>{{ tr('Parcels', 'Encomiendas') }}</span><b>S/ {{ money(salesTotal.parcels) }}</b></div>
             <div class="mv-card"><span>{{ tr('Excess', 'Excesos') }}</span><b>S/ {{ money(salesTotal.excess) }}</b></div>
@@ -113,14 +120,15 @@
           <div v-for="side in ['lima', 'chiclayo']" :key="side" class="mv-list">
             <div class="mv-head">{{ side === 'lima' ? 'Lima → Chiclayo' : 'Chiclayo → Lima' }}
               <small>{{ num(sideSum(side).pax) }} {{ tr('pax', 'pas.') }} · S/ {{ money(sideSum(side).amount) }}</small></div>
-            <div class="mv-split">{{ tr('Tickets', 'Pasajes') }} S/ {{ money(sideSum(side).tickets) }} · {{ tr('Parcels', 'Encomiendas') }} S/ {{ money(sideSum(side).parcels) }}
+            <div v-if="!sales.ahead" class="mv-split">{{ tr('Tickets', 'Pasajes') }} S/ {{ money(sideSum(side).tickets) }} · {{ tr('Parcels', 'Encomiendas') }} S/ {{ money(sideSum(side).parcels) }}
               · {{ tr('Excess', 'Excesos') }} S/ {{ money(sideSum(side).excess) }}</div>
             <!-- What each column is (2026-12-01: "no sé si ese monto es ganancia o pérdida") -->
-            <div v-if="(sales[side] || []).length" class="mv-cols"><span>{{ tr('Time · Bus', 'Hora · Bus') }}</span><span>{{ tr('Sold', 'Vendidos') }}</span><span>{{ tr('Profit / loss', 'Ganancia / pérdida') }}</span></div>
-            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row tap sale" @click="tripOpen = { ...b, side }">
+            <div v-if="(sales[side] || []).length" class="mv-cols"><span>{{ tr('Time · Bus', 'Hora · Bus') }}</span><span>{{ tr('Sold', 'Vendidos') }}</span><span>{{ sales.ahead ? tr('Sold so far', 'Vendido hasta ahora') : tr('Profit / loss', 'Ganancia / pérdida') }}</span></div>
+            <div v-for="b in sales[side] || []" :key="b.id" class="mv-row sale" :class="{ tap: !sales.ahead }" @click="!sales.ahead && (tripOpen = { ...b, side })">
               <span>{{ hour(b.points?.[0]?.at) }} · {{ busNo(b.bus) }}</span>
-              <b>{{ b.pax }}/{{ b.seats }}</b>
-              <small class="mv-res" :class="tripResult(b) >= 0 ? 'pos' : 'neg'">{{ tripResult(b) >= 0 ? '+' : '−' }}S/ {{ money(Math.abs(tripResult(b))) }}
+              <b>{{ b.pax }}/{{ b.seats || '?' }}</b>
+              <small v-if="sales.ahead" class="mv-res">S/ {{ money(b.amount) }}</small>
+              <small v-else class="mv-res" :class="tripResult(b) >= 0 ? 'pos' : 'neg'">{{ tripResult(b) >= 0 ? '+' : '−' }}S/ {{ money(Math.abs(tripResult(b))) }}
                 <i>{{ tr('income', 'ingreso') }} {{ money(tripIncome(b)) }}<template v-if="Number(b.parcels)"> · {{ tr('parc.', 'encom.') }} {{ money(b.parcels) }}</template></i></small>
             </div>
             <div v-if="!(sales[side] || []).length" class="mv-empty">{{ tr('No departures', 'Sin salidas') }}</div>
@@ -487,7 +495,7 @@ async function load() {
 async function loadSales(date, inner = false) {
   if (!inner) loading.value = true;
   try {
-    sales.value = await safe(() => http.get('transport/day-sales', { date, costs: 1 }));
+    sales.value = await safe(() => http.get('transport/day-sales', { date, costs: 1, ahead: 1 }));
     salesDate.value = sales.value?.date || date;
   } finally { if (!inner) loading.value = false; }
 }
@@ -531,6 +539,16 @@ const freshNote = computed(() => {
   if (!fresh.value || !view.value || view.value === 'reclamos') return '';
   const bridge = view.value === 'puntos';
   const at = bridge ? fresh.value.bridge : fresh.value.night;
+  if (view.value === 'ventas' && sales.value?.ahead) {
+    const a = sales.value.ahead_loaded_at;
+    const w = a ? `${dayLabel(a)} ${hour(a)}` : tr('not yet', 'todavía no');
+    return tr(`Not real time. Advance sales updated: ${w} (every hour, 06:00 to 23:00).`, `No es en tiempo real. Venta anticipada actualizada: ${w} (cada hora, de 6:00 a 23:00).`);
+  }
+  if (view.value === 'salidas') {
+    const h = fresh.value.hourly;
+    const w = h ? `${dayLabel(h)} ${hour(h)}` : tr('not yet', 'todavía no');
+    return tr(`Not real time. Last update: ${w} (every hour, 06:00 to 23:00).`, `No es en tiempo real. Última actualización: ${w} (cada hora, de 6:00 a 23:00).`);
+  }
   const when = at ? `${dayLabel(at)} ${hour(at)}` : tr('not yet', 'todavía no');
   return bridge
     ? tr(`Not real time. Last update: ${when} (every day at 18:00).`, `No es en tiempo real. Última actualización: ${when} (cada día a las 18:00).`)
@@ -620,6 +638,7 @@ async function shareImage() {
 .neg { color: #c62828 !important; }
 .mut { color: #6b7280; font-size: 12px; font-weight: 400; }
 .mv-period { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: #344054; }
+.mv-ahead { margin: 0 4px 8px; font-size: 12px; color: #595959; line-height: 1.4; }
 .mv-fresh { margin: 10px 4px 4px; font-size: 13px; font-weight: 700; color: #cf1322; line-height: 1.4; }
 .mv-empty { color: #9ca3af; padding: 10px 0; font-size: 14px; }
 .mv-note { font-size: 13px; color: #6b7280; margin: 4px 2px 0; }

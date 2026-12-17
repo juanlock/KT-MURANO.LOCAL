@@ -19,7 +19,8 @@ class TransportJelafSync extends Command
         {--only= : production | passengers | boarding | ahead | roster | times | cash (several: comma-separated)}
         {--from= : first day (only with --only=cash: a backfill)} {--to= : last day (with --from)}
         {--code= : with --only=catalog, only these JelafCatalog reports (G07,G18,... comma-separated)}
-        {--here : run it on a developer PC / the standby server anyway (a test by hand)}';
+        {--here : run it on a developer PC / the standby server anyway (a test by hand)}
+        {--trigger=night : how the run is recorded (night | hourly), so the boards tell which import brought what}';
 
     protected $description = 'Download and import the Jelaf / AuraSoft reports of the last days (Turismo Cautivo).';
 
@@ -83,7 +84,7 @@ class TransportJelafSync extends Command
             }
             $say("start $report $from .. $to");
             JelafSync::$catalogOnly = $this->option('code') ? array_map('trim', explode(',', $this->option('code'))) : null;
-            $run = JelafSync::run($cid, $report, $from, $to, 'night', null, $say);
+            $run = JelafSync::run($cid, $report, $from, $to, in_array($this->option('trigger'), ['night', 'hourly'], true) ? $this->option('trigger') : 'night', null, $say);
             $say("$report: {$run->status}, {$run->files} file(s), {$run->rows} rows".($run->message ? " -- {$run->message}" : ''));
             $failed = $failed || $run->status === 'failed';
             sleep(5);

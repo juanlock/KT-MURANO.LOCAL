@@ -203,6 +203,10 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-17 (Home)
+- Móvil de Turismo → Ventas: con la flecha › se pasa de hoy a los próximos 14 días; un día por venir muestra lo **vendido hasta ahora** (venta anticipada de Jelaf), pasajeros, salidas y cada bus con vendidos / asientos, sin ganancia.
+- Jelaf: el **Rol de salidas** y la **venta anticipada** se actualizan **cada hora de 6:00 a 23:00** (hora de Perú, ~1,5 min por corrida); el resto sigue una vez a las 22:00. Los avisos rojos de esos tableros dicen «cada hora».
+
 ### 2026-12-16 (Home)
 - Tableros de Turismo (web y móvil): debajo de cada tablero con datos de Jelaf, una línea roja «No es en tiempo real: última actualización …» para no confundir con datos al momento.
 - «Sin piloto» pasa a **«Por programar piloto»** en las próximas salidas (web y móvil).
@@ -241,12 +245,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Logins de la compañía: columnas de enlaces de teléfono / tablet que no se cortan; se puede quitar el enlace propio.
 - Importar sitio web: un dominio sin barra final ya no pierde el host.
 - Setup: `php artisan migrate` (migraciones de IT Admin del 12-13); el monitoreo corre con el scheduler (`itadmin:monitor` cada 10 min).
-
-### 2026-12-12 (Optimum)
-- **Logins Empresas muestra todos los logins** de Murano (empleados, pilotos, clientes, proveedores, vendedores, tienda): filtro por tipo, interruptor del portal del cliente y de activo / desactivado.
-- **El dominio propio de una compañía abre su website** en la raíz (www.vanclem.com), sin pasar por la tienda online.
-- La página "You're offline" del POS se repara sola cuando el equipo tiene internet.
-- Vanclem y Giselle Dulces con su dominio en Murano; giselledulces.com servido como website importado.
 
 ## Session protocols
 

@@ -101,6 +101,11 @@ class Kernel extends ConsoleKernel
         $cmd('transport:jelaf-sync --days=3')->timezone('America/Lima')->dailyAt('22:00')->withoutOverlapping(180)
             ->when(fn () => \App\Support\ServerRole::isProduction() && \App\Support\JelafClient::envFile() !== null);
         // (2026-12-07) The same 22:00 run also brings Jelaf Programación: Rol de salidas and Tiempos entre oficinas.
+        // Every hour from 06:00 to 23:00 Peru time (user, 2026-12-17: "si procede con todo"; measured ~10 s + ~80 s a run):
+        // only Rol de salidas (pilot / bus of each departure) and the advance sales (Control de Embarque ahead), so the
+        // upcoming departures and Ventas of the next days are nearly current. 22:00 is the full run above.
+        $cmd('transport:jelaf-sync --only=roster,ahead --trigger=hourly')->timezone('America/Lima')->cron('0 6-21,23 * * *')->withoutOverlapping(50)
+            ->when(fn () => \App\Support\ServerRole::isProduction() && \App\Support\JelafClient::envFile() !== null);
         // Jelaf accepts only the registered IPs (2026-12-01): production's and DreamHost's outgoing IP checked every hour,
         // a change emailed to the SuperAdmin (murano:ip-watch skips itself anywhere but production).
         $cmd('murano:ip-watch')->hourlyAt(20)->withoutOverlapping(10);

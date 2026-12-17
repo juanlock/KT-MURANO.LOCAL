@@ -196,11 +196,16 @@ class TransportProduction
         return ['vehicle_id' => $vehicleId, 'bus' => $f->bus ?? '', 'plate' => $f->plate ?? '', 'category' => $f->category ?? '', 'seats' => $f->seats ?? null, 'rows' => $rows];
     }
 
-    public static function daySales(int $cid, string $date, ?array $warehouses, bool $withCosts = false): array
+    public static function daySales(int $cid, string $date, ?array $warehouses, bool $withCosts = false, bool $ahead = false): array
     {
         $ends = self::ends($cid);
-        // A day without departures: the latest one that has them (never a day ahead).
+        $today = now()->toDateString();
+        // A day without departures: the latest one that has them. Days ahead (user, 2026-12-17: "sip" to Ventas showing today
+        // and the next days) come from Jelaf's advance sales (transport_boardings) when there is no production yet.
         $has = fn ($d) => DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', $d)->exists();
+        if ($ahead && ! $has($date) && $date >= $today && ($a = self::daySalesAhead($cid, $date, $warehouses, $ends))) {
+            return $a;
+        }
         if (! $has($date)) {
             $date = substr((string) DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', '<=', $date)
                 ->where('status', '!=', 'cancelled')->max('departure_at'), 0, 10) ?: $date;
@@ -255,9 +260,81 @@ class TransportProduction
         $prev = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', '<', $date)->max('departure_at');
         $next = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', '>', $date)
             ->whereDate('departure_at', '<=', now()->toDateString())->min('departure_at');
+        $next = $next ? substr($next, 0, 10) : ($ahead ? self::nextAheadDay($cid, $date, $warehouses) : null);
 
-        return ['enabled' => true, 'date' => $date, 'prev' => $prev ? substr($prev, 0, 10) : null, 'next' => $next ? substr($next, 0, 10) : null,
+        return ['enabled' => true, 'date' => $date, 'prev' => $prev ? substr($prev, 0, 10) : null, 'next' => $next,
             'lima' => $half($ends['LIMA']), 'chiclayo' => $half($ends['CHICLAYO']), 'channels' => $channels, 'check' => $check];
+    }
+
+    /** Whether a user limited to some of the company's warehouses (the advance sales are company-wide, so they get none). */
+    private static function aheadLimited(int $cid, ?array $warehouses): bool
+    {
+        return $warehouses !== null && DB::table('warehouses')->where('company_id', $cid)->whereNull('deleted_at')
+            ->whereNotIn('id', $warehouses ?: [0])->exists();
+    }
+
+    /** The next day after $date, up to 14 days ahead, without production but with advance sales. */
+    private static function nextAheadDay(int $cid, string $date, ?array $warehouses): ?string
+    {
+        if (self::aheadLimited($cid, $warehouses) || ! \Illuminate\Support\Facades\Schema::hasTable('transport_boardings')) {
+            return null;
+        }
+        $latest = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->max(DB::raw('DATE(departure_at)'));
+        $d = DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', '>', max($date, (string) $latest))
+            ->where('travel_date', '>=', now()->toDateString())->where('travel_date', '<=', now()->addDays(14)->toDateString())->min('travel_date');
+
+        return $d ? substr((string) $d, 0, 10) : null;
+    }
+
+    /**
+     * Ventas of a day still ahead (user, 2026-12-17): no bus production yet, so each departure is what Jelaf's Control de
+     * Embarque says is sold so far -- tickets only (parcels and excess are known after the trip), no costs. `ahead` tells
+     * the screen so it shows "vendido hasta ahora" instead of a profit.
+     */
+    private static function daySalesAhead(int $cid, string $date, ?array $warehouses, array $ends): ?array
+    {
+        if (self::aheadLimited($cid, $warehouses) || ! \Illuminate\Support\Facades\Schema::hasTable('transport_boardings')
+            || $date > now()->addDays(14)->toDateString()) {
+            return null;
+        }
+        $rows = DB::table('transport_boardings as b')->leftJoin('vehicles as v', 'v.id', '=', 'b.vehicle_id')
+            ->where('b.company_id', $cid)->where('b.travel_date', $date)
+            ->selectRaw('b.programacion, MIN(b.departure_time) t, MIN(b.origin) origin, MIN(b.plate) plate, MIN(v.name) bus, MIN(v.model) category,
+                MIN(v.seats) seats, COUNT(*) pax, SUM(b.amount) tickets')
+            ->groupBy('b.programacion')->get();
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $list = ['lima' => [], 'chiclayo' => []];
+        foreach ($rows as $r) {
+            $side = str_starts_with(mb_strtoupper(trim((string) $r->origin)), 'LIM') ? 'lima' : 'chiclayo';
+            $seats = $r->seats ? (int) $r->seats : null;
+            $list[$side][] = ['id' => 'p'.$r->programacion, 'bus' => $r->bus ?: $r->plate, 'category' => $r->category, 'seats' => $seats,
+                'pax' => (int) $r->pax, 'free' => $seats ? max(0, $seats - (int) $r->pax) : null,
+                'points' => [['name' => mb_convert_case(mb_strtolower((string) $r->origin), MB_CASE_TITLE), 'at' => $date.' '.$r->t]], 'points_timetable' => false,
+                'amount' => round((float) $r->tickets, 2), 'parcels' => 0, 'excess' => 0, 'toll' => 0, 'toll_est' => false,
+                'fuel' => null, 'fuel_est' => false, 'source' => 'jelaf_ahead', 'fuel_src' => null];
+        }
+        foreach ($list as &$l) {
+            usort($l, fn ($a, $b) => strcmp($a['points'][0]['at'], $b['points'][0]['at']));
+        }
+        unset($l);
+        $prev = $date > now()->toDateString() ? now()->toDateString() : null;
+        if ($prev) {
+            // The day before: production if it has it, else the previous day with advance sales.
+            $before = \Carbon\Carbon::parse($date)->subDay()->toDateString();
+            $hasTrips = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', $before)->exists();
+            $prev = $hasTrips ? $before : (string) (DB::table('transport_boardings')->where('company_id', $cid)->where('travel_date', '<', $date)
+                ->where('travel_date', '>=', now()->toDateString())->max('travel_date') ?: now()->toDateString());
+            $prev = substr($prev, 0, 10);
+        } else {
+            $prev = substr((string) DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereDate('departure_at', '<', $date)->max('departure_at'), 0, 10) ?: null;
+        }
+        $loaded = DB::table('transport_jelaf_runs')->where('company_id', $cid)->where('report', 'ahead')->where('status', 'ok')->max('finished_at');
+
+        return ['enabled' => true, 'date' => $date, 'ahead' => true, 'ahead_loaded_at' => $loaded ? (string) $loaded : null,
+            'prev' => $prev, 'next' => self::nextAheadDay($cid, $date, $warehouses),
+            'lima' => $list['lima'], 'chiclayo' => $list['chiclayo'], 'channels' => [], 'check' => []];
     }
 
     /**
