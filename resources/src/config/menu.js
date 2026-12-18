@@ -1185,8 +1185,8 @@ export const MENU = [
                                 children: [
                                     { label: 'IT_Rooms', icon: 'door-open', to: '/app/itadmin/rooms', permissions: ['itadmin_view'] },
                                     { label: 'IT_Gallery', icon: 'images', to: '/app/itadmin/gallery', permissions: ['itadmin_view'] },
-                                    { label: 'IT_ServicesShort', icon: 'headset', to: '/app/itadmin/services', permissions: ['itadmin_view'] },
-                                    { label: 'IT_Providers', icon: 'truck', to: '/app/itadmin/providers', permissions: ['itadmin_view'] },
+                                    // HTD-IT 2026-12-17: Services + Providers merged into one tree (their forms open from it).
+                                    { label: 'IT_ProvidersServices', icon: 'network', to: '/app/itadmin/provider-services', permissions: ['itadmin_view'] },
                                 ],
                             },
                             { label: 'IT_ProvidersMulti', icon: 'layers', to: '/app/itadmin/providers-multi', permissions: ['itadmin_view'] },

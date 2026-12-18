@@ -59,7 +59,7 @@ class ItCatalog
                 'fields' => ['provider_code' => 'nullable|string|max:20', 'location_id' => 'nullable|ref:it_locations', 'other_service_types' => 'nullable|string|max:255',
                     'bandwidth' => 'nullable|string|max:100', 'circuit_id' => 'nullable|string|max:191', 'static_ip_block' => 'nullable|string|max:100',
                     'contract_status' => 'nullable|string|max:30', 'billing_address' => 'nullable|string', 'billing_phone' => 'nullable|string|max:100',
-                    'billing_email' => 'nullable|email|max:191', 'name' => 'required|string|max:191', 'service_type' => 'nullable|string|max:100', 'phone' => 'nullable|string|max:60',
+                    'billing_email' => 'nullable|email|max:191', 'name' => 'required|string|max:191', 'service_type' => 'nullable|string|max:100', 'phone' => 'nullable|string|max:60', 'main_phone' => 'nullable|string|max:60',
                     'email' => 'nullable|email|max:191', 'website' => 'nullable|string|max:255', 'support_phone' => 'nullable|string|max:100',
                     'support_email' => 'nullable|email|max:191', 'account_number' => 'nullable|string|max:191', 'address' => 'nullable|string',
                     'notes' => 'nullable|string', 'status' => $status,
@@ -94,7 +94,9 @@ class ItCatalog
                 'fields' => ['name' => 'required|string|max:191', 'category' => 'nullable|string|max:50', 'used_by' => 'nullable|string|max:191',
                     'provider_id' => 'nullable|ref:it_providers', 'sort_order' => 'nullable|integer|min:0', 'url' => 'nullable|string|max:255',
                     'description' => 'nullable|string', 'support_phone' => 'nullable|string|max:100', 'support_email' => 'nullable|email|max:191',
-                    'support_url' => 'nullable|string|max:255', 'notes' => 'nullable|string', 'status' => $status],
+                    'support_url' => 'nullable|string|max:255', 'notes' => 'nullable|string', 'status' => $status,
+                    // HTD-IT 2026-12-17: the logo's background (white / black / transparent) and size in its tile (40-300 %).
+                    'logo_bg' => 'nullable|in:white,black,transparent', 'logo_scale' => 'nullable|integer|min:40|max:300'],
                 // Links kept as JSON rows on the record [{label, url}].
                 'jsonrows' => ['links' => ['label' => 'nullable|string|max:100', 'url' => 'nullable|string|max:255']],
                 'children' => ['contacts' => ['table' => 'it_application_contacts', 'fk' => 'application_id', 'fields' => ['kind' => 'nullable|in:Support,Sales,Account',

@@ -1330,6 +1330,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::get('network-map', [$ct, 'networkMap']);
         Route::get('locations/{id}/summary', [$ct, 'locationSummary'])->whereNumber('id');
         Route::post('locations/{id}/link-provider', [$ct, 'linkProvider'])->whereNumber('id');
+        // Providers & Services tree and the MultiBranch switch (HTD-IT 2026-12-17).
+        Route::get('provider-services', [$ct, 'providerServices']);
+        Route::post('providers/{id}/multibranch', [$ct, 'providerMultiBranch'])->whereNumber('id');
         // Phase 3 (2026-11-29): the passwords vault (its own permission itadmin_passwords).
         $vt = \App\Http\Controllers\ItAdmin\ItVaultController::class;
         Route::get('vault', [$vt, 'index']);

@@ -3,7 +3,7 @@
        General · Logins · Procedures · Application page (the edit form). -->
   <div class="ac-grid">
     <button v-for="a in rows" :key="a.id" type="button" class="ac-card" :class="{ off: a.status === 'Inactive' }" @click="openInfo(a)">
-      <span class="ac-logo"><img v-if="a.logo_url" :src="a.logo_url" alt="" /><i v-else class="fa-solid fa-cube" /></span>
+      <span class="ac-logo" :class="`is-${a.logo_bg || 'white'}`"><img v-if="a.logo_url" :src="a.logo_url" alt="" :style="logoStyle(a)" /><i v-else class="fa-solid fa-cube" /></span>
       <b>{{ a.name }}</b>
     </button>
     <button v-if="canAdd" type="button" class="ac-card ac-new" @click="emit('add')">
@@ -16,7 +16,7 @@
   <a-modal v-model:open="info.open" :width="860" :footer="null" destroy-on-close :title="null">
     <a-spin :spinning="info.loading">
       <div v-if="info.app" class="ac-head">
-        <span class="ac-logo ac-logo--big"><img v-if="info.app.logo_url" :src="info.app.logo_url" alt="" /><i v-else class="fa-solid fa-cube" /></span>
+        <span class="ac-logo ac-logo--big" :class="`is-${info.app.logo_bg || 'white'}`"><img v-if="info.app.logo_url" :src="info.app.logo_url" alt="" :style="logoStyle(info.app)" /><i v-else class="fa-solid fa-cube" /></span>
         <div><h2>{{ info.app.name }}</h2><div class="ac-muted">{{ [info.app.category, info.app.used_by].filter(Boolean).join(' · ') }}</div></div>
         <a v-if="info.app.url" class="itl-btn itl-btn--primary ac-open" :href="info.app.url" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square" /> {{ L('Open', 'Abrir') }}</a>
       </div>
@@ -80,6 +80,8 @@ const props = defineProps({ rows: { type: Array, default: () => [] }, canAdd: { 
 const emit = defineEmits(['edit', 'add']);
 const L = useTr();
 const errorOf = e => e?.data?.message || e.message;
+// HTD-IT 2026-12-17: each logo's size in its tile (40-300 %), its background from the class (white / black / transparent).
+const logoStyle = a => (Number(a?.logo_scale) && Number(a.logo_scale) !== 100 ? { transform: `scale(${Number(a.logo_scale) / 100})` } : null);
 const info = reactive({ open: false, loading: false, app: null, logins: null, procedures: [] });
 const shown = ref({});
 const tabs = computed(() => [
@@ -117,6 +119,9 @@ function edit() { const a = info.app; info.open = false; emit('edit', a); }
 .ac-new b { color: #107c10; }
 .ac-logo { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; padding: 6px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
 .ac-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ac-logo { overflow: hidden; }
+.ac-logo.is-black { background: #111; border-color: #111; }
+.ac-logo.is-transparent { background: transparent; }
 .ac-logo i { font-size: 30px; color: #8764b8; }
 .ac-logo--big { width: 64px; height: 64px; }
 .ac-empty { color: #64748b; padding: 20px; }

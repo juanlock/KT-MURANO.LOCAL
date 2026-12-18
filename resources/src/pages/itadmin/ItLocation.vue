@@ -60,6 +60,29 @@
                   <b v-if="p.ext" class="itl-copy" @click="copy(p.ext)">{{ p.ext }}</b><span v-else class="itl-none">—</span>
                 </div>
               </div>
+              <!-- Devices IP (HTD-IT 2026-12-17): one group per network, the prefix once and each device's host part; the name opens it, the IP copies -->
+              <div v-if="(d.device_nets || []).length" class="itl-devips">
+                <small>{{ L('Devices IP', 'IP de equipos') }} <span>({{ d.device_nets.reduce((s, g) => s + g.devices.length, 0) }})</span></small>
+                <div v-for="g in d.device_nets" :key="g.prefix + g.name" class="itl-devnet">
+                  <div class="itl-devnet-head"><span class="itl-devnet-cat" :class="`is-${g.cat.toLowerCase()}`">{{ g.cat }}</span>
+                    <span class="mono">{{ g.prefix }}<i>x</i></span><span v-if="g.name" class="itl-devnet-name">{{ g.name }}</span></div>
+                  <div v-for="x in g.devices" :key="x.id" class="itl-dev">
+                    <span class="itl-link" :title="[x.type, x.employee].filter(Boolean).join(' · ') + ' — ' + x.ip" @click="frame(`/itadmin/assets?open=${x.id}`, x.label, true)">{{ x.label }}</span>
+                    <b class="itl-copy mono" :title="x.ip" @click="copy(x.ip)">.{{ x.host }}</b>
+                  </div>
+                </div>
+              </div>
+              <!-- Wi-Fi passwords (HTD-IT 2026-12-17): SSID + password per band, only to who may open Passwords -->
+              <div v-if="(d.wifi || []).length" class="itl-devips">
+                <small><i class="fa-solid fa-wifi"></i> {{ L('Wi-Fi passwords', 'Claves Wi-Fi') }}</small>
+                <div v-for="w in d.wifi" :key="w.name" class="itl-devnet">
+                  <div class="itl-devnet-head"><span class="itl-devnet-name">{{ w.name }}</span></div>
+                  <div v-for="b in w.bands" :key="b.band" class="itl-dev">
+                    <span><small class="itl-band">{{ b.band }}</small> <span class="itl-copy" @click="copy(b.ssid)">{{ b.ssid }}</span></span>
+                    <b v-if="b.password" class="itl-copy mono" @click="copy(b.password)">{{ b.password }}</b><span v-else class="itl-none">—</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <!-- HTD-IT's tiles: Overview alone on the left, then every quick link A->Z as a square (icon, name, count top-right) -->
@@ -67,10 +90,25 @@
             <button type="button" class="itl-tile itl-tile--ov" style="--q: #0078d4" @click="tabTo('netmap')">
               <i class="fa-solid fa-eye"></i><span>{{ L('Overview', 'Vista general') }}</span>
             </button>
+            <!-- HTD-IT 2026-12-17: a few standalone tiles + iPhone-style folders (Employees · Services & Providers · Network Info · Devices) -->
             <div class="itl-tilegrid">
-              <button v-for="t in tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="t[3].startsWith('#') ? tabTo(t[3].slice(1)) : frame(t[3], `${tileName(t[0])} — ${l.name}`)">
+              <button v-for="t in looseTiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="openTile(t)">
                 <b v-if="t[4] !== null">{{ t[4] }}</b><i class="fa-solid" :class="t[1]"></i><span>{{ tileName(t[0]) }}</span>
               </button>
+              <button v-for="f in folders" :key="f.key" type="button" class="itl-tile itl-folder" :style="{ '--q': f.color }" @click="folder = f">
+                <b>{{ f.tiles.length }}</b><i class="fa-solid" :class="f.icon"></i><span>{{ f.label }}</span>
+              </button>
+            </div>
+          </div>
+          <div v-if="folder" class="itl-fpop" @click.self="folder = null">
+            <div class="itl-fcard" :style="{ '--q': folder.color }">
+              <div class="itl-fhead"><i class="fa-solid" :class="folder.icon"></i> {{ folder.label }}
+                <button type="button" class="itl-fx" :aria-label="L('Close', 'Cerrar')" @click="folder = null">&times;</button></div>
+              <div class="itl-fgrid">
+                <button v-for="t in folder.tiles" :key="t[0]" type="button" class="itl-tile" :style="{ '--q': t[2] }" @click="folder = null; openTile(t)">
+                  <b v-if="t[4] !== null">{{ t[4] }}</b><i class="fa-solid" :class="t[1]"></i><span>{{ tileName(t[0]) }}</span>
+                </button>
+              </div>
             </div>
           </div>
           <template v-if="callAreas.length">
@@ -211,12 +249,25 @@ const mapsUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=
 const TILE_ES = { Alerts: 'Alertas', Employees: 'Empleados', 'Home offices': 'Trabajo en casa', 'IP Address': 'Direcciones IP', ISP: 'ISP', Scans: 'Escaneos',
   Services: 'Servicios', Passwords: 'Contraseñas', 'Networks IP': 'Redes IP', WIFI: 'WIFI', Computers: 'Computadoras', Firewalls: 'Firewalls', 'Network devices': 'Equipos de red', Servers: 'Servidores', Printers: 'Impresoras', Phones: 'Teléfonos',
   Mobiles: 'Móviles', 'IP networks': 'Redes IP', 'ISP connections': 'Conexiones ISP', 'IT services': 'Servicios IT', Providers: 'Proveedores', Licenses: 'Licencias',
-  Rooms: 'Salas', 'VPN tunnels': 'Túneles VPN', Gallery: 'Galería' };
+  Rooms: 'Salas', 'VPN tunnels': 'Túneles VPN', Gallery: 'Galería', Applications: 'Aplicaciones' };
 const tileName = t => L(t, TILE_ES[t] || t);
 // Home offices first is HTD's "Overview" slot; the rest A→Z in the screen's language.
 const tiles = computed(() => [...(d.value?.tiles || []),
   ['Employees', 'fa-users', '#0078d4', '#employees', d.value?.employees.length ?? 0], ['Home offices', 'fa-house-laptop', '#ca5010', '#homes', d.value?.homes.length ?? 0],
   ['Alerts', 'fa-heart-pulse', '#d13438', '#monitoring', null]].sort((a, b) => tileName(a[0]).localeCompare(tileName(b[0]))));
+// HTD-IT 2026-12-17: the tiles grouped into iPhone-style folders; Passwords, Gallery and any tile of no folder stay loose.
+const FOLDERS = [
+  { key: 'employees', label: ['Employees', 'Empleados'], icon: 'fa-users', color: '#107c10', tiles: ['Employees'] },
+  { key: 'svcprov', label: ['Services & Providers', 'Servicios y proveedores'], icon: 'fa-headset', color: '#0891b2', tiles: ['Services', 'Providers', 'Applications', 'Licenses'] },
+  { key: 'netinfo', label: ['Network Info', 'Red'], icon: 'fa-circle-nodes', color: '#0078d4',
+    tiles: ['ISP', 'Firewalls', 'Networks IP', 'Network devices', 'Servers', 'VPN tunnels', 'IP Address', 'Alerts', 'Scans', 'WIFI', 'Home offices'] },
+  { key: 'devices', label: ['Devices', 'Equipos'], icon: 'fa-layer-group', color: '#8764b8', tiles: ['Computers', 'Printers', 'Phones', 'Mobiles'] },
+];
+const folder = ref(null);
+const folders = computed(() => FOLDERS.map(f => ({ ...f, label: L(...f.label), tiles: f.tiles.map(n => tiles.value.find(t => t[0] === n)).filter(Boolean) }))
+  .filter(f => f.tiles.length));
+const looseTiles = computed(() => tiles.value.filter(t => !FOLDERS.some(f => f.tiles.includes(t[0]))));
+const openTile = t => (t[3].startsWith('#') ? tabTo(t[3].slice(1)) : frame(t[3], `${tileName(t[0])} — ${l.value.name}`));
 
 const devRows = list => list.map(a => ({ open: `/itadmin/assets?open=${a.id}`, name: a.asset_tag, sub: [a.type, [a.manufacturer, a.model].filter(Boolean).join(' '), a.employee].filter(Boolean).join(' · '),
   right: a.ip_address || a.mgmt_ip_address, mono: true }));
@@ -342,6 +393,26 @@ onUnmounted(() => Object.values(pics.value).forEach(u => u && URL.revokeObjectUR
 .itl-tile b { position: absolute; top: 3px; right: 7px; font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--q) 70%, #333); }
 .itl-tile:hover { border-color: var(--q); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .itl-tile--ov { width: 96px; flex: none; }
+/* HTD-IT 2026-12-17: folder tiles + their iPhone-style popover; Devices IP and Wi-Fi under the main phone */
+.itl-folder { background: color-mix(in srgb, var(--q) 8%, #fff); }
+.itl-fpop { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .35); display: flex; align-items: center; justify-content: center; }
+.itl-fcard { width: min(560px, 92vw); background: #fff; border-radius: 18px; padding: 14px 16px 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); border-top: 4px solid var(--q); }
+.itl-fhead { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; margin-bottom: 12px; color: #1f2937; }
+.itl-fhead i { color: var(--q); }
+.itl-fx { margin-left: auto; border: 0; background: #f3f4f6; border-radius: 50%; width: 28px; height: 28px; font-size: 18px; line-height: 1; cursor: pointer; }
+.itl-fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.itl-devips { margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 8px; }
+.itl-devips > small span { font-weight: 500; text-transform: none; }
+.itl-devnet { margin-top: 6px; }
+.itl-devnet-head { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 2px; }
+.itl-devnet-head i { font-style: normal; color: #9ca3af; }
+.itl-devnet-cat { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; background: #dbeafe; color: #1e40af; }
+.itl-devnet-cat.is-wifi { background: #ede9fe; color: #5b21b6; }
+.itl-devnet-cat.is-wan { background: #fee2e2; color: #991b1b; }
+.itl-devnet-name { color: #6b7280; font-weight: 600; }
+.itl-dev { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; border-bottom: 1px dashed #eee; padding: 1px 0 1px 8px; }
+.itl-dev > b { background: #f1f5f9; color: #0f172a; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+.itl-phone small.itl-band { display: inline; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #6b7280; margin-right: 4px; }
 :deep(.itl-subh) { display: flex; align-items: baseline; gap: 6px; margin: 14px 0 6px; font-size: 13px; font-weight: 800; color: #333; }
 :deep(.itl-subh i) { color: #0078d4; } :deep(.itl-subh small) { color: #888; font-weight: 500; }
 .itl-call { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

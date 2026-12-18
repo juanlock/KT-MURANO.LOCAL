@@ -617,6 +617,10 @@ class ItCatalogController extends ItAdminController
         if ($kind === 'vpn-users') {
             $this->vpnUserPassword($request, $cid, $id);
         }
+        if ($kind === 'providers') {
+            // A MultiBranch provider gets its application (HTD-IT 2026-12-17).
+            \App\Support\ItAdmin\ProviderApplication::sync($cid, $id);
+        }
 
         return response()->json(['success' => true, 'id' => $id]);
     }
@@ -1205,8 +1209,65 @@ class ItCatalogController extends ItAdminController
             // WIFI (as HTD-IT): every SSID per band of the location's Wi-Fi networks + the vault's Wi-Fi entries
             ['WIFI', 'fa-wifi', '#0063b1', "/itadmin/wifi$q", ItVaultController::wifiNetworks($cid, $id)->sum(fn ($n) => collect(['24', '5', '6'])->filter(fn ($b) => trim((string) $n->{"wifi{$b}_ssid"}) !== '')->count())],
         ];
+        // Applications (HTD-IT 2026-12-17: in the "Services & Providers" folder), company-wide.
+        $tiles[] = ['Applications', 'fa-grip', '#0891b2', '/itadmin/applications', $live(DB::table('it_applications')->where('company_id', $cid))->count()];
         if ($this->can($request, 'itadmin_passwords')) {
             $tiles[] = ['Passwords', 'fa-lock', '#ca5010', "/itadmin/passwords$q", $count('it_credentials')];
+        }
+
+        // Devices IP (HTD-IT 2026-12-17): the location's devices with their LAN IP, one group per network (LAN / WIFI / WAN) so the
+        // first octets are not repeated -- the group shows the prefix (192.168.101.) and each device only its host part.
+        $netOf = $allNets->keyBy('id');
+        $prefixOf = function ($ip, $cidr) {
+            $o = explode('.', (string) $ip);
+            if (count($o) !== 4) {
+                return [(string) $ip, (string) $ip];
+            }
+            $cidr = (int) ($cidr ?: 24);
+            $keep = $cidr >= 24 ? 3 : ($cidr >= 16 ? 2 : 1);
+
+            return [implode('.', array_slice($o, 0, $keep)) . '.', implode('.', array_slice($o, $keep))];
+        };
+        $homeNetIds = $allNets->where('type', 'LAN-HOME')->pluck('id')->all();
+        $homeRouters = $allNets->where('type', 'LAN-HOME')->pluck('managed_by_asset_id')->filter()->all();
+        $netIdOf = DB::table('it_assets')->where('company_id', $cid)->whereIn('id', $assets->pluck('id')->all() ?: [0])->pluck('ip_network_id', 'id');
+        $groups = [];
+        foreach ($assets->filter(fn ($a) => trim((string) $a->ip_address) !== '' && ! in_array($a->id, $homeRouters))->sortBy(fn ($a) => ip2long((string) $a->ip_address) ?: PHP_INT_MAX) as $a) {
+            $nid = $netIdOf[$a->id] ?? null;
+            if ($nid && in_array($nid, $homeNetIds)) {
+                continue;
+            }
+            $n = $nid ? ($netOf[$nid] ?? null) : null;
+            $cat = $n && $n->is_wifi && ! $n->is_wired ? 'WIFI' : (strtoupper((string) ($n->type ?? '')) === 'WAN' ? 'WAN' : 'LAN');
+            [$pfx, $host] = $prefixOf($a->ip_address, $n->cidr ?? null);
+            $g = $n ? 'n' . $n->id : 'p' . $pfx;
+            $groups[$g] ??= ['cat' => $cat, 'name' => $n->name ?? null, 'prefix' => $pfx, 'devices' => []];
+            $host_ = json_decode((string) $a->details, true)['hostname'] ?? null;
+            $groups[$g]['devices'][] = ['id' => $a->id, 'label' => $host_ ?: $a->asset_tag, 'type' => $a->type, 'employee' => $a->employee ?: null,
+                'ip' => $a->ip_address, 'host' => $host];
+        }
+        $catOrder = ['LAN' => 0, 'WIFI' => 1, 'WAN' => 2];
+        uasort($groups, fn ($x, $y) => [$catOrder[$x['cat']], $x['prefix']] <=> [$catOrder[$y['cat']], $y['prefix']]);
+        // Wi-Fi passwords (HTD-IT 2026-12-17): SSID + password per band, only to who may open Passwords.
+        $wifi = [];
+        if ($canPins) {
+            foreach (ItVaultController::wifiNetworks($cid, $id) as $n) {
+                $bands = [];
+                foreach (['24' => '2.4 GHz', '5' => '5 GHz', '6' => '6 GHz'] as $b => $label) {
+                    if (trim((string) $n->{"wifi{$b}_ssid"}) === '') {
+                        continue;
+                    }
+                    try {
+                        $pw = $n->{"wifi{$b}_password"} ? \Illuminate\Support\Facades\Crypt::decryptString($n->{"wifi{$b}_password"}) : null;
+                    } catch (\Throwable $e) {
+                        $pw = null;
+                    }
+                    $bands[] = ['band' => $label, 'ssid' => $n->{"wifi{$b}_ssid"}, 'password' => $pw];
+                }
+                if ($bands) {
+                    $wifi[] = ['name' => $n->name, 'bands' => $bands];
+                }
+            }
         }
 
         // The Gallery's Main (featured) and Front (building) photos, shown in General (2026-12-13, as HTD-IT).
@@ -1226,8 +1287,62 @@ class ItCatalogController extends ItAdminController
                 'building' => ['services' => $services->where('area', 'building')->values()],
                 'services' => ['services' => $services->values(), 'providers' => $providers, 'linkable' => $linkable],
             ],
-            'employees' => $people, 'homes' => $homes, 'tiles' => $tiles,
+            'employees' => $people, 'homes' => $homes, 'tiles' => $tiles, 'device_nets' => array_values($groups), 'wifi' => $wifi,
         ]);
+    }
+
+    /**
+     * Providers & Services (HTD-IT 2026-12-17): one tree -- each provider a parent row that expands into its services (internet
+     * lines + IT services). GET itadmin/provider-services?location&q&inactive. A location shows its own providers, the ones
+     * with a branch there and the MultiBranch ones (all_locations), as the location summary.
+     */
+    public function providerServices(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $loc = (int) $request->input('location') ?: null;
+        $q = trim((string) $request->input('q', ''));
+        $inactive = $request->boolean('inactive');
+        $live = fn ($x, $col = 'status') => $inactive ? $x : $x->where(fn ($w) => $w->whereNull($col)->orWhere($col, '<>', 'Inactive'));
+        $providers = $live(DB::table('it_providers as p')->leftJoin('it_locations as l', 'l.id', '=', 'p.location_id')->where('p.company_id', $cid), 'p.status')
+            ->when($loc, fn ($x) => $x->where(fn ($w) => $w->where('p.location_id', $loc)->orWhereNull('p.location_id')->orWhere('p.all_locations', 1)
+                ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('it_provider_branches as b')->whereColumn('b.provider_id', 'p.id')->where('b.location_id', $loc))))
+            ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->where('p.name', 'like', "%{$q}%")->orWhere('p.provider_code', 'like', "%{$q}%")
+                ->orWhere('p.service_type', 'like', "%{$q}%")->orWhere('p.main_phone', 'like', "%{$q}%")->orWhere('p.support_phone', 'like', "%{$q}%")))
+            ->orderBy('p.name')
+            ->get(['p.id', 'p.name', 'p.provider_code', 'p.service_type', 'p.location_id', 'l.name as location', 'p.all_locations', 'p.main_phone', 'p.phone', 'p.support_phone', 'p.status']);
+        $ids = $providers->pluck('id')->all() ?: [0];
+        $branched = DB::table('it_provider_branches')->whereIn('provider_id', $ids)->distinct()->pluck('provider_id')->flip();
+        $isp = $live(DB::table('it_isp_connections as i')->leftJoin('it_locations as l', 'l.id', '=', 'i.location_id')->where('i.company_id', $cid)->whereIn('i.provider_id', $ids), 'i.status')
+            ->orderBy('i.name')->get(['i.id', 'i.provider_id', 'i.name', 'i.role', 'i.location_id', 'l.name as location', 'i.account_phone as phone', 'i.status'])->groupBy('provider_id');
+        $its = $live(DB::table('it_services as s')->leftJoin('it_locations as l', 'l.id', '=', 's.location_id')->where('s.company_id', $cid)->whereIn('s.provider_id', $ids), 's.status')
+            ->orderBy('s.name')->get(['s.id', 's.provider_id', 's.name', 's.category', 's.location_id', 'l.name as location', DB::raw('COALESCE(s.support_phone, s.account_phone) as phone'), 's.status'])
+            ->groupBy('provider_id');
+        $rows = $providers->map(function ($p) use ($isp, $its, $branched) {
+            $kids = collect($isp[$p->id] ?? [])->map(fn ($s) => ['kind' => 'isp', 'id' => $s->id, 'name' => $s->name, 'type' => 'Internet' . ($s->role ? ' · ' . $s->role : ''),
+                'location' => $s->location, 'phone' => $s->phone, 'active' => strcasecmp((string) $s->status, 'Inactive') !== 0])
+                ->concat(collect($its[$p->id] ?? [])->map(fn ($s) => ['kind' => 'service', 'id' => $s->id, 'name' => $s->name, 'type' => $s->category ?: 'Service',
+                    'location' => $s->location, 'phone' => $s->phone, 'active' => strcasecmp((string) $s->status, 'Inactive') !== 0]))->values();
+
+            return ['id' => $p->id, 'name' => $p->name, 'code' => $p->provider_code, 'type' => $p->service_type,
+                'location' => ($p->all_locations || ! $p->location_id || isset($branched[$p->id])) ? 'MultiOffice' : $p->location,
+                'phone' => $p->main_phone ?: ($p->support_phone ?: $p->phone), 'multi' => (bool) $p->all_locations,
+                'active' => strcasecmp((string) $p->status, 'Inactive') !== 0, 'services' => $kids];
+        });
+
+        return response()->json(['providers' => $rows, 'services' => $rows->sum(fn ($r) => count($r['services']))]);
+    }
+
+    /** MultiBranch on / off from the tree (HTD-IT): on = shown in every location and listed in Applications. */
+    public function providerMultiBranch(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $n = DB::table('it_providers')->where('company_id', $cid)->where('id', $id)->update(['all_locations' => $request->boolean('on'), 'updated_at' => now()]);
+        abort_unless($n, 404);
+        $app = $request->boolean('on') ? \App\Support\ItAdmin\ProviderApplication::sync($cid, $id) : null;
+
+        return response()->json(['success' => true, 'application_id' => $app]);
     }
 
     /** Link a provider to a location (a branch tab of the provider), as HTD-IT's "Link a provider to <location>". */

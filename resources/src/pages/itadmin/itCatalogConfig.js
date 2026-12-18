@@ -19,7 +19,7 @@ export const KINDS = {
       { edit: true, key: 'monthly_cost', label: ['Monthly cost', 'Costo mensual'], money: true, align: 'right' },
       { edit: true, key: 'contract_end', label: ['Contract end', 'Fin de contrato'], date: true, pill: 60 }, { edit: true, key: 'auto_renew', label: ['Auto renew', 'Renovación automática'], bool: true },
       { edit: true, key: 'contract_status', label: ['Contract status', 'Estado del contrato'] },
-      { key: 'all_locations', label: ['Serves every location', 'Atiende todas las ubicaciones'], bool: true }, { key: 'service_description', label: ['Service description', 'Descripción del servicio'] },
+      { key: 'all_locations', label: ['MultiBranch', 'MultiBranch'], bool: true }, { key: 'main_phone', label: ['Main phone', 'Teléfono principal'] }, { key: 'service_description', label: ['Service description', 'Descripción del servicio'] },
       { key: 'source_note', label: ['Source', 'Origen'] }, { key: 'area', label: ['IT area', 'Área IT'], map: 'areas' },
       { key: 'provider_code', label: ['Code', 'Código'], hidden: true }, { edit: 'location_id', key: 'locations', label: ['Location', 'Ubicación'], hidden: true },
       ...[['account_number', 'Account #', 'N.º de cuenta'], ['circuit_id', 'Circuit ID', 'ID de circuito'], ['static_ip_block', 'Static IP block', 'Bloque de IPs fijas'],
@@ -37,8 +37,9 @@ export const KINDS = {
         { key: 'service_type', label: ['Service type (sets the IT area)', 'Tipo de servicio (define el área IT)'], type: 'select', options: 'provider_types', span: 8 }, status,
         { key: 'other_service_types', label: ['Also provides', 'También provee'], span: 10 },
         { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
-        { key: 'all_locations', label: ['Serves every location', 'Atiende todas las ubicaciones'], type: 'switch', span: 6 },
-        { key: 'phone', label: ['Phone', 'Teléfono'], span: 8 }, { key: 'email', label: ['E-mail', 'Correo'], type: 'email', span: 8 }, { key: 'website', label: ['Website', 'Sitio web'], span: 8 },
+        // MultiBranch (HTD-IT 2026-12-17, was "Serves every location"): shown in every location and listed in Applications.
+        { key: 'all_locations', label: ['MultiBranch (every location + Applications)', 'MultiBranch (todas las ubicaciones + Aplicaciones)'], type: 'switch', span: 6 },
+        { key: 'main_phone', label: ['Main phone', 'Teléfono principal'], span: 8 }, { key: 'phone', label: ['Other phone', 'Otro teléfono'], span: 8 }, { key: 'email', label: ['E-mail', 'Correo'], type: 'email', span: 8 }, { key: 'website', label: ['Website', 'Sitio web'], span: 8 },
         { key: 'address', label: ['Address', 'Dirección'], type: 'textarea', span: 12 }, { key: 'service_description', label: ['Service description', 'Descripción del servicio'], type: 'textarea', span: 12 },
         { key: 'bandwidth', label: ['Bandwidth', 'Ancho de banda'], span: 8 }, { key: 'circuit_id', label: ['Circuit ID', 'ID de circuito'], span: 8 },
         { key: 'static_ip_block', label: ['Static IP block', 'Bloque de IPs fijas'], span: 8 },
@@ -129,6 +130,9 @@ export const KINDS = {
         { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 }, { key: 'category', label: ['Category', 'Categoría'], type: 'select', options: 'app_categories', free: true, span: 8 },
         status, { key: 'used_by', label: ['Used by (area / team)', 'La usan (área / equipo)'], span: 10 }, { key: 'provider_id', label: ['Provider', 'Proveedor'], type: 'select', options: 'providers', span: 8 },
         { key: 'sort_order', label: ['Order', 'Orden'], type: 'number', span: 6 }, { key: 'url', label: ['Address', 'Dirección'], span: 24 },
+        // HTD-IT 2026-12-17: the logo's background (black for a transparent logo that needs a dark backdrop) and its size in the tile.
+        { key: 'logo_bg', label: ['Logo background', 'Fondo del logo'], type: 'select', options: [['white', ['White', 'Blanco']], ['black', ['Black', 'Negro']], ['transparent', ['Transparent', 'Transparente']]], span: 8 },
+        { key: 'logo_scale', label: ['Logo size (%)', 'Tamaño del logo (%)'], type: 'number', span: 6 },
         { key: 'description', label: ['Description', 'Descripción'], type: 'textarea', span: 24 },
       ] },
       { title: ['Support', 'Soporte'], fields: [

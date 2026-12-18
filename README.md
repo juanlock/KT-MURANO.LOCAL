@@ -203,6 +203,13 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-18 (Home)
+- IT Admin igual a HTD-IT (17-12): menú 4 · Servicios con **Proveedores y servicios**, un árbol donde cada proveedor se despliega en sus líneas de internet y servicios (filtro por ubicación, búsqueda, ver inactivos, interruptor MultiBranch).
+- **MultiBranch** (antes «Atiende todas las ubicaciones»): el proveedor aparece en todas las ubicaciones y su aplicación se crea sola en Aplicaciones, con logo.
+- Proveedor con **Teléfono principal**; Aplicaciones con fondo (blanco / negro / transparente) y tamaño del logo.
+- Resumen de la ubicación: mosaicos en **carpetas tipo iPhone**, **IP de equipos por red** (LAN / WIFI / WAN) y **claves Wi-Fi** bajo el teléfono principal (solo con permiso de contraseñas).
+- Setup: migración nueva de IT Admin (corre sola en el deploy).
+
 ### 2026-12-17 (Home)
 - Móvil de Turismo → Ventas: con la flecha › se pasa de hoy a los próximos 14 días; un día por venir muestra lo **vendido hasta ahora** (venta anticipada de Jelaf), pasajeros, salidas y cada bus con vendidos / asientos, sin ganancia.
 - Jelaf: el **Rol de salidas** y la **venta anticipada** se actualizan **cada hora de 6:00 a 23:00** (hora de Perú, ~1,5 min por corrida); el resto sigue una vez a las 22:00. Los avisos rojos de esos tableros dicen «cada hora».
@@ -236,15 +243,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Menú de IT Admin con íconos por ítem, Branch Locations como enlace; menú lateral de Murano más compacto en altura.
 - Tablas de IT Admin: los títulos de columna ya no se cortan.
 - Setup: migraciones nuevas de IT Admin (corren solas en el deploy). Tickets quedan en Helpdesk.
-
-### 2026-12-13 (Optimum)
-
-- IT Admin igual a HTD-IT (2.ª pasada): galería, ficha de empleado, WIFI por ubicación, escaneo de red v2, FloorMap, monitoreo propio tipo Nagios (pestaña en el equipo y KPI en el Dashboard), paleta Fluent y tablas con el look de Networks IP.
-- IT Admin, página de la ubicación: cada área con filas plegables (firewalls, teléfonos, móviles, switches, servidores, redes) y sus Servicios / Proveedores, con vincular proveedor a la ubicación.
-- Todas las tablas: columnas redimensionables a mano (arrastrar o doble clic), guardado por usuario.
-- Logins de la compañía: columnas de enlaces de teléfono / tablet que no se cortan; se puede quitar el enlace propio.
-- Importar sitio web: un dominio sin barra final ya no pierde el host.
-- Setup: `php artisan migrate` (migraciones de IT Admin del 12-13); el monitoreo corre con el scheduler (`itadmin:monitor` cada 10 min).
 
 ## Session protocols
 
