@@ -209,6 +209,10 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Proveedor con **Teléfono principal**; Aplicaciones con fondo (blanco / negro / transparente) y tamaño del logo.
 - Resumen de la ubicación: mosaicos en **carpetas tipo iPhone**, **IP de equipos por red** (LAN / WIFI / WAN) y **claves Wi-Fi** bajo el teléfono principal (solo con permiso de contraseñas).
 - Setup: migración nueva de IT Admin (corre sola en el deploy).
+- Ventas del día (tablero, PDF y Excel): columnas **Pasajes, Encomiendas, Exceso y Total**.
+- **Filtro estándar de fechas** en todas las pantallas: [Todos · Este año · Este mes] [Año pasado · Mes pasado · Semana pasada · Ayer] **HOY** [Mañana · Sig. semana · Resto del mes] [Rango], con las fechas exactas al pasar el mouse; cualquier botón se ancla (★) con doble clic.
+- El botón **Actualizar** del tablero también trae la versión nueva de las pantallas.
+- Sincronización de satélites: columnas **Nuevos / Cambiados / Borrados / Tablas** y pestaña del **puente Jelaf** con su versión; la PC de Dennis corre lun–vie 13:00 y 16:00 y sábado 11:00.
 
 ### 2026-12-17 (Home)
 - Móvil de Turismo → Ventas: con la flecha › se pasa de hoy a los próximos 14 días; un día por venir muestra lo **vendido hasta ahora** (venta anticipada de Jelaf), pasajeros, salidas y cada bus con vendidos / asientos, sin ganancia.
