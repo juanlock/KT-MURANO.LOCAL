@@ -557,6 +557,7 @@ import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
 import DayPresetControl from '../components/DayPresetControl.vue';
 import DateQuickBar from '../components/DateQuickBar.vue';
+import { reloadIfNewVersion } from '../lib/appUpdate';
 // "Día" has its own control (DayPresetControl); the buttons are the ranges.
 const RANGE_PRESETS = DATE_PRESETS.filter(p => p.value !== 'day');
 // "Todos" stands apart on the left (2026-11-26); the phone's dropdown keeps the whole list.
@@ -1405,6 +1406,8 @@ function applyDemo() {
 // board tabs again (get_user_auth), then the board -- a role given new boards sees them without logging out.
 async function refreshAll() {
   loading.value = true;
+  // A deploy since this tab opened: reload the page so the new screens come too (user, 2026-12-18).
+  if (await reloadIfNewVersion()) return;
   try { await auth.reload(); } catch (e) { /* the board still reloads */ }
   await load();
 }
