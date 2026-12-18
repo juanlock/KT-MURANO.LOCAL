@@ -203,6 +203,10 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-18 (Thundera)
+
+- Puente Jelaf (PC de Dennis): ahora corre de lunes a viernes a las 13:00 y 16:00 y el sábado a las 11:00; se quitó la tarea de cada hora (el año ya estaba completo). Instalado por SSH, sin ir a la PC.
+
 ### 2026-12-18 (Home)
 - IT Admin igual a HTD-IT (17-12): menú 4 · Servicios con **Proveedores y servicios**, un árbol donde cada proveedor se despliega en sus líneas de internet y servicios (filtro por ubicación, búsqueda, ver inactivos, interruptor MultiBranch).
 - **MultiBranch** (antes «Atiende todas las ubicaciones»): el proveedor aparece en todas las ubicaciones y su aplicación se crea sola en Aplicaciones, con logo.
@@ -236,17 +240,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Jelaf deja de pedir los 4 reportes que llegaban vacíos (sus carpetas pasan a «--VACIO-EXCLUIDO»); las detracciones se piden una vez al mes.
 - Todos los reportes de Jelaf cubren desde el 01-01: se cargó el año de Caja, el catálogo, los 6 reportes nuevos, Pasajeros Frecuentes y el Rol de salidas.
 - Setup: `npm run build`. El año de Jelaf se carga en producción aparte (respaldo antes).
-
-### 2026-12-14 (Optimum)
-- Manuales: capítulo de IT Admin (menú, listas, equipos, cierre de ubicación, bóveda, monitoreo, Droplists; tickets por Helpdesk) y Turismo al día; manuales y flyers por tipo regenerados.
-- Menú Manual → Su empresa: botón «Flyer Marketing (PDF)», el flyer para la web (sin datos sensibles, cifras ficticias), para todos los usuarios de la empresa.
-
-- IT Admin igual a HTD-IT: listas desplegables editables por compañía (Droplists), cerrar / eliminar una ubicación preguntando a dónde va cada registro, grupos de timbrado del empleado, lista propia de Empleados de IT.
-- IT Admin: fusionar duplicados, búsqueda global, documentos y foto del modelo en los equipos.
-- La ficha de la ubicación como HTD: pestañas en su orden, mosaicos grandes con contador; Branch Locations (menú, Dashboard) abre la ficha.
-- Menú de IT Admin con íconos por ítem, Branch Locations como enlace; menú lateral de Murano más compacto en altura.
-- Tablas de IT Admin: los títulos de columna ya no se cortan.
-- Setup: migraciones nuevas de IT Admin (corren solas en el deploy). Tickets quedan en Helpdesk.
 
 ## Session protocols
 
