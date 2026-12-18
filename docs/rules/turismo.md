@@ -110,8 +110,9 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   (`tscautivo.jelaf.net.pe/pasajes`) opens ONLY from Turismo's office IP, with a cashier login. **Built 2026-12-16 -- the
   "Puente Jelaf"** (kt_logs #3207 design): `App\Services\JelafBridge` + `C:\MuranoPuente\puente.ps1` on Dennis's PC
   (DESKTOP-VDGFI3J, Tailscale + SSH like the satellites #3153 / #3171 -- Jarvis installs and maintains it, the user runs
-  nothing there). Scheduled task "Murano Puente Jelaf" as SYSTEM, daily **18:00** (change: `instalar.ps1 -Hora HH:mm`
-  over SSH). Logs in as Pasajes user **359** (Dennis's; password stored DPAPI-machine-encrypted in config.json, never in
+  nothing there). Scheduled task "Murano Puente Jelaf" as SYSTEM, **Mon-Fri 13:00 and 16:00, Sat 11:00** (user, 2026-12-17: the PC is on
+  Mon-Fri 10-17, Sat 9-12; max 2 runs a day; no hourly "Completar" task) -- change: `instalar.ps1 -Semana 13:00,16:00 -Sabado 11:00`
+  over SSH. Logs in as Pasajes user **359** (Dennis's; password stored DPAPI-machine-encrypted in config.json, never in
   git); it coexists with Dennis's own open session (same terminal 800, #3531). Reports: **LIQGEN** Liquidación General
   (per cashier) and **VENTAWEB** web/RedBus sales -- only JSON travels, Murano re-encodes the rows (no binaries: user's
   "cuidado con virus"); the PC deletes each file once uploaded. Backfills from 01-01 (60 days per run). One key per PC:

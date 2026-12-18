@@ -3,3 +3,4 @@
 # Public keys only (safe in git); the private key never leaves its PC.
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN/rhPHOnv9ftnnyEFkPs13RxYvtP+dNBpKxFXdqfG5B kcoltech-jarvis-KT-THUNDERA
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHCHfEpKyyamrB6OE6wKawGucBIqPhQL6TuOCZQDj5lq kcoltech-jarvis-KT-HOGWARTS
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFuQgzLe1peiyDD52kVfmlFa9vOTQAyTMTR4x/6GJ8fI kcoltech-jarvis-KTOPTIMUM_NB
