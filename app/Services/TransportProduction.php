@@ -657,9 +657,9 @@ class TransportProduction
         $center = ['alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true]];
         // [first column, headers, which offset is the amount / free seats / money columns, title box, INGRESO / GASTOS boxes]
         $sides = [
-            'lima' => ['c' => 2, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'MONTO X BUS', 'PEAJE', 'COMBUSTIBLE', 'ENCOMIENDA', 'EXCESO'],
+            'lima' => ['c' => 2, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'PASAJES X BUS', 'PEAJE', 'COMBUSTIBLE', 'ENCOMIENDA', 'EXCESO'],
                 'title' => 'C3:K4', 'label' => 'REPORTE DE SALIDAS LIMA', 'ing' => 'I6:I7', 'gas' => 'J6:K7'],
-            'chiclayo' => ['c' => 15, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'MONTO', 'ENCOMIENDA', 'EXCESO'],
+            'chiclayo' => ['c' => 15, 'head' => ['CANTIDAD DE ASIENTOS', 'BUS', 'PUNTOS DE EMBARQUE', 'HORARIO', 'CANT PASAJEROS', 'P.C 10MO B.G', 'ASIENTOS LIBRES', 'PASAJES', 'ENCOMIENDA', 'EXCESO'],
                 'title' => 'P3:V4', 'label' => 'REPORTE DE SALIDAS CIX', 'ing' => 'V6:V7', 'gas' => null],
         ];
         foreach ($days as $d) {
@@ -785,7 +785,8 @@ class TransportProduction
             for ($k = 1; $k <= $maxPts; $k++) {
                 array_push($head, $maxPts > 1 ? "Embarque $k" : 'Embarque', $maxPts > 1 ? "Hora $k" : 'Hora');
             }
-            $head = array_merge($head, ['Pax', 'Asientos', 'Libres', 'Monto', 'Encom.', 'Exceso', 'Peaje', 'Combustible']);
+            // Pasajes / Encomiendas / Exceso + Total, as the board (user, 2026-12-18).
+            $head = array_merge($head, ['Pax', 'Asientos', 'Libres', 'Pasajes', 'Encomiendas', 'Exceso', 'Total', 'Peaje', 'Combustible']);
             $n = count($head);
             $r0 = 1;
             if ($opt['header']) {
@@ -840,13 +841,14 @@ class TransportProduction
                         array_push($line, $p['name'] ?? null, ! empty($p['at']) ? date('g:i A', strtotime($p['at'])) : null);
                     }
                     array_push($line, (int) $x['pax'], $x['seats'] ?: null, $x['free'], (float) $x['amount'], $x['parcels'] ?: null, $x['excess'] ?: null,
+                        round((float) $x['amount'] + (float) $x['parcels'] + (float) $x['excess'], 2),
                         $x['toll'] !== null ? (float) $x['toll'] : null, $x['fuel'] !== null ? round((float) $x['fuel'], 2) : null);
                     $sh->fromArray($line, null, $Col($c).$r, true);
                     if ($i % 2 === 0) {
                         $sh->getStyle($Col($c).$r.':'.$L.$r)->applyFromArray($fill('F4F6FA'));
                     }
                     if ((float) $x['amount'] < 3000) {
-                        $font($sh, $Col($c + $n - 5).$r, 'DC2626');
+                        $font($sh, $Col($c + $n - 6).$r, 'DC2626');
                     }
                     if ($x['fuel'] !== null) {
                         $font($sh, $L.$r, ($x['fuel_src'] ?? null) === 'validated' ? '2563EB' : 'DC2626');
@@ -855,15 +857,16 @@ class TransportProduction
                 // Totals, as the board's foot.
                 $r++;
                 $sh->setCellValue($Col($c).$r, 'Total');
-                foreach (['Pax' => 'pax', 'Asientos' => 'seats', 'Libres' => 'free', 'Monto' => 'amount', 'Encom.' => 'parcels', 'Exceso' => 'excess', 'Peaje' => 'toll', 'Combustible' => 'fuel'] as $h => $k) {
+                foreach (['Pax' => 'pax', 'Asientos' => 'seats', 'Libres' => 'free', 'Pasajes' => 'amount', 'Encomiendas' => 'parcels', 'Exceso' => 'excess', 'Peaje' => 'toll', 'Combustible' => 'fuel'] as $h => $k) {
                     $sh->setCellValue($Col($c + array_search($h, $head, true)).$r, round($sum($k), 2));
                 }
+                $sh->setCellValue($Col($c + array_search('Total', $head, true)).$r, round($sum('amount') + $sum('parcels') + $sum('excess'), 2));
                 $sh->getStyle($Col($c).$first.':'.$L.$r)->applyFromArray($thin);
                 $sh->getStyle($Col($c).$r.':'.$L.$r)->applyFromArray($fill('E8EEF9'))->getFont()->setBold(true);
-                $sh->getStyle($Col($c + $n - 5).$first.':'.$L.$r)->getNumberFormat()->setFormatCode($money);
+                $sh->getStyle($Col($c + $n - 6).$first.':'.$L.$r)->getNumberFormat()->setFormatCode($money);
                 $sh->getStyle($Col($c).$first.':'.$Col($c).$r)->getFont()->setBold(true);
                 foreach ($head as $k => $h) {
-                    $sh->getColumnDimension($Col($c + $k))->setWidth(str_starts_with($h, 'Embarque') ? 12 : ($k < 2 ? 7 : 10.5));
+                    $sh->getColumnDimension($Col($c + $k))->setWidth(str_starts_with($h, 'Embarque') ? 12 : ($k < 2 ? 7 : ($h === 'Encomiendas' ? 12.5 : 10.5)));
                 }
             }
             $sh->getColumnDimension($Col($n + 1))->setWidth(3);

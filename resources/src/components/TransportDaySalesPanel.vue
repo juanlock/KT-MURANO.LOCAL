@@ -97,8 +97,9 @@
               <colgroup><col v-for="(w, k) in colWidths(h)" :key="k" :style="{ width: w + '%' }" /></colgroup>
               <thead>
                 <tr>
-                  <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r wrap" :title="tr('Passengers / seats of the bus', 'Pasajeros / asientos del bus')">{{ tr('Passengers/Seats', 'Pasajeros/Asientos') }}</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
-                  <th class="r">{{ tr('Amount', 'Monto') }}</th><th class="r">{{ tr('Parcels', 'Encom.') }}</th><th class="r">{{ tr('Excess', 'Exc.') }}</th>
+                  <th>Bus</th><th>{{ tr('Boarding and time', 'Embarque y horario') }}</th><th class="r wrap" :title="tr('Passengers / seats of the bus', 'Pasajeros / asientos del bus')">{{ tr('Passengers/', 'Pasajeros/') }}<wbr />{{ tr('Seats', 'Asientos') }}</th><th class="r" :title="tr('Free seats', 'Asientos libres')">{{ tr('Free', 'Lib.') }}</th>
+                  <!-- Full names and a Total column (user, 2026-12-18: "cambia Monto por Pasajes... Encomiendas, Exceso (no lo cortes) y agrega la columna Total") -->
+                  <th class="r nw">{{ tr('Tickets', 'Pasajes') }}</th><th class="r nw">{{ tr('Parcels', 'Encomiendas') }}</th><th class="r nw">{{ tr('Excess', 'Exceso') }}</th><th class="r nw">{{ tr('Total', 'Total') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -112,6 +113,7 @@
                   <td class="r"><b :class="{ low: r.amount < lowAmount }">{{ plain(r.amount) }}</b></td>
                   <td class="r">{{ r.parcels ? plain(r.parcels) : '—' }}</td>
                   <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
+                  <td class="r"><b>{{ plain(rowTotal(r)) }}</b></td>
                 </tr>
               </tbody>
             </table>
@@ -129,6 +131,7 @@
                   <td class="r"><b>{{ sum(h.rows, 'pax') }}</b></td><td class="r"><b>{{ sum(h.rows, 'free') }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'amount')) }}</b></td><td class="r"><b>{{ plain(sum(h.rows, 'parcels')) }}</b></td>
                   <td class="r"><b>{{ plain(sum(h.rows, 'excess')) }}</b></td>
+                  <td class="r"><b>{{ plain(sum(h.rows, 'amount') + sum(h.rows, 'parcels') + sum(h.rows, 'excess')) }}</b></td>
                 </tr>
               </tfoot>
             </table>
@@ -140,7 +143,7 @@
           <div class="ds-check-h"><WarningOutlined /> {{ tr('To verify', 'Por verificar') }} <span>{{ checkRows.length }} · {{ tr('not counted in the day\'s figures above', 'no se cuentan en las cifras del día de arriba') }}</span></div>
           <table class="ds-table">
             <thead><tr>
-              <th>{{ tr('Direction', 'Sentido') }}</th><th>Bus</th><th>{{ tr('Time', 'Hora') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Amount', 'Monto') }}</th><th>{{ tr('Why', 'Motivo') }}</th>
+              <th>{{ tr('Direction', 'Sentido') }}</th><th>Bus</th><th>{{ tr('Time', 'Hora') }}</th><th class="r">{{ tr('Passengers', 'Pasajeros') }}</th><th class="r">{{ tr('Tickets', 'Pasajes') }}</th><th>{{ tr('Why', 'Motivo') }}</th>
             </tr></thead>
             <tbody>
               <tr v-for="(c, i) in checkRows" :key="i" :class="{ tint: i % 2 === 0 }">
@@ -478,7 +481,9 @@ const checkWhy = c => (c.reason === 'jelaf'
 
 // The same column widths for the rows and the totals table below them.
 // Ventas has no cost columns (user, 2026-12-04: tolls / fuel belong in Profit, not Sales).
-const colWidths = () => [11, 30, 14, 6, 14, 12, 13];
+const colWidths = () => [10, 21, 13, 6, 11, 15, 10, 14];
+// A departure's income: tickets + parcels + excess baggage (the Total column, 2026-12-18).
+const rowTotal = r => Number(r.amount || 0) + Number(r.parcels || 0) + Number(r.excess || 0);
 const chans = k => Object.entries(data.value.channels?.[k] || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 const halves = computed(() => [
   { key: 'lima', title: tr('Departures from Lima', 'Salidas de Lima'), rows: data.value.lima || [], channels: chans('lima') },
