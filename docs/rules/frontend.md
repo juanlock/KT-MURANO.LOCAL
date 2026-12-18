@@ -210,6 +210,12 @@
   - **`DatePresetButtons` + `DateRangeFields`** -- only for pages that keep
     their own preset key / `applyPreset()` (Sales, Purchases, Customers, POS
     Sales, Bookings, Payments report, Dashboard).
+  **The standard date bar (user, 2026-12-18)** -- `DateQuickBar.vue`, rendered by all three, left to right:
+  `[⚠ Todos · Este año · Este mes] [Año pasado · Mes pasado · Semana pasada · Ayer] HOY [Mañana · Sig. semana ·
+  Resto del mes] [Rango] [Día ‹ ›]`. HOY in the centre, highlighted; every button shows its exact dates on hover;
+  Todos warns it may take a while; Rango shows the From / To fields. Este año / Este mes = from the 1st up to today;
+  Semana pasada = today and the 6 days before; Sig. semana = today and the 6 days after; Resto del mes = today to month end. The list,
+  order and ranges live ONLY in `lib/datePresets.js` -- never a page-made list of date buttons.
   Applies when creating a NEW page/filter and when touching an old one (swap
   it). Date *fields* where data is typed in (a contract's start/end, a leave,
   a holiday) are not filters and keep `<a-date-picker>`.

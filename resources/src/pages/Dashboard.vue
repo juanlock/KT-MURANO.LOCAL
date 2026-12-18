@@ -13,36 +13,25 @@
       <!-- One height for every control, groups apart, "Todos" first on its own, a Reset at the end and the bar centred when
            nothing else shares the row (user's rules, 2026-11-26). -->
       <div class="dash-filters">
-        <div v-if="!dayOnly" class="df-all" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset('all')">
-          <a-button :type="period === 'all' ? 'primary' : 'default'" :disabled="loading || pastBlocked('all')" @click="period = 'all'; load()">
-            {{ $t(ALL_PRESET.labelKey) }}<StarFilled v-if="savedDatePreset === 'all'" class="def-star" />
-          </a-button>
-        </div>
-        <!-- Same date presets + editable Start date / to as Sales -> List Sales. -->
-        <DateRangeFields v-if="!dayOnly" :value="rangeFields" :disabled="loading" @change="onRangeEdit" />
-        <!-- Double-click any filter choice = your default when the Dashboard
-             opens (★ marks it; double-click it again to clear). Saved on the
-             user's account, so it follows them to every PC. -->
         <div class="preset-wrap">
           <!-- The first click of a double-click already selects the button,
                so the double-click saves the current choice. -->
           <!-- The date default is the user's ONE default for every page with
                these buttons (lib/datePresetDefault.js). -->
-          <!-- "Día" (2026-11-24): a calendar day, ‹ › to move it; between the dates and "All". -->
-          <DayPresetControl :active="period === 'day' || (dayOnly && period === 'today')" :single="period === 'today' && !dayOnly" :disabled="loading"
-            @pick="period = 'day'; load()" />
           <!-- Cobertura's own periods, all from today on (user, 2026-12-01: "siguiente semana, próximos 15 días, lo que queda
                del mes"). -->
           <a-radio-group v-if="isAhead" :value="aheadKey" button-style="solid" :disabled="loading" @change="e => pickAhead(e.target.value)">
             <a-radio-button v-for="a in AHEAD_OPTS" :key="a.key" :value="a.key">{{ a.label }}</a-radio-button>
           </a-radio-group>
-          <div v-if="!dayOnly && !isAhead" class="preset-buttons" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(period)">
-            <a-radio-group v-model:value="period" button-style="solid" :disabled="loading" @change="load()">
-              <a-radio-button v-for="p in PERIOD_PRESETS" :key="p.value" :value="p.value" :disabled="pastBlocked(p.value)">
-                {{ $t(p.labelKey) }}<StarFilled v-if="savedDatePreset === p.value" class="def-star" />
-              </a-radio-button>
-            </a-radio-group>
+          <!-- The standard date bar (user, 2026-12-18): Todo / Este año / Este mes | pasado | HOY | futuro | Rango. -->
+          <div v-if="!dayOnly && !isAhead" class="preset-buttons">
+            <DateQuickBar :value="period" :disabled="loading" :blocked="pastBlocked" :range-on="dashRangeMode"
+              @pick="v => { dashRangeOpen = false; period = v; load(); }" @range="dashRangeOpen = !dashRangeOpen" @star="toggleDatePreset" />
           </div>
+          <DateRangeFields v-if="!dayOnly && !isAhead && dashRangeMode" :value="rangeFields" :disabled="loading" @change="onRangeEdit" />
+          <!-- "Día" (2026-11-24): a calendar day, ‹ › to move it; between the dates and "All". -->
+          <DayPresetControl :active="period === 'day' || (dayOnly && period === 'today')" :single="period === 'today' && !dayOnly" :disabled="loading"
+            @pick="period = 'day'; load()" />
           <!-- Phones: the 8 preset buttons don't fit in a row (they overlapped
                the other filters), so the same choice is a dropdown. Kept in
                the presets' own order (All -> Last Year), not alphabetical. -->
@@ -567,6 +556,7 @@ const router = useRouter();
 import TransportOutlookPanel from '../components/TransportOutlookPanel.vue';
 import { DATE_PRESETS, presetDates, presetOf, pickedDay } from '../lib/datePresets';
 import DayPresetControl from '../components/DayPresetControl.vue';
+import DateQuickBar from '../components/DateQuickBar.vue';
 // "Día" has its own control (DayPresetControl); the buttons are the ranges.
 const RANGE_PRESETS = DATE_PRESETS.filter(p => p.value !== 'day');
 // "Todos" stands apart on the left (2026-11-26); the phone's dropdown keeps the whole list.
@@ -991,7 +981,7 @@ const BOARD_DATE_DEFAULT = {
 };
 // Cobertura looks ahead (user, 2026-12-01: "que no permita seleccionar lo pasado"): only today, this week, this month.
 const AHEAD_ONLY = ['transport_outlook'];
-const PAST_PRESETS = ['all', 'year', 'last7', 'last_week', 'last_month', 'last_year'];
+const PAST_PRESETS = ['all', 'year', 'month', 'yesterday', 'last7', 'last_week', 'last_month', 'last_year'];
 const pastBlocked = v => boardMode.value && AHEAD_ONLY.includes(transportTab.value) && PAST_PRESETS.includes(v);
 const isAhead = computed(() => boardMode.value && AHEAD_ONLY.includes(transportTab.value));
 // Cobertura's periods (2026-12-01), each a range from today on.
@@ -1062,6 +1052,9 @@ if (defaults.value.period) {
   setUserPref(DEFAULTS_KEY, Object.keys(defaults.value).length ? { ...defaults.value } : null);
 }
 const period = ref(startPreset('today'));
+// "Rango" (user, 2026-12-18): the From / To dates show when it is pressed or when the dates match no button.
+const dashRangeOpen = ref(false);
+const dashRangeMode = computed(() => dashRangeOpen.value || period.value === null);
 const warehouseId = ref(defaults.value.warehouse_id ?? '');
 /** Reset (2026-11-26): the user's defaults (★), else today and every location. */
 function resetFilters() {

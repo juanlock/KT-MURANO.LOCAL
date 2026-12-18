@@ -14,19 +14,25 @@ import { computed, ref } from 'vue';
  */
 export const pickedDay = ref(dayjs().format('YYYY-MM-DD'));
 
+/**
+ * The standard date filter (user, 2026-12-18): HOY in the middle; to its left the past going away from today (Ayer, Semana
+ * pasada = the 7 days up to today, Mes pasado, Año pasado), to its right what is coming (Mañana, Sig. semana = today + 7
+ * days, Resto del mes = today to the month's end); apart on the far left Todo (may take a while), Este año and Este mes
+ * (both up to today); "Rango" (any dates) at the end. `group`: wide | past | today | future -- this order is the screen's.
+ */
 export const DATE_PRESETS = [
   { value: 'day', labelKey: 'Day' },
-  { value: 'all', labelKey: 'All' },
-  { value: 'year', labelKey: 'This_Year' },
-  { value: 'month', labelKey: 'This_Month' },
-  { value: 'week', labelKey: 'This_Week' },
-  { value: 'today', labelKey: 'Today' },
-  // 7-day windows from today (user, 2026-12-04): back for reports, ahead for what's coming. Anchorable with the ★ like any preset.
-  { value: 'last7', labelKey: 'Last_7_Days' },
-  { value: 'next7', labelKey: 'Next_7_Days' },
-  { value: 'last_week', labelKey: 'Last_Week' },
-  { value: 'last_month', labelKey: 'Last_Month' },
-  { value: 'last_year', labelKey: 'Last_Year' },
+  { value: 'all', labelKey: 'All', group: 'wide' },
+  { value: 'year', labelKey: 'This_Year', group: 'wide' },
+  { value: 'month', labelKey: 'This_Month', group: 'wide' },
+  { value: 'last_year', labelKey: 'Last_Year', group: 'past' },
+  { value: 'last_month', labelKey: 'Last_Month', group: 'past' },
+  { value: 'last7', labelKey: 'DP_PastWeek', group: 'past' },
+  { value: 'yesterday', labelKey: 'DP_Yesterday', group: 'past' },
+  { value: 'today', labelKey: 'Today', group: 'today' },
+  { value: 'tomorrow', labelKey: 'DP_Tomorrow', group: 'future' },
+  { value: 'next7', labelKey: 'DP_NextWeek', group: 'future' },
+  { value: 'rest_month', labelKey: 'DP_RestMonth', group: 'future' },
 ];
 
 const mondayOf = d => d.subtract((d.day() + 6) % 7, 'day').startOf('day');
@@ -38,10 +44,22 @@ export function presetRange(preset, now = dayjs()) {
       const d = dayjs(pickedDay.value || now);
       return [d.startOf('day'), d.endOf('day')];
     }
+    // Este año / Este mes = from the 1st up to today (user, 2026-12-18).
     case 'year':
-      return [now.startOf('year'), now.endOf('year')];
+      return [now.startOf('year'), now.endOf('day')];
     case 'month':
-      return [now.startOf('month'), now.endOf('month')];
+      return [now.startOf('month'), now.endOf('day')];
+    case 'yesterday': {
+      const d = now.subtract(1, 'day');
+      return [d.startOf('day'), d.endOf('day')];
+    }
+    case 'tomorrow': {
+      const d = now.add(1, 'day');
+      return [d.startOf('day'), d.endOf('day')];
+    }
+    // Today to the month's last day (user, 2026-12-18: "si estamos 18, del 18 a fin de mes").
+    case 'rest_month':
+      return [now.startOf('day'), now.endOf('month')];
     case 'week': {
       const m = mondayOf(now);
       return [m, m.add(6, 'day').endOf('day')];

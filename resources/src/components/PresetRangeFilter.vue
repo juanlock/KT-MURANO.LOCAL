@@ -8,15 +8,10 @@
        with these buttons (★, lib/datePresetDefault.js). `compact`: the
        presets as a dropdown on every screen, for narrow filter columns. -->
   <div class="prf" :class="{ 'prf--compact': compact }">
-    <!-- "Día" (2026-11-24): a calendar day with ‹ ›, before "All". -->
-    <DayPresetControl :active="active === 'day'" :single="active === 'today'" @pick="pick('day')" />
-    <div class="prf-buttons" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(active)">
-      <a-radio-group :value="active" button-style="solid" @change="e => pick(e.target.value)">
-        <a-radio-button v-for="p in presets" :key="p.value" :value="p.value">
-          {{ $t(p.labelKey) }}<StarFilled v-if="savedDatePreset === p.value" class="prf-star" />
-        </a-radio-button>
-      </a-radio-group>
+    <div class="prf-buttons">
+      <DateQuickBar :value="active" :allow-all="canAll" :range-on="rangeMode" @pick="pick" @range="rangeOpen = !rangeOpen" @star="toggleDatePreset" />
     </div>
+    <DayPresetControl :active="active === 'day'" :single="active === 'today'" @pick="pick('day')" />
     <div class="prf-select" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="toggleDatePreset(active)">
       <a-select
         :value="active ?? undefined" style="width: 100%" :placeholder="$t('CustomRange')"
@@ -25,6 +20,8 @@
       />
     </div>
     <DateRangeFields
+      v-show="rangeMode || compact"
+      class="prf-range"
       v-bind="fieldAttrs"
       :value="value"
       :allow-clear="canAll"
@@ -51,10 +48,10 @@
  * page with the shared date buttons (lib/datePresetDefault.js), applied when
  * the page opens; double-click it again to clear.
  */
-import { computed, onMounted, useAttrs } from 'vue';
-import { StarFilled } from '@ant-design/icons-vue';
+import { computed, onMounted, ref, useAttrs } from 'vue';
 import DateRangeFields from './DateRangeFields.vue';
 import DayPresetControl from './DayPresetControl.vue';
+import DateQuickBar from './DateQuickBar.vue';
 import { DATE_PRESETS, presetDates, presetOf } from '../lib/datePresets';
 import { savedDatePreset, startPreset, toggleDatePreset } from '../lib/datePresetDefault';
 
@@ -93,6 +90,10 @@ const active = computed(() => {
   if (!v || !v.length || (!v[0] && !v[1])) return canAll.value ? 'all' : null;
   return presetOf(v[0], v[1]);
 });
+
+// "Rango" (user, 2026-12-18): the From / To dates show when it is pressed, or when the dates match no button.
+const rangeOpen = ref(false);
+const rangeMode = computed(() => rangeOpen.value || (active.value === null && !!props.value));
 
 function rangeOf(preset) {
   if (preset === 'all') return null;
@@ -170,6 +171,7 @@ onMounted(() => {
   }
   .prf > .drf {
     width: 100% !important;
+    display: flex !important; /* phones: the dates always show (no Rango button there) */
   }
 }
 </style>
