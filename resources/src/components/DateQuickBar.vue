@@ -2,11 +2,15 @@
   <!-- The standard date buttons (user, 2026-12-18): [Todo · Este año · Este mes]   [Año pasado · Mes pasado · Semana pasada ·
        Ayer]  HOY  [Mañana · Sig. semana · Resto del mes]   [Rango]. Hoy in the middle and highlighted; each button tells its
        exact dates on hover; Todo warns that it may take a while. Double-click a button = the user's default (★). -->
-  <div class="dq" :class="{ 'is-disabled': disabled }" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')" @dblclick="value && emit('star', value)">
+  <!-- Anchor (★) = double-click on the button itself, with ITS preset (2026-12-18 fix: the first click starts a reload
+       that disabled the buttons, and a disabled <button> swallows the second click, so nothing could be anchored).
+       While the page loads the buttons only look busy (.busy): clicks are ignored, the double-click still anchors. -->
+  <div class="dq" :class="{ 'is-disabled': disabled }" :title="$t('tx_Double_click_a_date_button_to_make_it_your_default_on_every__9834a')">
     <div v-for="g in groups" :key="g.key" class="dq-group" :class="`dq-${g.key}`">
       <a-tooltip v-for="p in g.items" :key="p.value" :title="hint(p.value)" :mouse-enter-delay="0.35">
-        <button type="button" class="dq-btn" :class="{ on: value === p.value, today: p.value === 'today' }"
-                :disabled="disabled || (blocked && blocked(p.value))" @click="emit('pick', p.value)">
+        <button type="button" class="dq-btn" :class="{ on: value === p.value, today: p.value === 'today', busy: disabled }"
+                :disabled="!!(blocked && blocked(p.value))" @click="!disabled && value !== p.value && emit('pick', p.value)"
+                @dblclick.stop="emit('star', p.value)">
           <WarningOutlined v-if="p.value === 'all'" class="dq-warn" />
           {{ $t(p.labelKey) }}<StarFilled v-if="starred === p.value" class="dq-star" />
         </button>
@@ -78,4 +82,5 @@ function hint(preset) {
 .dq-range .dq-btn { color: #4b5563; }
 .dq-range .dq-btn.on { color: #fff; }
 .is-disabled { opacity: .7; }
+.dq-btn.busy { cursor: progress; }
 </style>

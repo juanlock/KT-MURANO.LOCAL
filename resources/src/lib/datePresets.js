@@ -118,6 +118,9 @@ export function rangeModel(read, write) {
  */
 export function presetOf(from, to) {
   if (!from && !to) return 'all';
+  // "Hoy" first: on the 1st "Este mes" is also today, on the last day "Resto del mes" too.
+  const today = presetDates('today');
+  if (today.from === from && today.to === to) return 'today';
   const hit = DATE_PRESETS.find(p => {
     if (p.value === 'all' || p.value === 'day') return false;
     const d = presetDates(p.value);
