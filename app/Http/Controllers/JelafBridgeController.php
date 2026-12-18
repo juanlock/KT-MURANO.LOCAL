@@ -24,7 +24,9 @@ class JelafBridgeController extends Controller
     {
         $b = $this->bridge($request);
         \Illuminate\Support\Facades\DB::table('transport_jelaf_bridges')->where('id', $b->id)
-            ->update(['last_seen_at' => now(), 'last_pc' => mb_substr((string) $request->input('pc'), 0, 60) ?: null]);
+            ->update(['last_seen_at' => now(), 'last_pc' => mb_substr((string) $request->input('pc'), 0, 60) ?: null]
+                // the version of puente.ps1 (2026-12-18), shown in SuperAdmin -> Satellite sync
+                + ($request->filled('version') ? ['version' => mb_substr((string) $request->input('version'), 0, 40)] : []));
 
         return JelafBridge::plan($b);
     }

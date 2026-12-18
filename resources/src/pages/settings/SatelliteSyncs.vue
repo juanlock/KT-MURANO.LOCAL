@@ -7,11 +7,12 @@
       <a-empty v-if="!loading && !sats.length" :description="emptyText" />
       <template v-else-if="sel">
         <a-tabs v-if="sats.length > 1" v-model:activeKey="selId" size="small" @change="onTab">
-          <a-tab-pane v-for="s in sats" :key="s.id">
-            <template #tab><span class="dot" :class="stateOf(s).cls"></span>{{ s.company_name }}</template>
+          <a-tab-pane v-for="s in sats" :key="s.key">
+            <template #tab><span class="dot" :class="stateOf(s).cls"></span>{{ tabName(s) }}</template>
           </a-tab-pane>
         </a-tabs>
-        <h3 v-else class="sec-h one-title"><span class="dot" :class="stateOf(sel).cls"></span>{{ sel.company_name }}</h3>
+        <h3 v-else class="sec-h one-title"><span class="dot" :class="stateOf(sel).cls"></span>{{ tabName(sel) }}</h3>
+        <p v-if="isBridge" class="bridge-note">{{ tx('A Turismo PC that downloads the Jelaf reports our account cannot reach and uploads them to Murano (it is not a copy of Murano: each row is one report and day).', 'PC de Turismo que baja de Jelaf los reportes a los que nuestra cuenta no llega y los sube a Murano (no es una copia de Murano: cada fila es un reporte de un día).') }}</p>
 
         <!-- State: centred cards in soft tints (convention), each with its helper. -->
         <div class="cards">
@@ -30,12 +31,22 @@
             <div class="big">{{ sel.today }}</div>
             <div class="hint">{{ sel.today_errors ? tx(`${sel.today_errors} with error`, `${sel.today_errors} con error`) : tx('syncs, none with error', 'sincronizaciones, ninguna con error') }}</div>
           </div>
-          <div class="card" :class="sel.pending ? 't-amber' : 't-teal'">
+          <div v-if="isBridge" class="card t-teal">
+            <div class="lbl">{{ tx('Rows uploaded, 24 h', 'Filas subidas, 24 h') }}</div>
+            <div class="big">{{ (sel.today_rows || 0).toLocaleString() }}</div>
+            <div class="hint">{{ tx('rows of the reports it sent', 'filas de los reportes que envió') }}</div>
+          </div>
+          <div v-else class="card" :class="sel.pending ? 't-amber' : 't-teal'">
             <div class="lbl">{{ tx('Pending to send', 'Pendientes de enviar') }}</div>
             <div class="big">{{ sel.pending }}</div>
             <div class="hint">{{ tx('changes waiting in the satellite (last sync)', 'cambios esperando en el satélite (última sincronización)') }}</div>
           </div>
-          <div class="card t-purple">
+          <div v-if="isBridge" class="card t-purple">
+            <div class="lbl">{{ tx('Version · PC', 'Versión · PC') }}</div>
+            <div class="big mono" :title="sel.version ? '' : tx('The PC still runs a bridge script from before it reported its version; it shows once the new one is installed.', 'La PC aún corre un puente anterior a que reportara su versión; aparece al instalar el nuevo.')">{{ sel.version || tx('previous', 'anterior') }}</div>
+            <div class="hint">{{ sel.last_pc || '—' }}<template v-if="sel.last_seen_at"> · {{ tx('seen', 'visto') }} {{ ago(sel.last_seen_at) }}</template></div>
+          </div>
+          <div v-else class="card t-purple">
             <div class="lbl">{{ tx('Version · IP', 'Versión · IP') }}</div>
             <div class="big mono">{{ sel.version || '—' }}</div>
             <div class="hint">{{ sel.last_ip || '—' }}<template v-if="sel.permit_expires_at"> · {{ tx('permit until', 'permiso hasta') }} {{ fmtDay(sel.permit_expires_at) }}</template></div>
@@ -52,6 +63,11 @@
             <template v-else-if="column.key === 'status'"><a-tag :color="STATUS[record.status]?.[2] || 'default'">{{ statusLabel(record.status) }}</a-tag></template>
             <template v-else-if="column.key === 'errors'"><span :class="{ bad: record.errors }">{{ record.errors }}</span></template>
             <template v-else-if="column.key === 'ms'">{{ secs(record.ms) }}</template>
+            <template v-else-if="column.key === 'tables'"><span :title="record.tables_detail || ''">{{ record.tables || 0 }}</span></template>
+            <template v-else-if="column.key === 'del'"><span :class="{ bad: record.deleted }">{{ record.deleted || 0 }}</span></template>
+            <template v-else-if="column.key === 'day'">{{ fmtDay(record.day) }}</template>
+            <template v-else-if="column.key === 'report'"><span :title="record.code">{{ record.report_name }}</span></template>
+            <template v-else-if="column.key === 'rows'">{{ (record.rows || 0).toLocaleString() }}</template>
             <template v-else-if="column.key === 'message'"><span :title="record.message">{{ record.message || '—' }}</span></template>
           </template>
         </DataTable>
@@ -93,14 +109,17 @@ const sats = ref([]);
 const staleDays = ref(4);
 const loading = ref(false);
 const selId = ref(null);
-const sel = computed(() => sats.value.find(s => s.id === selId.value) || null);
+const sel = computed(() => sats.value.find(s => s.key === selId.value) || null);
+// Satellites (a copy of Murano) and, since 2026-12-18, Turismo's Jelaf bridge PCs -- one tab each.
+const isBridge = computed(() => sel.value?.kind === 'bridge');
+const tabName = s => (s.kind === 'bridge' ? `${s.company_name} · ${tx('Jelaf bridge', 'Puente Jelaf')}: ${s.name}` : s.company_name);
 // Every satellite, whatever company is picked in the top bar (user, 2026-12-09).
 const emptyText = computed(() => tx('No local servers (satellites) yet: Companies → Local server.', 'Aún no hay servidores locales (satélites): Compañías → Servidor local.'));
 
 // ok | warning | error | refused (SatelliteSync), with the tag colour.
-const STATUS = { ok: ['Correct', 'Correcta', 'green'], warning: ['With warnings', 'Con avisos', 'orange'], error: ['Error', 'Error', 'red'], refused: ['Refused', 'Rechazada', 'red'] };
+const STATUS = { ok: ['Correct', 'Correcta', 'green'], warning: ['With warnings', 'Con avisos', 'orange'], error: ['Error', 'Error', 'red'], refused: ['Refused', 'Rechazada', 'red'], failed: ['Failed', 'Falló', 'red'] };
 const statusLabel = s => (STATUS[s] ? tx(STATUS[s][0], STATUS[s][1]) : s);
-const statusOptions = computed(() => sortByLabel(Object.keys(STATUS).map(k => ({ value: k, label: statusLabel(k) }))));
+const statusOptions = computed(() => sortByLabel((isBridge.value ? ['ok', 'failed'] : ['ok', 'warning', 'error', 'refused']).map(k => ({ value: k, label: statusLabel(k) }))));
 function stateOf(s) {
   if (s.status === 'revoked') return { cls: 't-grey', label: tx('Revoked', 'Revocado') };
   if (s.status !== 'active') return { cls: 't-grey', label: tx('Not active yet', 'Aún no activo') };
@@ -111,7 +130,7 @@ function stateOf(s) {
 
 const range = ref([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]);
 const status = ref(undefined);
-const crud = useCrudTable(() => `satellite-syncs/${selId.value || 0}`, {
+const crud = useCrudTable(() => (isBridge.value ? `satellite-syncs/bridge/${sel.value.id}` : `satellite-syncs/${sel.value?.id || 0}`), {
   rowsKey: 'rows',
   limit: 50,
   sortField: 'created_at',
@@ -120,10 +139,24 @@ const crud = useCrudTable(() => `satellite-syncs/${selId.value || 0}`, {
 useListState('satellite-syncs', { range, status, selId }, crud);
 
 // dataIndex = the column the server sorts by (SatelliteSyncsController::SORTABLE).
-const columns = computed(() => [
+// "Nuevos / Cambiados / Borrados / Tablas" (user, 2026-12-18): what each sync brought; Tablas shows which on hover.
+const BRIDGE_COLUMNS = () => [
+  { title: tx('When', 'Fecha'), key: 'when', dataIndex: 'created_at', width: 140, sorter: true },
+  { title: tx('Result', 'Resultado'), key: 'status', dataIndex: 'status', width: 120, sorter: true },
+  { title: tx('Report', 'Reporte'), key: 'report', dataIndex: 'report', width: 240, sorter: true },
+  { title: tx('Day', 'Día'), key: 'day', dataIndex: 'day', width: 110, sorter: true },
+  { title: tx('Rows', 'Filas'), key: 'rows', dataIndex: 'rows', width: 90, sorter: true, align: 'right' },
+  { title: tx('Files', 'Archivos'), dataIndex: 'files', width: 90, sorter: true, align: 'right' },
+  { title: tx('Message', 'Mensaje'), key: 'message', dataIndex: 'message', ellipsis: true },
+];
+const columns = computed(() => isBridge.value ? BRIDGE_COLUMNS() : [
   { title: tx('When', 'Fecha'), key: 'when', dataIndex: 'created_at', width: 140, sorter: true },
   { title: tx('Result', 'Resultado'), key: 'status', dataIndex: 'status', width: 120, sorter: true },
   { title: tx('Received', 'Recibidos'), dataIndex: 'received', width: 90, sorter: true, align: 'right' },
+  { title: tx('New', 'Nuevos'), dataIndex: 'inserted', width: 80, sorter: true, align: 'right' },
+  { title: tx('Changed', 'Cambiados'), dataIndex: 'updated', width: 95, sorter: true, align: 'right' },
+  { title: tx('Deleted', 'Borrados'), key: 'del', dataIndex: 'deleted', width: 90, sorter: true, align: 'right' },
+  { title: tx('Tables', 'Tablas'), key: 'tables', dataIndex: 'tables', width: 75, sorter: true, align: 'right' },
   { title: tx('Applied', 'Aplicados'), dataIndex: 'applied', width: 90, sorter: true, align: 'right' },
   { title: tx('Skipped', 'Omitidos'), dataIndex: 'skipped', width: 90, sorter: true, align: 'right' },
   { title: tx('Errors', 'Errores'), key: 'errors', dataIndex: 'errors', width: 80, sorter: true, align: 'right' },
@@ -138,9 +171,9 @@ async function load() {
   loading.value = true;
   try {
     const data = (await http.get('satellite-syncs')) || {};   // http.get answers the payload itself
-    sats.value = data.satellites || [];
+    sats.value = [...(data.satellites || []), ...(data.bridges || [])];
     staleDays.value = data.stale_days || 4;
-    if (!sats.value.some(s => s.id === selId.value)) selId.value = sats.value[0]?.id ?? null;
+    if (!sats.value.some(s => s.key === selId.value)) selId.value = sats.value[0]?.key ?? null;
     if (selId.value) crud.reload();
   } catch (e) {
     // Never an empty screen that hides an error (2026-12-09: "no local servers" was really a failed load).
@@ -149,7 +182,7 @@ async function load() {
     loading.value = false;
   }
 }
-function onTab() { crud.reload(); }
+function onTab() { status.value = undefined; crud.reload(); }
 onMounted(load);
 </script>
 
@@ -170,4 +203,5 @@ onMounted(load);
 .t-teal { background: #e6fffb; color: #08979c; } .t-purple { background: #f9f0ff; color: #531dab; }
 .t-grey { background: #fafafa; color: #595959; }
 .bad { color: #cf1322; font-weight: 600; }
+.bridge-note { margin: -4px 0 8px; font-size: 13px; opacity: 0.8; }
 </style>

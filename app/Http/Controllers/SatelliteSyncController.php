@@ -28,6 +28,24 @@ class SatelliteSyncController extends Controller
         $changes = (array) ($body['changes'] ?? []);
         $log = ['satellite_id' => $sat->id, 'received' => count($changes), 'ip' => $request->ip(),
             'version' => mb_substr((string) ($body['version'] ?? ''), 0, 40), 'pending' => (int) ($body['pending'] ?? 0), 'created_at' => now()];
+        // What came, by kind and table (user, 2026-12-18: "cuántas tablas o registros se subieron, borraron o cambiaron").
+        $ops = ['i' => 0, 'u' => 0, 'd' => 0];
+        $perTable = [];
+        foreach ($changes as $c) {
+            $op = (string) ($c['op'] ?? '');
+            if (isset($ops[$op])) {
+                $ops[$op]++;
+            }
+            $tbl = (string) ($c['tbl'] ?? '?');
+            $perTable[$tbl] = ($perTable[$tbl] ?? 0) + 1;
+        }
+        arsort($perTable);
+        $detail = [];
+        foreach ($perTable as $tbl => $n) {
+            $detail[] = "$tbl $n";
+        }
+        $log += ['inserted' => $ops['i'], 'updated' => $ops['u'], 'deleted' => $ops['d'], 'tables' => count($perTable),
+            'tables_detail' => $detail ? mb_substr(implode(', ', $detail), 0, 1000) : null];
 
         if ($sat->status !== 'active') {
             DB::table('satellite_syncs')->insert($log + ['status' => 'refused', 'message' => "status {$sat->status}", 'ms' => (int) ((microtime(true) - $t0) * 1000)]);
