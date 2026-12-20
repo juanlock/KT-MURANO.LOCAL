@@ -782,6 +782,7 @@ class FormsController extends Controller
         return [
             'id' => $s->id, 'form_id' => $s->form_id, 'number' => (int) $s->number, 'ref' => $prefix.$s->number,
             'data' => json_decode((string) $s->data, true) ?: [], 'is_read' => (bool) $s->is_read,
+            'is_spam' => (bool) ($s->is_spam ?? false),
             'ip' => $s->ip, 'user_agent' => $s->user_agent, 'page_url' => $s->page_url, 'created_at' => $s->created_at,
             'attended_at' => $s->attended_at ?? null, 'attended_note' => $s->attended_note ?? null,
             'attended_by_name' => ! empty($s->attended_by) ? DB::table('users')->where('id', $s->attended_by)->value('username') : null,
@@ -833,8 +834,19 @@ class FormsController extends Controller
             // Attended (2026-11-01): who and when are recorded; the note says what was done.
             'attended' => 'sometimes|boolean',
             'note' => 'nullable|string|max:5000',
+            // Spam by hand (2026-12-20): marked spam = read and attended ("Spam"), so it stops waiting.
+            'spam' => 'sometimes|boolean',
         ]);
         $set = ['updated_at' => now()];
+        if (array_key_exists('spam', $v)) {
+            $set['is_spam'] = $v['spam'];
+            if ($v['spam']) {
+                $set += ['is_read' => true, 'attended_at' => $s->attended_at ?: now(), 'attended_by' => $s->attended_by ?: $request->user('api')->id,
+                    'attended_note' => $s->attended_note ?: 'Spam'];
+            } elseif (($s->attended_note ?? null) === 'Spam') {
+                $set += ['attended_at' => null, 'attended_by' => null, 'attended_note' => null];
+            }
+        }
         if (array_key_exists('is_read', $v)) {
             $set['is_read'] = $v['is_read'];
         }

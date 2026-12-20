@@ -72,7 +72,7 @@ class TransportContacts
         $q = fn () => DB::table('form_submissions')->whereIn('form_id', array_keys($forms))->whereNull('deleted_at')
             ->where(fn ($w) => $w->whereNull('status')->orWhere('status', '!=', 'draft'));
         $rows = $q()->when($from, fn ($w) => $w->whereDate('created_at', '>=', $from))->when($to, fn ($w) => $w->whereDate('created_at', '<=', $to))
-            ->orderByDesc('created_at')->get(['id', 'form_id', 'number', 'data', 'is_read', 'attended_at', 'auto_reply_at', 'created_at']);
+            ->orderByDesc('created_at')->get(['id', 'form_id', 'number', 'data', 'is_read', 'attended_at', 'auto_reply_at', 'is_spam', 'created_at']);
         $first = $rows->min('created_at');
         $from = $from ?: ($first ? substr((string) $first, 0, 10) : now()->toDateString());
         $to = $to ?: now()->toDateString();
@@ -90,7 +90,7 @@ class TransportContacts
             $d = json_decode((string) $r->data, true) ?: [];
             $topic = $s['topic_field'] ? trim((string) ($d[$s['topic_field']] ?? '')) : '';
             $text = trim((string) ($d['message'] ?? $d['mensaje'] ?? collect($d)->first(fn ($v, $k) => is_string($v) && mb_strlen($v) > 15 && ! str_starts_with((string) $k, '_') && ! filter_var($v, FILTER_VALIDATE_EMAIL)) ?? ''));
-            $ask = self::ask($text);
+            $ask = $r->is_spam ? 'spam' : self::ask($text); // marked spam by hand wins
             $h = $r->attended_at ? round(Carbon::parse($r->created_at)->diffInMinutes(Carbon::parse($r->attended_at)) / 60, 1) : null;
             if ($h !== null) {
                 $hours[] = $h;

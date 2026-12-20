@@ -33,6 +33,8 @@
           </a-tooltip>
           <a-button :loading="pdfBusy" @click="pdf"><FilePdfOutlined /> PDF</a-button>
           <a-button @click="unread">{{ L('Mark unread', 'Marcar sin leer') }}</a-button>
+          <a-button v-if="!sub.is_spam" danger :loading="busy" @click="spam(true)"><StopOutlined /> {{ L('Mark as spam', 'Marcar como spam') }}</a-button>
+          <a-button v-else :loading="busy" @click="spam(false)">{{ L('Not spam', 'No es spam') }}</a-button>
         </a-space>
       </template>
     </a-spin>
@@ -60,7 +62,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { message } from 'ant-design-vue';
-import { LeftOutlined, RightOutlined, CheckOutlined, SendOutlined, FilePdfOutlined, PaperClipOutlined, ThunderboltOutlined } from '@ant-design/icons-vue';
+import { LeftOutlined, RightOutlined, CheckOutlined, SendOutlined, FilePdfOutlined, PaperClipOutlined, ThunderboltOutlined, StopOutlined } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
 import http from '../lib/http';
 import { useUiStore } from '../stores/ui';
@@ -116,6 +118,15 @@ async function attend(on) {
     sub.value = { ...sub.value, ...r.submission };
     emit('changed', sub.value);
     noteOpen.value = false; note.value = '';
+  } catch (e) { message.error(e?.data?.message || e.message); } finally { busy.value = false; }
+}
+async function spam(on) {
+  busy.value = true;
+  try {
+    const r = await http.put(`forms/submissions/${sub.value.id}`, { spam: on });
+    sub.value = { ...sub.value, ...r.submission };
+    emit('changed', sub.value);
+    message.success(on ? L('Marked as spam', 'Marcado como spam') : L('No longer spam', 'Ya no es spam'));
   } catch (e) { message.error(e?.data?.message || e.message); } finally { busy.value = false; }
 }
 async function unread() {

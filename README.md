@@ -203,6 +203,10 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-20 (Optimum)
+- Contáctenos (tablero de Turismo y Formularios): en la ventana de un mensaje, botón **Marcar como spam** / **No es spam**. Marcado como spam queda leído y atendido (nota «Spam»), deja de esperar y el tablero lo cuenta como publicidad / spam.
+- Setup: `php artisan migrate`.
+
 ### 2026-12-18 (Thundera)
 
 - Puente Jelaf (PC de Dennis): ahora corre de lunes a viernes a las 13:00 y 16:00 y el sábado a las 11:00; se quitó la tarea de cada hora (el año ya estaba completo). Instalado por SSH, sin ir a la PC.
@@ -231,15 +235,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Página de bienvenida del link: manual ilustrado paso a paso para crear el icono de Murano en iPad, iPhone y Android.
 - Setup: migración de `login_links` (device_info, last_ip), corre sola en el deploy; `npm run build`.
 
-### 2026-12-15 (Home)
-- Tablero de Turismo → Operaciones: nueva pestaña **Rol de salidas** (Jelaf Programación): piloto de cada salida, salidas que partieron sin piloto y las de los próximos 7 días, carga y horas de cada piloto, y cuándo queda libre cada bus (llegada según los tiempos entre oficinas de Jelaf).
-- Administración: nueva pestaña **Liq. por bus** (pasajes y encomiendas por placa, comisión y neto); en Caja, **Cobros y gastos de Jelaf** (gastos por punto y concepto, tarjetas, excesos); en Devoluciones, **boletos postergados**; en Canales, **ventas por internet** (plataformas, días de anticipación y rutas).
-- Integración → Jelaf → AuraSoft: **una pestaña por archivo** también para los del catálogo (G07, G08, G10, G12, G17, G18, G21, GX20 y GX29), cada una con su historial, su descarga y «Importar ahora»; todas las pestañas permiten importar a mano.
-- Al pie de cada tablero, la línea **«Jelaf:»** dice de qué menú y opción de Jelaf salen sus datos.
-- Jelaf → nueva pestaña **Estadísticas**: una fila por cada corrida nocturna (inicio, fin, tiempos, reportes, archivos y registros) con su detalle en un modal.
-- Jelaf deja de pedir los 4 reportes que llegaban vacíos (sus carpetas pasan a «--VACIO-EXCLUIDO»); las detracciones se piden una vez al mes.
-- Todos los reportes de Jelaf cubren desde el 01-01: se cargó el año de Caja, el catálogo, los 6 reportes nuevos, Pasajeros Frecuentes y el Rol de salidas.
-- Setup: `npm run build`. El año de Jelaf se carga en producción aparte (respaldo antes).
 
 ## Session protocols
 
