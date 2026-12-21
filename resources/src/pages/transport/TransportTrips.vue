@@ -71,7 +71,9 @@
             <!-- Typed by hand (red) and Repsol's validated loads for this departure (blue), 2026-11-30. -->
             <a-form-item :label="es ? 'Combustible digitado' : 'Fuel typed'" :extra="es ? 'Vacío = se estima con el costo por km del bus. Las cargas de Repsol, si las hay, mandan.' : 'Empty = estimated from the bus\'s cost per km. Repsol\'s loads, when there are, prevail.'">
               <a-input-number v-model:value="form.fuel_cost" :min="0" style="width: 100%" class="fuel-calc" />
-              <div v-if="editing?.fuel_validated != null" class="fuel-ok" style="margin-top: 4px">{{ es ? 'Validado con Repsol' : 'Validated with Repsol' }}: S/ {{ Number(editing.fuel_validated).toFixed(2) }}</div>
+              <!-- 2026-12-21: Repsol's real load (blue) and, apart, the per-km calculation (amber) -- never called validated. -->
+              <div v-if="editing?.fuel_repsol != null" class="fuel-ok" style="margin-top: 4px" :title="fuelTip('validated')">{{ es ? 'Carga real de Repsol' : 'Repsol\'s real load' }}: S/ {{ Number(editing.fuel_repsol).toFixed(2) }}</div>
+              <div v-if="editing?.fuel_km != null" class="fuel-km" style="margin-top: 2px" :title="fuelTip('per_km')">{{ es ? 'Calculado por km' : 'Calculated per km' }}: S/ {{ Number(editing.fuel_km).toFixed(2) }}</div>
             </a-form-item>
           </a-col>
           <a-col :xs="24" :md="16">
@@ -92,6 +94,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { message } from 'ant-design-vue';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons-vue';
+import { fuelTip } from '../../lib/fuelSource';
 import dayjs from 'dayjs';
 import PageHeader from '../../components/PageHeader.vue';
 import PresetRangeFilter from '../../components/PresetRangeFilter.vue';

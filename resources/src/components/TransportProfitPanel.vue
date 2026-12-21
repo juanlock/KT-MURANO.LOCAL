@@ -50,8 +50,8 @@
                 <td class="r">{{ r.sold.toLocaleString() }} <span class="pp-muted">{{ r.occupancy != null ? r.occupancy + ' %' : '' }}</span></td>
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ whole(incomeOf(r.m.income, c.key)) }}</td>
                 <td class="r pp-tot">{{ whole(r.m.income.total) }}</td>
-                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="c.key === 'fuel' ? fuelSumCls(r.fuel_validated, expenseOf(r.m.costs, c)) : ''"
-                  :title="c.key === 'fuel' ? fuelSumTip(r.fuel_validated, expenseOf(r.m.costs, c)) : ''">{{ whole(expenseOf(r.m.costs, c)) }}</td>
+                <td v-for="c in EXPENSE_COLS" :key="c.key" class="r" :class="c.key === 'fuel' ? fuelKmSumCls(r.fuel_validated, expenseOf(r.m.costs, c)) : ''"
+                  :title="c.key === 'fuel' ? fuelKmSumTip(r.fuel_validated, expenseOf(r.m.costs, c)) : ''">{{ whole(expenseOf(r.m.costs, c)) }}</td>
                 <td class="r pp-tot">{{ whole(r.costs) }}</td>
                 <td class="r"><b :class="r.profit >= 0 ? 'pos' : 'neg'">{{ r.trips_run ? whole(r.profit) : '—' }}</b></td>
                 <td></td>
@@ -197,7 +197,7 @@ import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
 import { INCOME_COLS, EXPENSE_COLS, incomeOf, expenseOf, sumMoney } from '../lib/moneyColumns';
 import { noDataHelp } from '../lib/transportNoData';
-import { fuelCls, fuelSumCls, fuelTip, fuelSumTip, fuelLegend } from '../lib/fuelSource';
+import { fuelCls, fuelKmSumCls, fuelTip, fuelKmSumTip, fuelLegend } from '../lib/fuelSource';
 
 // The dashboard's own date filter (2026-11-04): [from, to], null = its "All" before it has dates.
 const props = defineProps({ range: { type: Array, default: null } });
@@ -241,7 +241,7 @@ function totalsOf(rows) {
   return {
     income: m.income.total, tickets_income: m.income.tickets, parcels_income: m.income.parcels, excess_income: m.income.excess,
     costs: c('total'), staff: c('staff'), payroll: c('payroll'), fuel: c('fuel'), maintenance: c('maintenance'), depreciation: c('depreciation'),
-    tolls: c('tolls'), agency: c('agency'), meals: c('meals'), fuel_validated: sum(t => (t.fuel_src === 'validated' ? t.costs?.fuel : 0)),
+    tolls: c('tolls'), agency: c('agency'), meals: c('meals'), fuel_validated: sum(t => (t.fuel_src === 'per_km' ? t.costs?.fuel : 0)),
     profit: sum(t => t.profit), trips_run: run.length, trips_pending: all.length - run.length,
     gain_trips: run.filter(t => t.result === 'gain').length, loss_trips: run.filter(t => t.result === 'loss').length,
     occupancy: seat ? Math.round((sum(t => t.pax_km) / seat) * 100) : null, tickets: sum(t => t.sold), vip: sum(t => t.vip),
@@ -299,7 +299,7 @@ const tiles = computed(() => {
   const out = [
     { onClick: () => openFlow(flowBars.value[flowBars.value.length - 1]), label: es.value ? 'Ganancia' : 'Profit', value: money(t.profit), level: t.profit < 0 ? 'bad' : 'ok', help: `${t.trips_run || 0} ${es.value ? 'viajes realizados' : 'trips run'}${t.trips_pending ? ` · ${t.trips_pending} ${es.value ? 'por salir' : 'to leave'}` : ''}` },
     { onClick: () => openFlow(flowBars.value[0]), label: es.value ? 'Ingresos' : 'Income', value: money(t.income), help: `${es.value ? 'Pasajes' : 'Tickets'} ${money(t.tickets_income)} · ${es.value ? 'Encomiendas' : 'Parcels'} ${money(t.parcels_income)}` },
-    { onClick: () => show(es.value ? 'Egresos por rubro (S/)' : 'Expenses by kind (S/)', [es.value ? 'Rubro' : 'Kind', 'S/', es.value ? '% de los ingresos' : '% of income'], flowBars.value.filter(b => b.col).map(b => [b.label.replace(/^−\s*/, ''), whole(b.value), b.pct + ' %']), { onRow: n => openFlow(flowBars.value.filter(b => b.col)[n]), note: es.value ? 'Clic en un rubro para verlo por ruta.' : 'Click a kind to see it by route.' }), label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} (${fuelSumTip(t.fuel_validated, t.fuel)}) · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
+    { onClick: () => show(es.value ? 'Egresos por rubro (S/)' : 'Expenses by kind (S/)', [es.value ? 'Rubro' : 'Kind', 'S/', es.value ? '% de los ingresos' : '% of income'], flowBars.value.filter(b => b.col).map(b => [b.label.replace(/^−\s*/, ''), whole(b.value), b.pct + ' %']), { onRow: n => openFlow(flowBars.value.filter(b => b.col)[n]), note: es.value ? 'Clic en un rubro para verlo por ruta.' : 'Click a kind to see it by route.' }), label: es.value ? 'Egresos' : 'Expenses', value: money(t.costs), help: `${es.value ? 'Por viaje' : 'Per trip'} ${money(t.staff)} · ${es.value ? 'Planilla' : 'Payroll'} ${money(t.payroll)} · ${es.value ? 'Combustible' : 'Fuel'} ${money(t.fuel)} (${fuelKmSumTip(t.fuel_validated, t.fuel)}) · ${es.value ? 'Mant.' : 'Maint.'} ${money(t.maintenance)} · Deprec. ${money(t.depreciation)} · ${es.value ? 'Peajes' : 'Tolls'} ${money(t.tolls)} · ${es.value ? 'Agencias' : 'Agencies'} ${money(t.agency)} · ${es.value ? 'Snack y bebida' : 'Snack and drink'} ${money(t.meals)}` },
     { onClick: () => openTrips('loss'), label: es.value ? 'Viajes +/-' : 'Trips +/-', value: `${t.gain_trips || 0} / ${t.loss_trips || 0}`, help: es.value ? 'Con ganancia / con pérdida.' : 'With profit / with loss.' },
     { onClick: () => show(es.value ? 'Ocupación por ruta' : 'Occupancy by route', [es.value ? 'Ruta' : 'Route', es.value ? 'Salidas' : 'Departures', es.value ? 'Pasajes' : 'Tickets', es.value ? 'Ocupación' : 'Occupancy'], ranRoutes().map(r => [r.route, r.trips_run, r.sold, r.occupancy != null ? r.occupancy + ' %' : '—']), { onRow: n => openRoute(ranRoutes()[n].route) }), label: es.value ? 'Ocupación' : 'Occupancy', value: t.occupancy != null ? `${t.occupancy} %` : '—', help: `${t.tickets || 0} ${es.value ? 'boletos' : 'tickets'} · ${t.vip || 0} VIP` },
   ];

@@ -28,7 +28,7 @@
                     <!-- A click opens where the amount comes from (2026-12-01). -->
                     <tr v-for="k in data.kinds" :key="k.key" class="te-click" @click="openDetail(k.key, k.name)">
                       <td><i class="te-dot" :style="{ background: colorOf(k.key) }" /><span class="te-link">{{ k.name }}</span><span v-if="k.group === 'services'" class="te-tag">{{ tr('service', 'servicio') }}</span><span v-else-if="k.group === 'invoices'" class="te-tag">{{ tr('invoice', 'factura') }}</span></td>
-                      <td class="num" :class="k.key === 'fuel' ? fuelSumCls(k.validated, k.amount) : ''" :title="k.key === 'fuel' ? fuelSumTip(k.validated, k.amount) : ''">{{ whole(k.amount) }}</td>
+                      <td class="num" :class="k.key === 'fuel' ? fuelKmSumCls(k.validated, k.amount) : ''" :title="k.key === 'fuel' ? fuelKmSumTip(k.validated, k.amount) : ''">{{ whole(k.amount) }}</td>
                       <td class="num">{{ k.share }}</td>
                       <td class="num" :class="k.change > 0 ? 'up' : k.change < 0 ? 'down' : ''">{{ k.change === null ? '—' : (k.change > 0 ? '+' : '') + k.change + ' %' }}</td>
                     </tr>
@@ -120,7 +120,7 @@ import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
 import PayablesListModal from './PayablesListModal.vue';
-import { fuelSumCls, fuelSumTip } from '../lib/fuelSource';
+import { fuelKmSumCls, fuelKmSumTip } from '../lib/fuelSource';
 
 // The dashboard's own date filter: [from, to], null = this month.
 const props = defineProps({ range: { type: Array, default: null } });
@@ -157,8 +157,12 @@ const plm = ref(null);
 const fxNote = computed(() => {
   const u = data.value.usd || {};
   const r = u.rate_min === u.rate_max ? `${u.rate_min}` : `${u.rate_min} – ${u.rate_max}`;
+  // 2026-12-21: dollars converted at an ASSUMED rate are said apart (the rule: a calculated figure must say so).
+  const assumed = u.assumed ? ' ' + (u.assumed === u.count
+    ? tr(`⚠ None of them has its own exchange rate: all are converted at an assumed ${u.assumed_rate}.`, `⚠ Ninguna tiene su propio tipo de cambio: todas se convierten a ${u.assumed_rate} supuesto.`)
+    : tr(`⚠ ${u.assumed} of them (US$ ${whole(u.assumed_usd)}) have no rate of their own: converted at an assumed ${u.assumed_rate}.`, `⚠ ${u.assumed} de ellas (US$ ${whole(u.assumed_usd)}) no tienen tipo de cambio propio: convertidas a ${u.assumed_rate} supuesto.`)) : '';
   return tr(`Includes ${u.count} dollar invoice(s): US$ ${whole(u.usd)} converted to S/ ${whole(u.soles)} at each invoice's rate (${r}).`,
-    `Incluye ${u.count} factura(s) en dólares: US$ ${whole(u.usd)} convertidos a S/ ${whole(u.soles)} al tipo de cambio de cada factura (${r}).`);
+    `Incluye ${u.count} factura(s) en dólares: US$ ${whole(u.usd)} convertidos a S/ ${whole(u.soles)} al tipo de cambio de cada factura (${r}).`) + assumed;
 });
 function openFromOthers(k) { others.value.open = false; openDetail(k.key, k.name); }
 async function openDetail(kind, name) {

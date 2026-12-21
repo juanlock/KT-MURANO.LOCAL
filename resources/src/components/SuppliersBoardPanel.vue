@@ -11,6 +11,9 @@
         <div class="card c-blue click" @click="openList(L('To pay', 'Por pagar'), { status: 'open' })"><span>{{ L('Owed today', 'Se debe hoy') }}</span><b>S/ {{ m0(c.owed) }}</b><small>{{ num(c.owed_n) }} {{ L('suppliers', 'proveedores') }}</small></div>
         <div class="card c-red click" @click="openList(L('Overdue invoices', 'Facturas vencidas'), { status: 'overdue' })"><span>{{ L('Overdue', 'Vencido') }}</span><b>S/ {{ m0(c.late) }}</b><small>{{ num(c.late_n) }} {{ L('suppliers', 'proveedores') }}</small></div>
       </div>
+      <!-- Dollars converted at an ASSUMED rate (2026-12-21, the user's rule: a calculated figure must say so). -->
+      <div v-if="d.no_rate?.n" class="fx-warn">⚠ {{ L(`${d.no_rate.n} dollar invoices of the period (US$ ${m0(d.no_rate.usd)}) have no exchange rate of their own: the soles above convert them at an assumed ${d.no_rate.rate}.`,
+        `${d.no_rate.n} facturas en dólares del período (US$ ${m0(d.no_rate.usd)}) no tienen tipo de cambio propio: los soles de arriba las convierten a ${d.no_rate.rate} supuesto.`) }}</div>
 
       <div class="grid">
         <!-- The most used suppliers (the period) -->
@@ -147,6 +150,7 @@ function openList(title, params) {
 </script>
 
 <style scoped>
+.fx-warn { margin: 6px 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: #92400e; background: rgba(245, 158, 11, 0.12); }
 .sb { display: flex; flex-direction: column; gap: 10px; }
 .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(128, 128, 128, 0.18); }
 .card { border-radius: 8px; padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }

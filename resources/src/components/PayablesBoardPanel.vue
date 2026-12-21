@@ -12,6 +12,9 @@
         <div class="card c-red click" @click="openWeek(weeks.find(w => w.key === 'overdue'))"><span>{{ L('Overdue', 'Vencido') }}</span><b>S/ {{ m0(c.open?.PEN?.overdue) }}</b><small>US$ {{ m0(c.open?.USD?.overdue) }} · {{ num(Number(c.open?.PEN?.n_overdue || 0) + Number(c.open?.USD?.n_overdue || 0)) }} {{ L('invoices', 'facturas') }}</small></div>
         <div class="card c-orange click" @click="openWeek(weeks.find(w => w.key === 'w0'))"><span>{{ L('Due this week', 'Vence esta semana') }}</span><b>S/ {{ m0(c.due_week) }}</b><small>{{ L('in soles, dollars converted', 'en soles, dólares convertidos') }}</small></div>
       </div>
+      <!-- Dollars converted at an ASSUMED rate (2026-12-21, the user's rule: a calculated figure must say so). -->
+      <div v-if="d.no_rate?.n" class="fx-warn">⚠ {{ L(`${d.no_rate.n} dollar invoices of the period (US$ ${m0(d.no_rate.usd)}) have no exchange rate of their own: the soles above convert them at an assumed ${d.no_rate.rate}. Type each invoice's rate to make them exact.`,
+        `${d.no_rate.n} facturas en dólares del período (US$ ${m0(d.no_rate.usd)}) no tienen tipo de cambio propio: los soles de arriba las convierten a ${d.no_rate.rate} supuesto. Escriba el tipo de cambio de cada factura para que sean exactos.`) }}</div>
 
       <div class="grid">
         <!-- Monthly spend, stacked: fuel / maintenance / services -->
@@ -293,6 +296,7 @@ function openList(title, params) {
 .stack.due { width: 66%; cursor: inherit; }
 .s-pen, .sw-pen { background: #d97706; }
 .s-usd, .sw-usd { background: #1d4ed8; }
+.fx-warn { margin: 6px 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: #92400e; background: rgba(245, 158, 11, 0.12); }
 .col.late .s-pen { background: #c62828; }
 .col.late .s-usd { background: #7f1d1d; }
 .col.none .s-pen { background: #9ca3af; }

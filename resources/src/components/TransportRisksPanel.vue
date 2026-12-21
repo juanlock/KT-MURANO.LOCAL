@@ -242,9 +242,9 @@ const qualityChart = computed(() => {
   const vals = [Number(o.fuel?.validated_pct ?? 0), Math.max(0, 100 - Number(o.estimated ?? 0)), Number(o.crew_pct ?? 0)];
   const base0 = base('radialBar');
   return { title: tr('How real the data is', 'Qué tan real es la información'),
-    help: tr('Outer ring: fuel validated with Repsol. Middle: departures with their real costs. Inner: departures with their pilot recorded.', 'Anillo exterior: combustible validado con Repsol. Medio: salidas con sus costos reales. Interior: salidas con su piloto registrado.'),
+    help: tr('Outer ring: fuel backed by the bus\'s Repsol loads (calculated per km, not the load of each day). Middle: departures with their real costs. Inner: departures with their pilot recorded.', 'Anillo exterior: combustible respaldado por las cargas Repsol del bus (calculado por km, no la carga de cada día). Medio: salidas con sus costos reales. Interior: salidas con su piloto registrado.'),
     type: 'radialBar', height: 165, series: vals.map(v => Math.round(v)),
-    options: { ...base0, colors: [BLUE, GREEN, AMBER], labels: [tr('Fuel validated', 'Combustible validado'), tr('Real costs', 'Costos reales'), tr('With pilot', 'Con piloto')],
+    options: { ...base0, colors: [BLUE, GREEN, AMBER], labels: [tr('Fuel with Repsol data', 'Combustible con datos Repsol'), tr('Real costs', 'Costos reales'), tr('With pilot', 'Con piloto')],
       plotOptions: { radialBar: { hollow: { size: '30%' }, track: { background: '#eef2f7' }, dataLabels: { name: { fontSize: '11px' }, value: { fontSize: '14px', formatter: v => `${Math.round(v)} %` },
         total: { show: false } } } }, legend: { show: true, position: 'right', fontSize: '11px', formatter: (n, x) => `${n}: ${x.w.globals.series[x.seriesIndex]} %` }, stroke: { lineCap: 'round' } } };
 });

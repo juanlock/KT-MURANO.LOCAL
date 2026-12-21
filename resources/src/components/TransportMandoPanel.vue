@@ -178,7 +178,7 @@
               <template v-if="data.money">
                 <td v-for="c in INCOME_COLS" :key="c.key" class="r">{{ money0(rows.reduce((n, r) => n + Number(r.income_parts?.[c.key] || 0), 0)) }}</td>
                 <td class="r">{{ money0(s.income) }}</td>
-                <td v-for="k in costCols" :key="k.key" class="r" :class="k.key === 'fuel' ? fuelSumCls(fuelValRows, rows.reduce((n, r) => n + costRaw(r, k), 0)) : ''">{{ money0(rows.reduce((n, r) => n + costRaw(r, k), 0)) }}</td>
+                <td v-for="k in costCols" :key="k.key" class="r" :class="k.key === 'fuel' ? fuelKmSumCls(fuelValRows, rows.reduce((n, r) => n + costRaw(r, k), 0)) : ''">{{ money0(rows.reduce((n, r) => n + costRaw(r, k), 0)) }}</td>
                 <td class="r">{{ money0(s.cost) }}</td>
                 <td class="r"><b :class="s.result < 0 ? 'md-neg' : 'md-pos'">{{ signed(s.result) }}</b></td>
               </template>
@@ -200,7 +200,7 @@ import TransportStrip from './TransportStrip.vue';
 import { BLUE, GRAY, useTransportCharts } from '../lib/transportCharts';
 import { noDataHelp } from '../lib/transportNoData';
 import { INCOME_COLS } from '../lib/moneyColumns';
-import { fuelCls, fuelTip, fuelSumCls } from '../lib/fuelSource';
+import { fuelCls, fuelTip, fuelKmSumCls } from '../lib/fuelSource';
 import FuelLegend from './FuelLegend.vue';
 import http from '../lib/http';
 import { useUiStore } from '../stores/ui';
@@ -347,7 +347,7 @@ const colEmpty = k => !rows.value.some(r => costRaw(r, k) > 0);
 const costRaw = (r, k) => k.keys.reduce((n, x) => n + Number(r.costs?.[x] || 0), 0);
 const costOf = (r, k) => (r.costs ? money0(costRaw(r, k)) : '—');
 // Fuel validated with Repsol (blue) or typed / projected (red), 2026-11-30.
-const fuelValRows = computed(() => rows.value.reduce((n, r) => n + (r.fuel_src === 'validated' ? Number(r.costs?.fuel || 0) : 0), 0));
+const fuelValRows = computed(() => rows.value.reduce((n, r) => n + (r.fuel_src === 'per_km' ? Number(r.costs?.fuel || 0) : 0), 0));
 // The day on screen is already gone (a past week picked, or a day before today): "Se esperaba / Viajaron" (2026-12-03).
 const dayPast = computed(() => !!data.value.past || (!!curDay.value && !!data.value.today && curDay.value < data.value.today));
 const dayTot = computed(() => rows.value.filter(r => r.date === curDay.value)

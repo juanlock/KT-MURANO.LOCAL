@@ -36,7 +36,7 @@
                     <b :class="{ 'td-low': record.amount < data.low_amount }"><ExclamationCircleFilled v-if="record.amount < data.low_amount" class="td-low-icon" /> {{ plain(record.amount) }}</b>
                   </template>
                   <template v-else-if="column.key === 'toll'">{{ record.toll != null ? plain(record.toll) : '—' }}</template>
-                  <template v-else-if="column.key === 'fuel'"><span :class="fuelCls(record.fuel_src)" :title="fuelTip(record.fuel_src, record.fuel_typed)">{{ record.fuel != null ? plain(record.fuel) : '—' }}</span></template>
+                  <template v-else-if="column.key === 'fuel'"><span :class="fuelCls(record.fuel_src)" :title="fuelTip(record.fuel_src, record.fuel_typed) + (record.fuel_km != null ? '\n' + tr(`Per-km reference (calculated, one leg): S/ ${plain(record.fuel_km)}`, `Referencia por km (calculada, un tramo): S/ ${plain(record.fuel_km)}`) : '')">{{ record.fuel != null ? plain(record.fuel) : '—' }}</span></template>
                 </template>
               </a-table>
               <FuelLegend v-if="hasCosts" />

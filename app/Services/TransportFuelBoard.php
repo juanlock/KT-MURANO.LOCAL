@@ -51,9 +51,9 @@ class TransportFuelBoard
         $gal = (float) $busLoads->sum('gallons');
         $amount = (float) $busLoads->sum('amount');
         $fuelCost = (float) $run->sum(fn ($t) => $t['costs']['fuel']);
-        $validated = (float) $run->where('fuel_src', 'validated')->sum(fn ($t) => $t['costs']['fuel']);
-        $kmVal = (float) $run->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t['km']);
-        $galVal = (float) $run->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t['fuel_gal']);
+        $validated = (float) $run->where('fuel_src', 'per_km')->sum(fn ($t) => $t['costs']['fuel']);
+        $kmVal = (float) $run->where('fuel_src', 'per_km')->sum(fn ($t) => (float) $t['km']);
+        $galVal = (float) $run->where('fuel_src', 'per_km')->sum(fn ($t) => (float) $t['fuel_gal']);
         $income = (float) $run->sum(fn ($t) => $t['income']['total']);
         $tickets = (float) $run->sum(fn ($t) => $t['income']['tickets']);
         $pax = (int) $run->sum('sold');
@@ -73,7 +73,7 @@ class TransportFuelBoard
                 continue;
             }
             $base ??= $price;
-            $mGal = (float) $g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t['fuel_gal']);
+            $mGal = (float) $g->where('fuel_src', 'per_km')->sum(fn ($t) => (float) $t['fuel_gal']);
             $p = (float) $g->sum('profit');
             $months[] = ['month' => $k, 'price' => round($price, 2), 'gallons' => round($mGal), 'fuel' => round((float) $g->sum(fn ($t) => $t['costs']['fuel']), 2),
                 'profit' => round($p, 2), 'profit_base' => round($p + $mGal * ($price - $base), 2), 'trips' => $g->count()];
@@ -94,7 +94,7 @@ class TransportFuelBoard
             }
         }
         $yieldOf = [];
-        foreach ($run->where('fuel_src', 'validated')->groupBy('vehicle_id') as $vid => $g) {
+        foreach ($run->where('fuel_src', 'per_km')->groupBy('vehicle_id') as $vid => $g) {
             $gg = (float) $g->sum(fn ($t) => (float) $t['fuel_gal']);
             $yieldOf[$vid] = ['km' => (float) $g->sum(fn ($t) => (float) $t['km']), 'gal' => $gg, 'soles' => (float) $g->sum(fn ($t) => $t['costs']['fuel']), 'trips' => $g->count()];
         }
@@ -161,7 +161,7 @@ class TransportFuelBoard
                 continue;
             }
             $f = (float) $g->sum(fn ($t) => $t['costs']['fuel']);
-            $v = $g->where('fuel_src', 'validated');
+            $v = $g->where('fuel_src', 'per_km');
             $sold = (int) $g->sum('sold');
             $tk = (float) $g->sum(fn ($t) => $t['income']['tickets']);
             $routes[] = ['route' => $r['route'], 'trips' => $g->count(), 'fuel' => round($f, 2), 'validated' => round((float) $v->sum(fn ($t) => $t['costs']['fuel']), 2),

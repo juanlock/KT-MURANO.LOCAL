@@ -19,11 +19,15 @@ class TransportFuel
     /** A bus needs at least this many km (over the loaded period) for its own cost/km to be reliable; else the fleet average. */
     private const MIN_KM = 500;
 
-    /** The fuel a departure counts and where it comes from: validated (Repsol) | typed (by hand) | null (none). */
+    /**
+     * The fuel a departure counts on the profit boards and where it comes from: per_km (the bus's Repsol loads ÷ its km ×
+     * the route's km -- CALCULATED, amber, never shown as "validated": 2026-12-21, the user) | typed (by hand) | null (none).
+     * 'validated' is kept for Repsol's real loads only (pickReal).
+     */
     public static function pick(object $t): array
     {
         if (isset($t->fuel_validated) && $t->fuel_validated !== null) {
-            return [(float) $t->fuel_validated, 'validated'];
+            return [(float) $t->fuel_validated, 'per_km'];
         }
         if (isset($t->fuel_cost) && $t->fuel_cost !== null) {
             return [(float) $t->fuel_cost, 'typed'];

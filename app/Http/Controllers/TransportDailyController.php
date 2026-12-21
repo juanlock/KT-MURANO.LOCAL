@@ -104,7 +104,7 @@ class TransportDailyController extends Controller
             ->where('t.company_id', $cid)->whereNull('t.deleted_at')->where('r.origin_id', $agencyId)
             ->when($to, fn ($q) => $q->whereBetween('t.departure_at', [$day.' 00:00:00', $to.' 23:59:59']), fn ($q) => $q->whereDate('t.departure_at', $day))
             ->orderBy('t.departure_at')
-            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.confirmed_at', 't.fuel_cost', 't.fuel_validated', 't.reported_passengers', 't.reported_income',
+            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.confirmed_at', 't.fuel_cost', 't.fuel_validated', 't.fuel_repsol', 't.reported_passengers', 't.reported_income',
                 'd.name as destination', 'v.name as bus', 'v.plate_number', 'v.seats']);
         $ids = $trips->pluck('id')->all();
         $tickets = DB::table('transport_tickets')->whereIn('trip_id', $ids)->selectRaw('trip_id, COUNT(*) n, SUM(price) income')->groupBy('trip_id')->get()->keyBy('trip_id');
@@ -135,8 +135,8 @@ class TransportDailyController extends Controller
                 'occupancy' => $seats ? (int) round(100 * $passengers / $seats) : null,
                 'toll' => isset($tolls[$t->id]) ? round((float) $tolls[$t->id], 2) : null,
                 'fuel' => $t->fuel_cost !== null ? round((float) $t->fuel_cost, 2) : null,
-                // Repsol's real loads for this departure (2026-11-30), shown in blue beside the typed fuel.
-                'fuel_validated' => $t->fuel_validated !== null ? round((float) $t->fuel_validated, 2) : null,
+                // Repsol's REAL load of this departure (2026-12-21: not the per-km share), shown in blue beside the typed fuel.
+                'fuel_validated' => $t->fuel_repsol !== null ? round((float) $t->fuel_repsol, 2) : null,
                 'crew' => collect($crew[$t->id] ?? [])->map(fn ($c) => trim($c->firstname.' '.$c->lastname))->values()->all(),
             ];
         })->all();

@@ -7,38 +7,56 @@ const es = () => useUiStore().locale === 'es';
 const tr = (en, sp) => (es() ? sp : en);
 const fmt = v => 'S/ ' + Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Class of one departure's fuel: src = validated | typed | estimated | null. */
+// Three sources (2026-12-21, the user: a figure Murano calculates must say so -- "su reporte importado dice 100 y tu tablero
+// dice 103"): validated = Repsol's real load (BLUE); per_km = CALCULATED from the bus's Repsol loads ÷ its km × the route's km
+// (AMBER, never called validated); typed / estimated = by hand or with no Repsol data (RED).
+const PER_KM_HOW = () => tr('the bus\'s Repsol loads of the year ÷ the km it drove × this route\'s km. It is not the load of that day (that one is on Production)',
+  'lo que el bus cargó en Repsol en el año ÷ los km que recorrió × los km de esta ruta. No es la carga de ese día (esa está en Producción)');
+
+/** Class of one departure's fuel: src = validated | per_km | typed | estimated | null. */
 export function fuelCls(src) {
   if (!src) return '';
-  return src === 'validated' ? 'fuel-ok' : 'fuel-calc';
+  return src === 'validated' ? 'fuel-ok' : src === 'per_km' ? 'fuel-km' : 'fuel-calc';
 }
 
-/** Class of a sum: blue only when all of it is validated. */
-export function fuelSumCls(validated, total) {
+/** Class of a sum: blue when all of it is Repsol's real loads, amber when the rest is per-km, else red. */
+export function fuelSumCls(validated, total, perKm = 0) {
   const t = Number(total || 0);
   if (!t) return '';
-  return Number(validated || 0) >= t - 0.5 ? 'fuel-ok' : 'fuel-calc';
+  const v = Number(validated || 0);
+  if (v >= t - 0.5) return 'fuel-ok';
+  return v + Number(perKm || 0) >= t - 0.5 ? 'fuel-km' : 'fuel-calc';
 }
 
 /** Popup text of one departure's fuel. */
 export function fuelTip(src, typed) {
   if (src === 'validated') {
-    return tr('Validated: Repsol fleet card loads of this bus', 'Validado: cargas de la tarjeta de flota Repsol de este bus')
+    return tr('Repsol\'s real load (it counts whole on the departure after it)', 'Carga real de Repsol (cuenta completa en la salida que le sigue)')
       + (typed != null ? tr(` (typed by hand: ${fmt(typed)})`, ` (digitado a mano: ${fmt(typed)})`) : '');
   }
+  if (src === 'per_km') return tr('Calculated per km: ', 'Calculado por km: ') + PER_KM_HOW() + '.';
   if (src === 'typed') return tr('Typed by hand, not validated with Repsol', 'Digitado a mano, no validado con Repsol');
-  if (src === 'estimated') return tr('Calculated (the bus\'s cost per km x the route\'s km), not validated', 'Calculado (costo por km del bus x km de la ruta), no validado');
+  if (src === 'estimated') return tr('Estimated: no Repsol load and nothing typed (a cost per km x the route\'s km)', 'Estimado: sin carga Repsol ni combustible digitado (costo por km x km de la ruta)');
   return '';
 }
 
-/** Popup text of a sum. */
-export function fuelSumTip(validated, total) {
+/** Popup text of a sum: how much is Repsol's real load, calculated per km, and typed or estimated. */
+export function fuelSumTip(validated, total, perKm = 0) {
   const t = Number(total || 0);
   if (!t) return '';
   const v = Number(validated || 0);
-  if (v >= t - 0.5) return tr('All validated with Repsol\'s loads', 'Todo validado con las cargas de Repsol');
-  return tr(`Validated with Repsol: ${fmt(v)} of ${fmt(t)}; the rest typed or calculated`, `Validado con Repsol: ${fmt(v)} de ${fmt(t)}; el resto digitado o calculado`);
+  const k = Math.min(Number(perKm || 0), Math.max(0, t - v));
+  if (v >= t - 0.5) return tr('All from Repsol\'s real loads', 'Todo de las cargas reales de Repsol');
+  const parts = [];
+  if (v > 0.5) parts.push(tr(`Repsol real loads ${fmt(v)}`, `cargas reales de Repsol ${fmt(v)}`));
+  if (k > 0.5) parts.push(tr(`calculated per km ${fmt(k)}`, `calculado por km ${fmt(k)}`));
+  if (t - v - k > 0.5) parts.push(tr(`typed or estimated ${fmt(t - v - k)}`, `digitado o estimado ${fmt(t - v - k)}`));
+  return parts.join(' · ') + (k > 0.5 ? '. ' + tr('Per km = ', 'Por km = ') + PER_KM_HOW() + '.' : '');
 }
+
+/** Sum class / popup of a board whose fuel is all per-km or typed (Profit, Expenses, Fuel, Owner, Mando). */
+export const fuelKmSumCls = (perKm, total) => fuelSumCls(0, total, perKm);
+export const fuelKmSumTip = (perKm, total) => fuelSumTip(0, total, perKm);
 
 /**
  * Popup of a round trip's fuel on the accounting reports (2026-12-21, the user: "si te dan un valor obtenido por un reporte ese
@@ -64,4 +82,5 @@ export function fuelValidatedOf(trips) {
 }
 
 /** The legend shown under a table with fuel. */
-export const fuelLegend = () => tr('Fuel: blue = validated with Repsol; red = typed or calculated', 'Combustible: azul = validado con Repsol; rojo = digitado o calculado');
+export const fuelLegend = () => tr('Fuel: blue = Repsol\'s real load; amber = calculated per km from Repsol\'s loads; red = typed or estimated',
+  'Combustible: azul = carga real de Repsol; ámbar = calculado por km con las cargas Repsol; rojo = digitado o estimado');

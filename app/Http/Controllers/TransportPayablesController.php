@@ -45,7 +45,7 @@ class TransportPayablesController extends Controller
     }
 
     private const COLS = ['p.id', 'p.Ref', 'p.supplier_invoice', 'p.date', 'p.due_date', 'p.concept', 'p.expense_kind', 'p.vehicle_id', 'p.currency_id',
-        'p.exchange_rate', 'p.GrandTotal', 'p.paid_amount', 'p.payment_statut', 'p.notes', 'p.import_note', 'p.vehicle_ids', 'p.provider_id', 'p.maintenance_id', 'p.created_at',
+        'p.exchange_rate', 'p.exchange_rate_assumed', 'p.GrandTotal', 'p.paid_amount', 'p.payment_statut', 'p.notes', 'p.import_note', 'p.vehicle_ids', 'p.provider_id', 'p.maintenance_id', 'p.created_at',
         'v.name as provider', 'v.tax_number as provider_ruc', 'b.name as bus'];
 
     /** Last payment date of each invoice (the "Pagado" column: amount paid and when). */
@@ -142,7 +142,7 @@ class TransportPayablesController extends Controller
             'vehicles' => DB::table('vehicles')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('name')->get(['id', 'name', 'plate_number']),
             'kinds' => $kinds,
             'methods' => DB::table('payment_methods')->whereNull('deleted_at')->whereIn('id', [2, 3, 6, 11, 13])->get(['id', 'name']),
-            'usd_rate' => 3.75,
+            'usd_rate' => TransportPayables::USD_ASSUMED,
         ];
     }
 
@@ -200,7 +200,7 @@ class TransportPayablesController extends Controller
         $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('from')) ? $request->input('from') : now()->startOfYear()->toDateString();
         $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->toDateString();
         $today = now()->toDateString();
-        $soles = 'CASE WHEN p.currency_id = '.TransportPayables::USD.' THEN COALESCE(NULLIF(p.exchange_rate, 0), 3.75) ELSE 1 END';
+        $soles = TransportPayables::solesSql(); // a dollar invoice without rate: USD_ASSUMED, flagged by 'no_rate'
         $base = fn () => DB::table('purchases as p')->where('p.company_id', $cid)->whereNull('p.deleted_at')->whereNotNull('p.expense_kind');
         $inPeriod = fn () => $base()->whereBetween('p.date', [$from, $to]);
         $withName = fn ($q) => $q->leftJoin('providers as v', 'v.id', '=', 'p.provider_id');
@@ -241,6 +241,7 @@ class TransportPayablesController extends Controller
                 'avg' => $k->n ? round((float) $k->amount / $k->n, 2) : 0, 'new' => $new,
                 'owed_n' => (int) $owed->n, 'owed' => round((float) $owed->amount, 2), 'late_n' => (int) $owed->n_late, 'late' => round((float) $owed->late, 2)],
             'top' => $top, 'debt' => $debt, 'series' => $series, 'kinds' => $kinds,
+            'no_rate' => TransportPayables::noRate($inPeriod()),
         ];
     }
 
@@ -253,7 +254,7 @@ class TransportPayablesController extends Controller
         $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('from')) ? $request->input('from') : now()->startOfYear()->toDateString();
         $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->input('to')) ? $request->input('to') : now()->toDateString();
         $today = now()->toDateString();
-        $soles = 'CASE WHEN p.currency_id = '.TransportPayables::USD.' THEN COALESCE(NULLIF(p.exchange_rate, 0), 3.75) ELSE 1 END';
+        $soles = TransportPayables::solesSql(); // a dollar invoice without rate: USD_ASSUMED, flagged by 'no_rate'
         $group = "CASE WHEN p.expense_kind = 'combustible' THEN 'fuel' WHEN p.expense_kind IN ('mantenimiento','reparacion','repuestos','llantas') THEN 'maintenance' ELSE 'services' END";
         $base = fn () => DB::table('purchases as p')->where('p.company_id', $cid)->whereNull('p.deleted_at')->whereNotNull('p.expense_kind');
         $inPeriod = fn () => $base()->whereBetween('p.date', [$from, $to]);
@@ -306,7 +307,7 @@ class TransportPayablesController extends Controller
 
         // due in the next 8 weeks (Monday to Sunday) + overdue + without a due date, each with its invoices
         $rows = fn ($q) => $q->leftJoin('providers as v', 'v.id', '=', 'p.provider_id')->leftJoin('vehicles as b', 'b.id', '=', 'p.vehicle_id')
-            ->orderBy('p.due_date')->get(['p.id', 'p.Ref', 'p.date', 'p.due_date', 'p.concept', 'p.expense_kind', 'p.currency_id', 'p.exchange_rate', 'p.GrandTotal', 'p.paid_amount',
+            ->orderBy('p.due_date')->get(['p.id', 'p.Ref', 'p.date', 'p.due_date', 'p.concept', 'p.expense_kind', 'p.currency_id', 'p.exchange_rate', 'p.exchange_rate_assumed', 'p.GrandTotal', 'p.paid_amount',
                 DB::raw("(p.GrandTotal - p.paid_amount) * $soles as left_soles"), 'v.name as provider', 'b.name as bus'])
             ->map(function ($r) {
                 $r->currency = (int) $r->currency_id === TransportPayables::USD ? 'USD' : 'PEN';
@@ -353,6 +354,7 @@ class TransportPayablesController extends Controller
                 'avg' => $k->n ? round((float) $k->billed / $k->n, 2) : 0, 'open' => $open, 'due_week' => round($thisWeek, 2)],
             'monthly' => array_values($monthly), 'by_group' => $byGroup, 'weeks' => $weeks, 'providers' => $providers, 'buses' => $buses, 'kinds' => $kinds,
             'unit' => $unit, 'rate' => $rate, 'paid_split' => $paidSplit,
+            'no_rate' => TransportPayables::noRate($inPeriod()),
         ];
     }
 
@@ -531,7 +533,7 @@ class TransportPayablesController extends Controller
         @ini_set('memory_limit', '2048M');
         $f = $request->file('file');
 
-        $out = TransportPayables::import($cid, (int) $request->user('api')->id, $f->getRealPath(), null, (float) ($request->input('rate') ?: 3.75))
+        $out = TransportPayables::import($cid, (int) $request->user('api')->id, $f->getRealPath(), null, $request->filled('rate') ? (float) $request->input('rate') : null)
             + ['file' => $f->getClientOriginalName()];
         // every weekly sheet kept as it is, for the "Programación de pagos" modal (2026-12-07)
         $out['sheets_kept'] = TransportPayables::snapshotSheets($cid, $f->getRealPath());

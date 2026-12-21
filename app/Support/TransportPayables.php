@@ -31,6 +31,27 @@ class TransportPayables
 
     public const USD = 1;
 
+    /**
+     * The rate ASSUMED for a dollar invoice without its own exchange rate (2026-12-21, the user: a calculated figure must say
+     * so). Every board that uses it shows noRate() beside its totals.
+     */
+    public const USD_ASSUMED = 3.75;
+
+    /** Soles of p.GrandTotal-like amounts in SQL: the invoice's own rate, else USD_ASSUMED (flagged by noRate()). */
+    public static function solesSql(string $alias = 'p'): string
+    {
+        return "CASE WHEN $alias.currency_id = ".self::USD." THEN COALESCE(NULLIF($alias.exchange_rate, 0), ".self::USD_ASSUMED.') ELSE 1 END';
+    }
+
+    /** Dollar invoices of a query with no exchange rate: how many, their dollars and the assumed rate (the boards' warning). */
+    public static function noRate($query): array
+    {
+        $r = (clone $query)->where('p.currency_id', self::USD)->where(fn ($q) => $q->whereNull('p.exchange_rate')->orWhere('p.exchange_rate', 0)->orWhere('p.exchange_rate_assumed', true))
+            ->selectRaw('COUNT(*) n, COALESCE(SUM(p.GrandTotal), 0) usd')->first();
+
+        return ['n' => (int) ($r->n ?? 0), 'usd' => round((float) ($r->usd ?? 0), 2), 'rate' => self::USD_ASSUMED];
+    }
+
     public const PEN = 2;
 
     /**
@@ -55,9 +76,9 @@ class TransportPayables
         }
         \Illuminate\Support\Facades\Cache::forget('sunat_usd_rate');
         $last = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->where('currency_id', self::USD)
-            ->where('exchange_rate', '>', 0)->orderByDesc('date')->first(['exchange_rate', 'date']);
+            ->where('exchange_rate', '>', 0)->where('exchange_rate_assumed', false)->orderByDesc('date')->first(['exchange_rate', 'date']);
 
-        return ['rate' => $last ? (float) $last->exchange_rate : 3.75, 'date' => $last->date ?? null, 'source' => 'invoice'];
+        return ['rate' => $last ? (float) $last->exchange_rate : self::USD_ASSUMED, 'date' => $last->date ?? null, 'source' => 'invoice'];
     }
 
     /** The kind from the concept's words (her sheet has no kind column). */
@@ -218,7 +239,9 @@ class TransportPayables
             $row = [
                 'provider_id' => (int) $d['provider_id'], 'supplier_invoice' => $d['supplier_invoice'] ?? null, 'date' => $d['date'],
                 'due_date' => $d['due_date'] ?? null, 'currency_id' => ($d['currency'] ?? 'PEN') === 'USD' ? self::USD : self::PEN,
-                'exchange_rate' => ($d['currency'] ?? 'PEN') === 'USD' ? (float) ($d['exchange_rate'] ?? 3.75) : 1,
+                // No rate given: USD_ASSUMED, MARKED as assumed so the boards say so (2026-12-21).
+                'exchange_rate' => ($d['currency'] ?? 'PEN') === 'USD' ? (float) (($d['exchange_rate'] ?? null) ?: self::USD_ASSUMED) : 1,
+                'exchange_rate_assumed' => ($d['currency'] ?? 'PEN') === 'USD' && empty($d['exchange_rate']),
                 'GrandTotal' => $amount, 'concept' => mb_substr((string) ($d['concept'] ?? ''), 0, 255), 'expense_kind' => $kind,
                 'vehicle_id' => $d['vehicle_id'], 'vehicle_ids' => $buses ? json_encode($buses) : null, 'notes' => $d['notes'] ?? null, 'updated_at' => now(),
             ];
@@ -285,7 +308,7 @@ class TransportPayables
 
             return;
         }
-        $soles = round((float) $p->GrandTotal * ((int) $p->currency_id === self::USD ? (float) ($p->exchange_rate ?: 3.75) : 1), 2);
+        $soles = round((float) $p->GrandTotal * ((int) $p->currency_id === self::USD ? (float) ($p->exchange_rate ?: self::USD_ASSUMED) : 1), 2);
         $n = count($buses);
         $share = floor($soles / $n * 100) / 100;
         $first = null;
@@ -380,7 +403,7 @@ class TransportPayables
      * an amount becomes an unpaid invoice (or paid when "PAGADO"); a line already imported (same supplier, concept, amount,
      * currency) is never repeated.
      */
-    public static function import(int $cid, int $userId, string $path, ?array $sheets = null, float $rate = 3.75): array
+    public static function import(int $cid, int $userId, string $path, ?array $sheets = null, ?float $rate = null): array
     {
         $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);
         $reader->setReadDataOnly(true);
@@ -554,7 +577,7 @@ class TransportPayables
      * left her list); the ones still on the last sheet stay to pay (or paid when marked PAGADO). Sheets are read in
      * batches (the file has ~100 of them). Repeatable: an invoice already imported (same line) is never repeated.
      */
-    public static function importYear(int $cid, int $userId, string $path, int $year = 2026, float $rate = 3.75): array
+    public static function importYear(int $cid, int $userId, string $path, int $year = 2026, ?float $rate = null): array
     {
         @set_time_limit(1800);
         $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($path);

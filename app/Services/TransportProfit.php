@@ -168,7 +168,7 @@ class TransportProfit
                 'occupancy' => $seats ? (int) round($run->sum('pax_km') / $seats * 100) : null,
                 'income' => round($run->sum(fn ($r) => $r['income']['total']), 2), 'costs' => round($run->sum(fn ($r) => $r['costs']['total']), 2),
                 'profit' => round($run->sum('profit'), 2),
-                'fuel_validated' => round($run->where('fuel_src', 'validated')->sum(fn ($r) => $r['costs']['fuel']), 2),
+                'fuel_validated' => round($run->where('fuel_src', 'per_km')->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'trips' => $g->sortByDesc('departure_at')->values()->all(),
             ];
         })->values()->all();
@@ -186,7 +186,7 @@ class TransportProfit
                 'costs' => round($sumOf('costs', 'total') + $idle + $payrollIdle, 2), 'staff' => $sumOf('costs', 'staff'),
                 'payroll' => round($sumOf('costs', 'payroll') + $payrollIdle, 2), 'payroll_idle' => $payrollIdle, 'fuel' => $sumOf('costs', 'fuel'),
                 // The part of the fuel validated with Repsol's loads (the boards: blue when it is all of it, else red).
-                'fuel_validated' => round($done->where('fuel_src', 'validated')->sum(fn ($r) => $r['costs']['fuel']), 2),
+                'fuel_validated' => round($done->where('fuel_src', 'per_km')->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'maintenance' => $sumOf('costs', 'maintenance'), 'depreciation' => $sumOf('costs', 'depreciation'), 'tolls' => $sumOf('costs', 'tolls'),
                 'agency' => round($sumOf('costs', 'agency') + $idle, 2), 'agency_idle' => $idle, 'meals' => $sumOf('costs', 'meals'),
                 'profit' => round($done->sum('profit') - $idle - $payrollIdle, 2),

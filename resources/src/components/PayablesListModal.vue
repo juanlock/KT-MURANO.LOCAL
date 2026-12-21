@@ -5,7 +5,7 @@
     <a-spin :spinning="loading">
       <div class="ltop">
         <span>{{ rows.length }}{{ total > rows.length ? ` ${L('of', 'de')} ${total}` : '' }} {{ L('invoices', 'facturas') }}</span>
-        <span>S/ {{ m0(sumSoles(r => r.GrandTotal)) }}</span>
+        <span :title="anyAssumed ? L('Includes dollars converted at an assumed ' + assumedRate + ' (no rate of their own).', 'Incluye dólares convertidos a ' + assumedRate + ' supuesto (sin tipo de cambio propio).') : ''">{{ anyAssumed ? '≈ ' : '' }}S/ {{ m0(sumSoles(r => r.GrandTotal)) }}</span>
         <span class="ok">{{ L('paid', 'pagado') }} S/ {{ m0(sumSoles(r => r.paid_amount)) }}</span>
         <span v-if="rows.some(r => r.left > 0)" class="bad">{{ L('left to pay', 'por pagar') }} S/ {{ m0(sumSoles(r => r.left)) }}</span>
         <a-tooltip :title="L('Status: green = paid (with the date of its last payment), amber = partly paid, blue = to pay, red = overdue. Amounts in each invoice\'s currency; the totals in soles (dollars at the invoice\'s rate). Click a row to open the invoice.', 'Estado: verde = pagada (con la fecha de su último pago), ámbar = pago parcial, azul = por pagar, rojo = vencida. Montos en la moneda de cada factura; los totales en soles (dólares al tipo de cambio de la factura). Clic en una fila para abrir la factura.')">
@@ -23,7 +23,7 @@
             <tr v-for="r in rows" :key="r.id" class="row" :class="split ? (r.left > 0 ? 'tint-open' : 'tint-paid') : ''" @click="pick(r)">
               <td class="nw">{{ date(r.date) }}</td><td class="b nw" :title="r.provider">{{ r.provider }}</td><td class="cc" :title="r.concept">{{ r.concept }}</td><td class="bs nw">{{ r.buses || '' }}</td>
               <td class="nw mut">{{ KINDS[r.expense_kind] || r.expense_kind }}</td>
-              <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}</td>
+              <td class="r nw">{{ r.currency === 'USD' ? 'US$' : 'S/' }} {{ m2(r.GrandTotal) }}<a-tooltip v-if="r.currency === 'USD' && (r.exchange_rate_assumed || !Number(r.exchange_rate))" :title="L('No exchange rate of its own: converted to soles at an assumed ' + assumedRate + '.', 'Sin tipo de cambio propio: se convierte a soles a ' + assumedRate + ' supuesto.')"><span class="fx-a"> T.C.?</span></a-tooltip></td>
               <td class="r nw" :class="{ ok: Number(r.paid_amount) > 0 }">{{ Number(r.paid_amount) > 0 ? m2(r.paid_amount) : '—' }}</td>
               <td class="nw">{{ r.paid_on ? date(r.paid_on) : '—' }}</td>
               <td class="r nw" :class="{ bad: r.left > 0 && r.overdue }">{{ r.left > 0 ? m2(r.left) : '—' }}</td>
@@ -59,7 +59,10 @@ const KINDS = { mantenimiento: 'Mantenimiento', reparacion: 'Reparación', repue
   local: 'Locales', servicios: 'Servicios', comisiones: 'Comisiones', publicidad: 'Publicidad', legal: 'Legal', otros: 'Otros' };
 const stateOf = r => (r.payment_statut === 'paid' ? 'paid' : r.overdue ? 'late' : r.payment_statut === 'partial' ? 'part' : 'open');
 const stateName = r => ({ paid: L('Paid', 'Pagada'), late: L('Overdue', 'Vencida'), part: L('Partial', 'Parcial'), open: L('To pay', 'Por pagar') })[stateOf(r)];
-const soles = (v, r) => Number(v || 0) * (r.currency === 'USD' ? (Number(r.exchange_rate) || 3.75) : 1);
+// A dollar invoice without its own rate: an ASSUMED rate, marked (T.C.? and ≈) -- 2026-12-21.
+const assumedRate = 3.75;
+const soles = (v, r) => Number(v || 0) * (r.currency === 'USD' ? (Number(r.exchange_rate) || assumedRate) : 1);
+const anyAssumed = computed(() => rows.value.some(r => r.currency === 'USD' && (r.exchange_rate_assumed || !Number(r.exchange_rate))));
 
 const open = ref(false);
 const title = ref('');
@@ -102,6 +105,7 @@ defineExpose({ show });
 </script>
 
 <style scoped>
+.fx-a { color: #b45309; font-size: 10px; font-weight: 600; cursor: help; }
 .ltop { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
 .ltop .go { margin-left: auto; font-weight: 400; }
 .help { opacity: 0.6; cursor: help; }

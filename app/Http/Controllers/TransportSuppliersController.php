@@ -42,7 +42,7 @@ class TransportSuppliersController extends Controller
     /** Supplier-invoice figures per supplier, in soles (dollars at each invoice's rate). */
     private function stats(int $cid)
     {
-        $soles = 'CASE WHEN p.currency_id = '.TransportPayables::USD.' THEN COALESCE(NULLIF(p.exchange_rate, 0), 3.75) ELSE 1 END';
+        $soles = TransportPayables::solesSql();
 
         return DB::table('purchases as p')->where('p.company_id', $cid)->whereNull('p.deleted_at')->whereNotNull('p.expense_kind')
             ->groupBy('p.provider_id')->selectRaw("p.provider_id, COUNT(*) n, SUM(p.GrandTotal * $soles) billed,

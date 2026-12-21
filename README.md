@@ -205,6 +205,8 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 
 ### 2026-12-21 (Home)
 - Turismo, reportes de cuadre (Producción por bus, vueltas de cada bus, Ventas del día y sus Excel): el combustible es ahora **la carga real de Repsol**. Cada carga va completa a la primera salida de su bus después de cargar, sin promedios. El cálculo por km queda solo como ayuda: al pasar el mouse se ven la carga y la diferencia, y en el Excel en la columna nueva **DETALLE COMBUSTIBLE (REPSOL)**. Ganancia sigue repartiendo por km. En la vista del día o del período, el mouse sobre Comb. de un bus muestra sus cargas Repsol.
+- Combustible en tres colores en todos los tableros: **azul** = carga real de Repsol, **ámbar** = calculado por km (ya no se llama «validado»), **rojo** = digitado o estimado. Reporte de salidas, Salidas diarias y Viajes muestran la carga real.
+- Facturas en dólares sin tipo de cambio propio: quedan marcadas como «T.C. supuesto» (3,75). Gastos, Cuentas por pagar, Proveedores y la lista de facturas lo avisan (⚠, ≈, «T.C.?»).
 - Pa Llevar: al terminar baja la copia de producción a dev (lo que entró durante el día: Repsol, satélites, Jelaf). Los archivos de Jelaf ya no se copian duplicados en la carpeta vieja de las nubes.
 - Tablero **Combustible Repsol**: alerta de las placas de Repsol que no son buses de Murano (cargas que no entran a ningún reporte), con «Ver placas». Las marcadas como bus van primero.
 - VENTAWEB del puente Jelaf entra a la base: Canales › Ventas por internet con todo el año, y los pasajeros reciben su celular. Las ventas sin celular ya no se duplican.

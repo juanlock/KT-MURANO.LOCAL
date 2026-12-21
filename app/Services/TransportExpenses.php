@@ -93,7 +93,7 @@ class TransportExpenses
                 $add($key, $es ? $sp : $en, 'trips', (float) ($t['costs'][$key] ?? 0), substr((string) $t['departure_at'], 0, 10));
             }
             // The part of the fuel validated with Repsol (2026-11-30: blue when all of it, else red).
-            if (($t['fuel_src'] ?? null) === 'validated' && isset($kinds['fuel'])) {
+            if (($t['fuel_src'] ?? null) === 'per_km' && isset($kinds['fuel'])) {
                 $kinds['fuel']['validated'] = ($kinds['fuel']['validated'] ?? 0) + (float) $t['costs']['fuel'];
             }
         }
@@ -115,14 +115,19 @@ class TransportExpenses
         $invoices = DB::table('purchases')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('expense_kind')
             ->where('expense_kind', '!=', 'combustible')->whereNull('maintenance_id')->whereBetween('date', [$from, $to])
             ->when($warehouses !== null, fn ($q) => $q->whereIn('warehouse_id', $warehouses ?: [0]))
-            ->get(['date', 'GrandTotal', 'currency_id', 'exchange_rate', 'expense_kind']);
-        // Dollar invoices turned into soles (2026-12-03): the board says so under the chart.
-        $usd = ['count' => 0, 'usd' => 0.0, 'soles' => 0.0, 'rate_min' => null, 'rate_max' => null];
+            ->get(['date', 'GrandTotal', 'currency_id', 'exchange_rate', 'expense_kind', 'exchange_rate_assumed']);
+        // Dollar invoices turned into soles (2026-12-03): the board says so under the chart -- and how many of them at an
+        // ASSUMED rate (2026-12-21: no rate of their own).
+        $assumedRate = \App\Support\TransportPayables::USD_ASSUMED;
+        $usd = ['count' => 0, 'usd' => 0.0, 'soles' => 0.0, 'rate_min' => null, 'rate_max' => null, 'assumed' => 0, 'assumed_usd' => 0.0];
         foreach ($invoices as $x) {
             $k = \App\Support\TransportPayables::KINDS[$x->expense_kind] ?? \App\Support\TransportPayables::KINDS['otros'];
-            $soles = (float) $x->GrandTotal * ((int) $x->currency_id === 1 ? (float) ($x->exchange_rate ?: 3.75) : 1);
+            $soles = (float) $x->GrandTotal * ((int) $x->currency_id === 1 ? (float) ($x->exchange_rate ?: $assumedRate) : 1);
             if ((int) $x->currency_id === 1) {
-                $rate = (float) ($x->exchange_rate ?: 3.75);
+                $rate = (float) ($x->exchange_rate ?: $assumedRate);
+                if (! (float) $x->exchange_rate || ! empty($x->exchange_rate_assumed)) {
+                    $usd['assumed']++; $usd['assumed_usd'] += (float) $x->GrandTotal;
+                }
                 $usd['count']++; $usd['usd'] += (float) $x->GrandTotal; $usd['soles'] += $soles;
                 $usd['rate_min'] = $usd['rate_min'] === null ? $rate : min($usd['rate_min'], $rate);
                 $usd['rate_max'] = $usd['rate_max'] === null ? $rate : max($usd['rate_max'], $rate);
@@ -142,7 +147,8 @@ class TransportExpenses
                 + (isset($k['validated']) ? ['validated' => round($k['validated'], 2)] : []), $kinds),
             'total' => array_sum(array_column($kinds, 'amount')), 'income' => $income, 'trips' => $run->count(), 'trips_cost' => $tripsCost,
             'trend' => $points, 'unit' => $unit,
-            'usd' => ['count' => $usd['count'], 'usd' => round($usd['usd'], 2), 'soles' => round($usd['soles'], 2), 'rate_min' => $usd['rate_min'], 'rate_max' => $usd['rate_max']],
+            'usd' => ['count' => $usd['count'], 'usd' => round($usd['usd'], 2), 'soles' => round($usd['soles'], 2), 'rate_min' => $usd['rate_min'], 'rate_max' => $usd['rate_max'],
+                'assumed' => $usd['assumed'], 'assumed_usd' => round($usd['assumed_usd'], 2), 'assumed_rate' => $assumedRate],
         ];
     }
 }

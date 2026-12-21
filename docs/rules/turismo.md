@@ -161,7 +161,13 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   C0P967 18-12: "si te dan un valor obtenido por un reporte ese es el que prima"): Producción por bus, its round trips, Ventas
   del día and their Excel take `fuel_repsol` -- each load whole on the bus's first departure at or after it
   (`TransportFuel::allocateReal`, `transport_fuel_loads.trip_id`) -- and the per-km figure only as a helper (popup /
-  column DETALLE COMBUSTIBLE, with the difference). Never averages on a report to reconcile; tolls =
+  column DETALLE COMBUSTIBLE, with the difference). Never averages on a report to reconcile. Reporte de salidas, Salidas
+  diarias and Viajes also show the real load. Colours (2026-12-21, `lib/fuelSource.js`, `FuelLegend`): BLUE `validated` =
+  Repsol's real load only; AMBER `per_km` (`TransportFuel::pick`) = calculated per km, never called "validado"; RED =
+  typed or estimated. Dollar supplier invoices without their own rate: `TransportPayables::USD_ASSUMED` (3.75), marked
+  `purchases.exchange_rate_assumed` and warned on Gastos / Cuentas por pagar / Proveedores / the invoice list (all 409 of
+  2026 were imported that way). Every board that shows a derived figure says so (user's rule: "su reporte dice 100 y tu tablero
+  103... el cliente empieza a desconfiar"); tolls =
   the trip's `transport_tolls`, else the route's `toll_cost`, flagged expected; missing
   data is listed, never guessed. A scheduled trip is "pending", not a loss. Buses have
   `seats` (POS blocks the seat over the limit; no seat map yet) and cargo limits;

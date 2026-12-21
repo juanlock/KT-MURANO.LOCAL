@@ -84,7 +84,7 @@
                     <tr v-for="r in data.routes" :key="r.route">
                       <td><b>{{ r.route }}</b> <small class="tf-mut">{{ r.km ? r.km + ' km' : '' }}</small></td>
                       <td class="r">{{ r.trips }}</td>
-                      <td class="r" :class="fuelSumCls(r.validated, r.fuel)" :title="fuelSumTip(r.validated, r.fuel)">{{ whole(r.fuel) }}</td>
+                      <td class="r" :class="fuelKmSumCls(r.validated, r.fuel)" :title="fuelKmSumTip(r.validated, r.fuel)">{{ whole(r.fuel) }}</td>
                       <td class="r"><b>{{ whole(r.per_trip) }}</b></td>
                       <td class="r">{{ r.gal_trip ?? '—' }}</td>
                       <td class="r"><b>{{ r.per_pax != null ? 'S/ ' + r.per_pax.toFixed(2) : '—' }}</b></td>
@@ -138,7 +138,7 @@ import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
 import { BAD, BLUE, GRAY, useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
-import { fuelSumCls, fuelSumTip } from '../lib/fuelSource';
+import { fuelKmSumCls, fuelKmSumTip } from '../lib/fuelSource';
 import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
@@ -179,7 +179,7 @@ const L = data;
 const tiles = computed(() => {
   const t = data.value.totals || {};
   return [
-    { label: tr('Fuel', 'Combustible'), value: money(t.fuel), help: `${fuelSumTip(t.validated, t.fuel)}. ${t.trips || 0} ${tr('departures run', 'salidas realizadas')}` },
+    { label: tr('Fuel', 'Combustible'), value: money(t.fuel), help: `${fuelKmSumTip(t.validated, t.fuel)}. ${t.trips || 0} ${tr('departures run', 'salidas realizadas')}` },
     { label: tr('Gallons', 'Galones'), value: Number(t.gallons || 0).toLocaleString('es-PE', { maximumFractionDigits: 0 }), help: tr(`${t.loads || 0} loads of the buses in the period (Repsol)`, `${t.loads || 0} cargas de los buses en el período (Repsol)`) },
     { label: tr('Price per gallon', 'Precio por galón'), value: t.price != null ? `S/ ${t.price.toFixed(2)}` : '—', help: tr(`Every S/ 1 more per gallon costs about S/ ${whole(t.per_sol_gallon)} a month (gallons of the last 3 months).`, `Cada S/ 1 más por galón cuesta unos S/ ${whole(t.per_sol_gallon)} al mes (galones de los últimos 3 meses).`) },
     { label: tr('km per gallon', 'Km por galón'), value: t.km_gal != null ? t.km_gal.toFixed(2) : '—', help: tr(`The fleet: the routes' km of the departures with Repsol loads ÷ their gallons. S/ ${t.per_km ?? '—'} per km.`, `La flota: km de ruta de las salidas con cargas de Repsol ÷ sus galones. S/ ${t.per_km ?? '—'} por km.`) },
