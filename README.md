@@ -205,6 +205,10 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 
 ### 2026-12-20 (Optimum)
 - Contáctenos (tablero de Turismo y Formularios): en la ventana de un mensaje, botón **Marcar como spam** / **No es spam**. Marcado como spam queda leído y atendido (nota «Spam»), deja de esperar y el tablero lo cuenta como publicidad / spam.
+- IT Admin igual a HTD-IT (15 al 18-12): una sola lista **Tipo de servicio** para proveedores y servicios; «También provee» con píldoras; aviso de los servicios que ya tiene el proveedor al crear uno nuevo; proveedor vinculado en firewalls y equipos de red; **Proveedores y servicios** con equipos, vista por tipo de servicio y «Todos los servicios»; tablas más compactas.
+- Monitoreo con lo de HTD: pestaña **Hosts**, chequeos SNMP, NSClient, impresoras, QNAP y SSH, modo Nagios con importación.
+- Menú de IT Admin como HTD: **IT Proc** y **Apps** lado a lado arriba, «Alertas Equipos-Servicios», Droplists en Configuración.
+- Datos demo de IT Admin en todas las pestañas, en Altamira Logistics (IT demo) y KcolTech Net.
 - Setup: `php artisan migrate`.
 
 ### 2026-12-18 (Thundera)
