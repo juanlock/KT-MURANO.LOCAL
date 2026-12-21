@@ -1121,7 +1121,8 @@ export const MENU = [
         children: [
                     // HTD-IT's quick buttons at the top of the group: [IT Proc] teal, [Apps] purple.
                     // HTD-IT: ONE row with both buttons side by side (sidebar.blade.php .htd-side-quick).
-                    { label: 'IT Proc', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'], quick: [
+                    // its own `to` (the menu keys items by it -- the plain KB path is Knowledge Base's row)
+                    { label: 'IT Proc', to: '/app/itadmin/knowledge-base?q=proc', permissions: ['itadmin_view'], quick: [
                         { label: 'IT Proc', to: '/app/itadmin/knowledge-base', color: '#038387', icon: 'fa-solid fa-book', title: 'Knowledge Base — IT procedures for every office' },
                         { label: 'Apps', to: '/app/itadmin/applications', color: '#8764b8', icon: 'fa-solid fa-grip', title: 'Applications — logos, URLs and logins' },
                     ] },
