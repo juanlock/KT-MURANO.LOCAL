@@ -1120,8 +1120,11 @@ export const MENU = [
         permissions: ['itadmin_view'],
         children: [
                     // HTD-IT's quick buttons at the top of the group: [IT Proc] teal, [Apps] purple.
-                    { label: 'IT Proc', to: '/app/itadmin/knowledge-base?q=proc', color: '#038387', permissions: ['itadmin_view'] },
-                    { label: 'Apps', to: '/app/itadmin/applications?q=apps', color: '#8764b8', permissions: ['itadmin_view'] },
+                    // HTD-IT: ONE row with both buttons side by side (sidebar.blade.php .htd-side-quick).
+                    { label: 'IT Proc', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'], quick: [
+                        { label: 'IT Proc', to: '/app/itadmin/knowledge-base', color: '#038387', icon: 'fa-solid fa-book', title: 'Knowledge Base — IT procedures for every office' },
+                        { label: 'Apps', to: '/app/itadmin/applications', color: '#8764b8', icon: 'fa-solid fa-grip', title: 'Applications — logos, URLs and logins' },
+                    ] },
                     { label: 'IT_Dashboard', icon: 'it-dashboard', to: '/app/itadmin/dashboard', permissions: ['itadmin_view'] },
                     { label: 'IT_KnowledgeBase', icon: 'book-open', to: '/app/itadmin/knowledge-base', permissions: ['itadmin_view'] },
                     { label: 'IT_Applications', icon: 'app-window', to: '/app/itadmin/applications', permissions: ['itadmin_view'] },
@@ -1176,6 +1179,8 @@ export const MENU = [
                                     { label: 'IT_Scans', icon: 'radar', to: '/app/itadmin/scans', permissions: ['itadmin_view'] },
                                     { label: 'IT_AlertsPcs', icon: 'heart-pulse', to: '/app/itadmin/monitoring', permissions: ['itadmin_view'] },
                                     { label: 'IT_AlertsServices', icon: 'heart-pulse', to: '/app/itadmin/monitoring?src=services', permissions: ['itadmin_view'] },
+                                    // HTD-IT 2026-12-15: Alerts Devices-Services = the monitor's hosts (each device with its checks)
+                                    { label: 'IT_AlertsDevicesServices', icon: 'heart-pulse', to: '/app/itadmin/monitoring?src=hosts', permissions: ['itadmin_view'] },
                                 ],
                             },
                             {
@@ -1189,9 +1194,7 @@ export const MENU = [
                                     { label: 'IT_ProvidersServices', icon: 'network', to: '/app/itadmin/provider-services', permissions: ['itadmin_view'] },
                                 ],
                             },
-                            { label: 'IT_ProvidersMulti', icon: 'layers', to: '/app/itadmin/providers-multi', permissions: ['itadmin_view'] },
                             { label: 'IT_Purchases', icon: 'shopping-cart', to: '/app/itadmin/purchases', permissions: ['itadmin_view'] },
-                            { label: 'IT_Droplists', icon: 'list-checks', to: '/app/itadmin/droplists', permissions: ['itadmin_lists'] },
                         ],
                     },
         ],
@@ -1311,9 +1314,11 @@ export const MENU = [
         key: 'settings',
         icon: 'database-zap',
         label: 'Settings',
-        permissions: ['setting_system', 'business_modules', 'update_settings', 'sms_settings', 'zatca_settings', 'notification_template', 'sms_templates', 'pos_settings', 'appearance_settings', 'translations_settings', 'payment_gateway', 'mail_settings', 'warehouse', 'warehouse_locations', 'backup', 'payment_methods', 'currency', 'login_device_management', 'system_health_view', 'network_security', 'login_security', 'paypal_manage', 'kt_logs_view', 'users_view', 'permissions_view', 'company_logins_view'],
+        permissions: ['setting_system', 'business_modules', 'update_settings', 'sms_settings', 'zatca_settings', 'notification_template', 'sms_templates', 'pos_settings', 'appearance_settings', 'translations_settings', 'payment_gateway', 'mail_settings', 'warehouse', 'warehouse_locations', 'backup', 'payment_methods', 'currency', 'login_device_management', 'system_health_view', 'network_security', 'login_security', 'paypal_manage', 'kt_logs_view', 'users_view', 'permissions_view', 'company_logins_view', 'itadmin_lists'],
         children: [
             { label: 'SystemSettings', to: '/app/settings/System_settings', permissions: ['setting_system'] },
+            // IT Admin's Droplists (HTD-IT keeps them under Settings, not in the IT tree)
+            { label: 'IT_Droplists', icon: 'list-checks', to: '/app/itadmin/droplists', permissions: ['itadmin_lists'] },
             // Users / roles lived in their own "Access Management" group until 2026-11-02
             // (user's rule: the empty group removed for every company); keys kept.
             { label: 'Users', to: '/app/User_Management/Users', permissions: ['users_view'] },

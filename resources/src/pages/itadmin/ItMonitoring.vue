@@ -257,7 +257,7 @@ if (!props.locationId && !props.assetId) useBarTitle(() => L('Monitoring', 'Moni
 const data = ref(null);
 const loading = ref(false);
 const loc = ref(props.locationId || Number(useRoute().query.location_id) || null);
-const tab = ref(!props.locationId && !props.assetId && useRoute().query.src === 'services' ? 'services' : 'status');
+const tab = ref(!props.locationId && !props.assetId && useRoute().query.src === 'services' ? 'services' : useRoute().query.src === 'hosts' ? 'hosts' : 'status');
 const can = computed(() => data.value?.can || {});
 const updatedAt = ref('');
 const errorOf = e => { const errs = e?.data?.errors; return (errs && Object.values(errs)[0]?.[0]) || e?.data?.message || e.message; };

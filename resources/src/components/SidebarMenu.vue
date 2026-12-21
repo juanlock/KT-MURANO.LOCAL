@@ -214,6 +214,13 @@ function topLevelIcon(group) {
 function labelNode(entry) {
   const text = label(entry);
   // Quick button (IT Admin's [IT Proc] / [Apps], as HTD-IT): a colored pill at the top of its group.
+  // HTD-IT's [IT Proc] [Apps]: two colored buttons side by side in one row (each opens its own page).
+  if (entry.quick) {
+    return h('span', { class: 'sb-quickrow' }, entry.quick.map(q => h('span', {
+      class: 'sb-quick', style: { background: q.color }, title: q.title || '',
+      onClick: (e) => { e.stopPropagation(); e.preventDefault(); const t = resolveTarget(q.to); onClick({ key: `x|${t.type}|${t.path}` }); },
+    }, [q.icon ? h('i', { class: q.icon, style: { marginRight: '5px' } }) : null, q.label])));
+  }
   if (entry.color) return h('span', { class: 'sb-quick', style: { background: entry.color } }, text);
   // `items` is a computed, so the badge updates by itself as the counts
   // refresh — and disappears once the work is processed.
@@ -605,6 +612,10 @@ watch(openKeys, (nv, ov) => {
    collapsed sidebar's Teleported flyout), where the scoped attribute never
    lands; without it the badge was unstyled and read as part of the name
    ("Online Orders3"). */
+.sidebar-menu :deep(.sb-quickrow),
+:global(.ant-menu-submenu-popup .sb-quickrow) { display: flex; gap: 6px; }
+.sidebar-menu :deep(.sb-quickrow .sb-quick),
+:global(.ant-menu-submenu-popup .sb-quickrow .sb-quick) { cursor: pointer; flex: 1; text-align: center; line-height: 22px; }
 .sidebar-menu :deep(.sb-quick),
 :global(.ant-menu-submenu-popup .sb-quick) {
   color: #fff; border-radius: 4px; padding: 2px 10px; font-weight: 600; font-size: 12px;

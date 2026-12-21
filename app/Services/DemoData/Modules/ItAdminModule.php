@@ -554,9 +554,78 @@ class ItAdminModule extends DemoModule
         }
         foreach (array_chunk($rows, 500) as $chunk) {
             DB::table('it_monitor_results')->insert($chunk);
-        }        return [
+        }
+
+        // ---- the secondary tabs, so every screen of the module shows something (2026-12-20)
+        $cid = $ctx->companyId;
+        // applications: support contacts
+        foreach ($apps as $i => $appId) {
+            $this->ins('it_application_contacts', ['application_id' => $appId, 'kind' => 'support', 'name' => $this->t('Support line', 'Línea de soporte'), 'role' => $this->t('Help desk', 'Mesa de ayuda'),
+                'phone' => '0800-' . (40000 + $i * 111), 'ivr' => (string) (1 + $i % 3), 'email' => 'soporte' . ($i + 1) . '@apps.example', 'sort_order' => 0]);
+            if ($i < 4) {
+                $this->ins('it_application_contacts', ['application_id' => $appId, 'kind' => 'account', 'name' => $this->t('Account manager', 'Ejecutivo de cuenta'), 'role' => $this->t('Sales', 'Ventas'),
+                    'phone' => '+51 9' . (81000000 + $i * 717), 'email' => 'cuentas' . ($i + 1) . '@apps.example', 'sort_order' => 1]);
+            }
+        }
+        // computers and servers: antivirus console + remote access tool imports
+        $pcRows = DB::table('it_assets')->where('company_id', $cid)->whereIn('type', ['Computer', 'Server'])->orderBy('id')->get(['id', 'asset_tag', 'ip_address', 'details', 'type']);
+        foreach ($pcRows as $k => $a) {
+            $host = strtoupper((string) (json_decode((string) $a->details, true)['hostname'] ?? $a->asset_tag));
+            $os = $a->type === 'Server' ? 'Windows Server 2022' : 'Windows 11 Pro';
+            $this->ins('it_asset_antivirus', ['asset_id' => $a->id, 'product' => 'ESET Protect', 'device_id' => 'ESET-' . (5000 + $k), 'device_name' => $host,
+                'logon_user' => $this->t('DEMO\\user', 'DEMO\\usuario') . ($k + 1), 'device_group' => $a->type === 'Server' ? 'Servers' : 'Workstations',
+                'security_status' => $k % 9 === 4 ? 'Attention required' : 'Protected', 'status_reason' => $k % 9 === 4 ? $this->t('Restart required after update', 'Requiere reinicio tras actualizar') : null,
+                'connection_status' => $k % 11 === 7 ? 'Offline' : 'Online', 'last_seen_at' => $now->copy()->subMinutes(5 + $k * 13), 'enrolled_at' => $now->copy()->subMonths(6),
+                'agent_version' => '11.1.2039', 'os' => $os, 'os_version' => $a->type === 'Server' ? '10.0.20348' : '10.0.22631', 'ip_addresses' => $a->ip_address, 'domain' => 'demo.local', 'source_file' => 'Demo']);
+            $this->ins('it_asset_remote_access', ['asset_id' => $a->id, 'tool' => $k % 2 ? 'AnyDesk' : 'TeamViewer', 'device_name' => $host, 'hostname' => $host,
+                'status' => $k % 11 === 7 ? 'offline' : 'online', 'status_text' => $k % 11 === 7 ? 'Offline' : 'Online', 'last_seen_at' => $now->copy()->subMinutes(3 + $k * 7),
+                'agent_version' => $k % 2 ? '8.0.14' : '15.52.3', 'os' => $os, 'ip_addresses' => $a->ip_address, 'source_file' => 'Demo']);
+        }
+        // employees: extension, ring group, DID, AD user
+        foreach ($employees as $k => $eid) {
+            $this->ins('it_employee_info', ['employee_id' => $eid, 'ext' => (string) (101 + $k), 'ring_groups' => $k < 4 ? $this->t('Sales', 'Ventas') : ($k < 8 ? 'IT' : $this->t('Reception', 'Recepción')),
+                'did_phone' => '+51 1 60001' . str_pad((string) (10 + $k), 2, '0', STR_PAD_LEFT), 'emergency_phone' => '+51 9' . (90000000 + $k * 4321), 'ad_username' => 'demo.user' . ($k + 1)]);
+        }
+        // the server's second card (backup network) as an extra IP
+        $this->ins('it_asset_extra_ips', ['asset_id' => $srv, 'network_id' => $nets['lan'], 'ip_address' => '192.168.10.12', 'label' => $this->t('Backup NIC', 'Tarjeta de respaldo')]);
+        // passwords: two more entries and a change history
+        foreach ([[$this->t('Switch core admin', 'Administrador del switch core'), 'Network', 'https://192.168.10.2', 'admin', 'Demo-Sw-2026', ['asset_id' => $sw]],
+            [$this->t('Cloud PBX admin', 'Administrador de la central'), 'Phone system', 'https://portal.voznube.example', 'admin@empresa.example', 'Demo-Pbx-2026', ['provider_id' => $prov['voip']]]] as [$name, $cat, $url, $user, $pw, $links]) {
+            $cr = $this->ins('it_credentials', $links + ['name' => $name, 'category' => $cat, 'url' => $url, 'username' => $user, 'password' => $enc($pw), 'status' => 'Active',
+                'created_by' => $ctx->userId, 'updated_by' => $ctx->userId]);
+            $this->ins('it_credential_logs', ['credential_id' => $cr, 'credential_name' => $name, 'user_id' => $ctx->userId, 'action' => 'Created (demo)', 'created_at' => $now]);
+        }
+        foreach (DB::table('it_credentials')->where('company_id', $cid)->orderBy('id')->limit(3)->get(['id', 'name']) as $k => $c) {
+            DB::table('it_credential_history')->insert(['credential_id' => $c->id, 'field' => 'password', 'value' => $enc('Old-Demo-' . (2024 + $k)), 'changed_by' => $ctx->userId, 'created_at' => $now->copy()->subMonths(3 + $k)]);
+            $this->ins('it_credential_logs', ['credential_id' => $c->id, 'credential_name' => $c->name, 'user_id' => $ctx->userId, 'action' => 'Password changed (demo)', 'created_at' => $now->copy()->subMonths(3 + $k)]);
+        }
+        // licenses: a few more products
+        foreach ([['Adobe Acrobat Pro', 'Software subscription', 'ms', 5, 90], ['MeetNow Business', 'Cloud / SaaS', 'zoom', 25, 300], ['MarketFeed Terminal', 'Market data terminal', 'market', 2, 400],
+            ['Windows 11 Pro (OEM)', 'Operating system', 'dell', 20, null]] as $k => [$prod, $type, $p, $seats, $cost]) {
+            $this->ins('it_licenses', ['product' => $prod, 'type' => $type, 'provider_id' => $prov[$p], 'seats' => $seats, 'monthly_cost' => $cost, 'auto_renew' => $cost !== null,
+                'date_added' => $now->copy()->subMonths(4 + $k)->toDateString(), 'expiration_date' => $cost ? $now->copy()->addMonths(2 + $k * 3)->toDateString() : null, 'status' => 'Active']);
+        }
+        // purchases: more orders, from the providers
+        foreach ([['print', 'OC-2026-090', $this->t('Toner HP 58A x 6', 'Tóner HP 58A x 6'), false, 6, 95, 'non_inventory'], ['dell', 'OC-2026-101', 'Dell Latitude 5440', true, 1, 1150, 'pending'],
+            ['net', 'OC-2026-110', 'Ubiquiti U6 Lite x 2', true, 2, 129, 'pending'], ['msp', 'OC-2026-115', $this->t('UPS 1500 VA', 'UPS 1500 VA'), true, 1, 420, 'pending']] as $k => [$p, $oid, $title, $isDev, $q, $unit, $state]) {
+            $this->ins('it_purchases', ['provider_id' => $prov[$p], 'order_date' => $now->copy()->subDays(20 + $k * 9)->toDateString(), 'order_id' => $oid, 'title' => $title,
+                'is_device' => $isDev, 'quantity' => $q, 'unit_price' => $unit, 'total' => $unit * $q, 'state' => $state]);
+        }
+        // location scans: each office has its weekly scan scheduled (the token is random, unusable)
+        foreach (DB::table('it_locations')->where('company_id', $cid)->orderBy('id')->get(['id', 'code']) as $k => $l) {
+            $tok = bin2hex(random_bytes(16));
+            $this->ins('it_location_scans', ['location_id' => $l->id, 'kind' => 'weekly', 'schedule_day' => 'Sunday', 'schedule_time' => '02:00', 'token_hash' => hash('sha256', $tok),
+                'token_enc' => $enc($tok), 'expires_at' => $now->copy()->addYear(), 'status' => 'active', 'created_by' => $ctx->userId, 'computer' => 'PC-' . $l->code . '-01',
+                'last_seen_at' => $now->copy()->subDays(($k % 6) + 1), 'last_upload_at' => $now->copy()->subDays(($k % 6) + 1), 'last_result' => $this->t('OK, ', 'OK, ') . (18 + $k * 3) . ' hosts']);
+        }
+        // monitor settings (own engine; demo SNMP community)
+        if (! DB::table('it_monitor_settings')->where('company_id', $cid)->exists()) {
+            $this->ins('it_monitor_settings', ['mode' => 'murano', 'snmp_community_enc' => $enc('demo-public'), 'snmp_version' => 1, 'nsclient_port' => 12489, 'updated_by' => $ctx->userId]);
+        }
+
+        return [
             'Locations' => 2 + $extraLocs, 'Networks' => count($nets), 'Devices' => count($devices), 'Providers' => count($prov), 'ISP lines' => 3 + $extraLocs,'IT services' => count($svc),
-            'Licenses' => 3, 'Purchases' => 3, 'Vault entries' => 4, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1, 'Floor maps' => 1, 'Monitoring checks' => count($monChecks),
+            'Licenses' => 7, 'Purchases' => 7, 'Vault entries' => 6, 'Knowledge base' => count($articles), 'Applications' => count($apps), 'Scans to review' => 1, 'Floor maps' => 1, 'Monitoring checks' => count($monChecks),
         ];
     }
 
@@ -564,6 +633,7 @@ class ItAdminModule extends DemoModule
     public function wipePlan(): array
     {
         return [
+            ['table' => 'it_asset_antivirus'], ['table' => 'it_asset_remote_access'], ['table' => 'it_employee_info'], ['table' => 'it_monitor_settings'],
             ['table' => 'it_network_scan_results', 'parent' => ['scan_id', 'it_network_scans']], ['table' => 'it_network_scans'], ['table' => 'it_location_scans'],
             ['table' => 'it_ip_history'], ['table' => 'it_asset_macs', 'parent' => ['asset_id', 'it_assets']], ['table' => 'it_asset_extra_ips', 'parent' => ['asset_id', 'it_assets']],
             ['table' => 'it_purchase_assets', 'parent' => ['purchase_id', 'it_purchases']], ['table' => 'it_purchases'],
