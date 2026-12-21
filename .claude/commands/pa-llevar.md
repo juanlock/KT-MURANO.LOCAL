@@ -17,7 +17,7 @@ Saying "pa llevar" IS the user's yes to deploy. Detail of every step: `docs/rule
    `public/files` to Drive; pending production backups in the background; `git add` (never `.code-workspace`, `storage/`,
    `vendor/`, `.env*`; stops on files over 50 MB); commit with the body built from kt_logs; push (never forced; a clean
    pull --no-rebase when rejected); deploy (`$apply = true`); dev data up (`protocol_prod_push.php`, never a live
-   company); this PC's dev version (`dev_sync save`); the answers page; KT-TOOLS push to both clouds (last).
+   company); this PC's dev version (`dev_sync save`); the answers page; KT-TOOLS push to both clouds; then, when dev data went up, `murano:from-prod` so dev holds what production received during the day (Repsol, satellites, Jelaf).
    Full output: `storage/logs/pallevar-<date>.log` -- read it ONLY if a step says FAILED / STOP.
 5. If it printed **STOP / FAILED**: report it; a failed deploy -> ask the user before `$rollback = true`. A push without
    SSH key: see `docs/rules/protocols.md` (create the key, never ask for a password). "rows got a new id" -> run

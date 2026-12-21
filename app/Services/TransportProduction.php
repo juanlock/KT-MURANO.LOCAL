@@ -71,6 +71,16 @@ class TransportProduction
         });
     }
 
+    /**
+     * The fuel popup of a group of departures (2026-12-21): only its Repsol loads. No per-km reference here: a load feeds a
+     * round trip, and a day or one direction holds only one leg of it, so a difference would mislead (it stays on the round
+     * trips, busTrips(), where both sides cover the same kilometres).
+     */
+    private static function fuelHelp($g): array
+    {
+        return ['fuel_loads' => $g->flatMap(fn ($t) => $t->fuel_loads)->values()->all()];
+    }
+
     public static function byBus(int $cid, string $from, string $to, ?array $warehouses): array
     {
         $ends = self::ends($cid);
@@ -86,7 +96,8 @@ class TransportProduction
             return ['trips' => $g->count(), 'pax' => $g->sum('pax'), 'seats' => $seats, 'tickets' => round($g->sum('tickets'), 2),
                 'parcels' => round($g->sum('parcels'), 2), 'excess' => round($g->sum('excess'), 2), 'total' => $total,
                 'fuel' => $fuel, 'fuel_val' => round($g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t->fuel), 2), 'toll' => $toll, 'net' => round($total - $fuel - $toll, 2),
-                'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null, 'missing_fuel' => $g->whereNull('fuel')->count()];
+                'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null, 'missing_fuel' => $g->whereNull('fuel')->count()]
+                + self::fuelHelp($g);
         };
         $buses = $trips->groupBy('vehicle_id')->map(function ($g) use ($side, $ends) {
             $lima = $side($g->where('origin_id', $ends['LIMA']));
@@ -101,7 +112,7 @@ class TransportProduction
                 'lima' => $lima, 'chiclayo' => $cix, 'trips' => $g->count(), 'pax' => $g->sum('pax'),
                 'occupancy' => $seats ? (int) round($g->sum('pax') / $seats * 100) : null,
                 'income' => $income, 'fuel' => $fuel, 'fuel_val' => round($g->where('fuel_src', 'validated')->sum(fn ($t) => (float) $t->fuel), 2), 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
-                'missing_fuel' => $g->whereNull('fuel')->count()];
+                'missing_fuel' => $g->whereNull('fuel')->count()] + self::fuelHelp($g);
         })->sortBy(fn ($b) => (int) preg_replace('/\D/', '', $b['bus']))->values();
         // Plates of AuraSoft / Jelaf that are not a bus of Murano (2026-11-26: C7P959 with 90 departures in 2026, AMP868): their
         // departures are not Murano departures (a departure needs its bus), so they come straight from the imported rows, in red

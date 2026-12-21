@@ -104,7 +104,9 @@ $od = env('KT_TOOLS_ONEDRIVE') ?: env('ONEDRIVE_TOOLS_DIR') ?: ((getenv('OneDriv
 if ($od && is_dir($od)) {
     $cloudRoots['OneDrive'] = $od;
 }
-$rel = 'files'.DIRECTORY_SEPARATOR.'turismo'.DIRECTORY_SEPARATOR.'JELAF_INTEGRACION';
+// The same path as on this PC (2026-12-21: it still said files/turismo after the folder became "Turismo Cautivo (1025)",
+// so every Pa Llevar copied ~6,460 duplicates into the old folder and the KT-TOOLS mirror deleted them right after).
+$rel = 'files'.DIRECTORY_SEPARATOR.'Turismo Cautivo (1025)'.DIRECTORY_SEPARATOR.'JELAF_INTEGRACION';
 foreach ($cloudRoots as $cloud => $root) {
     if (! is_dir($root)) {
         echo "Jelaf files -> $cloud: folder not on this PC -- skipped.\n";

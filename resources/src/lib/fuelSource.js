@@ -44,11 +44,12 @@ export function fuelSumTip(validated, total) {
  * Popup of a round trip's fuel on the accounting reports (2026-12-21, the user: "si te dan un valor obtenido por un reporte ese
  * es el que prima"): the Repsol loads that make the figure, then the per-km calculation only as a reference with its difference.
  */
-export function fuelLoadsTip(r) {
+export function fuelLoadsTip(r, roundTrip = true) {
   const d = s => { const x = new Date(String(s).replace(' ', 'T')); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
   const lines = (r?.fuel_loads || []).map(l => `${d(l.at)} ${[l.city, l.station].filter(Boolean).join(' · ')}: ${Number(l.gal).toFixed(3)} gal × ${fmt(l.price)} = ${fmt(l.amount)}`);
-  if (!lines.length) lines.push(tr('No Repsol load in this round trip', 'Sin carga Repsol en esta vuelta'));
-  lines.unshift(tr('Repsol loads of this round trip:', 'Cargas Repsol de esta vuelta:'));
+  if (!lines.length) lines.push(roundTrip ? tr('No Repsol load in this round trip', 'Sin carga Repsol en esta vuelta') : tr('No Repsol load in these departures', 'Sin carga Repsol en estas salidas'));
+  lines.unshift(roundTrip ? tr('Repsol loads of this round trip:', 'Cargas Repsol de esta vuelta:') : tr('Repsol loads:', 'Cargas Repsol:'));
+  if (!roundTrip) lines.push('', tr('Each load counts whole on the departure after it (it covers the round trip; the return usually shows 0). Click the bus to see its round trips and the per-km reference.', 'Cada carga cuenta completa en la salida que le sigue (cubre la ida y vuelta; el retorno suele salir en 0). Clic en el bus para ver sus vueltas y la referencia por km.'));
   if (r?.fuel_calc != null) {
     const diff = Number(r.fuel || 0) - Number(r.fuel_calc);
     lines.push('', tr(`Per-km reference: ${fmt(r.fuel_calc)}`, `Referencia por km: ${fmt(r.fuel_calc)}`)

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Protocol Pa Llevar in ONE command (user's rule, 2026-12-03: fewer credits). Jarvis first writes the README block and
  * any missing kt_logs rows, then runs this once: build, local backup (+ KT-TOOLS/SQL copies), public/files to Drive,
  * pending production backups (background), commit (body built from kt_logs), push, deploy (saying "pa llevar" is the
- * user's yes), dev data up (never a live company), this PC's dev version, answers page, KT-TOOLS push (last).
+ * user's yes), dev data up (never a live company), this PC's dev version, answers page, KT-TOOLS push, then production copy -> dev (murano:from-prod).
  * Stops at the first failure. Full output: storage/logs/pallevar-<date>.log.
  */
 class MuranoPaLlevar extends Command
@@ -175,6 +175,19 @@ class MuranoPaLlevar extends Command
         $this->say('Jelaf files from production:', $this->tail($o, 1));
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'push';", 3600);
         $this->say('KT-TOOLS -> clouds:', $this->tail($o, 3));
+
+        // 11. dev = production again (user, 2026-12-21: "el protocolo pa llevar al terminar que también baje esos reportes"):
+        // what the satellites, Jelaf, AuraSoft and the users (Mayte's Repsol file) put in production during the day comes down
+        // now, not only at the next Wake-up. Only when dev's data went up (or there was nothing to send) -- otherwise the copy
+        // would replace work that is still only here.
+        if ($pushed) {
+            [$c, $o] = $this->artisan(['murano:from-prod'], 1500);
+            $this->say('production copy -> dev'.($c === 0 ? '' : ' FAILED (dev untouched)').':', $this->pick($o, [
+                '/imported \(/', '/new in production/', '/Jelaf files/', '/Nothing to migrate|DONE$/i', '/Done in/', '/ERROR|FAILED|Exception/i',
+            ], 8));
+        } else {
+            $this->say('production copy -> dev: skipped (dev data was not sent; run php artisan murano:from-prod once it is)');
+        }
 
         $this->line('Pa Llevar done in '.round(microtime(true) - $t0).' s. Full log: '.$this->logFile);
 

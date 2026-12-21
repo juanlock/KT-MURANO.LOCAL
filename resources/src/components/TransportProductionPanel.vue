@@ -59,7 +59,7 @@
                     <td class="r">{{ r.excess ? plain(r.excess) : '—' }}</td>
                     <td class="r"><b>{{ plain(r.total) }}</b></td>
                     <td class="r">{{ plain(r.toll) }}</td>
-                    <td class="r" :class="fuelSumCls(r.fuel_val, r.fuel)" :title="fuelSumTip(r.fuel_val, r.fuel)">{{ plain(r.fuel) }}<a-tooltip v-if="r.missing_fuel" :title="tr(`${r.missing_fuel} departures without fuel recorded`, `${r.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn">*</span></a-tooltip></td>
+                    <td class="r" :class="[fuelSumCls(r.fuel_val, r.fuel), { 'pb-help': r.fuel_loads }]" :title="busFuelTip(r)">{{ plain(r.fuel) }}<a-tooltip v-if="r.missing_fuel" :title="tr(`${r.missing_fuel} departures without fuel recorded`, `${r.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn">*</span></a-tooltip></td>
                     <td class="r"><b :class="r.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(r.net) }}</b></td>
                   </tr>
                 </tbody>
@@ -97,7 +97,7 @@
               <template v-else-if="column.key === 'occupancy'">{{ record.occupancy != null ? record.occupancy + ' %' : '—' }}</template>
               <template v-else-if="column.key === 'net'"><b :class="record.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(record.net) }}</b></template>
               <template v-else-if="column.key === 'fuel'">
-                <span :class="fuelSumCls(record.fuel_val, record.fuel)" :title="fuelSumTip(record.fuel_val, record.fuel)">{{ plain(record.fuel) }}</span><a-tooltip v-if="record.missing_fuel" :title="tr(`${record.missing_fuel} departures without fuel recorded`, `${record.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn"> *</span></a-tooltip>
+                <span :class="[fuelSumCls(record.fuel_val, record.fuel), { 'pb-help': record.fuel_loads }]" :title="busFuelTip(record)">{{ plain(record.fuel) }}</span><a-tooltip v-if="record.missing_fuel" :title="tr(`${record.missing_fuel} departures without fuel recorded`, `${record.missing_fuel} salidas sin combustible registrado`)"><span class="pb-warn"> *</span></a-tooltip>
               </template>
               <template v-else-if="column.money">{{ plain(get(record, column.dataIndex)) }}</template>
             </template>
@@ -171,6 +171,8 @@
 <script setup>
 import FuelLegend from './FuelLegend.vue';
 import { fuelSumCls, fuelSumTip, fuelLoadsTip } from '../lib/fuelSource';
+// A bus's fuel popup (2026-12-21): validated or not, then its Repsol loads and the per-km reference (never added).
+const busFuelTip = r => [fuelSumTip(r.fuel_val, r.fuel), r.fuel_loads ? fuelLoadsTip(r, false) : ''].filter(Boolean).join('\n\n');
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
