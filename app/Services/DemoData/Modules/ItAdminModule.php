@@ -74,21 +74,46 @@ class ItAdminModule extends DemoModule
         }
         $itRoom = $rooms[$this->t('IT room', 'Cuarto de TI')];
 
-        // ---- providers
+        // ---- providers (every area, HTD-IT's unified Service type list; "Also provides"; MultiBranch = every location)
         $prov = [];
+        $code = 0;
         foreach ([
-            ['isp1', $this->t('FiberNet', 'FibraNet'), 'Internet', '0800-11111', 'soporte@fibranet.example'],
-            ['isp2', $this->t('MobileAir 4G', 'MóvilAire 4G'), 'Internet Air / 5G', '0800-22222', 'empresas@movilaire.example'],
-            ['ms', 'Microsoft', 'Software / Licensing', '0800-33333', 'partner@microsoft.example'],
-            ['net', $this->t('SecureNet Partners', 'Redes Seguras SAC'), 'Network / Firewall support', '01-4440000', 'noc@redesseguras.example'],
-            ['voip', $this->t('VoiceCloud', 'VozNube'), 'Phone system', '01-5550000', 'ayuda@voznube.example'],
-            ['ac', $this->t('CoolAir Services', 'Clima Frío EIRL'), 'Facilities maintenance (A/C…)', '987654321', 'servicio@climafrio.example'],
-        ] as [$k, $name, $type, $phone, $mail]) {
-            $prov[$k] = $this->ins('it_providers', ['name' => $name, 'service_type' => $type, 'phone' => $phone, 'support_phone' => $phone, 'support_email' => $mail,
-                'account_rep' => $this->t('Account manager', 'Ejecutivo de cuenta'), 'sla' => $k === 'isp1' ? '4 h' : null, 'status' => 'Active',
-                'contract_end' => in_array($k, ['isp1', 'net'], true) ? $now->copy()->addMonths(5)->toDateString() : null]);
+            // key, name, type, phone, mail, also provides, multibranch
+            ['isp1', $this->t('FiberNet', 'FibraNet'), 'Internet', '0800-11111', 'soporte@fibranet.example', 'Voice / Phone lines, Cable TV', true],
+            ['isp2', $this->t('MobileAir 4G', 'MóvilAire 4G'), 'Internet Air / 5G', '0800-22222', 'empresas@movilaire.example', 'Cell phones / Mobile lines', true],
+            ['mpls', 'MetroLink Carrier', 'Private circuit (MPLS / Metro-E)', '0800-24680', 'noc@metrolink.example', null, false],
+            ['ms', 'Microsoft', 'Software / Licensing', '0800-33333', 'partner@microsoft.example', 'E-mail / Archiving, Cloud / Backup / Storage', true],
+            ['net', $this->t('SecureNet Partners', 'Redes Seguras SAC'), 'Network / Firewall support', '01-4440000', 'noc@redesseguras.example', 'Antivirus / Security, Hardware vendor / Supplies', true],
+            ['voip', $this->t('VoiceCloud', 'VozNube'), 'Phone system', '01-5550000', 'ayuda@voznube.example', 'Voice / Phone lines, Video conferencing', true],
+            ['ac', $this->t('CoolAir Services', 'Clima Frío EIRL'), 'Facilities maintenance (A/C…)', '987654321', 'servicio@climafrio.example', null, false],
+            ['msp', $this->t('HelpDesk Pro', 'Soporte Total SAC'), 'IT support / Managed services', '01-7071000', 'mesa@soportetotal.example', 'Hardware vendor / Supplies', true],
+            ['dell', 'Dell Technologies', 'Hardware vendor / Supplies', '0800-50505', 'ventas@dell.example', null, true],
+            ['print', $this->t('PrintSmart', 'ImprimeYa'), 'Printers / Copiers', '01-6162000', 'servicio@imprimeya.example', 'Hardware vendor / Supplies', true],
+            ['eset', 'ESET', 'Antivirus / Security', '0800-37380', 'soporte@eset.example', null, true],
+            ['cloud', 'BackupVault', 'Cloud / Backup / Storage', '0800-90901', 'help@backupvault.example', null, true],
+            ['ssl', 'DomainHub', 'Certificates / SSL / Domains', '0800-77700', 'billing@domainhub.example', null, true],
+            ['zoom', 'MeetNow', 'Video conferencing', '0800-66600', 'support@meetnow.example', null, true],
+            ['market', 'MarketFeed', 'Market data', '0800-44400', 'clients@marketfeed.example', null, false],
+            ['alarm', $this->t('Guardian Security', 'Guardián Seguridad'), 'Security / Alarm / Access control', '01-3303300', 'central@guardian.example', 'Cable TV', false],
+            ['tv', $this->t('CityCable', 'CableCiudad'), 'Cable TV', '0800-12121', 'clientes@cableciudad.example', 'Internet', false],
+            ['land', $this->t('Plaza Norte Building', 'Edificio Plaza Norte'), 'Building / Landlord', '01-2202200', 'administracion@plazanorte.example', null, false],
+        ] as [$k, $name, $type, $phone, $mail, $also, $multi]) {
+            $prov[$k] = $this->ins('it_providers', ['provider_code' => sprintf('PRV-%04d', ++$code), 'name' => $name, 'service_type' => $type, 'other_service_types' => $also,
+                'phone' => $phone, 'main_phone' => $phone, 'support_phone' => $phone, 'support_email' => $mail, 'email' => $mail,
+                'website' => 'https://www.' . explode('@', $mail)[1], 'account_number' => 'AC-' . (40100 + $code * 7),
+                'account_rep' => $this->t('Account manager', 'Ejecutivo de cuenta'), 'rep_phone' => '+51 9' . (76000000 + $code * 1311),
+                'sla' => in_array($k, ['isp1', 'mpls', 'net', 'msp'], true) ? '4 h' : null, 'status' => 'Active', 'all_locations' => $multi,
+                'location_id' => $multi ? null : ($k === 'land' ? $north : $main),
+                'monthly_cost' => [ 'isp1' => 320, 'isp2' => 45, 'mpls' => 610, 'msp' => 950, 'cloud' => 60, 'alarm' => 75, 'tv' => 40, 'land' => 2800 ][$k] ?? null,
+                'contract_start' => $now->copy()->subMonths(8 + $code)->toDateString(),
+                'contract_end' => in_array($k, ['isp1', 'net', 'msp', 'mpls', 'land'], true) ? $now->copy()->addMonths(3 + $code)->toDateString() : null,
+                'auto_renew' => $code % 2 === 0, 'source_note' => 'Demo']);
         }
-        $this->ins('it_provider_contacts', ['provider_id' => $prov['isp1'], 'location_id' => $main, 'name' => $this->t('NOC 24x7', 'Centro de soporte 24x7'), 'phone' => '0800-11111']);
+        foreach ([['isp1', $this->t('NOC 24x7', 'Centro de soporte 24x7'), '0800-11111', 'noc@fibranet.example'], ['net', 'Carlos Vega', '+51 987 100 200', 'cvega@redesseguras.example'],
+            ['msp', $this->t('Service desk', 'Mesa de servicio'), '01-7071000', 'mesa@soportetotal.example'], ['voip', 'Ana Torres', '+51 987 300 400', 'atorres@voznube.example'],
+            ['print', $this->t('Technician', 'Técnico'), '01-6162001', 'tecnico@imprimeya.example']] as [$k, $cn, $cp, $ce]) {
+            $this->ins('it_provider_contacts', ['provider_id' => $prov[$k], 'location_id' => $main, 'name' => $cn, 'phone' => $cp, 'email' => $ce]);
+        }
         $this->ins('it_provider_branches', ['provider_id' => $prov['isp1'], 'location_id' => $north, 'account_number' => 'FN-20931', 'bandwidth' => '200 Mbps', 'monthly_cost' => 180]);
 
         // ---- devices (a firewall, switches, APs, servers, computers, printers, phones, mobiles)
@@ -188,6 +213,15 @@ class ItAdminModule extends DemoModule
             }
         }
 
+        // ---- the devices' providers (who sold / supports them): firewalls, servers, printers, PCs, phones
+        $cidQ = fn () => DB::table('it_assets')->where('company_id', $this->ctx->companyId)->whereNull('provider_id');
+        $cidQ()->where('type', 'Firewall')->update(['provider_id' => $prov['net']]);
+        $cidQ()->where('type', 'Server')->update(['provider_id' => $prov['dell']]);
+        $cidQ()->where('type', 'Printer')->update(['provider_id' => $prov['print']]);
+        $cidQ()->where('type', 'Computer')->where('manufacturer', 'Dell')->update(['provider_id' => $prov['dell']]);
+        $cidQ()->where('type', 'Phone')->update(['provider_id' => $prov['voip']]);
+        $cidQ()->whereIn('type', ['Switch', 'Access Point'])->update(['provider_id' => $prov['msp']]);
+
         // ---- ISP lines, VPN
         $isp1 = $this->ins('it_isp_connections', ['location_id' => $main, 'provider_id' => $prov['isp1'], 'firewall_asset_id' => $fw, 'handoff_mode' => 'direct',
             'name' => $this->t('FiberNet 500', 'FibraNet 500'), 'role' => 'Primary', 'connection_type' => 'Fiber', 'account_number' => 'FN-10220', 'circuit_id' => 'CIR-88412',
@@ -265,29 +299,58 @@ class ItAdminModule extends DemoModule
             }
         }
 
-        // ---- IT services in the 4 areas
+        // ---- IT services in the 4 areas (unified Service types)
         $svc = [
-            [$this->t('Cloud PBX', 'Central telefónica en la nube'), 'Phone system', 'telephony', 'voip', 150, 'Monthly'],
-            [$this->t('Company mobile lines', 'Líneas móviles de la empresa'), 'Cell phones', 'telephony', 'isp2', 90, 'Monthly'],
-            ['Microsoft 365 / Exchange', 'E-mail', 'systems', 'ms', 1200, 'Annual'],
-            [$this->t('Cloud backup', 'Respaldo en la nube'), 'Backup / Storage', 'systems', 'net', 60, 'Monthly'],
-            [$this->t('Firewall support', 'Soporte de firewall'), 'Firewall / Network', 'internet', 'net', 80, 'Monthly'],
-            [$this->t('A/C maintenance', 'Mantenimiento de aire acondicionado'), 'Air conditioning', 'building', 'ac', 300, 'Quarterly'],
+            // name, type, area, provider, cost, billing, location (null = every location)
+            [$this->t('Cloud PBX', 'Central telefónica en la nube'), 'Phone system', 'telephony', 'voip', 150, 'Monthly', null],
+            [$this->t('SIP trunk 20 channels', 'Troncal SIP 20 canales'), 'Voice / Phone lines', 'telephony', 'voip', 95, 'Monthly', $main],
+            [$this->t('Company mobile lines', 'Líneas móviles de la empresa'), 'Cell phones / Mobile lines', 'telephony', 'isp2', 90, 'Monthly', null],
+            [$this->t('Video meetings (25 hosts)', 'Videollamadas (25 anfitriones)'), 'Video conferencing', 'telephony', 'zoom', 300, 'Annual', null],
+            ['Microsoft 365 / Exchange', 'E-mail / Archiving', 'systems', 'ms', 1200, 'Annual', null],
+            [$this->t('Cloud backup', 'Respaldo en la nube'), 'Cloud / Backup / Storage', 'systems', 'cloud', 60, 'Monthly', null],
+            [$this->t('Managed IT support', 'Soporte de TI administrado'), 'IT support / Managed services', 'systems', 'msp', 950, 'Monthly', null],
+            [$this->t('Endpoint antivirus', 'Antivirus de equipos'), 'Antivirus / Security', 'systems', 'eset', 480, 'Annual', null],
+            [$this->t('Printer lease + toner', 'Alquiler de impresoras + tóner'), 'Printers / Copiers', 'systems', 'print', 210, 'Monthly', null],
+            [$this->t('Domain + SSL certificate', 'Dominio + certificado SSL'), 'Certificates / SSL / Domains', 'systems', 'ssl', 120, 'Annual', null],
+            [$this->t('Market data terminal', 'Terminal de datos de mercado'), 'Market data', 'systems', 'market', 400, 'Monthly', $main],
+            [$this->t('Hardware warranty (ProSupport)', 'Garantía de equipos (ProSupport)'), 'Hardware vendor / Supplies', 'systems', 'dell', 650, 'Annual', null],
+            [$this->t('Firewall support', 'Soporte de firewall'), 'Network / Firewall support', 'internet', 'net', 80, 'Monthly', null],
+            [$this->t('MPLS link Main ⇄ North', 'Enlace MPLS Principal ⇄ Norte'), 'Private circuit (MPLS / Metro-E)', 'internet', 'mpls', 610, 'Monthly', $north],
+            [$this->t('A/C maintenance', 'Mantenimiento de aire acondicionado'), 'Facilities maintenance (A/C…)', 'building', 'ac', 300, 'Quarterly', $main],
+            [$this->t('Alarm monitoring + card access', 'Monitoreo de alarma + control de acceso'), 'Security / Alarm / Access control', 'building', 'alarm', 75, 'Monthly', $main],
+            [$this->t('Cable TV lobby', 'Cable TV recepción'), 'Cable TV', 'building', 'tv', 40, 'Monthly', $main],
+            [$this->t('Office rent North', 'Alquiler oficina Norte'), 'Building / Landlord', 'building', 'land', 2800, 'Monthly', $north],
         ];
-        foreach ($svc as $i => [$name, $cat, $area, $p, $cost, $bill]) {
-            $sid = $this->ins('it_services', ['name' => $name, 'category' => $cat, 'area' => $area, 'provider_id' => $prov[$p], 'location_id' => $i === 5 ? $main : null,
-                'cost' => $cost, 'billing_frequency' => $bill, 'contract_end' => $now->copy()->addMonths(2 + $i * 2)->toDateString(), 'auto_renew' => $i % 2 === 0, 'status' => 'Active']);
-            if ($i === 0) {
-                $this->ins('it_service_contacts', ['service_id' => $sid, 'name' => $this->t('Help desk', 'Mesa de ayuda'), 'phone' => '01-5550000', 'ivr' => '2', 'sort_order' => 0]);
+        foreach ($svc as $i => [$name, $cat, $area, $p, $cost, $bill, $loc]) {
+            $sid = $this->ins('it_services', ['name' => $name, 'category' => $cat, 'area' => $area, 'provider_id' => $prov[$p], 'location_id' => $loc,
+                'support_phone' => DB::table('it_providers')->where('id', $prov[$p])->value('support_phone'), 'account_number' => 'SV-' . (7000 + $i * 13),
+                'cost' => $cost, 'billing_frequency' => $bill, 'contract_start' => $now->copy()->subMonths(6 + $i)->toDateString(),
+                'contract_end' => $now->copy()->addMonths(1 + ($i * 2) % 14)->toDateString(), 'auto_renew' => $i % 2 === 0, 'status' => $i === 16 ? 'Inactive' : 'Active', 'source_note' => 'Demo']);
+            if (in_array($i, [0, 6, 12], true)) {
+                $this->ins('it_service_contacts', ['service_id' => $sid, 'name' => $this->t('Help desk', 'Mesa de ayuda'), 'phone' => DB::table('it_providers')->where('id', $prov[$p])->value('support_phone'), 'ivr' => '2', 'sort_order' => 0]);
             }
         }
 
         // ---- applications, licenses, purchases
         $apps = [];
-        foreach ([['Microsoft 365', 'Office', 'https://portal.office.com', 'ms'], ['Murano ERP', 'ERP', 'https://murano.kcoltech.com', null],
-            [$this->t('Antivirus console', 'Consola antivirus'), 'Security', 'https://protect.eset.example', 'net']] as $i => [$name, $cat, $url, $p]) {
+        // the first three keep their index (licenses / KB / passwords point to them)
+        foreach ([['Microsoft 365', 'Office', 'https://portal.office.com', 'ms', '#d83b01'], ['Murano ERP', 'ERP', 'https://murano.kcoltech.com', null, '#5c2e91'],
+            [$this->t('Antivirus console', 'Consola antivirus'), 'Security', 'https://protect.eset.example', 'eset', '#0096a0'],
+            [$this->t('Firewall manager', 'Gestor de firewalls'), 'Security', 'https://cloud.fortinet.example', 'net', '#c8102e'],
+            [$this->t('Cloud PBX portal', 'Portal de la central'), 'Communication', 'https://portal.voznube.example', 'voip', '#0078d4'],
+            ['MeetNow', 'Communication', 'https://meetnow.example', 'zoom', '#2d8cff'],
+            ['BackupVault', 'Storage / Backup', 'https://app.backupvault.example', 'cloud', '#107c10'],
+            [$this->t('Service desk portal', 'Portal de mesa de servicio'), 'Other', 'https://mesa.soportetotal.example', 'msp', '#8764b8'],
+            ['MarketFeed Terminal', 'Market data', 'https://terminal.marketfeed.example', 'market', '#00188f'],
+            [$this->t('Printer fleet portal', 'Portal de impresoras'), 'Other', 'https://flota.imprimeya.example', 'print', '#ca5010'],
+            ['DomainHub', 'Other', 'https://panel.domainhub.example', 'ssl', '#038387'],
+            [$this->t('Accounting', 'Contabilidad'), 'Accounting', 'https://conta.example', null, '#498205'],
+        ] as $i => [$name, $cat, $url, $p, $bg]) {
             $apps[$i] = $this->ins('it_applications', ['name' => $name, 'category' => $cat, 'url' => $url, 'provider_id' => $p ? $prov[$p] : null, 'sort_order' => $i,
-                'used_by' => $this->t('Everyone', 'Todos'), 'links' => json_encode([['label' => $this->t('Admin portal', 'Portal de administración'), 'url' => $url]]), 'status' => 'Active']);
+                'logo_bg' => $bg, 'used_by' => $i < 3 ? $this->t('Everyone', 'Todos') : $this->t('IT team', 'Equipo de TI'),
+                'support_phone' => $p ? DB::table('it_providers')->where('id', $prov[$p])->value('support_phone') : null,
+                'support_url' => $url, 'description' => $this->t("$name: sign in with your company account.", "$name: ingresa con tu cuenta de la empresa."),
+                'links' => json_encode([['label' => $this->t('Admin portal', 'Portal de administración'), 'url' => $url]]), 'status' => 'Active', 'source_note' => 'Demo']);
         }
         $lic = $this->ins('it_licenses', ['product' => 'Microsoft 365 Business Standard', 'type' => 'Software subscription', 'provider_id' => $prov['ms'], 'application_id' => $apps[0],
             'account' => 'admin@empresa.example', 'seats' => 10, 'date_added' => $now->copy()->subYear()->toDateString(), 'expiration_date' => $now->copy()->addMonths(3)->toDateString(),
@@ -295,7 +358,7 @@ class ItAdminModule extends DemoModule
         foreach (array_slice($pcs, 0, 6) as $pc) {
             $this->ins('it_license_people', ['license_id' => $lic, 'asset_id' => $pc, 'assigned_on' => $now->copy()->subMonths(6)->toDateString()]);
         }
-        $this->ins('it_licenses', ['product' => 'ESET Protect Entry', 'type' => 'Antivirus', 'provider_id' => $prov['net'], 'application_id' => $apps[2], 'seats' => 15,
+        $this->ins('it_licenses', ['product' => 'ESET Protect Entry', 'type' => 'Antivirus', 'provider_id' => $prov['eset'], 'application_id' => $apps[2], 'seats' => 15,
             'serial_number' => $enc('DEMO-ESET-1234-5678'), 'expiration_date' => $now->copy()->addMonths(7)->toDateString(), 'monthly_cost' => 40, 'status' => 'Active']);
         $this->ins('it_licenses', ['product' => 'Windows Server 2022 Standard', 'type' => 'Operating system', 'serial_number' => $enc('DEMO-XXXXX-XXXXX-XXXXX'), 'seats' => 1, 'status' => 'Active']);
         $pur = $this->ins('it_purchases', ['provider_id' => $prov['net'], 'order_date' => $now->copy()->subMonths(10)->toDateString(), 'order_id' => 'OC-2025-041',
