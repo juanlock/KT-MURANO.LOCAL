@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
- * IT Admin -> Monitoring engine (2026-12-13): Murano's own Nagios-like monitor (it does not read a Nagios server).
+ * IT Admin -> Monitoring engine (2026-12-13): Murano's own Nagios-like monitor. 2026-12-20: HTD-IT's engine merged in --
+ * ssh / snmp / nt (NSClient) / printer / qnap checks (MonitorChecks + Snmp), server ping, retry interval, per-company settings
+ * and the mode switch (murano = these checks | nagios = read the company's Nagios servers, App\Support\ItAdmin\Nagios).
  *
  * States as Nagios: 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN (null = pending, never checked). A problem first is SOFT and is
  * re-checked up to max_attempts times; only then it is HARD -- an alert (it_monitor_events) and, unless acknowledged or in
@@ -19,9 +21,76 @@ use Illuminate\Support\Facades\Http;
  */
 class Monitor
 {
-    public const TYPES = ['ping', 'tcp', 'http', 'ssl', 'dns'];
+    public const TYPES = ['ping', 'tcp', 'http', 'ssl', 'dns', 'ssh', 'snmp', 'nt', 'printer', 'qnap'];
+
+    /** SNMP / NSClient checks (2026-12-20, from HTD-IT): only the server runner (the agent's PowerShell does not speak them). */
+    public const SERVER_ONLY = ['snmp', 'nt', 'printer', 'qnap'];
+
+    /** Monitoring mode per company (it_monitor_settings.mode): Murano's own engine, or reading the company's Nagios servers. */
+    public const MODE_MURANO = 'murano';
+
+    public const MODE_NAGIOS = 'nagios';
+
+    private static array $settings = [];
+
+    /** The company's monitoring settings (a default row when it has none yet). Secrets stay encrypted here. */
+    public static function settings(int $companyId): object
+    {
+        if (! array_key_exists($companyId, self::$settings)) {
+            $row = \Illuminate\Support\Facades\Schema::hasTable('it_monitor_settings') ? DB::table('it_monitor_settings')->where('company_id', $companyId)->first() : null;
+            self::$settings[$companyId] = $row ?: (object) ['company_id' => $companyId, 'mode' => self::MODE_MURANO, 'snmp_community_enc' => null, 'snmp_version' => 1,
+                'nsclient_password_enc' => null, 'nsclient_port' => 12489];
+        }
+
+        return self::$settings[$companyId];
+    }
+
+    public static function forgetSettings(): void
+    {
+        self::$settings = [];
+    }
+
+    public static function mode(int $companyId): string
+    {
+        return self::settings($companyId)->mode === self::MODE_NAGIOS ? self::MODE_NAGIOS : self::MODE_MURANO;
+    }
+
+    private static function decrypt(?string $enc): ?string
+    {
+        if (! $enc) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Facades\Crypt::decryptString($enc);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** The params of a check with its secrets (decrypted in memory only): the check's own secret first, else the company's. */
+    public static function params(object $c): array
+    {
+        $p = is_array($c->params ?? null) ? $c->params : (json_decode((string) ($c->params ?? ''), true) ?: []);
+        $s = self::settings((int) $c->company_id);
+        $own = self::decrypt($c->secret_enc ?? null);
+        if (in_array($c->type, ['snmp', 'printer', 'qnap'], true)) {
+            $p['community'] = $own ?? self::decrypt($s->snmp_community_enc);
+            $p['snmpVersion'] = (int) ($p['snmpVersion'] ?? $s->snmp_version ?? 1);
+        }
+        if ($c->type === 'nt') {
+            $p['password'] = $own ?? self::decrypt($s->nsclient_password_enc);
+            $p['port'] = (int) ($c->port ?: ($p['port'] ?? $s->nsclient_port ?? 12489));
+        }
+        if ($c->port && in_array($c->type, ['ssh', 'tcp'], true)) {
+            $p['port'] = (int) $c->port;
+        }
+
+        return $p;
+    }
 
     public const STATES = [0 => 'OK', 1 => 'WARNING', 2 => 'CRITICAL', 3 => 'UNKNOWN'];
+
+    public const STATE_CODE = ['OK' => 0, 'WARNING' => 1, 'CRITICAL' => 2, 'UNKNOWN' => 3];
 
     /** An agent silent this long: its checks go UNKNOWN (and one alert). */
     public const AGENT_STALE_MIN = 20;
@@ -125,14 +194,42 @@ class Monitor
     }
 
     /** Runs one check from the server. [state, ms, output] */
-    public static function runServer(object $c): array
+    public static function runServer(object $c, ?array $ping = null): array
     {
         $t0 = microtime(true);
         $ms = fn () => (int) round((microtime(true) - $t0) * 1000);
         try {
             switch ($c->type) {
-                case 'ping':
-                    return [3, null, 'Ping needs the local agent (the server cannot send ICMP)'];
+                case 'ping':   // 2026-12-20 (HTD-IT): the server pings too when it can (a LAN satellite); Hostinger cannot (no ICMP)
+                    $r = $ping ?? rescue(fn () => MonitorChecks::pingMany([$c->target], 5)[$c->target] ?? null,
+                        ['loss' => 100, 'rta' => null, 'error' => 'the server cannot ping'], false);
+                    if ($r && ! empty($r['error']) && $r['error'] !== 'invalid address' && ! str_starts_with($r['error'], 'cannot resolve')) {
+                        return [3, null, 'PING UNKNOWN - ' . $r['error']];
+                    }
+                    $p = self::params($c) + ['warnLoss' => 20, 'critLoss' => 60];
+                    $p['warnRta'] = $c->warn_ms ?: ($p['warnRta'] ?? 3000);
+                    $p['critRta'] = $c->crit_ms ?: ($p['critRta'] ?? 5000);
+                    $e = MonitorChecks::evalPing($r, $p);
+
+                    return [self::STATE_CODE[$e['state']] ?? 3, isset($r['rta']) ? (int) round($r['rta']) : null, $e['output']];
+                case 'ssh':
+                case 'snmp':
+                case 'nt':
+                case 'printer':
+                case 'qnap':
+                    $p = self::params($c);
+                    if (in_array($c->type, ['snmp', 'printer', 'qnap'], true) && empty($p['community'])) {
+                        return [3, null, 'SNMP community missing (Monitoring -> Setup -> Settings, or the check\'s own secret)'];
+                    }
+                    $e = match ($c->type) {
+                        'ssh' => MonitorChecks::ssh($c->target, $p),
+                        'snmp' => MonitorChecks::snmpGet($c->target, $p),
+                        'nt' => MonitorChecks::nt($c->target, $p),
+                        'printer' => MonitorChecks::printer($c->target, $p),
+                        'qnap' => MonitorChecks::qnap($c->target, $p),
+                    };
+
+                    return [self::STATE_CODE[$e['state']] ?? 3, $ms(), $e['output']];
                 case 'tcp':
                     $fp = @fsockopen($c->target, (int) $c->port, $errno, $err, 10);
                     if (! $fp) {
@@ -220,7 +317,7 @@ class Monitor
         if (! $c->last_check_at) {
             return true;
         }
-        $every = $c->state_type === 'soft' ? 1 : max(1, (int) $c->interval_min);
+        $every = $c->state_type === 'soft' ? max(1, (int) ($c->retry_min ?? 1)) : max(1, (int) $c->interval_min);
 
         return now()->diffInSeconds(\Illuminate\Support\Carbon::parse($c->last_check_at), true) >= $every * 60 - 30;
     }
@@ -247,7 +344,7 @@ class Monitor
     public static function agentChecks(int $companyId, int $locationId): array
     {
         return DB::table('it_monitor_checks')->where('company_id', $companyId)->where('location_id', $locationId)->where('runner', 'agent')->where('enabled', 1)
-            ->orderBy('id')->get(['id', 'type', 'target', 'port', 'expect', 'warn_ms', 'crit_ms', 'ssl_warn_days'])
+            ->whereNotIn('type', self::SERVER_ONLY)->orderBy('id')->get(['id', 'type', 'target', 'port', 'expect', 'warn_ms', 'crit_ms', 'ssl_warn_days'])
             ->map(fn ($c) => ['id' => $c->id, 'type' => $c->type, 'target' => $c->target, 'port' => $c->port, 'expect' => $c->expect])->all();
     }
 
@@ -295,6 +392,12 @@ foreach (\$c in \$checks) {
       'tcp' {
         \$t = New-Object Net.Sockets.TcpClient; \$a = \$t.BeginConnect(\$c.target, [int]\$c.port, \$null, \$null)
         if (\$a.AsyncWaitHandle.WaitOne(5000) -and \$t.Connected) { \$ok = \$true; \$ms = [int]\$sw.ElapsedMilliseconds; \$txt = "TCP OK - \$(\$c.target):\$(\$c.port) in \$ms ms" } else { \$txt = "TCP CRITICAL - \$(\$c.target):\$(\$c.port) refused or timed out" }
+        \$t.Close()
+      }
+      'ssh' {
+        \$port = if (\$c.port) { [int]\$c.port } else { 22 }; \$t = New-Object Net.Sockets.TcpClient; \$a = \$t.BeginConnect(\$c.target, \$port, \$null, \$null)
+        if (\$a.AsyncWaitHandle.WaitOne(5000) -and \$t.Connected) { \$st = \$t.GetStream(); \$st.ReadTimeout = 4000; \$buf = New-Object byte[] 255; \$n = \$st.Read(\$buf, 0, 255); \$ms = [int]\$sw.ElapsedMilliseconds; \$b = [Text.Encoding]::ASCII.GetString(\$buf, 0, \$n).Split("`n")[0].Trim()
+          if (\$b -like 'SSH-*') { \$ok = \$true; \$txt = "SSH OK - \$(\$b.Substring(4))" } else { \$txt = "SSH WARNING - unexpected answer on port \$port" } } else { \$txt = "SSH CRITICAL - \$(\$c.target):\$port refused or timed out" }
         \$t.Close()
       }
       'http' {

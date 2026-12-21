@@ -4,14 +4,14 @@
 .it-tbl .ant-table-thead > tr > th { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; font-size: 12px; white-space: nowrap; }
 .it-tbl .ant-table-thead > tr > th::before { background-color: rgba(255,255,255,.25) !important; }
 .it-tbl .ant-table-column-sorter { color: #cbd5e1; }
-.it-tbl .ant-table-tbody > tr > td { white-space: nowrap; font-size: 13px; }
+.it-tbl .ant-table-tbody > tr > td { white-space: nowrap; font-size: 13px; padding-top: 2px !important; padding-bottom: 2px !important; height: 27px; line-height: 1.25; }
 .it-tbl .ant-table-tbody > tr:nth-child(even) > td { background: #f8fafc; }
 .it-tbl .ant-table-tbody > tr:hover > td { background: #eff6fc !important; }
 
 /* The same look for the hand-written <table class="it-ptbl"> (IT Dashboard, Employee, KB, WIFI, application cards):
    dark header, stripes, hover. Text may wrap here (KB steps, notes). */
 .it-ptbl { border-collapse: collapse; width: 100%; }
-.it-ptbl > thead > tr > th { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 6px 8px; border-color: rgba(255,255,255,.18) !important; }
-.it-ptbl > tbody > tr > td { font-size: 13px; padding: 5px 8px; border-bottom: 1px solid #edebe9; }
+.it-ptbl > thead > tr > th { background: var(--it-th-bg, #2b3a4a) !important; color: #fff !important; font-size: 12px; font-weight: 600; white-space: nowrap; padding: 5px 8px; border-color: rgba(255,255,255,.18) !important; }
+.it-ptbl > tbody > tr > td { font-size: 13px; padding: 2px 8px; height: 27px; line-height: 1.25; border-bottom: 1px solid #edebe9; }
 .it-ptbl > tbody > tr:nth-child(even) > td { background: #f8fafc; }
 .it-ptbl > tbody > tr:hover > td { background: #eff6fc !important; }

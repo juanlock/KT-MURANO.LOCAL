@@ -81,6 +81,15 @@
               <a-button size="small">{{ form.logo ? L('Change logo', 'Cambiar logo') : L('Upload logo', 'Subir logo') }}</a-button>
             </a-upload>
           </div>
+          <!-- New service with a provider: the services it already has (HTD-IT 2026-12-18) -- open one instead of a duplicate -->
+          <div v-if="kind === 'services' && !form.id && existing.length" class="ct-existing">
+            <div class="ct-existing-h"><i class="fa-solid fa-circle-info" /> {{ L(`This provider already has ${existing.length} service(s) -- check before creating a duplicate (open one to extend it instead).`, `Este proveedor ya tiene ${existing.length} servicio(s) -- revisa antes de crear un duplicado (abre uno para ampliarlo).`) }}</div>
+            <a v-for="x in existing" :key="x.id" class="ct-existing-row" :class="{ off: x.status === 'Inactive' }" @click="openForm(x)">
+              <b>{{ x.name }}</b> <span class="ct-muted">{{ x.category || L('Service', 'Servicio') }}</span>
+              <span class="ct-existing-loc">{{ x.location || L('All locations', 'Todas las ubicaciones') }}</span>
+              <span v-if="x.status === 'Inactive'" class="ct-existing-offt">{{ L('inactive', 'inactivo') }}</span>
+            </a>
+          </div>
           <ItIspForm v-if="kind === 'isp'" :cfg="cfg" :form="form" :opts="opts" :options-for="optionsFor" :can-manage="!!opts.can?.manage" @save="save" />
           <a-form v-else layout="vertical" class="ct-form" :disabled="!opts.can?.manage">
             <template v-for="(sec, si) in cfg.sections" :key="si">
@@ -279,7 +288,9 @@ function optionsFor(f) {
       .map(d => ({ value: d.id, label: f.withLocation ? `${locName(d.location_id)} · ${d.asset_tag}` : `${d.asset_tag} (${d.type})` })));
     case 'room_kinds': return Object.entries(ROOM_KINDS).map(([v, l]) => ({ value: v, label: L(...l) }));
     case 'applications': return sortByLabel((o.applications || []).map(a => ({ value: a.id, label: a.name })));
-    case 'service_categories': return sortByLabel(Object.entries(o.lists?.service_categories || {}).map(([c, a]) => ({ value: c, label: `${c} · ${areaName(a)}` })));
+    // one Service type list for providers and services (HTD-IT 2026-12-18); the pills ("Also provides") show the bare name
+    case 'service_categories': case 'provider_types': return sortByLabel(Object.entries(o.lists?.service_types || {}).map(([c, a]) => ({ value: c, label: `${c} · ${areaName(a)}` })));
+    case 'service_types': return sortByLabel(Object.keys(o.lists?.service_types || {}).map(c => ({ value: c, label: c })));
     default: return (o.lists?.[f.options] || []).map(v => ({ value: v, label: v }));
   }
 }
@@ -342,6 +353,13 @@ function remove(r) {
     try { await http.delete(`itadmin/c/${k}/${id}`); if (form.id === id) form.open = false; reloadTable(); loadOptions(); } catch (e) { message.error(errorOf(e)); }
   } });
 }
+// New service: the chosen provider's existing services (HTD-IT 2026-12-18).
+const existing = ref([]);
+watch(() => [kind.value, form.open, form.id, form.d?.provider_id], async ([k, open, id, pid]) => {
+  existing.value = [];
+  if (k !== 'services' || !open || id || !pid) return;
+  try { existing.value = (await http.get(`itadmin/providers/${pid}/services`)).rows || []; } catch { existing.value = []; }
+});
 async function loadOptions() { try { opts.value = await http.get('itadmin/options'); } catch (e) { message.error(errorOf(e)); } }
 
 watch([kind, area], () => { form.open = false; });
@@ -447,4 +465,11 @@ async function upRun() {
 .ct-view { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; margin-right: 6px; }
 .ct-view button { border: 0; background: #fff; padding: 2px 10px; font-size: 12px; cursor: pointer; color: #475569; }
 .ct-view button.on { background: #0078d4; color: #fff; }
+/* new service: the provider's existing services (HTD-IT 2026-12-18) */
+.ct-existing { margin: 10px 14px 0; padding: 10px 12px; border: 1px solid #f3c5a8; border-radius: 8px; background: #fdf3ec; }
+.ct-existing-h { font-size: 12.5px; color: #ca5010; margin-bottom: 8px; }
+.ct-existing-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; margin-top: 4px; border-radius: 6px; background: #fff; border: 1px solid #e5e7eb; font-size: 12.5px; color: inherit; }
+.ct-existing-row.off { opacity: .6; }
+.ct-existing-loc { margin-left: auto; padding: 1px 8px; border-radius: 10px; background: #eef2f7; font-size: 11.5px; }
+.ct-existing-offt { color: #d13438; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 </style>

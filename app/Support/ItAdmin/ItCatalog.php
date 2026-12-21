@@ -166,6 +166,6 @@ class ItCatalog
 
     public static function areaOf(?string $category, ?int $providerId = null, ?int $cid = null): string
     {
-        return ($cid ? ItDroplists::areas($cid, 'service_categories') : self::SERVICE_CATEGORIES)[$category] ?? 'building';
+        return ($cid ? ItDroplists::areas($cid, 'service_types') : ItDroplists::SERVICE_TYPES)[$category] ?? 'building';
     }
 }

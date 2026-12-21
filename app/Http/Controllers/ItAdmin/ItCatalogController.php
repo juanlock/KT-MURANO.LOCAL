@@ -517,6 +517,23 @@ class ItCatalogController extends ItAdminController
         if ($kind === 'isp' && ! empty($d['wan_ip']) && isset($d['wan_cidr']) && ! empty($d['wan_gateway']) && ! IpCalc::contains($d['wan_ip'], (int) $d['wan_cidr'], $d['wan_gateway'])) {
             throw ValidationException::withMessages(['wan_gateway' => __('The gateway is not inside the WAN network.')]);
         }
+        if ($kind === 'providers' && array_key_exists('other_service_types', $row)) {
+            // "Also provides" (HTD-IT 2026-12-18): pills of the Service type list; a type typed there joins the list.
+            $known = collect(\App\Support\ItAdmin\ItDroplists::all($cid, 'service_types'))->keys()->mapWithKeys(fn ($v) => [mb_strtolower($v) => (string) $v]);
+            $types = [];
+            foreach (\App\Support\ItAdmin\ItDroplists::splitTypes($row['other_service_types']) as $t) {
+                if (! isset($known[mb_strtolower($t)])) {
+                    DB::table('it_droplist_options')->insertOrIgnore(['company_id' => $cid, 'list' => 'service_types', 'value' => $t, 'area' => 'building', 'active' => 1,
+                        'sort_order' => (int) DB::table('it_droplist_options')->where('company_id', $cid)->where('list', 'service_types')->max('sort_order') + 1,
+                        'created_at' => now(), 'updated_at' => now()]);
+                    $known[mb_strtolower($t)] = $t;
+                }
+                $types[] = $known[mb_strtolower($t)];
+            }
+            $types = array_values(array_unique(array_diff($types, [(string) ($row['service_type'] ?? '')])));
+            $row['other_service_types'] = $types ? mb_substr(implode(', ', $types), 0, 255) : null;
+            \App\Support\ItAdmin\ItDroplists::forget();
+        }
         if ($kind === 'providers') {
             // Code: the next free PRV-#### of the company when empty; never two providers with the same code.
             $code = trim((string) ($d['provider_code'] ?? ''));
@@ -1296,6 +1313,18 @@ class ItCatalogController extends ItAdminController
      * lines + IT services). GET itadmin/provider-services?location&q&inactive. A location shows its own providers, the ones
      * with a branch there and the MultiBranch ones (all_locations), as the location summary.
      */
+    /** A new service with a provider: the services it already has (HTD-IT 2026-12-18) -- so no duplicate is created. */
+    public function servicesOfProvider(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+
+        return response()->json(['rows' => DB::table('it_services as s')->leftJoin('it_locations as l', 'l.id', '=', 's.location_id')
+            ->where('s.company_id', $cid)->where('s.provider_id', $id)
+            ->orderByRaw("s.status = 'Inactive'")->orderBy('s.name')
+            ->get(['s.id', 's.name', 's.category', 's.status', 'l.name as location'])]);
+    }
+
     public function providerServices(Request $request)
     {
         $this->allow($request, 'itadmin_view');
@@ -1310,7 +1339,7 @@ class ItCatalogController extends ItAdminController
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->where('p.name', 'like', "%{$q}%")->orWhere('p.provider_code', 'like', "%{$q}%")
                 ->orWhere('p.service_type', 'like', "%{$q}%")->orWhere('p.main_phone', 'like', "%{$q}%")->orWhere('p.support_phone', 'like', "%{$q}%")))
             ->orderBy('p.name')
-            ->get(['p.id', 'p.name', 'p.provider_code', 'p.service_type', 'p.location_id', 'l.name as location', 'p.all_locations', 'p.main_phone', 'p.phone', 'p.support_phone', 'p.status']);
+            ->get(['p.id', 'p.name', 'p.provider_code', 'p.service_type', 'p.location_id', 'l.name as location', 'p.all_locations', 'p.main_phone', 'p.phone', 'p.support_phone', 'p.status', 'p.other_service_types']);
         $ids = $providers->pluck('id')->all() ?: [0];
         $branched = DB::table('it_provider_branches')->whereIn('provider_id', $ids)->distinct()->pluck('provider_id')->flip();
         $isp = $live(DB::table('it_isp_connections as i')->leftJoin('it_locations as l', 'l.id', '=', 'i.location_id')->where('i.company_id', $cid)->whereIn('i.provider_id', $ids), 'i.status')
@@ -1318,19 +1347,27 @@ class ItCatalogController extends ItAdminController
         $its = $live(DB::table('it_services as s')->leftJoin('it_locations as l', 'l.id', '=', 's.location_id')->where('s.company_id', $cid)->whereIn('s.provider_id', $ids), 's.status')
             ->orderBy('s.name')->get(['s.id', 's.provider_id', 's.name', 's.category', 's.location_id', 'l.name as location', DB::raw('COALESCE(s.support_phone, s.account_phone) as phone'), 's.status'])
             ->groupBy('provider_id');
-        $rows = $providers->map(function ($p) use ($isp, $its, $branched) {
+        // The provider's equipment (devices whose provider is this one, HTD-IT 2026-12-18): service or equipment at a glance.
+        $devs = DB::table('it_assets as a')->leftJoin('it_locations as l', 'l.id', '=', 'a.location_id')->where('a.company_id', $cid)->whereIn('a.provider_id', $ids)
+            ->when(! $inactive, fn ($x) => $x->whereNotIn('a.status', ['Retired', 'Inactive']))
+            ->orderBy('a.asset_tag')->get(['a.id', 'a.provider_id', 'a.asset_tag', 'a.type', 'a.model', 'a.location_id', 'l.name as location', 'a.status'])->groupBy('provider_id');
+        $rows = $providers->map(function ($p) use ($isp, $its, $branched, $devs) {
             $kids = collect($isp[$p->id] ?? [])->map(fn ($s) => ['kind' => 'isp', 'id' => $s->id, 'name' => $s->name, 'type' => 'Internet' . ($s->role ? ' · ' . $s->role : ''),
                 'location' => $s->location, 'phone' => $s->phone, 'active' => strcasecmp((string) $s->status, 'Inactive') !== 0])
                 ->concat(collect($its[$p->id] ?? [])->map(fn ($s) => ['kind' => 'service', 'id' => $s->id, 'name' => $s->name, 'type' => $s->category ?: 'Service',
-                    'location' => $s->location, 'phone' => $s->phone, 'active' => strcasecmp((string) $s->status, 'Inactive') !== 0]))->values();
+                    'location' => $s->location, 'phone' => $s->phone, 'active' => strcasecmp((string) $s->status, 'Inactive') !== 0]))
+                ->concat(collect($devs[$p->id] ?? [])->map(fn ($a) => ['kind' => 'device', 'id' => $a->id, 'name' => $a->asset_tag . ($a->model ? ' · ' . $a->model : ''),
+                    'type' => $a->type, 'location' => $a->location, 'phone' => null, 'active' => ! in_array($a->status, ['Retired', 'Inactive'], true)]))->values();
 
             return ['id' => $p->id, 'name' => $p->name, 'code' => $p->provider_code, 'type' => $p->service_type,
                 'location' => ($p->all_locations || ! $p->location_id || isset($branched[$p->id])) ? 'MultiOffice' : $p->location,
                 'phone' => $p->main_phone ?: ($p->support_phone ?: $p->phone), 'multi' => (bool) $p->all_locations,
+                'also' => \App\Support\ItAdmin\ItDroplists::splitTypes($p->other_service_types),
                 'active' => strcasecmp((string) $p->status, 'Inactive') !== 0, 'services' => $kids];
         });
 
-        return response()->json(['providers' => $rows, 'services' => $rows->sum(fn ($r) => count($r['services']))]);
+        return response()->json(['providers' => $rows, 'services' => $rows->sum(fn ($r) => collect($r['services'])->where('kind', '<>', 'device')->count()),
+            'devices' => $rows->sum(fn ($r) => collect($r['services'])->where('kind', 'device')->count())]);
     }
 
     /** MultiBranch on / off from the tree (HTD-IT): on = shown in every location and listed in Applications. */

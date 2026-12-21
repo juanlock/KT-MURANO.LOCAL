@@ -11,7 +11,8 @@ class ItAssetTypes
 {
     private const NET = [
         'hostname' => ['Hostname', 'text'], 'subnet_vlan' => ['Subnet / VLAN', 'text'], 'ports_capacity' => ['Ports / Capacity', 'text'],
-        'firmware_os' => ['Firmware / OS', 'text'], 'physical_location' => ['Physical Location', 'text'], 'provider_vendor' => ['Provider / Vendor', 'text'],
+        'firmware_os' => ['Firmware / OS', 'text'], 'physical_location' => ['Physical Location', 'text'],
+        // provider_vendor removed (HTD-IT 2026-12-18): the device's provider is the linked provider (it_assets.provider_id).
         'support_contract' => ['Support Contract #', 'text'], 'credentials_ref' => ['Credentials Ref', 'text'],
         'backup_config_date' => ['Backup Config Date', 'date'], 'support_status' => ['Support Status', 'text'],
     ];

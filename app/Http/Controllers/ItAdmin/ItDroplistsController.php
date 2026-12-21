@@ -92,6 +92,9 @@ class ItDroplistsController extends ItAdminController
                         [$t, $c] = explode('.', $col);
                         $n += DB::table($t)->where('company_id', $cid)->where($c, $old)->update([$c => $value]);
                     }
+                    if ($list === 'service_types') { // the providers' "Also provides" follow it too
+                        $n += ItDroplists::renameAlsoProvides($cid, $old, $value);
+                    }
                     $done[] = __('renamed :a -> :b', ['a' => $old, 'b' => $value]) . ($n ? " ($n)" : '');
                 }
                 DB::table('it_droplist_options')->where('id', $id)->where('company_id', $cid)->update($row);

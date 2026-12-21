@@ -35,7 +35,7 @@ export const KINDS = {
       { title: ['Provider', 'Proveedor'], fields: [
         { key: 'name', label: ['Name', 'Nombre'], required: true, span: 10 },
         { key: 'service_type', label: ['Service type (sets the IT area)', 'Tipo de servicio (define el área IT)'], type: 'select', options: 'provider_types', span: 8 }, status,
-        { key: 'other_service_types', label: ['Also provides', 'También provee'], span: 10 },
+        { key: 'other_service_types', label: ['Also provides', 'También provee'], type: 'tags', options: 'service_types', span: 10 },
         { key: 'location_id', label: ['Location', 'Ubicación'], type: 'select', options: 'locations', span: 8 },
         // MultiBranch (HTD-IT 2026-12-17, was "Serves every location"): shown in every location and listed in Applications.
         { key: 'all_locations', label: ['MultiBranch (every location + Applications)', 'MultiBranch (todas las ubicaciones + Aplicaciones)'], type: 'switch', span: 6 },

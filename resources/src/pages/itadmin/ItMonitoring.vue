@@ -21,10 +21,45 @@
             <div class="l">{{ t.l }}</div>
           </div>
         </div>
+        <template v-if="nagiosMode">
+          <p class="muted">{{ L('Mode: Nagios -- the state below is read live from the company\'s Nagios servers (Setup -> Settings). Murano\'s own checks are paused.',
+            'Modo: Nagios -- el estado de abajo se lee en vivo de los servidores Nagios de la compañía (Configuración -> Ajustes). Los chequeos propios de Murano están en pausa.') }}
+            <a @click="loadNagios(true)">{{ L('Refresh', 'Actualizar') }}</a></p>
+          <div v-for="e in nagios.errors" :key="e" class="danger">{{ e }}</div>
+          <div class="tiles">
+            <div v-for="(n, k) in nagios.tiles" :key="k" class="tile" @click="ngFilter = ngFilter === k ? '' : k"><div class="n">{{ n }}</div><div class="l">{{ k.toUpperCase() }}</div></div>
+          </div>
+          <a-table class="it-tbl" size="small" :data-source="ngRows" :columns="ngCols" :pagination="{ pageSize: 50 }" :row-key="r => r.server + r.host + (r.service || '')" :loading="ngLoading">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'state'"><span :class="['st', ngClass(record.state)]">{{ record.state }}</span>{{ record.acked ? ' ✔' : '' }}{{ record.downtime ? ' ⏸' : '' }}</template>
+              <template v-else-if="column.key === 'last'">{{ record.last_check ? dateTime(record.last_check) : '—' }}</template>
+              <template v-else-if="column.key === 'dur'">{{ since(record.since) }}</template>
+            </template>
+          </a-table>
+        </template>
+        <template v-else>
         <h3 class="sec-h">{{ L('Current problems', 'Problemas actuales') }}</h3>
         <a-table class="it-tbl" size="small" :data-source="problems" :columns="svcCols" :pagination="false" row-key="id" :loading="loading"
                  :locale="{ emptyText: L('No problems: everything is OK', 'Sin problemas: todo está OK') }">
           <template #bodyCell="{ column, record }"><component :is="cell(column, record)" /></template>
+        </a-table>
+        </template>
+      </template>
+
+      <template #hosts>
+        <p class="muted">{{ L('Each host (device / address) with its services; the host state is its PING check. Click a host to see its services.',
+          'Cada host (equipo / dirección) con sus servicios; el estado del host es su chequeo de PING. Haz clic en un host para ver sus servicios.') }}</p>
+        <a-table class="it-tbl" size="small" :data-source="hostRows" :columns="hostCols" :pagination="false" row-key="key" :loading="loading">
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'state'"><span :class="['st', 's' + (record.hostState ?? 'p')]">{{ record.ping ? hostName(record.hostState) : '—' }}</span></template>
+            <template v-else-if="column.key === 'worst'"><span :class="['st', 's' + (record.worst ?? 'p')]">{{ stName(record.worst) }}</span></template>
+            <template v-else-if="column.key === 'n'">{{ record.checks.length }}</template>
+          </template>
+          <template #expandedRowRender="{ record }">
+            <a-table class="it-tbl" size="small" :data-source="record.checks" :columns="svcCols" :pagination="false" row-key="id">
+              <template #bodyCell="{ column, record: r }"><component :is="cell(column, r)" /></template>
+            </a-table>
+          </template>
         </a-table>
       </template>
 
@@ -81,6 +116,35 @@
       </template>
 
       <template #setup>
+        <h3 class="sec-h">{{ L('Settings', 'Ajustes') }}</h3>
+        <div v-if="cfg" class="frm">
+          <label>{{ L('Monitoring', 'Monitoreo') }}</label>
+          <a-radio-group v-model:value="cfg.mode" :disabled="!can.manage">
+            <a-radio value="murano">{{ L('Murano monitor (these checks)', 'Monitor de Murano (estos chequeos)') }}</a-radio>
+            <a-radio value="nagios">{{ L('Nagios (read the Nagios servers)', 'Nagios (leer los servidores Nagios)') }}</a-radio>
+          </a-radio-group>
+          <label>{{ L('SNMP community', 'Comunidad SNMP') }}</label>
+          <div><a-input-password v-model:value="cfg.snmp_community" :placeholder="cfg.snmp_community_set ? L('(saved -- type to change)', '(guardada -- escribe para cambiar)') : ''" style="width: 220px" />
+            <a-select v-model:value="cfg.snmp_version" :options="[{ value: 1, label: 'v1' }, { value: 2, label: 'v2c' }]" style="width: 80px; margin-left: 6px" /></div>
+          <label>{{ L('NSClient password', 'Clave NSClient') }}</label>
+          <div><a-input-password v-model:value="cfg.nsclient_password" :placeholder="cfg.nsclient_password_set ? L('(saved -- type to change)', '(guardada -- escribe para cambiar)') : ''" style="width: 220px" />
+            {{ L('port', 'puerto') }} <a-input-number v-model:value="cfg.nsclient_port" :min="1" :max="65535" /></div>
+          <label></label><div><a-button v-if="can.manage" type="primary" @click="saveCfg">{{ L('Save settings', 'Guardar ajustes') }}</a-button></div>
+        </div>
+        <h3 class="sec-h">{{ L('Nagios servers', 'Servidores Nagios') }}</h3>
+        <p class="muted">{{ L('Read only (JSON CGIs). Used by the Nagios mode and to import their hosts and services as Murano checks.', 'Solo lectura (CGIs JSON). Se usan en el modo Nagios y para importar sus hosts y servicios como chequeos de Murano.') }}
+          <span v-if="cfg?.imported">· {{ cfg.imported }} {{ L('imported checks', 'chequeos importados') }}</span></p>
+        <a-table class="it-tbl" size="small" :data-source="cfg?.nagios || []" :columns="ngSrvCols" :pagination="false" row-key="id">
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'last'">{{ record.last_import_at ? dateTime(record.last_import_at) : '—' }}</template>
+            <template v-else-if="column.key === 'act'">
+              <span v-if="can.manage" class="acts"><a @click="importNg(record, false)">{{ L('Preview import', 'Vista previa') }}</a><a @click="importNg(record, true)">{{ L('Import', 'Importar') }}</a>
+                <a @click="editNg(record)">✎</a><a class="danger" @click="deleteNg(record)">🗑</a></span>
+            </template>
+          </template>
+        </a-table>
+        <a-button v-if="can.manage" size="small" style="margin-top: 6px" @click="editNg(null)">+ {{ L('Add Nagios server', 'Agregar servidor Nagios') }}</a-button>
+        <pre v-if="importReport" class="cmd">{{ importReport }}</pre>
         <h3 class="sec-h">{{ L('Local agent', 'Agente local') }}</h3>
         <p class="muted">{{ L('The agent is a task on a PC of the location (runs as SYSTEM, no window, also with the screen locked): every few minutes it runs the checks of that location -- ping, ports, web pages of the LAN -- and sends the results. The server checks public targets (web, SSL, DNS, ports) every 10 minutes.',
           'El agente es una tarea en una PC de la ubicación (corre como SYSTEM, sin ventana, también con la pantalla bloqueada): cada pocos minutos corre los chequeos de esa ubicación -- ping, puertos, páginas web de la red local -- y envía los resultados. El servidor revisa lo público (web, SSL, DNS, puertos) cada 10 minutos.') }}</p>
@@ -114,17 +178,50 @@
         <label>{{ L('Name', 'Nombre') }}</label><a-input v-model:value="form.name" />
         <label>{{ L('Type', 'Tipo') }}</label><a-select v-model:value="form.type" :options="typeOpts" @change="onType" />
         <label>{{ L('Target', 'Destino') }}</label><a-input v-model:value="form.target" :placeholder="targetHint" />
-        <template v-if="form.type === 'tcp' || form.type === 'ssl'"><label>{{ L('Port', 'Puerto') }}</label><a-input-number v-model:value="form.port" :min="1" :max="65535" /></template>
+        <template v-if="form.type === 'snmp'">
+          <label>OID</label><a-input v-model:value="form.params.oid" placeholder="1.3.6.1.2.1.1.3.0" />
+          <label>{{ L('Label', 'Etiqueta') }}</label><a-input v-model:value="form.params.label" />
+          <label>{{ L('Warning / critical at', 'Warning / crítico desde') }}</label><div><a-input v-model:value="form.params.w" style="width: 90px" /> / <a-input v-model:value="form.params.c" style="width: 90px" />
+            {{ L('or text expected', 'o texto esperado') }} <a-input v-model:value="form.params.expect" style="width: 140px" /></div>
+        </template>
+        <template v-if="form.type === 'nt'">
+          <label>{{ L('Variable', 'Variable') }}</label><a-select v-model:value="form.params.variable" :options="ntVars" />
+          <label>-l</label><a-input v-model:value="form.params.l" :placeholder="L('CPULOAD: 5,80,90 · disk: C · service / process names', 'CPULOAD: 5,80,90 · disco: C · nombres de servicio / proceso')" />
+          <label>{{ L('Warning / critical', 'Warning / crítico') }}</label><div><a-input v-model:value="form.params.w" style="width: 90px" /> / <a-input v-model:value="form.params.c" style="width: 90px" /></div>
+        </template>
+        <template v-if="form.type === 'qnap'">
+          <label>{{ L('Item', 'Elemento') }}</label><a-select v-model:value="form.params.what" :options="qnapItems" />
+          <template v-if="['cputemp', 'systemp', 'hdtemp'].includes(form.params.what)"><label>{{ L('Warning / critical', 'Warning / crítico') }}</label>
+            <div><a-input v-model:value="form.params.w" style="width: 90px" /> / <a-input v-model:value="form.params.c" style="width: 90px" /> <a-select v-model:value="form.params.unit" :options="[{ value: 'C', label: '°C' }, { value: 'F', label: '°F' }]" style="width: 70px" /></div></template>
+          <template v-if="form.params.what === 'fan'"><label>RPM min / max</label><div><a-input v-model:value="form.params.min" style="width: 90px" /> / <a-input v-model:value="form.params.max" style="width: 90px" /></div></template>
+        </template>
+        <template v-if="['snmp', 'printer', 'qnap', 'nt'].includes(form.type)">
+          <label>{{ form.type === 'nt' ? L('Own password', 'Clave propia') : L('Own community', 'Comunidad propia') }}</label>
+          <div><a-input-password v-model:value="form.secret" style="width: 220px" :placeholder="form.has_secret ? L('(saved -- type to change)', '(guardada -- escribe para cambiar)') : L('empty = the company\'s (Setup)', 'vacío = la de la compañía (Configuración)')" />
+            <a-checkbox v-if="form.has_secret" v-model:checked="form.clear_secret" style="margin-left: 6px">{{ L('Remove', 'Quitar') }}</a-checkbox></div>
+        </template>
+        <template v-if="form.type === 'tcp' || form.type === 'ssl' || form.type === 'ssh' || form.type === 'nt'"><label>{{ L('Port', 'Puerto') }}</label><a-input-number v-model:value="form.port" :min="1" :max="65535" /></template>
         <template v-if="form.type === 'http' || form.type === 'dns'"><label>{{ form.type === 'http' ? L('Text that must be in the page', 'Texto que debe estar en la página') : L('Expected IP', 'IP esperada') }}</label><a-input v-model:value="form.expect" /></template>
-        <template v-if="form.type !== 'ssl' && form.type !== 'dns'"><label>{{ L('Warning / critical at', 'Warning / crítico desde') }}</label>
+        <template v-if="['ping', 'tcp', 'http'].includes(form.type)"><label>{{ L('Warning / critical at', 'Warning / crítico desde') }}</label>
           <div><a-input-number v-model:value="form.warn_ms" :min="1" /> / <a-input-number v-model:value="form.crit_ms" :min="1" /> ms</div></template>
         <template v-if="form.type === 'ssl'"><label>{{ L('Warn days before expiry', 'Avisar días antes de vencer') }}</label><a-input-number v-model:value="form.ssl_warn_days" :min="1" :max="365" /></template>
         <label>{{ L('Run by', 'Lo corre') }}</label>
-        <a-radio-group v-model:value="form.runner"><a-radio value="agent">{{ L('Local agent', 'Agente local') }}</a-radio><a-radio value="server" :disabled="form.type === 'ping'">{{ L('Server (public targets)', 'Servidor (destinos públicos)') }}</a-radio></a-radio-group>
+        <a-radio-group v-model:value="form.runner"><a-radio value="agent" :disabled="serverOnly.includes(form.type)">{{ L('Local agent', 'Agente local') }}</a-radio><a-radio value="server">{{ L('Server (public targets)', 'Servidor (destinos públicos)') }}</a-radio></a-radio-group>
         <label>{{ L('Location', 'Ubicación') }}</label><a-select v-model:value="form.location_id" allow-clear :options="locOpts" @change="loadAssets" />
         <label>{{ L('Device', 'Equipo') }}</label><a-select v-model:value="form.asset_id" allow-clear show-search option-filter-prop="label" :options="assetOpts" />
-        <label>{{ L('Every', 'Cada') }}</label><div><a-input-number v-model:value="form.interval_min" :min="1" :max="1440" /> min · {{ L('alert after', 'alerta tras') }} <a-input-number v-model:value="form.max_attempts" :min="1" :max="10" /> {{ L('failed checks in a row', 'fallas seguidas') }}</div>
+        <label>{{ L('Every', 'Cada') }}</label><div><a-input-number v-model:value="form.interval_min" :min="1" :max="1440" /> min · {{ L('alert after', 'alerta tras') }} <a-input-number v-model:value="form.max_attempts" :min="1" :max="10" /> {{ L('failed checks in a row', 'fallas seguidas') }}, {{ L('re-check every', 're-chequear cada') }} <a-input-number v-model:value="form.retry_min" :min="1" :max="1440" /> min</div>
+        <label>{{ L('Host group', 'Grupo de hosts') }}</label><a-input v-model:value="form.host_group" />
         <label>{{ L('Active', 'Activo') }}</label><div><a-switch v-model:checked="form.enabled" /> &nbsp; {{ L('E-mail alerts', 'Correo de alertas') }} <a-switch v-model:checked="form.notify" /></div>
+      </div>
+    </a-modal>
+
+    <a-modal v-model:open="ngOpen" :title="L('Nagios server', 'Servidor Nagios')" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" @ok="saveNg">
+      <div class="frm">
+        <label>{{ L('Name', 'Nombre') }}</label><a-input v-model:value="ng.name" />
+        <label>URL</label><a-input v-model:value="ng.url" placeholder="https://nagios.example.com/nagios" />
+        <label>{{ L('Username', 'Usuario') }}</label><a-input v-model:value="ng.username" />
+        <label>{{ L('Password', 'Clave') }}</label><a-input-password v-model:value="ng.password" :placeholder="ng.password_set ? L('(saved -- type to change)', '(guardada -- escribe para cambiar)') : ''" />
+        <label>{{ L('Verify SSL', 'Verificar SSL') }}</label><a-switch v-model:checked="ng.verify_ssl" />
       </div>
     </a-modal>
 
@@ -170,6 +267,7 @@ const ST = { 0: 'OK', 1: 'WARNING', 2: 'CRITICAL', 3: 'UNKNOWN' };
 const stName = s => (s === null || s === undefined ? 'PENDING' : ST[s]);
 const tabs = computed(() => [
   { key: 'status', label: L('Status', 'Estado'), icon: 'fa-solid fa-heart-pulse', color: '#d13438' },
+  { key: 'hosts', label: L('Hosts', 'Hosts'), icon: 'fa-solid fa-server', color: '#5c2d91', hidden: !!props.assetId || nagiosMode.value },
   { key: 'services', label: L('Services', 'Servicios'), icon: 'fa-solid fa-list-check', color: '#0078d4' },
   { key: 'alerts', label: L('Alerts', 'Alertas'), icon: 'fa-solid fa-bell', color: '#ca5010' },
   { key: 'charts', label: L('Charts', 'Gráficos'), icon: 'fa-solid fa-chart-line', color: '#038387' },
@@ -285,8 +383,13 @@ const formOpen = ref(false);
 const form = ref({});
 const assets = ref([]);
 const typeOpts = [{ value: 'ping', label: 'PING' }, { value: 'tcp', label: L('TCP port', 'Puerto TCP') }, { value: 'http', label: 'HTTP / HTTPS' },
-  { value: 'ssl', label: L('SSL certificate', 'Certificado SSL') }, { value: 'dns', label: 'DNS' }];
-const targetHint = computed(() => ({ ping: '192.168.1.1', tcp: '192.168.1.10', http: 'https://www.example.com', ssl: 'www.example.com', dns: 'www.example.com' }[form.value.type] || ''));
+  { value: 'ssl', label: L('SSL certificate', 'Certificado SSL') }, { value: 'dns', label: 'DNS' }, { value: 'ssh', label: 'SSH' },
+  { value: 'snmp', label: L('SNMP value (OID)', 'Valor SNMP (OID)') }, { value: 'nt', label: L('Windows server (NSClient)', 'Servidor Windows (NSClient)') },
+  { value: 'printer', label: L('Printer (SNMP)', 'Impresora (SNMP)') }, { value: 'qnap', label: 'QNAP NAS (SNMP)' }];
+const serverOnly = computed(() => data.value?.server_only || ['snmp', 'nt', 'printer', 'qnap']);
+const ntVars = ['CPULOAD', 'USEDDISKSPACE', 'MEMUSE', 'UPTIME', 'SERVICESTATE', 'PROCSTATE', 'FILEAGE', 'CLIENTVERSION'].map(v => ({ value: v, label: v }));
+const qnapItems = ['cputemp', 'systemp', 'hdtemp', 'hdstatus', 'fan', 'raidstatus', 'powerstatus', 'lunstatus', 'sysinfo'].map(v => ({ value: v, label: v }));
+const targetHint = computed(() => ({ ssh: '192.168.1.10', snmp: '192.168.1.1', nt: '192.168.1.5', printer: '192.168.1.50', qnap: '192.168.1.20', ping: '192.168.1.1', tcp: '192.168.1.10', http: 'https://www.example.com', ssl: 'www.example.com', dns: 'www.example.com' }[form.value.type] || ''));
 const locOpts = computed(() => sortByLabel((data.value?.locations || []).map(l => ({ value: l.id, label: l.name }))));
 const assetOpts = computed(() => sortByLabel(assets.value.map(a => ({ value: a.id, label: `${a.asset_tag || a.id} · ${a.type}${a.ip_address ? ' · ' + a.ip_address : ''}` }))));
 async function loadAssets() {
@@ -295,13 +398,15 @@ async function loadAssets() {
   try { assets.value = (await http.get('itadmin/monitoring/assets', { location_id: form.value.location_id })).rows; } catch (e) { /* the list stays empty */ }
 }
 function onType(t) {
-  if (t === 'ping') form.value.runner = 'agent';
+  if (serverOnly.value.includes(t)) form.value.runner = 'server';
+  if (t === 'ssh' && !form.value.port) form.value.port = 22;
+  if (t === 'nt' && !form.value.port) form.value.port = 12489;
   if (t === 'ssl' && !form.value.port) form.value.port = 443;
   if (['ssl', 'dns', 'http'].includes(t) && !form.value.id && !form.value.location_id) form.value.runner = 'server';
 }
 function edit(r) {
-  form.value = r ? { ...r, enabled: !!r.enabled, notify: !!r.notify }
-    : { id: null, name: '', type: 'ping', target: '', port: null, expect: '', warn_ms: 100, crit_ms: 500, ssl_warn_days: 21, runner: 'agent', interval_min: 5, max_attempts: 3,
+  form.value = r ? { ...r, enabled: !!r.enabled, notify: !!r.notify, params: { ...(r.params || {}) }, secret: '', clear_secret: false, retry_min: r.retry_min || 1 }
+    : { id: null, params: {}, secret: '', clear_secret: false, retry_min: 1, host_group: '', name: '', type: 'ping', target: '', port: null, expect: '', warn_ms: 100, crit_ms: 500, ssl_warn_days: 21, runner: 'agent', interval_min: 5, max_attempts: 3,
       enabled: true, notify: true, location_id: loc.value || props.locationId || null, asset_id: props.assetId || null };
   formOpen.value = true;
   loadAssets();
@@ -310,12 +415,99 @@ async function save() {
   const f = form.value;
   const body = { name: f.name, type: f.type, target: f.target, port: f.port || null, expect: f.expect || null, warn_ms: f.warn_ms || null, crit_ms: f.crit_ms || null,
     ssl_warn_days: f.ssl_warn_days || 21, runner: f.runner, interval_min: f.interval_min, max_attempts: f.max_attempts, enabled: !!f.enabled, notify: !!f.notify,
-    location_id: f.location_id || null, asset_id: f.asset_id || null };
+    location_id: f.location_id || null, asset_id: f.asset_id || null, params: f.params || {}, secret: f.secret || null, clear_secret: !!f.clear_secret,
+    retry_min: f.retry_min || 1, host_group: f.host_group || null };
   try {
     await (f.id ? http.post(`itadmin/monitoring/checks/${f.id}`, body) : http.post('itadmin/monitoring/checks', body));
     formOpen.value = false; message.success(L('Check saved', 'Chequeo guardado')); await load();
   } catch (e) { message.error(errorOf(e)); }
 }
+
+// ---- hosts (2026-12-20, HTD-IT's host screens): the checks grouped by device / address
+const hostName = s => (s === null || s === undefined ? 'PENDING' : s === 0 ? 'UP' : 'DOWN');
+const hostRows = computed(() => {
+  const m = new Map();
+  checks.value.forEach(c => {
+    const key = c.asset_id ? 'a' + c.asset_id : 't' + (c.nagios_host || c.target);
+    if (!m.has(key)) m.set(key, { key, name: c.asset || c.nagios_host || c.target, address: c.target, location: c.location, group: c.host_group, checks: [], ping: null });
+    const h0 = m.get(key);
+    h0.checks.push(c);
+    if (c.type === 'ping' && !h0.ping) { h0.ping = c; h0.address = c.target; }
+  });
+  return [...m.values()].map(x => {
+    const states = x.checks.filter(c => c.enabled && c.state !== null).map(c => c.state);
+    return { ...x, hostState: x.ping?.state ?? null, worst: states.length ? Math.max(...states) : null };
+  }).sort((a, b) => (b.worst ?? -1) - (a.worst ?? -1) || String(a.name).localeCompare(String(b.name)));
+});
+const hostCols = computed(() => [
+  { key: 'state', title: L('Host', 'Host'), width: 90 }, { key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', width: 220, ellipsis: true },
+  { key: 'address', title: L('Address', 'Dirección'), dataIndex: 'address', width: 150 },
+  ...(props.locationId ? [] : [{ key: 'location', title: L('Location', 'Ubicación'), dataIndex: 'location', width: 150, ellipsis: true }]),
+  { key: 'group', title: L('Group', 'Grupo'), dataIndex: 'group', ellipsis: true }, { key: 'n', title: L('Services', 'Servicios'), width: 90 },
+  { key: 'worst', title: L('Worst service', 'Peor servicio'), width: 120 },
+]);
+
+// ---- settings + Nagios (2026-12-20, HTD-IT's Settings -> Monitoring and mode switch)
+const cfg = ref(null);
+const nagiosMode = computed(() => data.value?.mode === 'nagios');
+async function loadCfg() {
+  try { const r = await http.get('itadmin/monitoring/settings'); cfg.value = { ...r, snmp_community: '', nsclient_password: '' }; } catch (e) { /* stays hidden */ }
+}
+async function saveCfg() {
+  const c = cfg.value;
+  try {
+    await http.post('itadmin/monitoring/settings', { mode: c.mode, snmp_version: c.snmp_version, nsclient_port: c.nsclient_port,
+      snmp_community: c.snmp_community || null, nsclient_password: c.nsclient_password || null });
+    message.success(L('Settings saved', 'Ajustes guardados')); await loadCfg(); await load(); if (nagiosMode.value) loadNagios(true);
+  } catch (e) { message.error(errorOf(e)); }
+}
+const ngSrvCols = computed(() => [{ key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', width: 160 }, { key: 'url', title: 'URL', dataIndex: 'url', ellipsis: true },
+  { key: 'username', title: L('Username', 'Usuario'), dataIndex: 'username', width: 120 }, { key: 'last', title: L('Last import', 'Última importación'), width: 150 }, { key: 'act', title: '', width: 230 }]);
+const ngOpen = ref(false);
+const ng = ref({});
+function editNg(r) { ng.value = r ? { ...r, password: '', verify_ssl: !!r.verify_ssl } : { id: null, name: 'Nagios', url: '', username: '', password: '', verify_ssl: false }; ngOpen.value = true; }
+async function saveNg() {
+  const n = ng.value;
+  try {
+    await http.post(n.id ? `itadmin/monitoring/nagios/${n.id}` : 'itadmin/monitoring/nagios', { name: n.name, url: n.url, username: n.username || null, password: n.password || null, verify_ssl: !!n.verify_ssl });
+    ngOpen.value = false; await loadCfg();
+  } catch (e) { message.error(errorOf(e)); }
+}
+async function deleteNg(r) {
+  if (!window.confirm(L(`Remove the Nagios server "${r.name}"? Its imported checks stay.`, `¿Quitar el servidor Nagios "${r.name}"? Sus chequeos importados se quedan.`))) return;
+  try { await http.delete(`itadmin/monitoring/nagios/${r.id}`); await loadCfg(); await load(); } catch (e) { message.error(errorOf(e)); }
+}
+const importReport = ref('');
+async function importNg(r, force) {
+  if (force && !window.confirm(L('Import its hosts and services as checks? Existing imported checks are updated.', '¿Importar sus hosts y servicios como chequeos? Los ya importados se actualizan.'))) return;
+  try {
+    const x = await http.post(`itadmin/monitoring/nagios/${r.id}/import`, { force });
+    importReport.value = `${force ? L('Imported', 'Importado') : L('Preview (nothing written)', 'Vista previa (nada escrito)')} -- ${r.name}\n`
+      + `Hosts: ${x.hosts_new} ${L('new', 'nuevos')} / ${x.hosts_updated} ${L('updated', 'actualizados')}\n`
+      + `${L('Services', 'Servicios')}: ${x.services_new} ${L('new', 'nuevos')} / ${x.services_updated} ${L('updated', 'actualizados')}\n`
+      + `${L('Not supported', 'No soportados')}: ${x.unsupported}${x.unsupported_list?.length ? '\n  ' + x.unsupported_list.join('\n  ') : ''}\n`
+      + `${L('Secrets', 'Secretos')}: ${(x.secrets || []).join('; ') || '—'}`;
+    if (force) { await loadCfg(); await load(); }
+  } catch (e) { message.error(errorOf(e)); }
+}
+const nagios = ref({ rows: [], tiles: {}, errors: [] });
+const ngLoading = ref(false);
+const ngFilter = ref('');
+async function loadNagios(fresh = false) {
+  ngLoading.value = true;
+  try { nagios.value = await http.get('itadmin/monitoring/nagios-status', { fresh: fresh ? 1 : undefined }); } catch (e) { message.error(errorOf(e)); } finally { ngLoading.value = false; }
+}
+const ngClass = s => ({ UP: 's0', OK: 's0', WARNING: 's1', DOWN: 's2', CRITICAL: 's2', UNREACHABLE: 's2', UNKNOWN: 's3' }[s] || 'sp');
+const ngRows = computed(() => {
+  const f = ngFilter.value.toUpperCase();
+  return (nagios.value.rows || []).filter(r => !f || r.state === f || (f === 'DOWN' && r.state === 'UNREACHABLE'));
+});
+const ngCols = computed(() => [{ key: 'state', title: L('State', 'Estado'), width: 130 }, { key: 'server', title: 'Nagios', dataIndex: 'server', width: 110 },
+  { key: 'host', title: 'Host', dataIndex: 'host', width: 180, ellipsis: true }, { key: 'service', title: L('Service', 'Servicio'), dataIndex: 'service', width: 200, ellipsis: true },
+  { key: 'last', title: L('Last check', 'Último chequeo'), width: 140 }, { key: 'dur', title: L('Duration', 'Duración'), width: 90 },
+  { key: 'attempt', title: L('Attempt', 'Intento'), dataIndex: 'attempt', width: 80 }, { key: 'output', title: L('Status information', 'Información'), dataIndex: 'output', ellipsis: true }]);
+watch(nagiosMode, v => { if (v) loadNagios(); });
+watch(tab, t => { if (t === 'setup' && !cfg.value) loadCfg(); });
 
 // ---- alerts
 const range = ref([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]);

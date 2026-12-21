@@ -5,6 +5,9 @@
     <a-switch v-else-if="f.type === 'switch'" v-model:checked="d[f.key]" />
     <a-input-number v-else-if="f.type === 'number' || f.type === 'money'" v-model:value="d[f.key]" :min="0" :precision="f.type === 'money' ? 2 : 0" style="width: 100%" />
     <a-date-picker v-else-if="f.type === 'date'" v-model:value="d[f.key]" value-format="YYYY-MM-DD" style="width: 100%" />
+    <!-- pills of a list, stored as "A, B" (provider "Also provides", HTD-IT 2026-12-18); typing adds a new type -->
+    <a-select v-else-if="f.type === 'tags'" :value="splitList(d[f.key])" mode="tags" :options="optionsFor(f)" :token-separators="[',', ';']" :dropdown-style="{ minWidth: '260px' }"
+      @update:value="v => (d[f.key] = v.length ? v.join(', ') : null)" />
     <a-select v-else-if="f.type === 'multinet'" v-model:value="d[f.key]" mode="multiple" :options="netOptions(f)" />
     <a-auto-complete v-else-if="f.type === 'select' && f.free" v-model:value="d[f.key]" :options="optionsFor(f).map(o => ({ value: o.label }))" style="width: 100%" />
     <a-select v-else-if="f.type === 'select'" v-model:value="d[f.key]" allow-clear show-search option-filter-prop="label" :options="optionsFor(f)" :dropdown-style="{ minWidth: '260px' }" />
@@ -35,6 +38,7 @@ defineProps({
   canManage: { type: Boolean, default: false },
 });
 const L = useTr();
+const splitList = t => (t ? String(t).split(/\s*[,;]\s*/).filter(Boolean) : []);
 </script>
 
 <style scoped>

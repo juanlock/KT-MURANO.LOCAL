@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\ItAdmin;
 
 use App\Support\ItAdmin\Monitor;
+use App\Support\ItAdmin\Nagios;
+use App\Support\ItAdmin\NagiosImport;
 use App\Support\PublicUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -19,6 +21,9 @@ use Illuminate\Support\Str;
  *  POST itadmin/monitoring/checks/{id}/{ack|unack|downtime|run}                     POST itadmin/monitoring/seed
  *  POST itadmin/monitoring/agents/{locationId}/install | revoke
  *  GET  api/itadmin-monitor/agent (public, X-Monitor-Token)   POST api/itadmin-monitor/results (public, X-Monitor-Token)
+ * 2026-12-20 (HTD-IT's monitor merged in): SSH / SNMP / NSClient / printer / QNAP checks, the mode switch and Nagios:
+ *  GET|POST itadmin/monitoring/settings   POST itadmin/monitoring/nagios(/{id})   DELETE itadmin/monitoring/nagios/{id}
+ *  POST itadmin/monitoring/nagios/{id}/import (dry run unless force)              GET itadmin/monitoring/nagios-status
  */
 class ItMonitorController extends ItAdminController
 {
@@ -46,6 +51,9 @@ class ItMonitorController extends ItAdminController
             $c->location = $c->location_id ? ($locs[$c->location_id] ?? null) : null;
             $c->in_downtime = $c->downtime_until && now()->lt($c->downtime_until);
             $c->acked = (bool) $c->ack_at;
+            $c->has_secret = ! empty($c->secret_enc);
+            unset($c->secret_enc);   // never sent to the browser
+            $c->params = $c->params ? (json_decode($c->params, true) ?: null) : null;
 
             return $c;
         })->all();
@@ -99,7 +107,7 @@ class ItMonitorController extends ItAdminController
             'tiles' => $t, 'checks' => $checks, 'locations' => $locations, 'agents' => $agents,
             'last_event_id' => (int) DB::table('it_monitor_events')->where('company_id', $cid)->max('id'),
             'can' => ['manage' => $this->can($request, 'itadmin_manage'), 'monitor' => $this->can($request, 'itadmin_monitor')],
-            'types' => Monitor::TYPES,
+            'types' => Monitor::TYPES, 'server_only' => Monitor::SERVER_ONLY, 'mode' => Monitor::mode($cid),
         ]);
     }
 
@@ -177,12 +185,33 @@ class ItMonitorController extends ItAdminController
             'crit_ms' => 'nullable|integer|min:1|max:600000', 'ssl_warn_days' => 'nullable|integer|min:1|max:365', 'runner' => 'required|in:server,agent',
             'interval_min' => 'required|integer|min:1|max:1440', 'max_attempts' => 'required|integer|min:1|max:10', 'enabled' => 'boolean', 'notify' => 'boolean',
             'location_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'isp_connection_id' => 'nullable|integer',
+            'retry_min' => 'nullable|integer|min:1|max:1440', 'host_group' => 'nullable|string|max:191', 'params' => 'nullable|array',
+            'secret' => 'nullable|string|max:255', 'clear_secret' => 'boolean',
         ]);
+        $d['retry_min'] = $d['retry_min'] ?? 1;
+        $d['params'] = json_encode($this->cleanParams($d['type'], $d['params'] ?? []));
+        $secret = $d['secret'] ?? null;
+        $clear = ! empty($d['clear_secret']);
+        unset($d['secret'], $d['clear_secret']);
+        if ($secret !== null && $secret !== '') {
+            $d['secret_enc'] = Crypt::encryptString($secret);
+        } elseif ($clear) {
+            $d['secret_enc'] = null;
+        }
+        if (in_array($d['type'], Monitor::SERVER_ONLY, true) && $d['runner'] !== 'server') {
+            abort(422, __('SNMP, NSClient, printer and QNAP checks run only on the server.'));
+        }
+        if ($d['type'] === 'snmp' && ! preg_match('/^\.?[\d.]+$/', (string) (json_decode($d['params'], true)['oid'] ?? ''))) {
+            abort(422, __('An SNMP check needs an OID (numbers and dots).'));
+        }
+        if ($d['type'] === 'nt' && empty(json_decode($d['params'], true)['variable'])) {
+            abort(422, __('An NSClient check needs a variable.'));
+        }
+        if ($d['type'] === 'qnap' && empty(json_decode($d['params'], true)['what'])) {
+            abort(422, __('A QNAP check needs an item.'));
+        }
         if ($d['type'] === 'tcp' && empty($d['port'])) {
             abort(422, __('A TCP check needs a port.'));
-        }
-        if ($d['type'] === 'ping' && $d['runner'] === 'server') {
-            abort(422, __('Ping runs only on the local agent: the server cannot send ICMP.'));
         }
         foreach (['location_id' => 'it_locations', 'asset_id' => 'it_assets', 'isp_connection_id' => 'it_isp_connections'] as $k => $tb) {
             if (! empty($d[$k])) {
@@ -201,6 +230,24 @@ class ItMonitorController extends ItAdminController
         return $d;
     }
 
+    /** Only the params a type uses (scalars). */
+    private function cleanParams(string $type, array $p): array
+    {
+        $keys = ['ping' => ['warnLoss', 'critLoss', 'packets'], 'snmp' => ['oid', 'label', 'w', 'c', 'expect', 'snmpVersion'],
+            'nt' => ['variable', 'l', 'w', 'c', 'd'], 'printer' => ['snmpVersion'], 'qnap' => ['what', 'unit', 'w', 'c', 'max', 'min', 'snmpVersion', 'address']][$type] ?? [];
+        $out = [];
+        foreach ($keys as $k) {
+            if (isset($p[$k]) && $p[$k] !== '' && is_scalar($p[$k])) {
+                $out[$k] = is_string($p[$k]) ? mb_substr(trim($p[$k]), 0, 255) : $p[$k];
+            }
+        }
+        if (isset($out['variable'])) {
+            $out['variable'] = strtoupper($out['variable']);
+        }
+
+        return $out;
+    }
+
     public function store(Request $request)
     {
         $this->allow($request, 'itadmin_manage');
@@ -216,7 +263,7 @@ class ItMonitorController extends ItAdminController
         $this->allow($request, 'itadmin_manage');
         $c = $this->check($request, $id);
         $d = $this->validated($request, (int) $c->company_id);
-        if ($d['type'] !== $c->type || $d['target'] !== $c->target || (int) ($d['port'] ?? 0) !== (int) $c->port) {
+        if ($d['type'] !== $c->type || $d['target'] !== $c->target || (int) ($d['port'] ?? 0) !== (int) $c->port || json_decode($d['params'], true) != (json_decode((string) $c->params, true) ?: [])) {
             $d += ['state' => null, 'hard_state' => null, 'attempt' => 0, 'state_type' => 'hard', 'last_output' => null, 'ack_at' => null, 'ack_by' => null, 'ack_note' => null];
         }
         DB::table('it_monitor_checks')->where('id', $c->id)->update($d + ['updated_at' => now()]);
@@ -387,6 +434,11 @@ class ItMonitorController extends ItAdminController
         if (! $a) {
             return response()->json(['message' => 'MURANO-REVOKED'], 403);
         }
+        if (Monitor::mode((int) $a->company_id) === Monitor::MODE_NAGIOS) {   // the company reads its Nagios: results not recorded
+            DB::table('it_monitor_agents')->where('id', $a->id)->update(['last_seen_at' => now(), 'stale_alerted' => 0, 'updated_at' => now()]);
+
+            return response()->json(['received' => 0, 'mode' => 'nagios']);
+        }
         DB::table('it_monitor_agents')->where('id', $a->id)->update(['last_seen_at' => now(), 'stale_alerted' => 0, 'last_ip' => $request->ip(),
             'computer' => mb_substr((string) $request->input('computer', ''), 0, 100) ?: null, 'updated_at' => now()]);
         $results = $request->input('results');
@@ -406,5 +458,128 @@ class ItMonitorController extends ItAdminController
         }
 
         return response()->json(['received' => $n]);
+    }
+
+    // ------------------------------------------------------------------ settings, mode switch, Nagios (2026-12-20, from HTD-IT)
+
+    /** The company's monitoring settings (secrets only as "set / not set") and its Nagios servers. */
+    public function settings(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $s = Monitor::settings($cid);
+
+        return response()->json([
+            'mode' => Monitor::mode($cid), 'snmp_version' => (int) ($s->snmp_version ?? 1), 'nsclient_port' => (int) ($s->nsclient_port ?? 12489),
+            'snmp_community_set' => ! empty($s->snmp_community_enc), 'nsclient_password_set' => ! empty($s->nsclient_password_enc),
+            'nagios' => DB::table('it_monitor_nagios')->where('company_id', $cid)->orderBy('name')
+                ->get(['id', 'name', 'url', 'username', 'verify_ssl', 'last_import_at', 'password_enc'])
+                ->map(function ($n) {
+                    $n->password_set = ! empty($n->password_enc);
+                    unset($n->password_enc);
+
+                    return $n;
+                }),
+            'imported' => DB::table('it_monitor_checks')->where('company_id', $cid)->where('source', 'like', 'nagios:%')->count(),
+        ]);
+    }
+
+    public function saveSettings(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['mode' => 'required|in:murano,nagios', 'snmp_version' => 'required|in:1,2', 'nsclient_port' => 'required|integer|min:1|max:65535',
+            'snmp_community' => 'nullable|string|max:255', 'nsclient_password' => 'nullable|string|max:255', 'clear_snmp_community' => 'boolean', 'clear_nsclient_password' => 'boolean']);
+        if ($d['mode'] === 'nagios' && ! DB::table('it_monitor_nagios')->where('company_id', $cid)->exists()) {
+            abort(422, __('Add a Nagios server first.'));
+        }
+        $row = ['mode' => $d['mode'], 'snmp_version' => (int) $d['snmp_version'], 'nsclient_port' => (int) $d['nsclient_port'], 'updated_by' => $request->user('api')->id, 'updated_at' => now()];
+        foreach (['snmp_community', 'nsclient_password'] as $k) {
+            if (! empty($d[$k])) {
+                $row[$k . '_enc'] = Crypt::encryptString($d[$k]);
+            } elseif (! empty($d['clear_' . $k])) {
+                $row[$k . '_enc'] = null;
+            }
+        }
+        DB::table('it_monitor_settings')->updateOrInsert(['company_id' => $cid], $row + (DB::table('it_monitor_settings')->where('company_id', $cid)->exists() ? [] : ['created_at' => now()]));
+        Monitor::forgetSettings();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function saveNagios(Request $request, ?int $id = null)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['name' => 'required|string|max:100', 'url' => 'required|url|max:255', 'username' => 'nullable|string|max:100',
+            'password' => 'nullable|string|max:255', 'verify_ssl' => 'boolean']);
+        $row = ['name' => $d['name'], 'url' => rtrim($d['url'], '/'), 'username' => $d['username'] ?? null, 'verify_ssl' => ! empty($d['verify_ssl']), 'updated_at' => now()];
+        if (! empty($d['password'])) {
+            $row['password_enc'] = Crypt::encryptString($d['password']);
+        }
+        if ($id) {
+            abort_unless(DB::table('it_monitor_nagios')->where('company_id', $cid)->where('id', $id)->update($row) || DB::table('it_monitor_nagios')->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        } else {
+            $id = DB::table('it_monitor_nagios')->insertGetId($row + ['company_id' => $cid, 'created_by' => $request->user('api')->id, 'created_at' => now()]);
+        }
+
+        return response()->json(['id' => $id]);
+    }
+
+    public function deleteNagios(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        abort_unless(DB::table('it_monitor_nagios')->where('company_id', $cid)->where('id', $id)->delete(), 404);
+        if (! DB::table('it_monitor_nagios')->where('company_id', $cid)->exists()) {
+            DB::table('it_monitor_settings')->where('company_id', $cid)->update(['mode' => Monitor::MODE_MURANO, 'updated_at' => now()]);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    /** Import the hosts / services of one Nagios server as checks: a dry run (counts) unless force. */
+    public function importNagios(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $srv = DB::table('it_monitor_nagios')->where('company_id', $this->company($request))->where('id', $id)->first();
+        abort_unless($srv, 404);
+        try {
+            $r = (new NagiosImport($srv, (int) $request->user('api')->id))->run($request->boolean('force'));
+        } catch (\Throwable $e) {
+            abort(422, $e->getMessage());
+        }
+
+        return response()->json($r + ['applied' => $request->boolean('force')]);
+    }
+
+    /** "nagios" mode: the live hosts / services of every Nagios server of the company (problems first). */
+    public function nagiosStatus(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $rows = [];
+        $errors = [];
+        foreach (DB::table('it_monitor_nagios')->where('company_id', $this->company($request))->orderBy('name')->get() as $srv) {
+            $n = new Nagios($srv);
+            if ($request->boolean('fresh')) {
+                $n->forget();
+            }
+            try {
+                $rows = array_merge($rows, $n->hosts(), $n->services());
+            } catch (\Throwable $e) {
+                $errors[] = $srv->name . ': ' . $e->getMessage();
+            }
+        }
+        $rank = ['DOWN' => 0, 'CRITICAL' => 0, 'UNREACHABLE' => 1, 'WARNING' => 2, 'UNKNOWN' => 3, 'PENDING' => 4, 'UP' => 5, 'OK' => 5];
+        usort($rows, fn ($a, $b) => [$rank[$a['state']] ?? 9, $a['host'], (string) $a['service']] <=> [$rank[$b['state']] ?? 9, $b['host'], (string) $b['service']]);
+        $t = ['up' => 0, 'down' => 0, 'ok' => 0, 'warning' => 0, 'critical' => 0, 'unknown' => 0, 'pending' => 0];
+        foreach ($rows as $r) {
+            $k = strtolower($r['state'] === 'UNREACHABLE' ? 'DOWN' : $r['state']);
+            if (isset($t[$k])) {
+                $t[$k]++;
+            }
+        }
+
+        return response()->json(['rows' => $rows, 'tiles' => $t, 'errors' => $errors]);
     }
 }

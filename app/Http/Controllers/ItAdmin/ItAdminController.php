@@ -709,6 +709,7 @@ class ItAdminController extends Controller
         $this->allow($request, 'itadmin_view');
         $cid = $this->company($request);
         $q = DB::table('it_assets as a')->leftJoin('it_locations as l', 'l.id', '=', 'a.location_id')->leftJoin('employees as e', 'e.id', '=', 'a.employee_id')
+            ->leftJoin('it_providers as pv', 'pv.id', '=', 'a.provider_id')
             ->where('a.company_id', $cid)
             ->when($request->filled('location_id'), fn ($q) => $q->where('a.location_id', (int) $request->location_id))
             ->when($request->filled('status'), fn ($q) => $q->where('a.status', $request->status))
@@ -757,7 +758,7 @@ class ItAdminController extends Controller
             }
 
             return \App\Support\ItAdmin\ItTable::respond($request, $q, $cols, [
-                'select' => ['a.*', 'l.name as location', DB::raw("TRIM(CONCAT(COALESCE(e.firstname, ''), ' ', COALESCE(e.lastname, ''))) as employee")],
+                'select' => ['a.*', 'l.name as location', 'pv.name as provider', DB::raw("TRIM(CONCAT(COALESCE(e.firstname, ''), ' ', COALESCE(e.lastname, ''))) as employee")],
                 'countKey' => 'a.id', 'defaultSort' => ['asset_tag', 'asc'], 'status' => "a.status <> 'Retired'",
                 'after' => function ($rows) use ($detail, $dupIps) {
                     ItAssets::hydrate($rows);
@@ -896,7 +897,8 @@ class ItAdminController extends Controller
             'manufacturer' => 'nullable|string|max:191', 'model' => 'nullable|string|max:191', 'serial_number' => 'nullable|string|max:191',
             'work_mode' => 'nullable|in:' . implode(',', ItAssetTypes::WORK_MODES), 'employee_id' => 'nullable|integer',
             'purchase_date' => 'nullable|date', 'warranty_end' => 'nullable|date', 'status' => 'required|in:' . implode(',', ItAssetTypes::STATUSES),
-        ], ['employee_id' => 'employees'], function ($f, $v) use ($cid, $id) {
+            'provider_id' => 'nullable|integer', // the device's provider (HTD-IT 2026-12-18: firewalls show their linked provider)
+        ], ['employee_id' => 'employees', 'provider_id' => 'it_providers'], function ($f, $v) use ($cid, $id) {
             if ($f === 'asset_tag' && DB::table('it_assets')->where('company_id', $cid)->where('asset_tag', $v)->where('id', '<>', $id)->exists()) {
                 $this->fail('value', __('Another device already has the tag :tag.', ['tag' => $v]));
             }
@@ -918,6 +920,7 @@ class ItAdminController extends Controller
             'mgmt_ip_address' => 'nullable|string|max:45', 'mgmt_network_id' => 'nullable|integer',
             'uplink_asset_id' => 'nullable|integer', 'uplink_medium' => 'nullable|string|max:20', 'room_id' => 'nullable|integer',
             'employee_id' => 'nullable|integer', 'assigned_note' => 'nullable|string|max:191', 'purchase_date' => 'nullable|date', 'warranty_end' => 'nullable|date',
+            'provider_id' => 'nullable|integer',
             'status' => 'required|in:' . implode(',', ItAssetTypes::STATUSES), 'work_mode' => 'nullable|in:' . implode(',', ItAssetTypes::WORK_MODES),
             'notes' => 'nullable|string', 'details' => 'nullable|array',
             'macs' => 'nullable|array', 'macs.*.mac' => 'nullable|string|max:30', 'macs.*.label' => 'nullable|string|max:60',
@@ -927,7 +930,7 @@ class ItAdminController extends Controller
         if (DB::table('it_assets')->where('company_id', $cid)->where('asset_tag', $d['asset_tag'])->when($id, fn ($q) => $q->where('id', '<>', $id))->exists()) {
             $this->fail('asset_tag', __('Another device already has the tag :tag.', ['tag' => $d['asset_tag']]));
         }
-        foreach (['employee_id' => 'employees', 'uplink_asset_id' => 'it_assets', 'room_id' => 'it_rooms'] as $f => $t) {
+        foreach (['employee_id' => 'employees', 'uplink_asset_id' => 'it_assets', 'room_id' => 'it_rooms', 'provider_id' => 'it_providers'] as $f => $t) {
             if (! empty($d[$f]) && ! DB::table($t)->where('company_id', $cid)->where('id', $d[$f])->exists()) {
                 $this->fail($f, __('Not found in this company.'));
             }

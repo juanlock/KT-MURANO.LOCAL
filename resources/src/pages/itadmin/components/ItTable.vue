@@ -550,6 +550,9 @@ defineExpose({ reload, rows, total, colFilters });
 .itl-table :deep(.ant-table-column-sorter) { color: #cbd5e1; }
 .itl-table :deep(td.itl-code) { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .itl-table :deep(.ant-table-tbody > tr:nth-child(even) > td) { background: #f8fafc; }
+/* compact rows (HTD-IT 2026-12-18): every standard table a little lower */
+.itl-table :deep(.ant-table-thead > tr > th) { padding-top: 5px !important; padding-bottom: 5px !important; }
+.itl-table :deep(.ant-table-tbody > tr > td) { padding-top: 2px !important; padding-bottom: 2px !important; height: 27px; line-height: 1.25; }
 .itl--fit .itl-table :deep(table) { table-layout: fixed; }
 .itl :deep(.itl-cell) { display: block; overflow: hidden; text-overflow: ellipsis; }
 .itl :deep(a.itl-cell) { color: #0078d4; }

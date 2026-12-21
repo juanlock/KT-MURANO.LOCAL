@@ -1334,6 +1334,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         // Providers & Services tree and the MultiBranch switch (HTD-IT 2026-12-17).
         Route::get('provider-services', [$ct, 'providerServices']);
         Route::post('providers/{id}/multibranch', [$ct, 'providerMultiBranch'])->whereNumber('id');
+        Route::get('providers/{id}/services', [$ct, 'servicesOfProvider'])->whereNumber('id'); // new service: the ones it already has (HTD-IT 2026-12-18)
         // Phase 3 (2026-11-29): the passwords vault (its own permission itadmin_passwords).
         $vt = \App\Http\Controllers\ItAdmin\ItVaultController::class;
         Route::get('vault', [$vt, 'index']);
@@ -1388,6 +1389,14 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('monitoring/checks/{id}/{action}', [$mo, 'act'])->whereNumber('id')->whereIn('action', ['ack', 'unack', 'downtime', 'run']);
         Route::post('monitoring/agents/{locationId}/install', [$mo, 'agentInstall'])->whereNumber('locationId');
         Route::post('monitoring/agents/{locationId}/revoke', [$mo, 'agentRevoke'])->whereNumber('locationId');
+        // 2026-12-20: HTD-IT's monitor merged in -- settings + mode switch, Nagios servers, import, live Nagios state.
+        Route::get('monitoring/settings', [$mo, 'settings']);
+        Route::post('monitoring/settings', [$mo, 'saveSettings']);
+        Route::post('monitoring/nagios', [$mo, 'saveNagios']);
+        Route::post('monitoring/nagios/{id}', [$mo, 'saveNagios'])->whereNumber('id');
+        Route::delete('monitoring/nagios/{id}', [$mo, 'deleteNagios'])->whereNumber('id');
+        Route::post('monitoring/nagios/{id}/import', [$mo, 'importNagios'])->whereNumber('id');
+        Route::get('monitoring/nagios-status', [$mo, 'nagiosStatus']);
         Route::get('locations/{id}/scan', [$sc, 'locationInfo'])->whereNumber('id');
         Route::post('locations/{id}/scan', [$sc, 'locationStart'])->whereNumber('id');
         Route::get('location-scans/{id}/status', [$sc, 'locationStatus'])->whereNumber('id');

@@ -90,6 +90,7 @@
             <a-col :span="8"><a-form-item :label="L('Assigned to', 'Asignado a')"><a-select v-model:value="form.d.employee_id" allow-clear show-search option-filter-prop="label" :options="employeeOptions" /></a-form-item></a-col>
             <a-col :span="8"><a-form-item :label="L('Work mode', 'Modalidad')"><a-select v-model:value="form.d.work_mode" :options="(opts.work_modes || []).map(v => ({ value: v, label: v }))" /></a-form-item></a-col>
             <a-col :span="8"><a-form-item :label="L('Room', 'Sala')"><a-select v-model:value="form.d.room_id" allow-clear :options="roomOptions" /></a-form-item></a-col>
+            <a-col :span="8"><a-form-item :label="L('Provider', 'Proveedor')"><a-select v-model:value="form.d.provider_id" allow-clear show-search option-filter-prop="label" :options="providerOptions.slice(1)" :dropdown-style="{ minWidth: '260px' }" /></a-form-item></a-col>
           </a-row>
 
           <div class="as-sub">{{ L('Network', 'Red') }}</div>
@@ -276,6 +277,8 @@ const columns = computed(() => {
     ...(['firewalls', 'network'].includes(c) ? [] : [{ key: 'wifi_ip_address', title: 'Wi-Fi IP', code: true }, { key: 'wan_ip_address', title: L('ISP IP', 'IP del ISP'), code: true }]),
     { key: 'macs_text', title: L('MAC address(es)', 'Dirección(es) MAC'), code: true },
     { key: 'location', title: L('Location', 'Ubicación') },
+    // the device's provider (HTD-IT 2026-12-18): shown for firewalls / network devices, editable in the row
+    { key: 'provider', title: L('Provider', 'Proveedor'), hidden: !['firewalls', 'network'].includes(c), editable: { field: 'provider_id', type: 'select', options: providerOptions.value } },
     { key: 'employee', title: L('Assigned to', 'Asignado a'), core: true, editable: { field: 'employee_id', type: 'select', options: employeeOptions.value } },
     { key: 'purchase_date', title: L('Purchased', 'Comprado'), type: 'date', code: true, format: fmtDate('purchase_date'), editable: { field: 'purchase_date', type: 'date' } },
     { key: 'warranty_end', title: L('Warranty end', 'Fin de garantía'), type: 'date', code: true, format: fmtDate('warranty_end'), editable: { field: 'warranty_end', type: 'date' } },
@@ -331,6 +334,7 @@ const ST_ES = { Active: 'Activo', Spare: 'De repuesto', 'In Storage': 'En almac�
 const statusName = s => L(s, ST_ES[s] || s);
 const statusOptions = computed(() => (opts.value.statuses || []).map(s => ({ value: s, label: statusName(s) })));
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
+const providerOptions = computed(() => [{ value: null, label: L('— None —', '— Ninguno —') }, ...sortByLabel((opts.value.providers || []).filter(p => p.status !== 'Inactive').map(p => ({ value: p.id, label: p.service_type ? `${p.name} · ${p.service_type}` : p.name })))]);
 const employeeOptions = computed(() => sortByLabel((opts.value.employees || []).map(e => ({ value: e.id, label: e.name }))));
 const typeOptions = computed(() => (opts.value.types || []).map(t => ({ value: t.type, label: t.type })));
 const roomOptions = computed(() => sortByLabel((opts.value.rooms || []).filter(r => r.location_id === form.d.location_id).map(r => ({ value: r.id, label: r.name }))));
@@ -346,7 +350,7 @@ const uplinkOptions = computed(() => sortByLabel(allAssets.value.filter(a => a.i
   .filter(a => ['Firewall', 'Router', 'Switch'].includes(a.type)).map(a => ({ value: a.id, label: `${a.asset_tag} (${a.type})` }))));
 
 const blank = () => ({ asset_tag: '', type: (opts.value.categories || []).find(c => c.key === category.value)?.types?.[0] || 'Computer', status: 'Active',
-  location_id: filters.location_id, manufacturer: '', model: '', serial_number: '', employee_id: null, work_mode: 'Office',
+  location_id: filters.location_id, manufacturer: '', model: '', serial_number: '', employee_id: null, provider_id: null, work_mode: 'Office',
   ip_address: '', ip_network_id: null, wifi_ip_address: '', wifi_network_id: null, wan_ip_address: '', wan_network_id: null, mgmt_ip_address: '', mgmt_network_id: null,
   no_ip: false, uplink_asset_id: null, uplink_medium: null, room_id: null, purchase_date: null, warranty_end: null, assigned_note: '', notes: '', details: {}, macs: [], extra_ips: [] });
 const form = reactive({ open: false, id: null, saving: false, d: blank(), source: '', av: null, remote: [] });
