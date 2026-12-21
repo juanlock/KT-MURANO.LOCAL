@@ -171,7 +171,7 @@ class AuraSoftPassengers
         }
         // The passengers by name key; when two share a name, the one who bought last.
         $byKey = [];
-        foreach (DB::table('transport_passengers')->where('company_id', $companyId)->orderBy('last_purchase')->get(['id', 'name_key', 'phones']) as $p) {
+        foreach (DB::table('transport_passengers')->where('company_id', $companyId)->orderBy('last_purchase')->get(['id', 'name_key', 'phone', 'phones', 'online_tickets', 'last_online']) as $p) {
             $byKey[$p->name_key] = $p;
         }
         $now = now();
@@ -181,9 +181,12 @@ class AuraSoftPassengers
             $phones = array_keys($b['phones']);
             if ($p) {
                 $all = array_values(array_unique(array_merge(json_decode((string) $p->phones, true) ?: [], $phones)));
-                DB::table('transport_passengers')->where('id', $p->id)->update(array_filter([
-                    'phone' => $b['phone'], 'phones' => $all ? json_encode($all) : null, 'online_tickets' => $b['n'], 'last_online' => $b['date'], 'updated_at' => $now,
-                ], fn ($v) => $v !== null));
+                $vals = array_filter(['phone' => $b['phone'], 'phones' => $all ? json_encode($all) : null, 'online_tickets' => $b['n'], 'last_online' => $b['date']],
+                    fn ($v) => $v !== null);
+                // Only a passenger that changes is written (2026-12-21: Hostinger limits the queries per hour).
+                if (array_filter($vals, fn ($v, $k) => (string) $p->{$k} !== (string) $v, ARRAY_FILTER_USE_BOTH)) {
+                    DB::table('transport_passengers')->where('id', $p->id)->update($vals + ['updated_at' => $now]);
+                }
                 $matched++;
                 continue;
             }

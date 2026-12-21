@@ -175,6 +175,14 @@ class JelafBridge
                         $message = 'No entró a Ventas por punto de venta: '.mb_substr($e->getMessage(), 0, 200);
                     }
                 }
+                if ($code === 'VENTAWEB' && $n) {
+                    try {
+                        $imp = TransportPassengers::importBridgeRows((int) $bridge->company_id, $rows, "VENTAWEB $day");
+                        $message = "Ventas por internet: {$imp['new']} nuevas de {$imp['rows']}";
+                    } catch (\Throwable $e) {
+                        $message = 'No entró a Ventas por internet: '.mb_substr($e->getMessage(), 0, 200);
+                    }
+                }
             }
         }
         DB::table('transport_jelaf_bridges')->where('id', $bridge->id)->update(['last_seen_at' => now(), 'last_pc' => $pc ? mb_substr($pc, 0, 60) : null]);
@@ -212,6 +220,31 @@ class JelafBridge
         }
 
         return $n;
+    }
+
+    /**
+     * Every VENTAWEB day already in the archive -> transport_online_sales (2026-12-21: until then the days were only kept as
+     * files), then the passengers get their phones (TransportPassengers::rebuild with phones). Repeatable: rows never double.
+     *
+     * @return array{days:int, rows:int, new:int}
+     */
+    public static function replayWebSales(int $cid): array
+    {
+        $days = $rows = $new = 0;
+        foreach (glob(JelafSync::archiveDir(self::folder('VENTAWEB')).'/VENTAWEB *.json') ?: [] as $f) {
+            $data = json_decode((string) file_get_contents($f), true);
+            if (is_array($data) && $data && preg_match('/(\d{4}-\d\d-\d\d)\.json$/', $f, $m)) {
+                $imp = TransportPassengers::importBridgeRows($cid, $data, "VENTAWEB {$m[1]}");
+                $days++;
+                $rows += $imp['rows'];
+                $new += $imp['new'];
+            }
+        }
+        if ($new) {
+            TransportPassengers::rebuild($cid, true);
+        }
+
+        return ['days' => $days, 'rows' => $rows, 'new' => $new];
     }
 
     /** The file of a bridge run, if still on disk. */

@@ -31,7 +31,7 @@ class TransportJelafBridgeKey extends Command
             'key_enc' => Crypt::encryptString($key), 'created_at' => now(), 'updated_at' => now()]);
         // Never printed (Jarvis reads this console): written to llave.txt, which goes into C:\MuranoPuente with the scripts;
         // instalar.ps1 stores it encrypted for that Windows user and deletes the file.
-        $file = $this->option('file') ?: base_path('KT-TOOLS/files/turismo/puente/llave.txt');
+        $file = $this->option('file') ?: base_path('KT-TOOLS/files/Turismo Cautivo (1025)/puente/llave.txt');
         @mkdir(dirname($file), 0775, true);
         file_put_contents($file, json_encode(['bridge' => $id, 'key' => $key, 'murano' => rtrim((string) ($this->option('url') ?: config('app.url')), '/')]));
         $this->info("Puente $id creado. Llave escrita en $file (cópiala a C:\\MuranoPuente de la PC; instalar.ps1 la guarda cifrada y la borra).");

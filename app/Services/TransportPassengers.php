@@ -54,6 +54,38 @@ class TransportPassengers
             }
             $cur['name'][] = $l;
         }
+
+        return self::storeOnline($cid, $recs, basename($file));
+    }
+
+    /**
+     * The Puente's VENTAWEB day (Pasajes -> Reporte de ventas de pasajes, WEB and REDBUS by sale date: Fecha_Viaje,
+     * FECH_VENTA, NOMBRE "Name,Surname,Surname", TELEFONO, Tipo) -> transport_online_sales, like the PDF (2026-12-21, user:
+     * "todo lo que sume como data es importante"). Same unique key, so a day sent again, or also in a PDF, never doubles.
+     *
+     * @return array{file:string, rows:int, new:int, channel:string, from:?string, to:?string}
+     */
+    public static function importBridgeRows(int $cid, array $rows, string $source): array
+    {
+        $d = fn ($v) => preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})#', (string) $v, $a) ? sprintf('%04d-%02d-%02d', $a[3], $a[2], $a[1]) : null;
+        $recs = [];
+        foreach ($rows as $r) {
+            $travel = $d($r['Fecha_Viaje'] ?? null);
+            $sold = $d($r['FECH_VENTA'] ?? null);
+            $channel = strtolower(str_replace(' ', '', (string) ($r['Tipo'] ?? '')));
+            if (! $travel || ! $sold || $channel === '') {
+                continue;
+            }
+            $recs[] = ['travel' => $travel, 'sold' => $sold, 'channel' => $channel, 'phone' => trim((string) ($r['TELEFONO'] ?? '')) ?: null,
+                'name' => [str_replace(',', ' ', (string) ($r['NOMBRE'] ?? ''))]];
+        }
+
+        return self::storeOnline($cid, $recs, $source);
+    }
+
+    /** @param array<int, array{travel:string, sold:string, channel:string, phone:?string, name:array<int,string>}> $recs */
+    private static function storeOnline(int $cid, array $recs, string $source): array
+    {
         $seen = [];
         $rows = [];
         foreach ($recs as $r) {
@@ -62,12 +94,13 @@ class TransportPassengers
             if ($key === '') {
                 continue;
             }
-            $phone = $r['phone'] ? (AuraSoftPassengers::phone($r['phone']) ?: null) : null;
+            // No phone = '' (never NULL): the unique key ignores NULLs, so a sale without a phone came back on every import.
+            $phone = $r['phone'] ? AuraSoftPassengers::phone($r['phone']) : '';
             $u = implode('|', [$r['channel'], $r['travel'], $r['sold'], $key, $phone]);
             $seen[$u] = ($seen[$u] ?? 0) + 1;
             $rows[] = ['company_id' => $cid, 'channel' => $r['channel'], 'travel_date' => $r['travel'], 'sold_date' => $r['sold'],
                 'passenger' => mb_substr($name, 0, 150), 'name_key' => $key, 'phone' => $phone, 'occurrence' => $seen[$u],
-                'source_file' => mb_substr(basename($file), 0, 190), 'created_at' => now()];
+                'source_file' => mb_substr($source, 0, 190), 'created_at' => now()];
         }
         $before = DB::table('transport_online_sales')->where('company_id', $cid)->count();
         foreach (array_chunk($rows, 500) as $chunk) {
@@ -75,7 +108,7 @@ class TransportPassengers
         }
         $travel = array_column($rows, 'travel_date');
 
-        return ['file' => basename($file), 'rows' => count($rows), 'new' => DB::table('transport_online_sales')->where('company_id', $cid)->count() - $before,
+        return ['file' => $source, 'rows' => count($rows), 'new' => DB::table('transport_online_sales')->where('company_id', $cid)->count() - $before,
             'channel' => implode('/', array_unique(array_column($rows, 'channel'))), 'from' => $travel ? min($travel) : null, 'to' => $travel ? max($travel) : null];
     }
 

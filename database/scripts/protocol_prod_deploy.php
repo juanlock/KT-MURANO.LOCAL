@@ -238,6 +238,9 @@ try {
     echo $mig;
     if (preg_match('/production backup: (\S+)/', $mig, $m)) $dbBackup = $m[1];
     echo $sh('php artisan optimize:clear | tail -1'), PHP_EOL;
+    // The satellite installer's cached base (storage/app/satellite/base-<old version>.zip, ~355 MB) is stale once the
+    // code changes: it goes now instead of waiting for the next satellite download (user, 2026-12-21: hosting space).
+    echo $sh('n=$(ls storage/app/satellite/base-*.zip 2>/dev/null | wc -l); rm -f storage/app/satellite/base-*.zip storage/app/satellite/base-*.zip.part; echo "satellite base cache removed: $n"'), PHP_EOL;
 } finally {
     $restoreEnv();
     echo $sh('php artisan up | tail -1'), PHP_EOL;

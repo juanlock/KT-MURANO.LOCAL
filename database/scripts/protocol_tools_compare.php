@@ -7,11 +7,11 @@
  *   - only here         -> what the next push uploads
  *   - only in the cloud -> what the next push would DELETE there (bring it down first: $toolsMode = 'merge' in protocol_tools_sync.php)
  *   - different         -> newer here (goes up) / newer in the cloud (a push would overwrite it)
- * grouped by folder (2 levels, e.g. files/turismo), plus the cloud's last push (PC and time).
+ * grouped by folder (2 levels, e.g. files/Turismo Cautivo (1025)), plus the cloud's last push (PC and time).
  *
  *   php artisan tinker --execute="require 'D:\WEBSITES-LOCAL\KT-MURANO.LOCAL\database\scripts\protocol_tools_compare.php';"
  *   $toolsCompareList = true;          -- also every file name (up to 200 per kind)
- *   $toolsComparePath = 'files/turismo'; -- only that folder
+ *   $toolsComparePath = 'files/Turismo Cautivo (1025)'; -- only that folder
  */
 
 $local = base_path('KT-TOOLS');

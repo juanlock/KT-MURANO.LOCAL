@@ -8,10 +8,31 @@
       <span>S/ <b>{{ money(held.amount) }}</b></span>
       <span><b>{{ num(validatedTrips) }}</b> {{ L('departures validated', 'salidas validadas') }}</span>
       <span v-if="Number(held.no_bus)">{{ num(held.no_bus) }} {{ L('of other vehicles', 'de otros vehículos') }}</span>
-      <a-tooltip :title="L('Each load counts once (its Repsol dispatch note): when two files bring it, only its invoice and billing status are refreshed. Each load is shared among the departures of its bus until the next load (about 2 per load: the round trip); those departures show their fuel in blue on every board.', 'Cada carga cuenta una sola vez (su nota de despacho de Repsol): si dos archivos la traen, solo se actualizan su factura y su estado de facturación. Cada carga se reparte entre las salidas de su bus hasta la siguiente carga (unas 2 por carga: la vuelta); esas salidas muestran su combustible en azul en todos los tableros.')">
+      <a-tooltip :title="L('Each load counts once (its Repsol dispatch note): when two files bring it, only its invoice and billing status are refreshed. On the accounting reports (Production by bus, Day sales) each load goes whole to the first departure of its bus after it; Profit shares it by km. Those departures show their fuel in blue.', 'Cada carga cuenta una sola vez (su nota de despacho de Repsol): si dos archivos la traen, solo se actualizan su factura y su estado de facturación. En los reportes de cuadre (Producción por bus, Ventas del día) cada carga va completa a la primera salida de su bus después de cargar; Ganancia la reparte por km. Esas salidas muestran su combustible en azul.')">
         <InfoCircleOutlined class="i" />
       </a-tooltip>
     </div>
+
+    <!-- Loads that reach no report (2026-12-21): plates that are no bus of Murano. -->
+    <a-alert v-if="noBus.length" type="warning" show-icon class="nobus">
+      <template #message>
+        {{ L(`${noBus.length} Repsol plates are not buses of Murano: S/ ${money(noBusAmount)} in ${num(noBusLoads)} loads reach no report.`,
+          `${noBus.length} placas de Repsol no son buses de Murano: S/ ${money(noBusAmount)} en ${num(noBusLoads)} cargas no entran a ningún reporte.`) }}
+        <template v-if="noBusFleet.length"><b>{{ L(`${noBusFleet.length} of them are marked as buses (${noBusFleet.map(p => p.plate).join(', ')}): add them to the fleet or fix the plate.`,
+          `${noBusFleet.length} figuran como buses (${noBusFleet.map(p => p.plate).join(', ')}): agréguelos a la flota o corrija la placa.`) }}</b></template>
+        <a-popover placement="bottomLeft">
+          <template #content>
+            <table class="nobus-t">
+              <tr><th>{{ L('Plate', 'Placa') }}</th><th>{{ L('Repsol group', 'Grupo Repsol') }}</th><th class="r">{{ L('Loads', 'Cargas') }}</th><th class="r">S/</th><th>{{ L('Period', 'Período') }}</th></tr>
+              <tr v-for="p in noBus" :key="p.plate" :class="{ fleet: p.is_bus }">
+                <td>{{ p.plate || '—' }}</td><td>{{ p.cost_center || '—' }}</td><td class="r">{{ num(p.n) }}</td><td class="r">{{ money(p.amount) }}</td><td>{{ date(p.d1) }} – {{ date(p.d2) }}</td>
+              </tr>
+            </table>
+          </template>
+          <a class="nobus-a">{{ L('See plates', 'Ver placas') }}</a>
+        </a-popover>
+      </template>
+    </a-alert>
 
     <a-card size="small" class="panel">
       <div class="side-head">
@@ -110,6 +131,10 @@ const busy = ref('');
 
 const crud = useCrudTable('transport/fuel', { rowsKey: 'rows', sortField: 'created_at', sortType: 'desc', limit: 20 });
 const held = computed(() => crud.payload.value?.held || null);
+const noBus = computed(() => crud.payload.value?.no_bus_plates || []);
+const noBusFleet = computed(() => noBus.value.filter(p => p.is_bus));
+const noBusAmount = computed(() => noBus.value.reduce((s, p) => s + Number(p.amount || 0), 0));
+const noBusLoads = computed(() => noBus.value.reduce((s, p) => s + Number(p.n || 0), 0));
 const validatedTrips = computed(() => crud.payload.value?.validated_trips || 0);
 const columns = computed(() => [
   { title: L('Uploaded', 'Subido'), key: 'created_at', dataIndex: 'created_at', sorter: true, width: 132 },
@@ -207,6 +232,13 @@ async function remove(rec) {
 .fuel { display: flex; flex-direction: column; gap: 10px; }
 .held { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; padding: 6px 10px; border-radius: 6px; background: rgba(37, 99, 235, 0.07); }
 .held .i { opacity: 0.6; cursor: help; }
+.nobus { margin-top: 8px; font-size: 13px; }
+.nobus-a { margin-left: 8px; }
+.nobus-t { font-size: 12px; border-collapse: collapse; }
+.nobus-t th, .nobus-t td { padding: 2px 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); white-space: nowrap; }
+.nobus-t th { text-align: left; }
+.nobus-t .r { text-align: right; }
+.nobus-t tr.fleet td { font-weight: 600; color: #b45309; }
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .side-head h3 { margin: 0; font-size: 14px; }
 .sum { font-size: 12px; opacity: 0.8; font-variant-numeric: tabular-nums; }

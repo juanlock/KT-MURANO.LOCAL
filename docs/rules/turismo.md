@@ -122,7 +122,7 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   salidas** (Mayte and Julio's first board), then **Mando operativo** (`transport_outlook`, also `/transport/outlook`: upcoming
   departures red / amber / green against variable and full cost, booking curve, marketing focus by week). The demo sells
   online ahead (`TransportDemoDay::advance`, 3 weeks: `AHEAD_DAYS`). The client fills the requirement workbooks
-  `KT-TOOLS/files/turismo/requerimientos/Req00..Req12` (our values to confirm in green). Still to build: Jelaf import, the parcels
+  `KT-TOOLS/files/Turismo Cautivo (1025)/03 Requerimientos del cliente/Formularios Req00-Req12 vigentes` (our values to confirm in green). Still to build: Jelaf import, the parcels
   module (labels, scan states, distribution panel, cargo vehicle), attendance by phone (GPS + selfie), the pass-through agent's
   screen, the maintenance history per vehicle.
 - **Turismo Cautivo's six roles (user's rule, 2026-11-19: the client was overwhelmed, "focalizar en lo que tiene ahorita"; migration
@@ -135,7 +135,7 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   Administración y Contabilidad, Terminal POS, Tripulación, Mecánico, Info, Helpdesk, Website, Sales Agent, Online Store (logins disabled),
   the per-agency supervisor and calidad logins. Email Office off; Suppliers stays (the workshops are suppliers). Menu: "Módulos adicionales"
   hidden (Forms in Back Office), Salidas de hoy / fuel / assignments / fleet reports hidden. `CompanyRoles::syncManager` keeps the
-  Manager's `menu_hide:*`. Requirement Excel files and flyers: one per role, `KT-TOOLS/files/turismo/roles/`.
+  Manager's `menu_hide:*`. Requirement Excel files and flyers: one per role, `KT-TOOLS/files/Turismo Cautivo (1025)/06 Flyers por rol/` (sent copies in `03 Requerimientos del cliente/Enviados al cliente por rol/`). Folder map of `files/Turismo Cautivo (1025)` (2026-12-21): its `00 LEEME.txt`; `JELAF_INTEGRACION` and `puente` are read by code -- never rename them.
 
 - **Transport agencies = Locations (user's rule, 2026-11-03):** each agency
   (`transport_locations` kind agency) has its warehouse
@@ -156,7 +156,12 @@ its `failed_jobs` table has the `uuid` column -- checked 2026-11-10; writing `QU
   trips) - fuel - maintenance - depreciation - tolls - agency (`transport_locations.daily_cost`,
   S/ 50 a day at Turismo, shared among that day's departures; idle days in the totals) - meals (`settings.transport_meal_cost` per DELUXE (VIP) ticket sold, none for regular seats: snack and drink, S/ 10 at Turismo; user's rule, 2026-11-05). Maintenance and depreciation go by km (the
   bus's cost per km x the route's km; depreciation = (price - residual) / useful life);
-  fuel = the trip's real `fuel_cost`, else the bus's cost per km, flagged estimated; tolls =
+  fuel = the trip's real `fuel_cost`, else the bus's cost per km, flagged estimated (the per-km Repsol share,
+  `fuel_validated`, is for Ganancia / profit only). **Accounting reports use Repsol as it is** (user, 2026-12-21, Mayte's
+  C0P967 18-12: "si te dan un valor obtenido por un reporte ese es el que prima"): Producción por bus, its round trips, Ventas
+  del día and their Excel take `fuel_repsol` -- each load whole on the bus's first departure at or after it
+  (`TransportFuel::allocateReal`, `transport_fuel_loads.trip_id`) -- and the per-km figure only as a helper (popup /
+  column DETALLE COMBUSTIBLE, with the difference). Never averages on a report to reconcile; tolls =
   the trip's `transport_tolls`, else the route's `toll_cost`, flagged expected; missing
   data is listed, never guessed. A scheduled trip is "pending", not a loss. Buses have
   `seats` (POS blocks the seat over the limit; no seat map yet) and cargo limits;

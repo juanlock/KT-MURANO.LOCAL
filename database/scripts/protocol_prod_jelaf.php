@@ -3,9 +3,9 @@
 /*
  * Wake-up (murano:from-prod), AuraSoft / Jelaf files (user's rule, 2026-12-02): the 22:00 sync on the server keeps the
  * reports it downloads in storage/app/jelaf/archive/<sub>/ (JelafSync::archiveDir). This brings the ones this PC lacks
- * into KT-TOOLS/files/turismo/JELAF_INTEGRACION/<sub>/, and from there the KT-TOOLS sync (Drive / OneDrive) carries them
- * to every PC. Production is only READ; nothing is deleted on either side; a local file with the same name and size is
- * left alone.
+ * into KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION/<sub>/, and from there the KT-TOOLS sync (Drive / OneDrive) carries them
+ * to every PC. A local file with the same name and size is left alone; nothing is deleted on a PC or in a cloud. On the
+ * server, files older than 60 days that this PC and both clouds already hold are deleted (2026-12-21, clean-up below).
  *
  *   php artisan tinker --execute="require '<repo>/database/scripts/protocol_prod_jelaf.php';"
  */
@@ -52,14 +52,16 @@ if (is_string($jProd) && str_contains($jProd, 'JELAF_PASSWORD')) {
 }
 
 $src = $root.'/storage/app/jelaf/archive';
-$list = (string) $jx->exec('[ -d '.escapeshellarg($src).' ] && cd '.escapeshellarg($src).' && find . -type f -printf "%P\t%s\n"');
-$dest = base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION');
-$new = 0; $same = 0; $failed = [];
+$list = (string) $jx->exec('[ -d '.escapeshellarg($src).' ] && cd '.escapeshellarg($src).' && find . -type f -printf "%P\t%s\t%T@\n"');
+$dest = base_path('KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION');
+$new = 0; $same = 0; $failed = []; $here = [];
 foreach (preg_split('/\r?\n/', trim($list)) as $line) {
     if (! str_contains($line, "\t")) {
         continue;
     }
-    [$p, $s] = explode("\t", $line, 2);
+    $parts = explode("\t", $line);
+    [$p, $s] = $parts;
+    $mt = (int) ($parts[2] ?? 0);
     // The server's old folder of the automatic Pasajeros Frecuentes lands in the renamed one here (2026-12-02).
     // Every automatic folder ends in --AUTOMATICO (2026-12-09): the server's pre-12-09 paths land in the new names.
     $lp = $p;
@@ -72,6 +74,7 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
     $local = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $lp);
     if (is_file($local) && filesize($local) === (int) $s) {
         $same++;
+        $here[] = [$p, $lp, (int) $s, $mt];
         continue;
     }
     @mkdir(dirname($local), 0775, true);
@@ -80,12 +83,13 @@ foreach (preg_split('/\r?\n/', trim($list)) as $line) {
         @unlink($local);
         rename($tmp, $local);
         $new++;
+        $here[] = [$p, $lp, (int) $s, $mt];
     } else {
         @unlink($tmp);
         $failed[] = $p;
     }
 }
-echo "Jelaf files (server -> KT-TOOLS/files/turismo/JELAF_INTEGRACION): $new downloaded, $same already here",
+echo "Jelaf files (server -> KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION): $new downloaded, $same already here",
     ($failed ? ', FAILED '.count($failed).': '.implode(', ', array_slice($failed, 0, 10)) : ''), PHP_EOL;
 
 // ...and straight on to OneDrive and Google Drive (user, 2026-12-09: "quiero tenerlos en mis OneDrive y GDrive"), right after
@@ -125,6 +129,35 @@ foreach ($cloudRoots as $cloud => $root) {
     echo "Jelaf files -> $cloud: $copied copied (add only)", PHP_EOL;
 }
 
+// Server space (user, 2026-12-21: "del hosting lo eliminas para no cargarlo"): a report file older than 60 days is deleted
+// from storage/app/jelaf/archive ONLY when this PC's KT-TOOLS and BOTH clouds hold it with the same size. Nothing scheduled
+// reads old days back (boardingDay always downloads fresh); the PCs and the clouds keep every file. A cloud missing on this
+// PC = nothing is deleted. The folder notes (LEEME*) stay.
+$pruneDays = 60;
+$cut = time() - $pruneDays * 86400;
+$gone = $waiting = 0;
+if (count($cloudRoots) < 2) {
+    echo "Jelaf server clean-up: skipped (this PC does not have both clouds).\n";
+} else {
+    foreach ($here as [$p, $lp, $s, $mt]) {
+        if (! $mt || $mt >= $cut || str_starts_with(basename($p), 'LEEME')) {
+            continue;
+        }
+        $inClouds = true;
+        foreach ($cloudRoots as $root) {
+            $c = $root.DIRECTORY_SEPARATOR.$rel.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $lp);
+            $inClouds = $inClouds && is_file($c) && filesize($c) === $s;
+        }
+        if (! $inClouds) {
+            $waiting++;
+            continue;
+        }
+        $jx->delete($src.'/'.$p) ? $gone++ : $waiting++;
+    }
+    echo "Jelaf server clean-up (older than $pruneDays days, already on this PC + both clouds): $gone deleted on the server",
+        ($waiting ? ", $waiting kept (not in both clouds yet)" : ''), PHP_EOL;
+}
+
 // The files people UPLOAD in Murano (user, 2026-12-02: "quiero esos archivos en todas las dev pc, por eso la ruta"): AuraSoft
 // (Integración -> Producción AuraSoft) and Repsol (Combustible Repsol) live in public/files/company_{id}/transport/... --
 // the app serves them from there, so they stay -- and a COPY goes to JELAF_INTEGRACION/<report>/Subidos/ with its
@@ -133,18 +166,21 @@ $folders = ['production' => 'G01 Reporte Produccion Para Bus--AUTOMATICO','liqui
     'detail' => '08 Liquidacion por cajero y punto de venta', 'parcels' => '09 Kardex de encomiendas'];
 $copies = [];
 foreach (\Illuminate\Support\Facades\DB::table('transport_aurasoft_imports')->whereNotNull('file')->get(['id', 'kind', 'file', 'original_name']) as $i) {
-    $copies[] = [$i->file, ($folders[$i->kind] ?? 'G01 Reporte Produccion Para Bus--AUTOMATICO').'/'.\App\Services\JelafSync::JUAN, $i->original_name, $i->id];
+    $copies[] = [$i->file, $folders[$i->kind] ?? 'G01 Reporte Produccion Para Bus--AUTOMATICO', $i->original_name, $i->id];
 }
 foreach (\Illuminate\Support\Facades\DB::table('transport_fuel_imports')->whereNotNull('file')->get(['id', 'file', 'original_name']) as $i) {
-    $copies[] = [$i->file, '10 Combustible Repsol/'.\App\Services\JelafSync::JUAN, $i->original_name, $i->id];
+    $copies[] = [$i->file, '10 Combustible Repsol', $i->original_name, $i->id];
 }
 $up = $upSame = 0;
-foreach ($copies as [$rel, $sub, $name, $id]) {
+foreach ($copies as [$rel, $folder, $name, $id]) {
     $from = public_path($rel);
     if (! is_file($from)) {
         continue;
     }
     $name = preg_replace('/[\\\\\/:*?"<>|]/', '-', (string) ($name ?: basename($rel)));
+    // Straight to the subfolder organizeArchive() keeps it in (a name with "(bajado ...)" = Jarvis's), so it is not moved
+    // and copied again on every Wake-up (2026-12-21).
+    $sub = \App\Services\JelafSync::placeFor($folder, $name);
     $to = $dest.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $sub).DIRECTORY_SEPARATOR.$name;
     // The same name already there with other bytes (another upload with that name): keep both, this one with its id.
     if (is_file($to) && filesize($to) !== filesize($from)) {
@@ -157,7 +193,7 @@ foreach ($copies as [$rel, $sub, $name, $id]) {
     @mkdir(dirname($to), 0775, true);
     copy($from, $to) ? $up++ : null;
 }
-echo "Uploaded AuraSoft / Repsol files (public/files -> JELAF_INTEGRACION/.../Bajados por Juan): $up copied, $upSame already there", PHP_EOL;
+echo "Uploaded AuraSoft / Repsol files (public/files -> JELAF_INTEGRACION/<report>/<subfolder>): $up copied, $upSame already there", PHP_EOL;
 // Every file in its place: Bajados por Juan / Bajados por Jarvis--AUTOMATICO (2026-12-09).
 echo 'JELAF_INTEGRACION organized: '.\App\Services\JelafSync::organizeArchive().' files moved', PHP_EOL;
 echo 'LEEME--AUTOMATICO.txt written: '.\App\Services\JelafSync::writeReadmes(), PHP_EOL;

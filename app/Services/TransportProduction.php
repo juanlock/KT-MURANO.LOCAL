@@ -36,7 +36,7 @@ class TransportProduction
             ->when($warehouses !== null, fn ($q) => $q->whereIn('o.warehouse_id', $warehouses))
             ->when($vehicleId, fn ($q) => $q->where('t.vehicle_id', $vehicleId))
             ->orderBy('t.departure_at')
-            ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_cost', 't.fuel_validated', 't.reported_passengers', 't.reported_income', 't.reported_parcels',
+            ->get(['t.id', 't.vehicle_id', 't.departure_at', 't.fuel_cost', 't.fuel_validated', 't.fuel_repsol', 't.reported_passengers', 't.reported_income', 't.reported_parcels',
                 't.reported_parcel_income', 't.reported_excess_income', 't.source', 't.route_id', 'r.origin_id', 'r.toll_cost as route_toll',
                 'o.name as origin', 'v.name as bus', 'v.model as category', 'v.seats', 'v.plate_number']);
         $ids = $rows->pluck('id')->all();
@@ -44,19 +44,26 @@ class TransportProduction
         $parcels = DB::table('transport_parcels')->whereIn('trip_id', $ids ?: [0])->whereNull('deleted_at')->where('status', '!=', 'cancelled')
             ->selectRaw('trip_id, COUNT(*) n, SUM(price) s')->groupBy('trip_id')->get()->keyBy('trip_id');
         $tolls = DB::table('transport_tolls')->whereIn('trip_id', $ids ?: [0])->whereNull('deleted_at')->selectRaw('trip_id, SUM(amount) s')->groupBy('trip_id')->pluck('s', 'trip_id');
+        // The Repsol loads each departure got (the helper that explains its fuel, 2026-12-21).
+        $loads = DB::table('transport_fuel_loads')->whereIn('trip_id', $ids ?: [0])->orderBy('loaded_at')
+            ->get(['trip_id', 'loaded_at', 'city', 'station', 'gallons', 'unit_price', 'amount'])->groupBy('trip_id');
 
-        return $rows->map(function ($t) use ($tickets, $parcels, $tolls) {
+        return $rows->map(function ($t) use ($tickets, $parcels, $tolls, $loads) {
             $pax = $t->reported_passengers !== null ? (int) $t->reported_passengers : (int) ($tickets[$t->id]->n ?? 0);
             $tk = $t->reported_passengers !== null ? (float) $t->reported_income : (float) ($tickets[$t->id]->s ?? 0);
             $pc = (float) ($parcels[$t->id]->s ?? 0) + (float) $t->reported_parcel_income;
-            // Repsol's real loads first (validated, blue), else typed (red; 2026-11-30).
-            [$fuel, $fuelSrc] = \App\Support\TransportFuel::pick($t);
+            // An accounting report (2026-12-21, the user: "si te dan un valor obtenido por un reporte ese es el que prima"): the
+            // Repsol loads really put in the departure (blue), else typed (red). The per-km figure is only a helper (fuel_calc).
+            [$fuel, $fuelSrc] = \App\Support\TransportFuel::pickReal($t);
 
             return (object) ['id' => (int) $t->id, 'vehicle_id' => (int) $t->vehicle_id, 'bus' => (string) $t->bus, 'category' => (string) $t->category,
                 'plate' => (string) $t->plate_number, 'seats' => (int) $t->seats, 'origin_id' => (int) $t->origin_id, 'at' => (string) $t->departure_at,
                 'pax' => $pax, 'tickets' => round($tk, 2), 'parcels_n' => (int) ($parcels[$t->id]->n ?? 0) + (int) $t->reported_parcels,
                 'parcels' => round($pc, 2), 'excess' => round((float) $t->reported_excess_income, 2),
                 'fuel' => $fuel !== null ? round($fuel, 2) : null, 'fuel_src' => $fuelSrc,
+                'fuel_calc' => $t->fuel_validated !== null ? round((float) $t->fuel_validated, 2) : null,
+                'fuel_loads' => ($loads[$t->id] ?? collect())->map(fn ($l) => ['at' => (string) $l->loaded_at, 'city' => (string) $l->city, 'station' => (string) $l->station,
+                    'gal' => round((float) $l->gallons, 3), 'price' => round((float) $l->unit_price, 2), 'amount' => round((float) $l->amount, 2)])->values()->all(),
                 // No toll recorded for the departure: the route's toll (2026-11-24, Mayte's S/ 329.30 a stretch), flagged.
                 'toll' => isset($tolls[$t->id]) ? round((float) $tolls[$t->id], 2) : ($t->route_toll !== null ? round((float) $t->route_toll, 2) : null),
                 'toll_est' => ! isset($tolls[$t->id]) && $t->route_toll !== null,
@@ -186,7 +193,10 @@ class TransportProduction
             $income = round(($out ? $out->tickets + $out->parcels + $out->excess : 0) + ($back ? $back->tickets + $back->parcels + $back->excess : 0), 2);
             $fuel = round((float) ($out->fuel ?? 0) + (float) ($back->fuel ?? 0), 2);
             $toll = round((float) ($out->toll ?? 0) + (float) ($back->toll ?? 0), 2);
+            $both = array_filter([$out, $back]);
+            $calc = collect($both)->every(fn ($x) => $x->fuel_calc !== null) ? round(collect($both)->sum(fn ($x) => (float) $x->fuel_calc), 2) : null;
             $rows[] = ['out' => $leg($out), 'back' => $leg($back), 'income' => $income, 'fuel' => $fuel,
+                'fuel_calc' => $calc, 'fuel_loads' => array_merge(...array_map(fn ($x) => $x->fuel_loads, array_values($both))),
                 'fuel_val' => collect([$out, $back])->filter()->every(fn ($x) => $x->fuel_src === 'validated'), 'toll' => $toll, 'net' => round($income - $fuel - $toll, 2),
                 'fuel_missing' => ($out && $out->fuel === null) || ($back && $back->fuel === null),
                 'toll_est' => ($out && $out->toll_est) || ($back && $back->toll_est)];
@@ -486,7 +496,7 @@ class TransportProduction
             $sh->setCellValue('A2', 'SALIDAS DE LIMA')->mergeCells('A2:L2')->setCellValue('N2', 'SALIDAS CHICLAYO')->mergeCells('N2:W2');
             $sh->fromArray(['BUS', 'PLACA', 'FECHA', 'HORARIO', 'RUTA', 'CNT ASI.', 'TOTAL PAX', 'TOTAL ENCO', 'TOTAL EXC', 'INGRESO LIMA', 'COMBUSTIBLE', 'PEAJE', null,
                 'FECHA', 'HORARIO', 'RUTA', 'CNT ASI.', 'TOTAL PAX', 'TOTAL ENCO', 'TOTAL EXC', 'INGRESO CIX', 'INGRESO TOTAL LIMA-CIX', 'MONTO LIMA+CIX-PEAJE-COMB',
-                null, 'FUENTE LIMA', 'FUENTE CIX'], null, 'A4');
+                null, 'FUENTE LIMA', 'FUENTE CIX', 'DETALLE COMBUSTIBLE (REPSOL)'], null, 'A4');
             $row = 5;
             $bus = preg_replace('/^Bus\s+/i', '', $b['bus']);
             foreach ($trips['rows'] as $t) {
@@ -498,7 +508,9 @@ class TransportProduction
                     $k ? date('d/m/Y', strtotime($k['at'])) : null, $k ? date('h:iA', strtotime($k['at'])) : null, $k ? 'CHICLAYO / LIMA' : null,
                     $k['pax'] ?? null, $k['tickets'] ?? null, $k['parcels'] ?? null, $k['excess'] ?? null, $k['total'] ?? null, $t['income'], $t['net'],
                     null, $o ? self::sourceLabel($o['source'] ?? null) : null, $k ? self::sourceLabel($k['source'] ?? null) : null,
+                    self::fuelDetail($t),
                 ], null, 'A'.$row++);
+                $sh->getStyle('AA'.($row - 1))->getAlignment()->setWrapText(true);
                 // Fuel validated with Repsol in blue, typed / calculated in red (2026-11-30).
                 if ($t['fuel']) {
                     $sh->getStyle('K'.($row - 1))->getFont()->setBold(true)->getColor()->setRGB($t['fuel_val'] ? '1D4ED8' : 'DC2626');
@@ -515,12 +527,33 @@ class TransportProduction
             $sh->getColumnDimension('X')->setWidth(2);
             $sh->getColumnDimension('Y')->setWidth(34);
             $sh->getColumnDimension('Z')->setWidth(34);
-            $sh->getStyle('Y4:Z4')->getFont()->setBold(true);
-            $sh->setCellValue('Y2', 'COMBUSTIBLE: azul = validado con Repsol; rojo = digitado o calculado');
+            $sh->getColumnDimension('AA')->setWidth(70);
+            $sh->getStyle('Y4:AA4')->getFont()->setBold(true);
+            $sh->setCellValue('Y2', 'COMBUSTIBLE: azul = cargas reales de Repsol de la vuelta; rojo = digitado');
         }
         $book->setActiveSheetIndex(0);
 
         return $book;
+    }
+
+    /**
+     * The helper of a round trip's fuel (2026-12-21, the user: the difference "como helper si es un valor calculado, pero si te
+     * dan un valor obtenido por un reporte ese es el que prima"): the Repsol loads that make the figure, and the per-km
+     * calculation only as a reference with its difference.
+     */
+    public static function fuelDetail(array $r): ?string
+    {
+        $lines = array_map(fn ($l) => date('d/m H:i', strtotime($l['at'])).' '.trim($l['city'].' · '.$l['station'], ' ·').': '
+            .number_format($l['gal'], 3).' gal × S/ '.number_format($l['price'], 2).' = S/ '.number_format($l['amount'], 2), $r['fuel_loads'] ?? []);
+        if (! $lines && ! empty($r['fuel_val'])) {
+            $lines[] = 'Sin carga Repsol en esta vuelta';
+        }
+        if (($r['fuel_calc'] ?? null) !== null && ! empty($r['fuel_val'])) {
+            $diff = round((float) $r['fuel'] - (float) $r['fuel_calc'], 2);
+            $lines[] = 'Referencia por km: S/ '.number_format($r['fuel_calc'], 2).($diff != 0 ? ' (Repsol '.($diff > 0 ? '+' : '−').' S/ '.number_format(abs($diff), 2).')' : '');
+        }
+
+        return $lines ? implode("\n", $lines) : null;
     }
 
     /**

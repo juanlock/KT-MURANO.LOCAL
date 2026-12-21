@@ -203,6 +203,13 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-21 (Home)
+- Turismo, reportes de cuadre (Producción por bus, vueltas de cada bus, Ventas del día y sus Excel): el combustible es ahora **la carga real de Repsol**. Cada carga va completa a la primera salida de su bus después de cargar, sin promedios. El cálculo por km queda solo como ayuda: al pasar el mouse se ven la carga y la diferencia, y en el Excel en la columna nueva **DETALLE COMBUSTIBLE (REPSOL)**. Ganancia sigue repartiendo por km.
+- Tablero **Combustible Repsol**: alerta de las placas de Repsol que no son buses de Murano (cargas que no entran a ningún reporte), con «Ver placas». Las marcadas como bus van primero.
+- VENTAWEB del puente Jelaf entra a la base: Canales › Ventas por internet con todo el año, y los pasajeros reciben su celular. Las ventas sin celular ya no se duplican.
+- Manual de la app: secciones «Tablero móvil y qué tan al día están los datos» y «El puente Jelaf».
+- Setup: dos migraciones nuevas (VENTAWEB y combustible Repsol real); corren solas en el deploy.
+
 ### 2026-12-20 (Optimum)
 - Contáctenos (tablero de Turismo y Formularios): en la ventana de un mensaje, botón **Marcar como spam** / **No es spam**. Marcado como spam queda leído y atendido (nota «Spam»), deja de esperar y el tablero lo cuenta como publicidad / spam.
 - IT Admin igual a HTD-IT (15 al 18-12): una sola lista **Tipo de servicio** para proveedores y servicios; «También provee» con píldoras; aviso de los servicios que ya tiene el proveedor al crear uno nuevo; proveedor vinculado en firewalls y equipos de red; **Proveedores y servicios** con equipos, vista por tipo de servicio y «Todos los servicios»; tablas más compactas.
@@ -229,15 +236,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 ### 2026-12-17 (Home)
 - Móvil de Turismo → Ventas: con la flecha › se pasa de hoy a los próximos 14 días; un día por venir muestra lo **vendido hasta ahora** (venta anticipada de Jelaf), pasajeros, salidas y cada bus con vendidos / asientos, sin ganancia.
 - Jelaf: el **Rol de salidas** y la **venta anticipada** se actualizan **cada hora de 6:00 a 23:00** (hora de Perú, ~1,5 min por corrida); el resto sigue una vez a las 22:00. Los avisos rojos de esos tableros dicen «cada hora».
-
-### 2026-12-16 (Home)
-- Tableros de Turismo (web y móvil): debajo de cada tablero con datos de Jelaf, una línea roja «No es en tiempo real: última actualización …» para no confundir con datos al momento.
-- «Sin piloto» pasa a **«Por programar piloto»** en las próximas salidas (web y móvil).
-- Debajo de los botones de periodo (Hoy, Ayer, 7 días, Este mes, Mes pasado) una nota compacta del rango elegido: «Del Lun 10 Dic a Mié 16 Dic».
-- Correo de la compañía: si el puerto 465 del servidor SMTP no responde, el envío sale por 587 (ya no se queda colgado).
-- Links de acceso (celular / tablet): al vincularse guardan el equipo (tipo, sistema, navegador, modelo, pantalla, idioma, IP); al tocar el link en Logins se ve todo en un modal.
-- Página de bienvenida del link: manual ilustrado paso a paso para crear el icono de Murano en iPad, iPhone y Android.
-- Setup: migración de `login_links` (device_info, last_ip), corre sola en el deploy; `npm run build`.
 
 
 ## Session protocols

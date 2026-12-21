@@ -17,7 +17,7 @@ use Throwable;
  *  - production: "Reporte producción por bus" (resumido F1, every company) of the range, imported with AuraSoftImport;
  *  - boarding:   "Control de Embarque" Resumen + Detalle of each travel day (one file per day and report), the Detalle
  *                imported into transport_boardings (a day's import replaces that day).
- * Each downloaded file is kept: KT-TOOLS/files/turismo/JELAF_INTEGRACION on a PC, storage/app/jelaf/archive on the server.
+ * Each downloaded file is kept: KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION on a PC, storage/app/jelaf/archive on the server.
  */
 class JelafSync
 {
@@ -214,8 +214,8 @@ class JelafSync
 
     public static function archiveDir(string $sub): string
     {
-        return is_dir(base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION'))
-            ? base_path('KT-TOOLS/files/turismo/JELAF_INTEGRACION/'.$sub)
+        return is_dir(base_path('KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION'))
+            ? base_path('KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION/'.$sub)
             : storage_path('app/jelaf/archive/'.$sub);
     }
 
@@ -226,13 +226,34 @@ class JelafSync
      * when Murano downloaded it (its name says so). Old top names gain --AUTOMATICO; "90 Prueba Caja" (Jarvis's test) goes
      * to Caja. Same name already there: same size = drop the copy, other size = keep both. Returns the files moved.
      */
+    /** A file name Murano itself gave (downloaded by the sync): it belongs in SUB, any other in JUAN. */
+    public const AUTO_NAME = '/^(ControlEmbarque(Detalle|Resumen)_|RolDeSalidas |Anulados |PuntoVenta |Anulados_Pasajes_|G[X]?\d\d [^ ]*\d{4}-\d\d-\d\d\.xlsx$|Gastos_Caja[_ ]|Ingresos_Caja[_ ]|Postergados[_ ]|PtoVenta_)|\(bajado /';
+
+    /**
+     * "<report folder>/<sub>" where organizeArchive() keeps a file of that name: SUB when Murano named it, else JUAN; what
+     * Murano downloaded goes to the folder of its own Jelaf report (ROUTE). Every copy into the archive uses it, so the
+     * organizer never moves it again (2026-12-21: 39 uploads were copied to JUAN and moved to SUB on every Wake-up).
+     */
+    public static function placeFor(string $folder, string $name): string
+    {
+        $sub = preg_match(self::AUTO_NAME, $name) ? self::SUB : self::JUAN;
+        if ($sub === self::SUB) {
+            foreach (self::ROUTE as $re => $to) {
+                if (preg_match($re, $name)) {
+                    $folder = $to;
+                }
+            }
+        }
+
+        return "$folder/$sub";
+    }
+
     public static function organizeArchive(): int
     {
         $root = rtrim(str_replace('\\', '/', self::archiveDir('')), '/');
         if (! is_dir($root)) {
             return 0;
         }
-        $auto = '/^(ControlEmbarque(Detalle|Resumen)_|RolDeSalidas |Anulados |PuntoVenta |Anulados_Pasajes_|G[X]?\d\d [^ ]*\d{4}-\d\d-\d\d\.xlsx$|Gastos_Caja[_ ]|Ingresos_Caja[_ ]|Postergados[_ ]|PtoVenta_)|\(bajado /';
         $tops = [];
         foreach (self::AUTO as $p) {
             $tops[dirname($p)] = true;
@@ -286,17 +307,9 @@ class JelafSync
                 if (str_ends_with($path, '.part') || in_array($file->getFilename(), ['LEEME--AUTOMATICO.txt', 'LEEME--VACIO-EXCLUIDO.txt'], true)) {
                     continue;
                 }
-                $name = $file->getFilename();
-                $sub = preg_match($auto, $name) ? self::SUB : self::JUAN;
-                // What Murano downloaded goes to the folder of its own Jelaf report, wherever it is now.
-                $dest = $target;
-                foreach (self::ROUTE as $re => $folder) {
-                    if ($sub === self::SUB && preg_match($re, $name)) {
-                        $dest = $folder;
-                    }
-                }
-                if (dirname($path) !== "$root/$dest/$sub") {
-                    $move($path, "$root/$dest/$sub");
+                $place = self::placeFor($target, $file->getFilename());
+                if (dirname($path) !== "$root/$place") {
+                    $move($path, "$root/$place");
                 }
             }
             @rmdir("$root/$top"); // only when it was left empty

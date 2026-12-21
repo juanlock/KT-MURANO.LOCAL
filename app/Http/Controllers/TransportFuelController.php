@@ -57,8 +57,15 @@ class TransportFuelController extends Controller
             ->selectRaw('count(*) n, min(loaded_at) d1, max(loaded_at) d2, coalesce(sum(gallons),0) gallons, coalesce(sum(amount),0) amount,
                 sum(vehicle_id is null) no_bus, sum(trips = 0) idle')->first();
         $trips = DB::table('transport_trips')->where('company_id', $cid)->whereNull('deleted_at')->whereNotNull('fuel_validated')->count();
+        // The alert of loads that reach no report (2026-12-21, the user: "ponlo como alerta en el tablero combustible"): plates
+        // that are no bus of Murano, per plate, the bus / omnibus ones first (they are fleet fuel the reports cannot reconcile).
+        $noBus = DB::table('transport_fuel_loads')->where('company_id', $cid)->whereNull('vehicle_id')
+            ->selectRaw('plate, COUNT(*) n, ROUND(SUM(amount), 2) amount, MIN(loaded_at) d1, MAX(loaded_at) d2, MAX(cost_center) cost_center')
+            ->groupBy('plate')->get()
+            ->map(fn ($r) => (array) $r + ['is_bus' => (bool) preg_match('/BUS|OMNIBUS/i', (string) $r->cost_center)])
+            ->sortBy([['is_bus', 'desc'], ['amount', 'desc']])->values();
 
-        return response()->json(['rows' => $rows, 'totalRows' => $total, 'held' => $held, 'validated_trips' => $trips]);
+        return response()->json(['rows' => $rows, 'totalRows' => $total, 'held' => $held, 'validated_trips' => $trips, 'no_bus_plates' => $noBus]);
     }
 
     public function store(Request $request)

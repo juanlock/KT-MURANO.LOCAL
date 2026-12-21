@@ -49,7 +49,7 @@ class TransportFuel
         // Every live departure and its route's kilometres.
         $trips = DB::table('transport_trips as t')->leftJoin('transport_routes as r', 'r.id', '=', 't.route_id')
             ->where('t.company_id', $companyId)->whereNull('t.deleted_at')->where('t.status', '<>', 'cancelled')
-            ->whereNotNull('t.vehicle_id')->get(['t.id', 't.vehicle_id', 'r.distance_km']);
+            ->whereNotNull('t.vehicle_id')->orderBy('t.departure_at')->get(['t.id', 't.vehicle_id', 't.departure_at', 'r.distance_km']);
         $kmByBus = [];
         foreach ($trips as $t) {
             $kmByBus[$t->vehicle_id] = ($kmByBus[$t->vehicle_id] ?? 0) + max(0.0, (float) $t->distance_km);
@@ -99,6 +99,7 @@ class TransportFuel
             // The per-load "trips fed" count no longer applies (fuel goes by km, not by load window).
             DB::table('transport_fuel_loads')->where('company_id', $companyId)->update(['trips' => null]);
         });
+        self::allocateReal($companyId, $trips);
 
         return [
             'loads' => (int) $fills->sum('loads'),
@@ -111,6 +112,88 @@ class TransportFuel
             'km_per_gal' => $fGal > 0 ? round($fKm / $fGal, 1) : 0,
             'price_per_gal' => $fGal > 0 ? round($fSoles / $fGal, 2) : 0,
         ];
+    }
+
+    /**
+     * The fuel a departure counts on the accounting reports (Producción por bus / Salidas, 2026-12-21, the user: "es un reporte
+     * de cuadre contable... si te dan un valor obtenido por un reporte ese es el que prima"): the Repsol loads really put in
+     * that departure (fuel_repsol), else the typed fuel. The per-km figure (fuel_validated) is only a helper there.
+     */
+    public static function pickReal(object $t): array
+    {
+        if (isset($t->fuel_repsol) && $t->fuel_repsol !== null) {
+            return [(float) $t->fuel_repsol, 'validated'];
+        }
+        if (isset($t->fuel_cost) && $t->fuel_cost !== null) {
+            return [(float) $t->fuel_cost, 'typed'];
+        }
+
+        return [null, null];
+    }
+
+    /**
+     * Each Repsol load, as it is, to the first departure of its bus at or after the load (2026-12-21, Mayte: "según Repsol ese
+     * vehículo consumió 2,886"): the 18-12 12:14 load in Lima feeds the 18-12 20:30 departure from Lima. Stored in
+     * transport_trips.fuel_repsol (+ _gal) and transport_fuel_loads.trip_id. A departure of a bus with loads that got none
+     * counts 0 (from the bus's first load on; earlier ones keep the typed fuel). A load after the bus's last departure waits
+     * for the next one (allocate runs again after every AuraSoft / Repsol import). Nothing is averaged.
+     */
+    private static function allocateReal(int $companyId, $trips): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('transport_trips', 'fuel_repsol')) {
+            return; // before its migration ran
+        }
+        $byBus = [];
+        foreach ($trips as $t) {
+            $byBus[$t->vehicle_id][] = $t; // already in departure order
+        }
+        $loads = DB::table('transport_fuel_loads')->where('company_id', $companyId)->whereNotNull('vehicle_id')->whereNotNull('loaded_at')
+            ->orderBy('loaded_at')->get(['id', 'vehicle_id', 'loaded_at', 'gallons', 'amount']);
+        $real = [];   // trip id => [soles, gallons]
+        $loadTrip = []; // load id => trip id
+        $first = [];  // vehicle id => its first load
+        $ptr = [];
+        foreach ($loads as $l) {
+            $v = $l->vehicle_id;
+            $first[$v] ??= (string) $l->loaded_at;
+            $list = $byBus[$v] ?? [];
+            $i = $ptr[$v] ?? 0;
+            while ($i < count($list) && (string) $list[$i]->departure_at < (string) $l->loaded_at) {
+                $i++;
+            }
+            $ptr[$v] = $i;
+            if ($i < count($list)) {
+                $tid = (int) $list[$i]->id;
+                $real[$tid] = [($real[$tid][0] ?? 0) + (float) $l->amount, ($real[$tid][1] ?? 0) + (float) $l->gallons];
+                $loadTrip[(int) $l->id] = $tid;
+            }
+        }
+
+        DB::transaction(function () use ($companyId, $real, $loadTrip, $first) {
+            DB::table('transport_trips')->where('company_id', $companyId)->whereNotNull('fuel_repsol')->update(['fuel_repsol' => null, 'fuel_repsol_gal' => null]);
+            foreach ($first as $v => $at) {
+                DB::table('transport_trips')->where('company_id', $companyId)->where('vehicle_id', $v)->whereNull('deleted_at')
+                    ->where('departure_at', '>=', $at)->update(['fuel_repsol' => 0, 'fuel_repsol_gal' => 0]);
+            }
+            foreach (array_chunk($real, 400, true) as $chunk) {
+                $soles = $gal = '';
+                foreach ($chunk as $id => [$s, $g]) {
+                    $soles .= ' WHEN '.(int) $id.' THEN '.round($s, 2);
+                    $gal .= ' WHEN '.(int) $id.' THEN '.round($g, 3);
+                }
+                DB::table('transport_trips')->whereIn('id', array_keys($chunk))->update([
+                    'fuel_repsol' => DB::raw("CASE id $soles END"), 'fuel_repsol_gal' => DB::raw("CASE id $gal END"),
+                ]);
+            }
+            DB::table('transport_fuel_loads')->where('company_id', $companyId)->whereNotNull('trip_id')->update(['trip_id' => null]);
+            foreach (array_chunk($loadTrip, 400, true) as $chunk) {
+                $case = '';
+                foreach ($chunk as $lid => $tid) {
+                    $case .= ' WHEN '.(int) $lid.' THEN '.(int) $tid;
+                }
+                DB::table('transport_fuel_loads')->whereIn('id', array_keys($chunk))->update(['trip_id' => DB::raw("CASE id $case END")]);
+            }
+        });
     }
 
     /** Whether the company has any Repsol load (the boards then say what is validated). */

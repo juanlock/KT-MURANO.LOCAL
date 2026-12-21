@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 /**
  * Import the Control de Embarque - Detallado files already downloaded (2026-11-26), one per travel day, without asking Jelaf
- * again: KT-TOOLS/files/turismo/JELAF_INTEGRACION/06 Control de Embarque on a PC, or --dir. A day's import replaces it.
+ * again: KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION/06 Control de Embarque on a PC, or --dir. A day's import replaces it.
  *
  *   php artisan transport:boarding-import {from} {to} [--dir=] [--company=]
  */

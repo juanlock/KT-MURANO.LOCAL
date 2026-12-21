@@ -137,8 +137,8 @@
             <template v-else-if="column.key === 'net'"><b :class="record.net < 0 ? 'pb-neg' : 'pb-pos'">{{ plain(record.net) }}</b></template>
             <!-- The round trip's fuel, typed by whoever runs the departures (2026-11-24: the one figure AuraSoft lacks). -->
             <template v-else-if="column.key === 'fuel'">
-              <!-- Validated with Repsol's loads (2026-11-30): shown in blue, not typed. -->
-              <span v-if="record.fuel_val" class="fuel-ok" :title="fuelTip('validated')">{{ plain(record.fuel) }}</span>
+              <!-- Repsol's real loads of the round trip (2026-12-21): blue, not typed; the popup lists them + the per-km reference. -->
+              <span v-if="record.fuel_val" class="fuel-ok pb-help" :title="fuelLoadsTip(record)">{{ plain(record.fuel) }}</span>
               <a-input-number v-else-if="canFuel" :value="record.fuel || null" size="small" :min="0" :step="10" :precision="2" :controls="false"
                 :class="['pb-fuel', { 'pb-fuel-miss': record.fuel_missing, 'fuel-calc': record.fuel && !record.fuel_val }]" :placeholder="tr('fuel', 'comb.')"
                 @blur="e => saveFuel(record, e.target.value)" @press-enter="e => e.target.blur()" />
@@ -170,7 +170,7 @@
 
 <script setup>
 import FuelLegend from './FuelLegend.vue';
-import { fuelTip, fuelSumCls, fuelSumTip } from '../lib/fuelSource';
+import { fuelSumCls, fuelSumTip, fuelLoadsTip } from '../lib/fuelSource';
 import { computed, inject, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { message } from 'ant-design-vue';
@@ -443,6 +443,7 @@ function tripTotal(c) {
 .svc { font-size: 9.5px; opacity: 0.6; }
 .fuel-h { cursor: help; border-bottom: 1px dotted #98a2b3; }
 .pb-fuel { width: 92px; }
+.pb-help { cursor: help; border-bottom: 1px dotted currentColor; }
 .pb-fuel :deep(input) { text-align: right; padding: 0 6px; height: 22px; font-variant-numeric: tabular-nums; }
 .pb-fuel-miss { border-color: #d97706; background: rgba(217, 119, 6, 0.08); }
 </style>

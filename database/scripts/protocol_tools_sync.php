@@ -117,7 +117,7 @@ $receipt = function (string $cloud) use ($RECEIPT) {
 
 // Company folders moved into KT-TOOLS\files (user's rule, 2026-11-18): an old root folder on THIS PC is merged into
 // files\<name> and removed here (never in a cloud; the next push mirrors it).
-foreach (['turismo' => 'files/turismo', 'ARCE' => 'files/ARCE', 'kcoltech' => 'files/kcoltech'] as $old => $new) {
+foreach (['turismo' => 'files/Turismo Cautivo (1025)', 'files/turismo' => 'files/Turismo Cautivo (1025)', 'ARCE' => 'files/ChulucanasPe (1026)/Web ARCE - SanaMente Peru (Dr. David Arce)', 'kcoltech' => 'files/KcolTech (1)'] as $old => $new) {
     $from = $local.DIRECTORY_SEPARATOR.$old;
     if (! is_dir($from)) {
         continue;

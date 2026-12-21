@@ -8,7 +8,7 @@ use Throwable;
 
 /**
  * Jelaf "Control de Embarque" Resumen + Detalle, one file per travel day and report (2026-11-26), by plain HTTP.
- * Kept in KT-TOOLS/files/turismo/JELAF_INTEGRACION/06 Control de Embarque on a PC, storage/app/jelaf/archive/embarque on the
+ * Kept in KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION/06 Control de Embarque on a PC, storage/app/jelaf/archive/embarque on the
  * server; a day already downloaded is skipped. One request at a time with a pause; 3 failures in a row stop the run.
  *
  *   php artisan transport:jelaf-boarding [from] [to] [--pause=5]     (default: yesterday)

@@ -19,7 +19,7 @@
  * updates its entry here, in English AND Spanish, in the same session.
  */
 
-export const MANUAL_UPDATED = '2026-11-18';
+export const MANUAL_UPDATED = '2026-12-21';
 
 export const MANUAL = [
   // ------------------------------------------------------------------ start
@@ -963,6 +963,22 @@ export const MANUAL = [
         steps: {
           en: ['**Channels**: sales by channel (ticket office, web, agencies, apps) with the real figures Jelaf reports; a red band says when Jelaf data does not cover the chosen period.', '**Refunds**: refunds and cancellations per route and channel, with the same red band.', '**Suppliers** (Administration): who we buy from the most, who we owe the most and the spend per month; a click on the name opens the supplier\'s card (purchases, payments, owed).', '**Programming**: live chips; a click lists those departures. **Production** filters by direction.', 'Every board keeps one colour per figure, so the same card has the same colour on every board.'],
           es: ['**Canales**: ventas por canal (boletería, web, agencias, apps) con las cifras reales que informa Jelaf; una franja roja avisa cuando los datos de Jelaf no cubren el período elegido.', '**Devoluciones**: devoluciones y anulaciones por ruta y canal, con la misma franja roja.', '**Proveedores** (Administración): a quién más le compramos, a quién más le debemos y el gasto por mes; un clic en el nombre abre la ficha del proveedor (compras, pagos, por pagar).', '**Programación**: chips en vivo; un clic lista esas salidas. **Producción** filtra por sentido.', 'Cada tablero mantiene un color por cifra: la misma tarjeta tiene el mismo color en todos los tableros.'],
+        },
+      },
+      {
+        id: 'tr-mobile', perms: ['transport_mobile_board', 'transport_profit'], paths: ['transport/movil', 'dashboard'],
+        title: { en: 'Mobile board and how fresh the data is', es: 'Tablero móvil y qué tan al día están los datos' },
+        steps: {
+          en: ['**Transport › Mobile board** (it opens by itself on a phone for the roles that have it): tabs Summary, Coverage, Sales, Expenses, Production, Complaints, **Departures** (Jelaf\'s departures schedule) and **Points of sale** (Jelaf\'s General settlement). **Open the full dashboard** goes to the full one.', 'Period buttons Today / Yesterday / 7 days / This month / Last month; under them, the dates the figures cover. In **Sales**, the arrow › goes on to the coming days (up to 14): "Sold so far (advance sale)" with passengers, departures and each bus with sold / seats and its amount.', 'Every board shows a red note **"Not in real time"** with the last update: the departures schedule and the advance sale come from Jelaf every hour from 6:00 to 23:00; the rest arrives at night. **"To assign pilot"** marks a departure with no pilot yet.', '**Today\'s sales** shows Tickets, Parcels, Excess and Total, also in its PDF and Excel.', 'On an iPad or iPhone: open the access link in Safari and use Share › Add to Home Screen; the icon then opens the board without the password.'],
+          es: ['**Transporte › Tablero móvil** (en el celular se abre solo para los roles que lo tienen): pestañas Resumen, Cobertura, Ventas, Gastos, Producción, Reclamos, **Salidas** (rol de salidas de Jelaf) y **Puntos de venta** (Liquidación General de Jelaf). **Ver el tablero completo** abre el completo.', 'Botones de período Hoy / Ayer / 7 días / Este mes / Mes pasado; debajo, las fechas que cubren las cifras. En **Ventas**, la flecha › pasa a los días que vienen (hasta 14): «Vendido hasta ahora (venta anticipada)» con pasajeros, salidas y cada bus con vendidos / asientos y su importe.', 'Cada tablero muestra una nota roja **«No es en tiempo real»** con la última actualización: el rol de salidas y la venta anticipada llegan de Jelaf cada hora de 6:00 a 23:00; lo demás llega en la noche. **«Por programar piloto»** marca una salida que aún no tiene piloto.', '**Ventas del día** muestra Pasajes, Encomiendas, Exceso y Total, también en su PDF y su Excel.', 'En un iPad o iPhone: abre el link de acceso en Safari y usa Compartir › Añadir a pantalla de inicio; el ícono abre el tablero sin pedir la clave.'],
+        },
+      },
+      {
+        id: 'tr-bridge', perms: ['transport_aurasoft_import'], paths: ['transport/jelaf'],
+        title: { en: 'The Jelaf bridge (a PC at the company)', es: 'El puente Jelaf (una PC de la empresa)' },
+        steps: {
+          en: ['Some Jelaf screens (Pasajes) only open from the company\'s own PCs. The **bridge** is a small program on one of them that downloads those reports on a schedule (Mon–Fri 13:00 and 16:00, Sat 11:00) and sends them to Murano.', '**General settlement** feeds the **Sales by point of sale** board (one row per cashier and point of sale).', '**Web and RedBus ticket sales** go into **Channels › Online sales** with the passenger\'s phone; the passengers base keeps those phones to contact them.', 'Every day sent is kept as a file; a day sent again never doubles the figures. The bridge\'s runs show in the Jelaf history and, for the SuperAdmin, in Satellite sync, on the tab of the bridge PC.'],
+          es: ['Algunas pantallas de Jelaf (Pasajes) solo abren desde las PCs de la empresa. El **puente** es un programa pequeño en una de ellas que baja esos reportes según su horario (lun–vie 13:00 y 16:00, sáb 11:00) y los envía a Murano.', 'La **Liquidación General** alimenta el tablero **Ventas por punto de venta** (una fila por cajero y punto de venta).', 'La **venta de pasajes web y RedBus** entra a **Canales › Ventas por internet** con el celular del pasajero; la base de pasajeros guarda esos celulares para poder contactarlos.', 'Cada día enviado se guarda como archivo; un día enviado otra vez nunca duplica las cifras. Las corridas del puente se ven en el historial de Jelaf y, para el SuperAdmin, en Sincronización de satélites, en la pestaña de la PC del puente.'],
         },
       },
       {

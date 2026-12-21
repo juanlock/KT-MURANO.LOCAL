@@ -35,7 +35,7 @@ Turismo Cautivo and Arce were created in production with a one-off script).
 - **Wake-up** (`/wake-up`, "Jarvis, wake up" / "protocolo wake-up") -- the
   start of the day on any PC: git pull (+ composer / npm ci only when
   needed), `php artisan murano:from-prod` (it also brings the AuraSoft reports the server's 22:00 sync keeps in
-  `storage/app/jelaf/archive` into `KT-TOOLS/files/turismo/JELAF_INTEGRACION`, `protocol_prod_jelaf.php`, read only; 2026-12-02;
+  `storage/app/jelaf/archive` into `KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION`, `protocol_prod_jelaf.php`, read only; 2026-12-02;
   2026-12-09: Pa Llevar runs it too, and it copies those files straight to OneDrive + Google Drive, ADD ONLY -- the one
   exception to "only a push changes the clouds"; automatic folders end in `--AUTOMATICO`, `JelafSync::AUTO`; each report folder holds only `Bajados por Juan` (by hand /
   uploaded) and `Bajados por Jarvis--AUTOMATICO` (Murano's downloads) -- `JelafSync::organizeArchive()` keeps it so; the same script copies the Jelaf login `~/murano_deploy/.env.jelaf` from the
@@ -107,7 +107,7 @@ and leaves a **copy of the latest backup in its root**
 (`dbmurano_<date>_<PC>_<time>_<tag>...zip`, only the latest one;
 `protocol_backup_tidy.php`; user's rule, 2026-10-19).
 **KT-TOOLS outside git goes through Google Drive (user's rule, 2026-11-04):** photos and material for a company
-(e.g. `KT-TOOLS/files/turismo`, moved there by the user on 2026-11-18) don't depend on one PC: `database/scripts/protocol_tools_sync.php` syncs them both ways with
+(e.g. `KT-TOOLS/files/Turismo Cautivo (1025)`, moved there by the user on 2026-11-18; since 2026-12-21 one folder per company named `<Company> (<id>)`, map and rules in `KT-TOOLS/files/00 LEEME.txt`; `Turismo Cautivo (1025)` (its JELAF_INTEGRACION and puente: `JelafSync::archiveDir`, `protocol_prod_jelaf.php`, `transport:jelaf-bridge-key`), `countries.xlsx`, `uscities.xlsx` and `COA-usa2026.csv` keep their names -- code reads them) don't depend on one PC: `database/scripts/protocol_tools_sync.php` syncs them both ways with
 the clouds (push / pull, see "KT-TOOLS in the clouds" below). Wake-up, Pa Llevar and A Dormir run it. **Everything in KT-TOOLS reaches
 every PC (user's rule, 2026-11-15):** what git doesn't carry travels through Drive -- backups (`database`, `SQL`), `Temp`,
 `.env_modelo` and reports with customer data included (only `desktop.ini` left out); GitHub still never gets backups / `.env`
