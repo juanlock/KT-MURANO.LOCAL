@@ -105,7 +105,17 @@
                   <td class="num" :class="fuelCellCls(r)" :title="fuelCellTip(r)"><b>{{ whole(r.amount) }}</b><small v-if="isFuel && r.calculated > 0.5" class="td-calc"> {{ tr('calc.', 'calc.') }}</small></td>
                   <template v-if="isFuel"><td class="num fuel-ok">{{ r.with_repsol ? whole(r.repsol) : '—' }}</td><td class="num" :class="diffCls(r)">{{ r.with_repsol ? signed(r.amount - r.repsol) : '—' }}</td></template></tr></tbody></table></div></div>
           </div>
-          <div v-if="isFuel" class="td-note">{{ tr('"calc." = calculated per km from the bus\'s Repsol loads (amber), not the real load. "Repsol real" = the loads Repsol recorded for those same departures (each load whole on the bus\'s next departure). Difference = board − Repsol.', '«calc.» = calculado por km con las cargas Repsol del bus (ámbar), no es la carga real. «Repsol real» = las cargas que Repsol registró para esas mismas salidas (cada carga completa en la siguiente salida del bus). Diferencia = tablero − Repsol.') }}</div>
+          <div v-if="isFuel" class="td-note">
+            <p><b>{{ tr('S/ with «calc.» (amber) — calculated, not a real load.', 'S/ con «calc.» (ámbar) — calculado, no es una carga real.') }}</b>
+              {{ tr('Repsol records when and how much each bus loads, not how much each departure spends. So Murano spreads it: it adds up everything the bus loaded at Repsol in the year, divides it by the km the bus drove (that gives its cost per km, e.g. S/ 1.90 per km) and multiplies that by the km of each departure (772 km × S/ 1.90 = S/ 1,467). Every departure of the same route gets a similar amount: it is useful to compare routes and buses, but it is an average.',
+                'Repsol registra cuándo y cuánto carga cada bus, no cuánto gasta cada salida. Por eso Murano lo reparte: suma todo lo que el bus cargó en Repsol en el año, lo divide entre los km que recorrió (eso da su costo por km, por ejemplo S/ 1,90 por km) y lo multiplica por los km de cada salida (772 km × S/ 1,90 = S/ 1.467). Cada salida de la misma ruta recibe un monto parecido: sirve para comparar rutas y buses, pero es un promedio.') }}</p>
+            <p><b>{{ tr('Repsol real (blue) — the loads as Repsol recorded them.', 'Repsol real (azul) — las cargas tal como las registró Repsol.') }}</b>
+              {{ tr('Each load counts whole on the first departure of that bus after the load (it filled up in Lima at noon → it counts on its 20:30 departure from Lima). A departure with no load before it shows —.',
+                'Cada carga cuenta completa en la primera salida de ese bus después de cargar (cargó en Lima al mediodía → cuenta en su salida de las 20:30 desde Lima). Una salida sin carga antes muestra —.') }}</p>
+            <p><b>{{ tr('Difference = calculated − Repsol real.', 'Diferencia = calculado − Repsol real.') }}</b>
+              {{ tr('Positive (+): the board counts more than Repsol recorded for those departures. Negative (−): it counts less. In one day it is normal to see big differences: a bus fills its tank once and drives two or three departures with it, so the real load falls whole on one day while the calculation spreads it over every departure. Over a week or a month both figures get close; a difference that stays big over a month means the bus spent more (or less) than its average, or that loads or departures are missing.',
+                'Positivo (+): el tablero cuenta más de lo que Repsol registró para esas salidas. Negativo (−): cuenta menos. En un solo día es normal ver diferencias grandes: un bus llena el tanque una vez y hace dos o tres salidas con esa carga, así que la carga real cae completa en un día y el cálculo la reparte entre todas las salidas. En una semana o un mes las dos cifras se acercan; si en el mes la diferencia sigue grande, el bus gastó más (o menos) que su promedio, o faltan cargas o salidas por registrar.') }}</p>
+          </div>
         </div>
       </a-spin>
     </a-modal>
@@ -336,5 +346,6 @@ const trendChart = computed(() => {
 .neg { color: #c62828; }
 .td-calc { font-weight: 600; color: #b7791f; }
 .td-diff { color: #b7791f; }
-.td-note { font-size: 11px; opacity: .8; margin-top: 6px; }
+.td-note { font-size: 12px; margin-top: 8px; line-height: 1.45; }
+.td-note p { margin: 0 0 6px; }
 </style>
