@@ -206,6 +206,9 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 ### 2026-12-22 (Hogwarts)
 - **Pa Llevar** ahora también respalda los documentos de la PC de oficina (Escritorio, Documentos, Imágenes y Descargas de la carpeta compartida) en OneDrive `Docs_Work\HTD LLc`: solo copia lo nuevo o más reciente, nunca borra.
 - Setup (otra PC, p. ej. Thundera): la primera vez Jarvis pide mapear la carpeta compartida de la oficina con sus credenciales.
+- **Pa Llevar más corto**: la copia de documentos corre en segundo plano y ya no baja la copia de producción al final (la trae el Wake-up).
+- **Tipo de cambio del día**: Murano guarda la compra y venta SUNAT de cada día (todo 2026), se actualiza sola a las 08:10 y 13:10 hora de Perú; las facturas en dólares la usan como referencia.
+- Setup: migración nueva del tipo de cambio (corre sola en el deploy); después, una vez en el servidor, llenar el año con el comando del tipo de cambio desde el 01-01.
 
 ### 2026-12-21 (Optimum)
 - Turismo, tableros Rentabilidad, Gastos, Combustible, Mando y Resumen del negocio: selector **Real / Por km** junto a la leyenda de combustible. Real = cada carga de Repsol completa en la siguiente salida del bus (azul); Por km = el cálculo de siempre (ámbar). La elección queda guardada en el navegador.

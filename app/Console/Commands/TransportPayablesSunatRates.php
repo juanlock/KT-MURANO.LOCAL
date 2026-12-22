@@ -32,7 +32,7 @@ class TransportPayablesSunatRates extends Command
         $failed = [];
         foreach ($dates as $i => $d) {
             // A past day's rate never changes: kept in the cache, so the dry run's lookups serve the --apply run.
-            $rate = \Illuminate\Support\Facades\Cache::get('sunat_usd_sell_'.$d);
+            $rate = \App\Support\ExchangeRates::stored($d)['sell'] ?? \Illuminate\Support\Facades\Cache::get('sunat_usd_sell_'.$d);
             $cached = $rate !== null;
             for ($try = 0; $try < 3 && $rate === null; $try++) {
                 try {

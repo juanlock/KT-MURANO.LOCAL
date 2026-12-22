@@ -60,7 +60,12 @@ class TransportPayables
      */
     public static function todayRate(int $cid): array
     {
-        $r = \Illuminate\Support\Facades\Cache::remember('sunat_usd_rate', now()->addHours(6), function () {
+        // The day's stored row first (exchange_rates_daily, user 2026-12-22); else asked and stored.
+        $today = now('America/Lima')->toDateString();
+        if ($row = \App\Support\ExchangeRates::usd($today)) {
+            return ['rate' => $row['sell'], 'date' => $row['date'], 'source' => 'SUNAT'];
+        }
+        $r =\Illuminate\Support\Facades\Cache::remember('sunat_usd_rate', now()->addHours(6), function () {
             try {
                 $j = \Illuminate\Support\Facades\Http::timeout(8)->acceptJson()->get('https://api.apis.net.pe/v1/tipo-cambio-sunat')->json();
                 if (! empty($j['venta']) && (float) $j['venta'] > 0) {

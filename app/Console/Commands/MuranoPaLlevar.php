@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Protocol Pa Llevar in ONE command (user's rule, 2026-12-03: fewer credits). Jarvis first writes the README block and
  * any missing kt_logs rows, then runs this once: build, local backup (+ KT-TOOLS/SQL copies), public/files to Drive,
  * pending production backups (background), commit (body built from kt_logs), push, deploy (saying "pa llevar" is the
- * user's yes), dev data up (never a live company), this PC's dev version, answers page, KT-TOOLS push, then production copy -> dev (murano:from-prod).
+ * user's yes), dev data up (never a live company), this PC's dev version, answers page, KT-TOOLS push, office documents (background). The production copy -> dev is left to the next Wake-up.
  * Stops at the first failure. Full output: storage/logs/pallevar-<date>.log.
  */
 class MuranoPaLlevar extends Command
@@ -91,7 +91,7 @@ class MuranoPaLlevar extends Command
             $since = \Carbon\Carbon::parse(trim($last[0] ?? 'yesterday'))->setTimezone(config('app.timezone'));
             $rows = DB::table('kt_logs')->where('created_at', '>', $since)->orderBy('id')->get(['id', 'category', 'summary', 'changes_detail']);
             $migrations = array_values(array_filter($staged, fn ($f) => str_starts_with($f, 'database/migrations/')));
-            $subject = 'pa llevar '.$date.': '.trim((string) ($this->option('subject') ?: ($rows->last()->summary ?? 'cambios del día')));
+            $subject = 'pa llevar '.$date.': '.trim((string) ($this->option('subject') ?: ($rows->last()->summary ?? 'cambios del dÃ­a')));
             $body = [mb_substr($subject, 0, 72), '', count($staged).' file(s). Requests since the last commit (kt_logs):', ''];
             foreach ($rows as $r) {
                 $body[] = '- #'.$r->id.' '.$r->category.': '.$r->summary;
@@ -175,22 +175,20 @@ class MuranoPaLlevar extends Command
         $this->say('Jelaf files from production:', $this->tail($o, 1));
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'push';", 3600);
         $this->say('KT-TOOLS -> clouds:', $this->tail($o, 3));
-        // Goku's office documents (\\10.1.10.6\Users\juanlock) -> OneDrive\Docs_Work\HTD LLc (user, 2026-12-22): the office
-        // PC has no cloud client. "ASK" = share not mapped on this PC: Jarvis asks the user to map it.
-        [, $o] = $this->script('protocol_docs_backup.php', '', 7200);
-        $this->say('office documents -> OneDrive:', $this->tail($o, 1));
-
-        // 11. dev = production again (user, 2026-12-21: "el protocolo pa llevar al terminar que también baje esos reportes"):
-        // what the satellites, Jelaf, AuraSoft and the users (Mayte's Repsol file) put in production during the day comes down
-        // now, not only at the next Wake-up. Only when dev's data went up (or there was nothing to send) -- otherwise the copy
-        // would replace work that is still only here.
-        if ($pushed) {
-            [$c, $o] = $this->artisan(['murano:from-prod'], 1500);
-            $this->say('production copy -> dev'.($c === 0 ? '' : ' FAILED (dev untouched)').':', $this->pick($o, [
-                '/imported \(/', '/new in production/', '/Jelaf files/', '/Nothing to migrate|DONE$/i', '/Done in/', '/ERROR|FAILED|Exception/i',
-            ], 8));
+        // 11. Goku's office documents (\\10.1.10.6\Users\juanlock) -> OneDrive\Docs_Work\HTD LLc (user, 2026-12-22): the
+        // office PC has no cloud client. Runs in the background, never waited for (user, 2026-12-22: Pa Llevar was 23 min);
+        // share or destination missing -> run here so its "ASK" / "skipped" line reaches Jarvis (ask the user to map it).
+        // The production copy -> dev that used to follow left Pa Llevar the same day: the next Wake-up brings it.
+        $docsSrc = rtrim((string) (env('DOCS_BACKUP_SOURCE') ?: '\\\\10.1.10.6\\Users\\juanlock'), '\\');
+        $docsDest = rtrim((string) (env('DOCS_BACKUP_DEST') ?: 'D:\\NetLock\\OneDrive\\Docs_Work\\HTD LLc'), '\\');
+        if (PHP_OS_FAMILY === 'Windows' && is_dir($docsDest) && is_dir($docsSrc.'\\Desktop')) {
+            $docsLog = storage_path('logs/docs_backup-'.$date.'.log');
+            $docsScript = base_path('database/scripts/protocol_docs_backup.php');
+            pclose(popen('start "" /B "'.PHP_BINARY.'" "'.base_path('artisan').'" tinker --execute="require \''.$docsScript.'\';" > "'.$docsLog.'" 2>&1', 'r'));
+            $this->say('office documents -> OneDrive: running in the background (log '.basename($docsLog).')');
         } else {
-            $this->say('production copy -> dev: skipped (dev data was not sent; run php artisan murano:from-prod once it is)');
+            [, $o] = $this->script('protocol_docs_backup.php', '', 300);
+            $this->say('office documents -> OneDrive:', $this->tail($o, 1));
         }
 
         $this->line('Pa Llevar done in '.round(microtime(true) - $t0).' s. Full log: '.$this->logFile);

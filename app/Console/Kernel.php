@@ -82,6 +82,9 @@ class Kernel extends ConsoleKernel
         // Install-wide integrations only while some company uses them (ModuleFlags::anyCompany).
         $uses = fn (string $key) => fn () => \App\Support\ModuleFlags::anyCompany($key);
 
+        // SUNAT's dollar of the day -> exchange_rates_daily (user, 2026-12-22), Peru time; 13:00 catches a late publication.
+        $cmd('murano:sunat-rates')->timezone('America/Lima')->cron('10 8,13 * * *')->withoutOverlapping(20);
+
         $cmd('assets:check-validation-due')->daily();
         // Sales Contracts: recurring invoices whose date has come.
         $cmd('sales-contracts:invoice')->dailyAt('06:00')->withoutOverlapping();
