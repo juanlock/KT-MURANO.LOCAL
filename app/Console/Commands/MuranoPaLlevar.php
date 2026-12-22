@@ -175,6 +175,10 @@ class MuranoPaLlevar extends Command
         $this->say('Jelaf files from production:', $this->tail($o, 1));
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'push';", 3600);
         $this->say('KT-TOOLS -> clouds:', $this->tail($o, 3));
+        // Goku's office documents (\\10.1.10.6\Users\juanlock) -> OneDrive\Docs_Work\HTD LLc (user, 2026-12-22): the office
+        // PC has no cloud client. "ASK" = share not mapped on this PC: Jarvis asks the user to map it.
+        [, $o] = $this->script('protocol_docs_backup.php', '', 7200);
+        $this->say('office documents -> OneDrive:', $this->tail($o, 1));
 
         // 11. dev = production again (user, 2026-12-21: "el protocolo pa llevar al terminar que también baje esos reportes"):
         // what the satellites, Jelaf, AuraSoft and the users (Mayte's Repsol file) put in production during the day comes down

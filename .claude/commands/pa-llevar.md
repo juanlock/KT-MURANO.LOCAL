@@ -17,11 +17,16 @@ Saying "pa llevar" IS the user's yes to deploy. Detail of every step: `docs/rule
    `public/files` to Drive; pending production backups in the background; `git add` (never `.code-workspace`, `storage/`,
    `vendor/`, `.env*`; stops on files over 50 MB); commit with the body built from kt_logs; push (never forced; a clean
    pull --no-rebase when rejected); deploy (`$apply = true`); dev data up (`protocol_prod_push.php`, never a live
-   company); this PC's dev version (`dev_sync save`); the answers page; KT-TOOLS push to both clouds; then, when dev data went up, `murano:from-prod` so dev holds what production received during the day (Repsol, satellites, Jelaf).
+   company); this PC's dev version (`dev_sync save`); the answers page; KT-TOOLS push to both clouds; the user's office documents
+   (`\\10.1.10.6\Users\juanlock` Desktop / Documents / Pictures / Downloads -> `D:\NetLock\OneDrive\Docs_Work\HTD LLc`,
+   `protocol_docs_backup.php`, copy only, never deletes); then, when dev data went up, `murano:from-prod` so dev holds what production received during the day (Repsol, satellites, Jelaf).
    Full output: `storage/logs/pallevar-<date>.log` -- read it ONLY if a step says FAILED / STOP.
 5. If it printed **STOP / FAILED**: report it; a failed deploy -> ask the user before `$rollback = true`. A push without
    SSH key: see `docs/rules/protocols.md` (create the key, never ask for a password). "rows got a new id" -> run
-   `php artisan murano:from-prod`.
+   `php artisan murano:from-prod`. "docs backup: ASK" (share not mapped on this PC, e.g. KT-THUNDERA the first time) ->
+   ask the user to map `\\10.1.10.6\Users\juanlock` with its credentials (Explorer "Map network drive", "Remember";
+   never ask for the password in the chat), then run `protocol_docs_backup.php` again. "destination not found" -> ask
+   the user where this PC's OneDrive `Docs_Work\HTD LLc` is and set `DOCS_BACKUP_DEST` in `.env`.
 6. Kelsy row for the protocol, then the **report in the chat** (Spanish): build, backup, commit, push, deploy, dev data,
    dev version, KT-TOOLS counts, what was left out. End with: «Para ahorrar créditos: `/clear` ahora; mañana, conversación
    nueva y "Jarvis, wake up".»

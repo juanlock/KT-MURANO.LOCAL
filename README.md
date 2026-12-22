@@ -203,6 +203,10 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-22 (Hogwarts)
+- **Pa Llevar** ahora también respalda los documentos de la PC de oficina (Escritorio, Documentos, Imágenes y Descargas de la carpeta compartida) en OneDrive `Docs_Work\HTD LLc`: solo copia lo nuevo o más reciente, nunca borra.
+- Setup (otra PC, p. ej. Thundera): la primera vez Jarvis pide mapear la carpeta compartida de la oficina con sus credenciales.
+
 ### 2026-12-21 (Optimum)
 - Turismo, tableros Rentabilidad, Gastos, Combustible, Mando y Resumen del negocio: selector **Real / Por km** junto a la leyenda de combustible. Real = cada carga de Repsol completa en la siguiente salida del bus (azul); Por km = el cálculo de siempre (ámbar). La elección queda guardada en el navegador.
 - «De dónde sale: Combustible» (Gastos): lo calculado se marca «calc.», con columnas **Repsol real** y **Diferencia**, y una nota que explica cómo se calcula y por qué un día difiere y en el mes se acerca.
@@ -232,17 +236,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 
 - Puente Jelaf (PC de Dennis): ahora corre de lunes a viernes a las 13:00 y 16:00 y el sábado a las 11:00; se quitó la tarea de cada hora (el año ya estaba completo). Instalado por SSH, sin ir a la PC.
 
-### 2026-12-18 (Home)
-- IT Admin igual a HTD-IT (17-12): menú 4 · Servicios con **Proveedores y servicios**, un árbol donde cada proveedor se despliega en sus líneas de internet y servicios (filtro por ubicación, búsqueda, ver inactivos, interruptor MultiBranch).
-- **MultiBranch** (antes «Atiende todas las ubicaciones»): el proveedor aparece en todas las ubicaciones y su aplicación se crea sola en Aplicaciones, con logo.
-- Proveedor con **Teléfono principal**; Aplicaciones con fondo (blanco / negro / transparente) y tamaño del logo.
-- Resumen de la ubicación: mosaicos en **carpetas tipo iPhone**, **IP de equipos por red** (LAN / WIFI / WAN) y **claves Wi-Fi** bajo el teléfono principal (solo con permiso de contraseñas).
-- Setup: migración nueva de IT Admin (corre sola en el deploy).
-- Ventas del día (tablero, PDF y Excel): columnas **Pasajes, Encomiendas, Exceso y Total**.
-- **Filtro estándar de fechas** en todas las pantallas: [Todos · Este año · Este mes] [Año pasado · Mes pasado · Semana pasada · Ayer] **HOY** [Mañana · Sig. semana · Resto del mes] [Rango], con las fechas exactas al pasar el mouse; cualquier botón se ancla (★) con doble clic.
-- El botón **Actualizar** del tablero también trae la versión nueva de las pantallas.
-- Sincronización de satélites: columnas **Nuevos / Cambiados / Borrados / Tablas** y pestaña del **puente Jelaf** con su versión; la PC de Dennis corre lun–vie 13:00 y 16:00 y sábado 11:00.
-
 ## Session protocols
 
 These are run from Claude Code. The definitions are in `.claude/commands/`.
@@ -250,7 +243,7 @@ These are run from Claude Code. The definitions are in `.claude/commands/`.
 | Protocol | What it does |
 |----------|--------------|
 | **Wake-up** | Start of the day on any PC. Updates the PC from GitHub (installs only when needed), replaces the local database with a copy of production (`php artisan murano:from-prod`, about a minute, then the local migrations), builds, offers to deploy this PC's newer code (your OK), reloads the rules and the history, and sums up in the chat with the last 5 changes. |
-| **Pa Llevar** | End of the day. Build, logs, a local backup (`…_pallevar.zip`, also copied to `KT-TOOLS/SQL/` for the external backup program), this README, commit, push, then the code deploy to production **without asking** (production is backed up first) and the dev data, never the companies in production. The PC is never shut down by a protocol (only when asked at that moment). The user manual only when asked. |
+| **Pa Llevar** | End of the day. Build, logs, a local backup (`…_pallevar.zip`, also copied to `KT-TOOLS/SQL/` for the external backup program), this README, commit, push, then the code deploy to production **without asking** (production is backed up first) and the dev data, never the companies in production. Also copies the office PC's documents to OneDrive. The PC is never shut down by a protocol (only when asked at that moment). The user manual only when asked. |
 | **A Dormir** | End of the day without touching production (work not ready yet): local backup, a production backup into `<archive>/HOSTINGER/` (not in git), logs, README, commit and push. |
 | **Copia BD** | A copy of the local database on demand (`<archive>/<PC>/…_copiabd.zip`): a main zip plus 3 Email Office zips. Every backup (dev and production) is compressed and imports as-is in phpMyAdmin. |
 | **Restaura BD Dev** | Restores THIS PC's dev database from a backup: shows the latest one and asks first; the current database is backed up before (`…_prerestore.zip`). Never production. The usual way to align a PC is still Wake-up. |
