@@ -605,7 +605,11 @@ class TransportOperationsController extends Controller
         $keys = ['payroll' => ['payroll', 'staff'], 'other' => ['maintenance', 'agency', 'meals']][$kind] ?? [$kind];
         $amt = fn ($t) => array_sum(array_map(fn ($k) => (float) ($t['costs'][$k] ?? 0), $keys));
         $group = fn ($by) => $trips->groupBy($by)->map(fn ($g, $k) => ['name' => $k ?: '—', 'departures' => $g->count(), 'km' => round($g->sum('km')),
-            'amount' => round($g->sum($amt), 2), 'per_departure' => $g->count() ? round($g->sum($amt) / $g->count(), 2) : 0])
+            'amount' => round($g->sum($amt), 2), 'per_departure' => $g->count() ? round($g->sum($amt) / $g->count(), 2) : 0]
+            // Fuel (2026-12-21, the user: "si es calculado debes mencionarlo en las tablas"): beside the board's figure, how
+            // much of it is calculated (per km / estimated) and Repsol's real loads of the same departures.
+            + ($kind === 'fuel' ? ['calculated' => round($g->whereIn('fuel_src', ['per_km', 'estimated'])->sum($amt), 2),
+                'repsol' => round($g->sum(fn ($t) => (float) ($t['fuel_real'] ?? 0)), 2), 'with_repsol' => $g->whereNotNull('fuel_real')->count()] : []))
             ->sortByDesc('amount')->values()->all();
         $out = ['kind' => $kind, 'from' => $from, 'to' => $to, 'total' => round($trips->sum($amt), 2),
             'by_route' => $group('route'), 'by_bus' => $group('vehicle')];

@@ -95,12 +95,17 @@
           </template>
           <div class="td-two">
             <div><div class="td-h">{{ tr('By route', 'Por ruta') }}</div>
-              <table class="td-t"><thead><tr><th>{{ tr('Route', 'Ruta') }}</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th></tr></thead>
-                <tbody><tr v-for="r in det.data.by_route" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td><td class="num"><b>{{ whole(r.amount) }}</b></td></tr></tbody></table></div>
+              <table class="td-t"><thead><tr><th>{{ tr('Route', 'Ruta') }}</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th><template v-if="isFuel"><th class="num">{{ tr('Repsol real', 'Repsol real') }}</th><th class="num">{{ tr('Difference', 'Diferencia') }}</th></template></tr></thead>
+                <tbody><tr v-for="r in det.data.by_route" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td>
+                  <td class="num" :class="fuelCellCls(r)" :title="fuelCellTip(r)"><b>{{ whole(r.amount) }}</b><small v-if="isFuel && r.calculated > 0.5" class="td-calc"> {{ tr('calc.', 'calc.') }}</small></td>
+                  <template v-if="isFuel"><td class="num fuel-ok">{{ r.with_repsol ? whole(r.repsol) : '—' }}</td><td class="num" :class="diffCls(r)">{{ r.with_repsol ? signed(r.amount - r.repsol) : '—' }}</td></template></tr></tbody></table></div>
             <div><div class="td-h">{{ tr('By bus', 'Por bus') }}</div>
-              <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th></tr></thead>
-                <tbody><tr v-for="r in det.data.by_bus" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td><td class="num"><b>{{ whole(r.amount) }}</b></td></tr></tbody></table></div></div>
+              <div class="td-scroll"><table class="td-t"><thead><tr><th>Bus</th><th class="num">{{ tr('Departures', 'Salidas') }}</th><th class="num">km</th><th class="num">{{ tr('Per departure', 'Por salida') }}</th><th class="num">S/</th><template v-if="isFuel"><th class="num">{{ tr('Repsol real', 'Repsol real') }}</th><th class="num">{{ tr('Difference', 'Diferencia') }}</th></template></tr></thead>
+                <tbody><tr v-for="r in det.data.by_bus" :key="r.name"><td>{{ r.name }}</td><td class="num">{{ r.departures }}</td><td class="num">{{ whole(r.km) }}</td><td class="num">{{ whole(r.per_departure) }}</td>
+                  <td class="num" :class="fuelCellCls(r)" :title="fuelCellTip(r)"><b>{{ whole(r.amount) }}</b><small v-if="isFuel && r.calculated > 0.5" class="td-calc"> {{ tr('calc.', 'calc.') }}</small></td>
+                  <template v-if="isFuel"><td class="num fuel-ok">{{ r.with_repsol ? whole(r.repsol) : '—' }}</td><td class="num" :class="diffCls(r)">{{ r.with_repsol ? signed(r.amount - r.repsol) : '—' }}</td></template></tr></tbody></table></div></div>
           </div>
+          <div v-if="isFuel" class="td-note">{{ tr('"calc." = calculated per km from the bus\'s Repsol loads (amber), not the real load. "Repsol real" = the loads Repsol recorded for those same departures (each load whole on the bus\'s next departure). Difference = board − Repsol.', '«calc.» = calculado por km con las cargas Repsol del bus (ámbar), no es la carga real. «Repsol real» = las cargas que Repsol registró para esas mismas salidas (cada carga completa en la siguiente salida del bus). Diferencia = tablero − Repsol.') }}</div>
         </div>
       </a-spin>
     </a-modal>
@@ -121,7 +126,7 @@ import TransportChartBlock from './TransportChartBlock.vue';
 import TransportStrip from './TransportStrip.vue';
 import FuelLegend from './FuelLegend.vue';
 import PayablesListModal from './PayablesListModal.vue';
-import { fuelKmSumCls, fuelKmSumTip } from '../lib/fuelSource';
+import { fuelKmSumCls, fuelKmSumTip, fuelSumCls } from '../lib/fuelSource';
 
 // The dashboard's own date filter: [from, to], null = this month.
 const props = defineProps({ range: { type: Array, default: null } });
@@ -138,6 +143,13 @@ const tall = computed(() => (fit.value ? fit.value - 16 - 58 - 36 : 300));
 const loading = ref(false);
 const data = ref({ enabled: false });
 watch(fuelMode, () => load());
+// Fuel detail (2026-12-21): the calculated part is said in the table, beside Repsol's real loads.
+const isFuel = computed(() => det.value?.kind === 'fuel');
+const fuelCellCls = r => (isFuel.value ? fuelSumCls(Number(r.amount || 0) - Number(r.calculated || 0), r.amount, r.calculated) : '');
+const fuelCellTip = r => (isFuel.value && r.calculated > 0.5
+  ? tr(`Calculated per km: S/ ${Math.round(r.calculated).toLocaleString('es-PE')} of S/ ${Math.round(r.amount).toLocaleString('es-PE')}`, `Calculado por km: S/ ${Math.round(r.calculated).toLocaleString('es-PE')} de S/ ${Math.round(r.amount).toLocaleString('es-PE')}`) : '');
+const signed = v => (v > 0 ? '+' : '') + Math.round(v).toLocaleString('es-PE');
+const diffCls = r => (Math.abs(Number(r.amount) - Number(r.repsol)) > 0.5 ? 'td-diff' : '');
 async function load() {
   loading.value = true;
   try {
@@ -322,4 +334,7 @@ const trendChart = computed(() => {
 .td-est { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #fff3cd; color: #8a5a00; }
 .mut { color: #6b7280; }
 .neg { color: #c62828; }
+.td-calc { font-weight: 600; color: #b7791f; }
+.td-diff { color: #b7791f; }
+.td-note { font-size: 11px; opacity: .8; margin-top: 6px; }
 </style>

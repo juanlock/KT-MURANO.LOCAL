@@ -146,7 +146,7 @@ class TransportProfit
                 'costs' => array_map(fn ($v) => round($v, 2), $costs) + ['total' => round($totalCost, 2)],
                 'estimated' => array_values(array_filter([$fuelEstimated && $fuel !== null ? 'fuel' : null, $tollsEstimated && $toll !== null ? 'tolls' : null])),
                 // validated (Repsol) | typed | estimated | null
-                'fuel_src' => $fuelSrc, 'fuel_gal' => (($g = TransportFuel::realMode() ? $t->fuel_repsol_gal : $t->fuel_validated_gal) !== null) ? round((float) $g, 1) : null,
+                'fuel_src' => $fuelSrc, 'fuel_real' => $t->fuel_repsol !== null ? round((float) $t->fuel_repsol, 2) : null, 'fuel_gal' => (($g = TransportFuel::realMode() ? $t->fuel_repsol_gal : $t->fuel_validated_gal) !== null) ? round((float) $g, 1) : null,
                 'vehicle_id' => $t->vehicle_id ? (int) $t->vehicle_id : null,
                 'profit' => round($totalIncome - $totalCost, 2),
                 // Pending only while its time has not come (2026-11-27: AuraSoft creates a trip "scheduled" before it leaves and never
