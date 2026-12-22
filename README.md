@@ -211,7 +211,8 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Tablero **Combustible Repsol**: alerta de las placas de Repsol que no son buses de Murano (cargas que no entran a ningún reporte), con «Ver placas». Las marcadas como bus van primero.
 - VENTAWEB del puente Jelaf entra a la base: Canales › Ventas por internet con todo el año, y los pasajeros reciben su celular. Las ventas sin celular ya no se duplican.
 - Manual de la app: secciones «Tablero móvil y qué tan al día están los datos» y «El puente Jelaf».
-- Setup: dos migraciones nuevas (VENTAWEB y combustible Repsol real); corren solas en el deploy.
+- Facturas en dólares de Turismo 2026: las 409 que tenían 3,75 supuesto llevan ahora el tipo de cambio venta SUNAT de su fecha (nota en cada factura); los gastos en soles bajan S/ 286.156. Comando `transport:payables-sunat-rates` para las nuevas.
+- Setup: migraciones nuevas (VENTAWEB, combustible Repsol real, T.C. supuesto y T.C. SUNAT 2026); corren solas en el deploy.
 
 ### 2026-12-20 (Optimum)
 - Contáctenos (tablero de Turismo y Formularios): en la ventana de un mensaje, botón **Marcar como spam** / **No es spam**. Marcado como spam queda leído y atendido (nota «Spam»), deja de esperar y el tablero lo cuenta como publicidad / spam.
