@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-21 (Optimum)
+- Turismo, tableros Rentabilidad, Gastos, Combustible, Mando y Resumen del negocio: selector **Real / Por km** junto a la leyenda de combustible. Real = cada carga de Repsol completa en la siguiente salida del bus (azul); Por km = el cálculo de siempre (ámbar). La elección queda guardada en el navegador.
+- «De dónde sale: Combustible» (Gastos): lo calculado se marca «calc.», con columnas **Repsol real** y **Diferencia**, y una nota que explica cómo se calcula y por qué un día difiere y en el mes se acerca.
+- La PC KT-HOGWARTS se llama ahora **Hogwarts** en kt_logs y en las páginas de respuestas (sus filas desde el 02-11 corregidas).
+- Wake-up: rehace desde kt_logs toda página de respuestas que falte, de cualquier PC, desde el 02-12.
+
 ### 2026-12-21 (Home)
 - Turismo, reportes de cuadre (Producción por bus, vueltas de cada bus, Ventas del día y sus Excel): el combustible es ahora **la carga real de Repsol**. Cada carga va completa a la primera salida de su bus después de cargar, sin promedios. El cálculo por km queda solo como ayuda: al pasar el mouse se ven la carga y la diferencia, y en el Excel en la columna nueva **DETALLE COMBUSTIBLE (REPSOL)**. Ganancia sigue repartiendo por km. En la vista del día o del período, el mouse sobre Comb. de un bus muestra sus cargas Repsol.
 - Combustible en tres colores en todos los tableros: **azul** = carga real de Repsol, **ámbar** = calculado por km (ya no se llama «validado»), **rojo** = digitado o estimado. Reporte de salidas, Salidas diarias y Viajes muestran la carga real.
@@ -236,11 +242,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Filtro estándar de fechas** en todas las pantallas: [Todos · Este año · Este mes] [Año pasado · Mes pasado · Semana pasada · Ayer] **HOY** [Mañana · Sig. semana · Resto del mes] [Rango], con las fechas exactas al pasar el mouse; cualquier botón se ancla (★) con doble clic.
 - El botón **Actualizar** del tablero también trae la versión nueva de las pantallas.
 - Sincronización de satélites: columnas **Nuevos / Cambiados / Borrados / Tablas** y pestaña del **puente Jelaf** con su versión; la PC de Dennis corre lun–vie 13:00 y 16:00 y sábado 11:00.
-
-### 2026-12-17 (Home)
-- Móvil de Turismo → Ventas: con la flecha › se pasa de hoy a los próximos 14 días; un día por venir muestra lo **vendido hasta ahora** (venta anticipada de Jelaf), pasajeros, salidas y cada bus con vendidos / asientos, sin ganancia.
-- Jelaf: el **Rol de salidas** y la **venta anticipada** se actualizan **cada hora de 6:00 a 23:00** (hora de Perú, ~1,5 min por corrida); el resto sigue una vez a las 22:00. Los avisos rojos de esos tableros dicen «cada hora».
-
 
 ## Session protocols
 
