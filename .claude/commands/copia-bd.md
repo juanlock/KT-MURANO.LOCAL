@@ -4,7 +4,7 @@ description: "Protocol Copia BD -- a copy of the local dbmurano on demand: <arch
 
 Run Protocol Copia BD (a database copy on demand; Wake-up, Pa Llevar and A Dormir make theirs with the same script):
 
-0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the folder / file names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, any other -> Home).
+0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the folder / file names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 1. `php artisan tinker --execute="$backupTag = 'copiabd'; require '<absolute-path-to-repo>\database\scripts\protocol_copia_bd.php';"` -- the **absolute path** (a relative `require` inside tinker fails with "Failed opening required").
 2. **Where and what** (user's rules, 2026-10-05 / 2026-10-06 / 2026-10-19 / 2026-10-27): one folder per PC, **`<archive>/<PC name>/`** (`gethostname()`, e.g. `KT-THUNDERA`), four zips per run, never overwritten. **`<archive>` = `G:\My Drive\Bck_WEBSITE-LOCAL\KT-MURANO\Versions\database`** (Google Drive, outside the repo, same path on every developer PC; `.env` `BACKUP_ARCHIVE_DIR` overrides it; `App\Support\BackupPaths`; without Drive it falls back to `KT-TOOLS/database/`):
    - **`dbmurano_<date>_<time>_<tag>.zip`** -- every table except the Email Office ones, plus routines and triggers (~4 MB zip);

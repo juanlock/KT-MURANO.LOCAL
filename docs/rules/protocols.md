@@ -87,7 +87,7 @@ Wake-up move another PC's push time). Never carried: Email Office tables, audit 
 on Mayte's browser ("Empleados" -> "Empalados").
 Every protocol starts by running `hostname` (never asks the user): the PC name
 for file names and the Kelsy location (`KT-THUNDERA` -> Thundera,
-`KTOPTIMUM_NB` -> Optimum, any other -> Home).
+`KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 **`<archive>` = the backup archive OUTSIDE the repo (user's rule, 2026-10-27):
 `G:\My Drive\Bck_WEBSITE-LOCAL\KT-MURANO\Versions\database` (Google Drive, same
 path on every developer PC; `.env` `BACKUP_ARCHIVE_DIR` overrides it;
@@ -187,7 +187,7 @@ model `app/Models/KtLog.php`). Definitions live in `.claude/commands/`:
   Kelsy / Pa Llevar to be invoked and without asking first. Those protocols
   then only have to catch up anything that slipped through. Location comes
   from the machine (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum,
-  Home PC -> Home); ask only if
+  `KT-HOGWARTS` -> Hogwarts, other -> Home); ask only if
   it's genuinely unclear. **Rows go to production** (2026-10-20):
   `$ktLog = [...]; require 'database/scripts/protocol_kt_log.php'` (local
   only when production is unreachable; `murano:from-prod` sends those up).
@@ -257,7 +257,7 @@ Run Protocol Wake-up (user's rules, 2026-10-19 / 2026-10-20). In this order. Sto
 
 Needs on this PC (per machine, git-ignored -- never ask for passwords, never print them): `.env.production-db` and `.env.production-ssh`. Without them, steps 2 and 4 are skipped with a note.
 
-0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the report / backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, any other -> Home).
+0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the report / backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 
 1. **Update this PC from git.**
    - Git: `git` on PATH, else the newest `%LOCALAPPDATA%\GitHubDesktop\app-*\resources\app\git\cmd\git.exe`.
@@ -300,7 +300,7 @@ Why this exists: the user works on Murano from several PCs and production (Hosti
 
 Run Protocol Pa Llevar ("to go") -- the end-of-day counterpart of Wake-up (`.claude/commands/wake-up.md`; user's rule, 2026-10-19). In this order. Stop and report if a step fails; never skip ahead silently.
 
-0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, any other -> Home). Work not ready for production yet: use **A Dormir** instead (`.claude/commands/a-dormir.md`).
+0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home). Work not ready for production yet: use **A Dormir** instead (`.claude/commands/a-dormir.md`).
 
 1. **Production code -- deployed WITHOUT asking** (user's rule, 2026-10-25: saying "pa llevar" IS the yes; work not ready for production goes through A Dormir instead). Runs after this protocol's commit and push (steps 7-8: the deploy needs everything committed): dry run of `protocol_prod_deploy.php` (show what goes up: commits, migrations, composer), then `$apply = true` right away -- production backup first (if it fails, nothing is deployed and the protocol stops), production `.env` kept, maintenance page only during the change, `/login` checked (200). A failed deploy: `$rollback = true`, stop and report. What a feature needs (schema, permissions, settings, translations, menus) still travels as a migration. If Claude Code's permission check blocks the production write, don't work around it: report it as pending. Note deployed / pending for the report.
 

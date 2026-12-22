@@ -123,6 +123,7 @@ trait RunsProtocolSteps
         return match (strtoupper((string) gethostname())) {
             'KT-THUNDERA' => 'Thundera',
             'KTOPTIMUM_NB' => 'Optimum',
+            'KT-HOGWARTS' => 'Hogwarts',
             default => 'Home',
         };
     }

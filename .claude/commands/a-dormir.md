@@ -6,7 +6,7 @@ Run Protocol A Dormir (user's rule, 2026-10-20). In this order. Stop and report 
 
 **What it is for:** closing the day on a developer PC and putting the work on GitHub so the other PCs get it, while the changes are NOT ready / tested -- so **production is never written to** (no `protocol_prod_deploy.php`, no migrations there, no data). Production is only READ, for its backup. When the work is ready, **Pa Llevar** (or Wake-up step 4) deploys it.
 
-0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the file names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, any other -> Home).
+0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the file names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 
 1. **Local dev backup** -- `php artisan tinker --execute="$backupTag = 'adormir'; require '<repo>\database\scripts\protocol_copia_bd.php';"` (absolute path):
    - `<archive>/<PC name>/dbmurano_<date>_<time>_adormir.zip` + `..._adormir_office_emails_1/_2/_3.zip`, compressed and phpMyAdmin-ready;

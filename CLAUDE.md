@@ -12,7 +12,7 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
 - **Every finished request gets its `kt_logs` row right away**, written to production:
   `$ktLog = [...]; require 'database/scripts/protocol_kt_log.php'` (`done` = the closing message word for word; it also
   rewrites `KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html`). Location from `hostname`: `KT-THUNDERA` -> Thundera,
-  `KTOPTIMUM_NB` -> Optimum, other -> Home.
+  `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, other -> Home.
 - **Save credits** (2026-12-03): no polling / sleeping loops, read only the part of a file you need, keep command output
   short (`Select-Object -Last N`), don't re-read what is already in context. **Remind the user to type `/clear`**
   (Claude can't run it) in ONE closing line: at the end of Wake-up (before switching jobs), Pa Llevar and A Dormir (now,

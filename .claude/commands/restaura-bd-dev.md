@@ -4,7 +4,7 @@ description: "Protocol Restaura BD Dev -- restore THIS PC's local dev database (
 
 Run Protocol Restaura BD Dev (user's request, 2026-10-25). The normal way to align a PC is **Wake-up** (a fresh copy of production); this protocol is for when the user wants the dev database of a backup instead (e.g. production unreachable from this PC, or going back to a known state). In this order; stop and report if a step fails.
 
-0. **Which PC** -- run `hostname` (don't ask): the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, any other -> Home).
+0. **Which PC** -- run `hostname` (don't ask): the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 
 1. **Latest backups** -- they travel through Google Drive (`<archive>`, not git since 2026-10-27): if the other PC's newest backup is missing, the Drive may still be syncing. Then `php artisan murano:restore-dev --list` (newest first: date and time from the file name, tag -- copiabd / wakeup / pallevar / adormir / prerestore --, origin PC, size, the office_emails 1/2/3 parts).
 

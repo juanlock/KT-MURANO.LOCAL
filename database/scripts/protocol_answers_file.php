@@ -14,7 +14,7 @@
 $answersDate ??= now()->toDateString();
 if (empty($answersPc)) {
     $host = strtoupper((string) gethostname());
-    $answersPc = $host === 'KT-THUNDERA' ? 'Thundera' : ($host === 'KTOPTIMUM_NB' ? 'Optimum' : 'Home');
+    $answersPc = $host === 'KT-THUNDERA' ? 'Thundera' : ($host === 'KTOPTIMUM_NB' ? 'Optimum' : ($host === 'KT-HOGWARTS' ? 'Hogwarts' : 'Home'));
 }
 try {
     ob_start();
