@@ -11,7 +11,7 @@ only read here. Detail of every step: `docs/rules/protocols.md`.
    It does: `hostname`; git fetch + fast-forward (stops on uncommitted changes or a history that is not on origin/main);
    `composer install` / `npm ci` only when their lock changed; KT-TOOLS pull from the clouds (read only);
    `murano:from-prod` (production's database, new files, Jelaf files, local migrations); the other PCs' dev versions
-   (`protocol_dev_sync.php` apply, 4 GB); `npm run build`; production code dry run; today's / yesterday's answers pages;
+   (`protocol_dev_sync.php` apply, 4 GB); `npm run build`; production code dry run; every missing answers page (any PC, since 12-02) rebuilt from kt_logs;
    the last 5 kt_logs. Full output: `storage/logs/wakeup-<date>.log` -- read it ONLY if a step says FAILED / STOP.
 2. If it printed **STOP** (uncommitted changes, rewritten history, failed fast-forward): show the user what it said and
    ask; never stash, reset or discard on your own.

@@ -150,7 +150,7 @@ file, memory) happens BEFORE the answer -- the answer is always the LAST thing i
 read only it). Every answer is also in `KT-TOOLS/Respuestas/respuestas-<date>-<PC>.html` + `.md` -- ONE PER DAY AND PC, with
 what the user asked in full and the answer (`database/scripts/protocol_answers_file.php`, rewritten by every kt_logs row
 (`protocol_kt_log.php`), Wake-up and Pa Llevar; user, 2026-12-02; dark page, one answer under the other, reloads every 15 s) and, in production, in
-Settings -> KT-Log -> "Respuestas (en vivo)".
+Settings -> KT-Log -> "Respuestas (en vivo)". Wake-up rebuilds from kt_logs every page missing in KT-TOOLS/Respuestas, any PC, since 2026-12-02 (`protocol_answers_missing.php`; user, 2026-12-21): a KT-TOOLS pull mirrors the last push and drops the pages of PCs that had not pushed.
 
 **Secondary hosting (DreamHost, https://muranotech.com, user 2026-11-27 / 2026-12-06):** a standby copy that pulls
 Hostinger's code, files and database by itself every hour (cron `15 * * * *`, `~/murano_sync/hourly.sh`); no PC is

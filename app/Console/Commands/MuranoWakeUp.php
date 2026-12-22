@@ -102,12 +102,9 @@ class MuranoWakeUp extends Command
         [, $o] = $this->script('protocol_prod_deploy.php', '$apply = false;', 600);
         $this->say('production code (dry run):', $this->pick($o, ['/^production/i', '/Production already/', '/commits?,/', '/pending migrations/', '/composer install/', '/conflict/i', '/ERROR/i'], 12));
 
-        // 7. answers pages (today + yesterday of this PC) ------------------------------------------------------
-        $this->script('protocol_answers_file.php', '', 300);
-        $y = now()->subDay()->format('Y-m-d');
-        if (! glob(base_path('KT-TOOLS/Respuestas/respuestas-'.$y.'-'.gethostname().'.html'))) {
-            $this->script('protocol_answers_file.php', "\$answersDate = '$y';", 300);
-        }
+        // 7. answers pages: every one missing in KT-TOOLS/Respuestas (any PC, since 2026-12-02), rebuilt from kt_logs
+        [, $o] = $this->script('protocol_answers_missing.php', '', 600);
+        $this->say('answers pages:', $this->pick($o, ['/answers pages rebuilt/'], 2));
 
         // 8. last 5 changes ------------------------------------------------------------------------------------
         $rows = DB::table('kt_logs')->orderByDesc('id')->limit(5)->get(['id', 'created_at', 'location', 'summary']);
