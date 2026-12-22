@@ -2,6 +2,7 @@
 // (Integración -> Combustible Repsol); RED = typed by hand or calculated, not validated. Every board or table that shows
 // fuel as an expense colours it with these helpers (global classes .fuel-ok / .fuel-calc in assets/theme.css).
 import { useUiStore } from '../stores/ui';
+import { fuelMode } from './fuelMode';
 
 const es = () => useUiStore().locale === 'es';
 const tr = (en, sp) => (es() ? sp : en);
@@ -55,8 +56,9 @@ export function fuelSumTip(validated, total, perKm = 0) {
 }
 
 /** Sum class / popup of a board whose fuel is all per-km or typed (Profit, Expenses, Fuel, Owner, Mando). */
-export const fuelKmSumCls = (perKm, total) => fuelSumCls(0, total, perKm);
-export const fuelKmSumTip = (perKm, total) => fuelSumTip(0, total, perKm);
+// With the "Real" selector (fuelMode) that figure is Repsol's real loads instead.
+export const fuelKmSumCls = (perKm, total) => (fuelMode.value === 'real' ? fuelSumCls(perKm, total) : fuelSumCls(0, total, perKm));
+export const fuelKmSumTip = (perKm, total) => (fuelMode.value === 'real' ? fuelSumTip(perKm, total) : fuelSumTip(0, total, perKm));
 
 /**
  * Popup of a round trip's fuel on the accounting reports (2026-12-21, the user: "si te dan un valor obtenido por un reporte ese

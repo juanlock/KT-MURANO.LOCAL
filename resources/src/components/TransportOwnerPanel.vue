@@ -132,6 +132,7 @@
         <p class="why-note">{{ whyNote }}</p>
       </template>
     </a-modal>
+    <FuelLegend v-if="data.enabled" toggle style="margin: 4px 8px 0" />
   </div>
 </template>
 
@@ -140,6 +141,8 @@ import { noDataHelp } from '../lib/transportNoData';
 import { fuelKmSumTip } from '../lib/fuelSource';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import http from '../lib/http';
+import FuelLegend from './FuelLegend.vue';
+import { fuelMode, fuelParam } from '../lib/fuelMode';
 import { t as tf } from '../i18n';
 import { useFormat } from '../composables/useFormat';
 import { useFitHeight, BLUE, NAVY, ORANGE, palette } from '../lib/transportCharts';
@@ -267,10 +270,11 @@ const data = ref({ enabled: false, agencies: [], routes: [], alerts: [], alerts_
 
 // The dashboard's date filter (2026-11-12); null = All: the month in progress and the last 12 months.
 const props = defineProps({ range: { type: Array, default: null } });
+watch(fuelMode, () => load());
 async function load() {
   loading.value = true;
   try {
-    const res = await http.get('transport/owner', props.range ? { from: props.range[0], to: props.range[1] } : {});
+    const res = await http.get('transport/owner', { ...(props.range ? { from: props.range[0], to: props.range[1] } : {}), ...fuelParam() });
     data.value = { ...data.value, ...res };
   } catch (e) {
     data.value = { ...data.value, enabled: false }; // no access: the dashboard simply goes without it

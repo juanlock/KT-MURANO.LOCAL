@@ -26,6 +26,9 @@ class TransportFuel
      */
     public static function pick(object $t): array
     {
+        if (self::realMode()) {
+            return self::pickReal($t);
+        }
         if (isset($t->fuel_validated) && $t->fuel_validated !== null) {
             return [(float) $t->fuel_validated, 'per_km'];
         }
@@ -116,6 +119,29 @@ class TransportFuel
             'km_per_gal' => $fGal > 0 ? round($fKm / $fGal, 1) : 0,
             'price_per_gal' => $fGal > 0 ? round($fSoles / $fGal, 2) : 0,
         ];
+    }
+
+    /**
+     * The "Real / Por km" selector of the profit boards (2026-12-21, the user: a client may want the real figure, not the
+     * amber): ?fuel_mode=real makes pick() count Repsol's real loads (fuel_repsol, each load whole on the departure after it).
+     */
+    public static function realMode(): bool
+    {
+        return ! self::$forceKm && app()->bound('request') && request()->input('fuel_mode') === 'real';
+    }
+
+    private static bool $forceKm = false;
+
+    /** Runs $fn always per km: for figures kept in the cache (break-even, route costs), shared by both modes. */
+    public static function perKm(callable $fn)
+    {
+        $was = self::$forceKm;
+        self::$forceKm = true;
+        try {
+            return $fn();
+        } finally {
+            self::$forceKm = $was;
+        }
     }
 
     /**

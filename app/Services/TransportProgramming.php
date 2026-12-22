@@ -34,14 +34,14 @@ class TransportProgramming
      */
     public static function breakEven(int $cid): array
     {
-        return Cache::remember("transport_programming_be_$cid", 12 * 3600, function () use ($cid) {
+        return Cache::remember("transport_programming_be_$cid", 12 * 3600, fn () => \App\Support\TransportFuel::perKm(function () use ($cid) {
             $t = TransportProfit::compute($cid, now()->subDays(30)->toDateString(), now()->subDay()->toDateString(), null)['totals'] ?? [];
             $inc = (float) ($t['tickets_income'] ?? 0);
             $occ = (float) ($t['occupancy'] ?? 0) / 100;
             $be = $inc > 0 && $occ > 0 ? round($occ * (float) $t['costs'] / $inc, 3) : 0.6;
 
             return ['rate' => max(0.3, min(0.95, $be)), 'costs' => round((float) ($t['costs'] ?? 0)), 'tickets_income' => round($inc), 'occupancy' => $occ];
-        });
+        }));
     }
 
     private const DAY_NAMES = [1 => 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
@@ -691,7 +691,7 @@ class TransportProgramming
     private static function routeCosts(int $cid): array
     {
         // Per route and per direction: the average of each kind of expense of a departure (fuel, tolls, payroll...) and its total.
-        return Cache::remember("transport_programming_route_costs2_$cid", 12 * 3600, function () use ($cid) {
+        return Cache::remember("transport_programming_route_costs2_$cid", 12 * 3600, fn () => \App\Support\TransportFuel::perKm(function () use ($cid) {
             $byRoute = $bySide = [];
             foreach (TransportProfit::compute($cid, now()->subDays(30)->toDateString(), now()->subDay()->toDateString(), null)['routes'] ?? [] as $rt) {
                 foreach ($rt['trips'] as $tr) {
@@ -716,7 +716,7 @@ class TransportProgramming
             };
 
             return [array_map($avg, $byRoute), array_map($avg, $bySide)];
-        });
+        }));
     }
 
     /** A date's change on top of the plan: add (reinforcement), remove, change (bus / time / tag); undo = delete it. */

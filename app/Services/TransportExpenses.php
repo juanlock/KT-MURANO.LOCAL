@@ -93,7 +93,7 @@ class TransportExpenses
                 $add($key, $es ? $sp : $en, 'trips', (float) ($t['costs'][$key] ?? 0), substr((string) $t['departure_at'], 0, 10));
             }
             // The part of the fuel validated with Repsol (2026-11-30: blue when all of it, else red).
-            if (($t['fuel_src'] ?? null) === 'per_km' && isset($kinds['fuel'])) {
+            if (in_array($t['fuel_src'] ?? null, ['per_km', 'validated'], true) && isset($kinds['fuel'])) {
                 $kinds['fuel']['validated'] = ($kinds['fuel']['validated'] ?? 0) + (float) $t['costs']['fuel'];
             }
         }

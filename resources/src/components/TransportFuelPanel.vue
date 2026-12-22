@@ -92,7 +92,7 @@
                     </tr>
                   </tbody>
                 </table>
-                <FuelLegend />
+                <FuelLegend toggle />
                 <!-- Repsol's "Centro Costo" (the user, 2026-11-30): CAMIONETAS / OMNIBUS are administrative or cargo vehicles,
                      not passenger buses; they never go into the departures' cost. -->
                 <div v-if="data.others.length" class="tf-others">
@@ -136,6 +136,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { InfoCircleOutlined } from '@ant-design/icons-vue';
 import http from '../lib/http';
+import { fuelMode, fuelParam } from '../lib/fuelMode';
 import { BAD, BLUE, GRAY, useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import { fuelKmSumCls, fuelKmSumTip } from '../lib/fuelSource';
@@ -155,10 +156,11 @@ const half = computed(() => (fit.value ? Math.max(220, Math.floor((fit.value - 1
 
 const loading = ref(false);
 const data = ref({ enabled: false, rhythm: [], anomalies: [], routes: [], yields: [], months: [], others: [], totals: {} });
+watch(fuelMode, () => load());
 async function load() {
   loading.value = true;
   try {
-    const r = await http.get('transport/fuel/board', { from: props.range?.[0], to: props.range?.[1] });
+    const r = await http.get('transport/fuel/board', { from: props.range?.[0], to: props.range?.[1], ...fuelParam() });
     data.value = { rhythm: [], anomalies: [], routes: [], yields: [], months: [], others: [], totals: {}, ...r };
   } catch (e) {
     data.value = { enabled: false, rhythm: [], anomalies: [], routes: [], yields: [], months: [], others: [], totals: {} };

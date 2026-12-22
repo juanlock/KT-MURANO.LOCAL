@@ -186,7 +186,7 @@
           </tfoot>
         </table>
       </div>
-      <FuelLegend v-if="data.money" />
+      <FuelLegend toggle v-if="data.money" />
     </a-spin>
   </div>
 </template>
@@ -203,6 +203,7 @@ import { INCOME_COLS } from '../lib/moneyColumns';
 import { fuelCls, fuelTip, fuelKmSumCls } from '../lib/fuelSource';
 import FuelLegend from './FuelLegend.vue';
 import http from '../lib/http';
+import { fuelMode, fuelParam } from '../lib/fuelMode';
 import { useUiStore } from '../stores/ui';
 
 const ui = useUiStore();
@@ -223,10 +224,11 @@ const filterDays = computed(() => {
   if (!to || to < today) return 3;
   return Math.max(1, Math.min(35, dayjs(to).diff(dayjs(filterFrom.value), 'day') + 1));
 });
+watch(fuelMode, () => load());
 async function load() {
   loading.value = true;
   const q = boardTab ? { days: filterDays.value, from: filterFrom.value } : { days: 3, ...(pick.value < today ? { start: pick.value } : {}) };
-  try { data.value = await http.get('transport/programming/outlook', q); } catch (e) { /* the board shows empty */ }
+  try { data.value = await http.get('transport/programming/outlook', { ...q, ...fuelParam() }); } catch (e) { /* the board shows empty */ }
   loading.value = false;
 }
 // The day tab shown (the first day of the period until another is picked).

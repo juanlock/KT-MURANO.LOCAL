@@ -500,7 +500,7 @@ class TransportController extends Controller
 
         // Routes: one line per pair of agencies, km (typed, else estimated from the map), trips both ways, the route's toll and
         // fuel at the fleet's cost per km of the last 30 days (TransportProfit, cached; 2026-11-26: "Combustible (aprox.)").
-        $fuelPerKm = \Illuminate\Support\Facades\Cache::remember("transport_fuel_per_km_$cid", 12 * 3600, function () use ($cid) {
+        $fuelPerKm = \Illuminate\Support\Facades\Cache::remember("transport_fuel_per_km_$cid", 12 * 3600, fn () => \App\Support\TransportFuel::perKm(function () use ($cid) {
             $fuel = $km = 0.0;
             foreach (\App\Services\TransportProfit::compute($cid, now()->subDays(30)->toDateString(), now()->subDay()->toDateString(), null)['routes'] ?? [] as $rt) {
                 foreach ($rt['trips'] as $tr) {
@@ -512,7 +512,7 @@ class TransportController extends Controller
             }
 
             return $km > 0 ? round($fuel / $km, 3) : null;
-        });
+        }));
         $routes = [];
         foreach ($this->routeRows($cid) as $r) {
             if (! $r['active']) {
@@ -833,7 +833,7 @@ class TransportController extends Controller
                 $incomeOut = ['today' => $inc($inT), 'month' => $inc($inP)];
                 $ticketsOut = ['today' => (int) $inT->sum('sold'), 'month' => (int) $inP->sum('sold')];
                 $kind = fn ($k) => round((float) $inP->sum(fn ($t) => $t['costs'][$k] ?? 0), 2);
-                $costsOut = ['fuel' => $kind('fuel'), 'fuel_validated' => round((float) $inP->where('fuel_src', 'per_km')->sum(fn ($t) => $t['costs']['fuel'] ?? 0), 2), 'maintenance' => $kind('maintenance'), 'total' => round((float) $inP->sum(fn ($t) => $t['costs']['total'] ?? 0), 2)];
+                $costsOut = ['fuel' => $kind('fuel'), 'fuel_validated' => round((float) $inP->whereIn('fuel_src', ['per_km', 'validated'])->sum(fn ($t) => $t['costs']['fuel'] ?? 0), 2), 'maintenance' => $kind('maintenance'), 'total' => round((float) $inP->sum(fn ($t) => $t['costs']['total'] ?? 0), 2)];
             }
         }
 

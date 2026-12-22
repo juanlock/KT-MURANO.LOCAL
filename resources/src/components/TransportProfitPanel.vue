@@ -133,7 +133,7 @@
         </div>
       </div>
       </div>
-      <FuelLegend />
+      <FuelLegend toggle />
 
       </div>
       <!-- The period at a glance, Power BI style (2026-11-23): how the income turns into profit (waterfall), where each route
@@ -188,6 +188,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import http from '../lib/http';
+import { fuelMode, fuelParam } from '../lib/fuelMode';
 import { useFormat } from '../composables/useFormat';
 import { useUiStore } from '../stores/ui';
 import { useFitHeight, useTransportCharts } from '../lib/transportCharts';
@@ -268,10 +269,11 @@ const bothSec = computed(() => {
   return { lines };
 });
 
+watch(fuelMode, () => load());
 async function load() {
   loading.value = true;
   try {
-    const res = await http.get('transport/profit', { from: props.range?.[0], to: props.range?.[1] });
+    const res = await http.get('transport/profit', { from: props.range?.[0], to: props.range?.[1], ...fuelParam() });
     data.value = { routes: [], totals: {}, missing: {}, ...res };
   } catch (e) {
     data.value = { enabled: false, routes: [], totals: {}, missing: {} };

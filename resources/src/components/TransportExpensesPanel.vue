@@ -40,7 +40,7 @@
                     </tr>
                   </tbody>
                 </table>
-                <FuelLegend v-if="data.kinds.some(k => k.key === 'fuel')" />
+                <FuelLegend toggle v-if="data.kinds.some(k => k.key === 'fuel')" />
               </div>
             </div>
           </div>
@@ -114,6 +114,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { useRouter } from 'vue-router';
 import http from '../lib/http';
+import { fuelMode, fuelParam } from '../lib/fuelMode';
 import { useFitHeight, useTransportCharts } from '../lib/transportCharts';
 import { useFormat } from '../composables/useFormat';
 import TransportChartBlock from './TransportChartBlock.vue';
@@ -136,10 +137,11 @@ const tall = computed(() => (fit.value ? fit.value - 16 - 58 - 36 : 300));
 
 const loading = ref(false);
 const data = ref({ enabled: false });
+watch(fuelMode, () => load());
 async function load() {
   loading.value = true;
   try {
-    data.value = await http.get('transport/expenses', { from: props.range?.[0], to: props.range?.[1] });
+    data.value = await http.get('transport/expenses', { from: props.range?.[0], to: props.range?.[1], ...fuelParam() });
   } catch (e) {
     data.value = { enabled: false };
   } finally {
@@ -172,7 +174,7 @@ async function openDetail(kind, name) {
     return;
   }
   det.value = { open: true, loading: true, kind, title: `${tr('Where it comes from', 'De dónde sale')}: ${name}`, data: null };
-  try { det.value.data = await http.get('transport/expenses/detail', { kind, from: props.range?.[0], to: props.range?.[1] }); } catch (e) { det.value.data = null; } finally { det.value.loading = false; }
+  try { det.value.data = await http.get('transport/expenses/detail', { kind, from: props.range?.[0], to: props.range?.[1], ...fuelParam() }); } catch (e) { det.value.data = null; } finally { det.value.loading = false; }
 }
 
 // One colour per kind, the same in the ring, the trend and the table.

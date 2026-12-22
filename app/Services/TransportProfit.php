@@ -43,7 +43,7 @@ class TransportProfit
             ->whereBetween('t.departure_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->when($warehouses !== null, fn ($q) => $q->whereIn('o.warehouse_id', $warehouses))
             ->orderBy('t.departure_at')
-            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.fuel_cost', 't.fuel_validated', 't.fuel_validated_gal', 't.reported_passengers', 't.reported_income',
+            ->get(['t.id', 't.route_id', 't.vehicle_id', 't.departure_at', 't.status', 't.fuel_cost', 't.fuel_validated', 't.fuel_validated_gal', 't.fuel_repsol', 't.fuel_repsol_gal', 't.reported_passengers', 't.reported_income',
                 't.reported_parcels', 't.reported_parcel_income', 't.reported_excess_income', 'r.toll_cost', 'r.distance_km', 'r.origin_id', 'r.destination_id', 'o.daily_cost',
                 'o.name as origin', 'd.name as destination', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng',
                 'v.name as vehicle', 'v.seats', 'v.purchase_price', 'v.residual_value', 'v.useful_life_km']);
@@ -146,7 +146,7 @@ class TransportProfit
                 'costs' => array_map(fn ($v) => round($v, 2), $costs) + ['total' => round($totalCost, 2)],
                 'estimated' => array_values(array_filter([$fuelEstimated && $fuel !== null ? 'fuel' : null, $tollsEstimated && $toll !== null ? 'tolls' : null])),
                 // validated (Repsol) | typed | estimated | null
-                'fuel_src' => $fuelSrc, 'fuel_gal' => $t->fuel_validated_gal !== null ? round((float) $t->fuel_validated_gal, 1) : null,
+                'fuel_src' => $fuelSrc, 'fuel_gal' => (($g = TransportFuel::realMode() ? $t->fuel_repsol_gal : $t->fuel_validated_gal) !== null) ? round((float) $g, 1) : null,
                 'vehicle_id' => $t->vehicle_id ? (int) $t->vehicle_id : null,
                 'profit' => round($totalIncome - $totalCost, 2),
                 // Pending only while its time has not come (2026-11-27: AuraSoft creates a trip "scheduled" before it leaves and never
@@ -168,7 +168,7 @@ class TransportProfit
                 'occupancy' => $seats ? (int) round($run->sum('pax_km') / $seats * 100) : null,
                 'income' => round($run->sum(fn ($r) => $r['income']['total']), 2), 'costs' => round($run->sum(fn ($r) => $r['costs']['total']), 2),
                 'profit' => round($run->sum('profit'), 2),
-                'fuel_validated' => round($run->where('fuel_src', 'per_km')->sum(fn ($r) => $r['costs']['fuel']), 2),
+                'fuel_validated' => round($run->whereIn('fuel_src', ['per_km', 'validated'])->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'trips' => $g->sortByDesc('departure_at')->values()->all(),
             ];
         })->values()->all();
@@ -186,7 +186,7 @@ class TransportProfit
                 'costs' => round($sumOf('costs', 'total') + $idle + $payrollIdle, 2), 'staff' => $sumOf('costs', 'staff'),
                 'payroll' => round($sumOf('costs', 'payroll') + $payrollIdle, 2), 'payroll_idle' => $payrollIdle, 'fuel' => $sumOf('costs', 'fuel'),
                 // The part of the fuel validated with Repsol's loads (the boards: blue when it is all of it, else red).
-                'fuel_validated' => round($done->where('fuel_src', 'per_km')->sum(fn ($r) => $r['costs']['fuel']), 2),
+                'fuel_validated' => round($done->whereIn('fuel_src', ['per_km', 'validated'])->sum(fn ($r) => $r['costs']['fuel']), 2),
                 'maintenance' => $sumOf('costs', 'maintenance'), 'depreciation' => $sumOf('costs', 'depreciation'), 'tolls' => $sumOf('costs', 'tolls'),
                 'agency' => round($sumOf('costs', 'agency') + $idle, 2), 'agency_idle' => $idle, 'meals' => $sumOf('costs', 'meals'),
                 'profit' => round($done->sum('profit') - $idle - $payrollIdle, 2),
@@ -269,7 +269,7 @@ class TransportProfit
             ->join('transport_locations as o', 'o.id', '=', 'r.origin_id')->join('transport_locations as d', 'd.id', '=', 'r.destination_id')
             ->where('t.company_id', $companyId)->whereIn('t.vehicle_id', $vehicleIds)->whereNull('t.deleted_at')->where('t.status', 'completed')
             ->where('t.departure_at', '>=', $since)
-            ->get(['t.vehicle_id', 't.fuel_cost', 't.fuel_validated', 'r.distance_km', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng']);
+            ->get(['t.vehicle_id', 't.fuel_cost', 't.fuel_validated', 't.fuel_repsol', 'r.distance_km', 'o.lat as olat', 'o.lng as olng', 'd.lat as dlat', 'd.lng as dlng']);
         $kms = [];
         $realFuel = []; // the real fuel of its trips (Repsol's, else typed), and the km of those trips
         foreach ($done as $t) {
