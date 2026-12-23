@@ -203,6 +203,9 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-22 (Optimum)
+- El respaldo de documentos de la oficina solo corre en Hogwarts y Thundera; en Optimum (fuera de la red de la oficina) se omite sin aviso.
+
 ### 2026-12-22 (Hogwarts)
 - **Pa Llevar** ahora también respalda los documentos de la PC de oficina (Escritorio, Documentos, Imágenes y Descargas de la carpeta compartida) en OneDrive `Docs_Work\HTD LLc`: solo copia lo nuevo o más reciente, nunca borra.
 - Setup (otra PC, p. ej. Thundera): la primera vez Jarvis pide mapear la carpeta compartida de la oficina con sus credenciales.
@@ -234,10 +237,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Menú de IT Admin como HTD: **IT Proc** y **Apps** lado a lado arriba, «Alertas Equipos-Servicios», Droplists en Configuración.
 - Datos demo de IT Admin en todas las pestañas, en Altamira Logistics (IT demo) y KcolTech Net.
 - Setup: `php artisan migrate`.
-
-### 2026-12-18 (Thundera)
-
-- Puente Jelaf (PC de Dennis): ahora corre de lunes a viernes a las 13:00 y 16:00 y el sábado a las 11:00; se quitó la tarea de cada hora (el año ya estaba completo). Instalado por SSH, sin ir a la PC.
 
 ## Session protocols
 
