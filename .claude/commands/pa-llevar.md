@@ -24,7 +24,7 @@ Saying "pa llevar" IS the user's yes to deploy. Detail of every step: `docs/rule
    Full output: `storage/logs/pallevar-<date>.log` -- read it ONLY if a step says FAILED / STOP.
 5. If it printed **STOP / FAILED**: report it; a failed deploy -> ask the user before `$rollback = true`. A push without
    SSH key: see `docs/rules/protocols.md` (create the key, never ask for a password). "rows got a new id" -> run
-   `php artisan murano:from-prod`. "docs backup: ASK" (share not mapped on this PC, e.g. KT-THUNDERA the first time) ->
+   `php artisan murano:from-prod`. "docs backup: skipped on KTOPTIMUM_NB" is expected (only Hogwarts / Thundera). "docs backup: ASK" (share not mapped on this PC, e.g. KT-THUNDERA the first time) ->
    ask the user to map `\\10.1.10.6\Users\juanlock` with its credentials (Explorer "Map network drive", "Remember";
    never ask for the password in the chat), then run `protocol_docs_backup.php` again. "destination not found" -> ask
    the user where this PC's OneDrive `Docs_Work\HTD LLc` is and set `DOCS_BACKUP_DEST` in `.env`.

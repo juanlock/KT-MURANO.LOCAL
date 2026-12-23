@@ -21,6 +21,12 @@ if (PHP_OS_FAMILY !== 'Windows') {
 
     return;
 }
+// Only the PCs on the office network (user, 2026-12-22): Optimum (laptop) never reaches \\10.1.10.6.
+if (! in_array(strtoupper(gethostname()), ['KT-HOGWARTS', 'KT-THUNDERA'], true)) {
+    echo 'docs backup: skipped on '.gethostname()." (runs only on KT-HOGWARTS and KT-THUNDERA).\n";
+
+    return;
+}
 $src = rtrim((string) (env('DOCS_BACKUP_SOURCE') ?: '\\\\10.1.10.6\\Users\\juanlock'), '\\');
 $dest = rtrim((string) (env('DOCS_BACKUP_DEST') ?: 'D:\\NetLock\\OneDrive\\Docs_Work\\HTD LLc'), '\\');
 $folders = ['Desktop' => 'Desktop', 'Documents' => 'Documents', 'Pictures' => 'Pictures', 'Downloads' => 'Download'];
