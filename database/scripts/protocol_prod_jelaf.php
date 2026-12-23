@@ -51,6 +51,30 @@ if (is_string($jProd) && str_contains($jProd, 'JELAF_PASSWORD')) {
     echo "Jelaf login: production has no murano_deploy/.env.jelaf -- skipped.\n";
 }
 
+// The file encryption key of the Document Archive (2026-12-23, App\Support\FileVault): production's
+// ~/murano_deploy/.env.vault is the only source, every PC takes its copy here (git-ignored, never printed). The very first
+// time production has none, Pa Llevar ($vaultPush = true) uploads this PC's -- never Wake-up (it only reads production).
+$vProd = $jHome ? $jx->get($jHome.'/murano_deploy/.env.vault') : false;
+$vLocal = base_path('.env.vault');
+if (is_string($vProd) && str_contains($vProd, 'FILE_VAULT_KEY=')) {
+    $vOld = is_file($vLocal) ? file_get_contents($vLocal) : null;
+    if ($vOld !== null && $vOld !== $vProd) {
+        // Never lose a key silently: the PC's old one stays beside it (files it encrypted alone would need it).
+        @copy($vLocal, $vLocal.'.old-'.date('Ymd-His'));
+    }
+    if ($vOld !== $vProd) {
+        file_put_contents($vLocal, $vProd);
+    }
+    echo 'File vault key (.env.vault from production): '.($vOld === null ? 'created' : ($vOld === $vProd ? 'already the same' : 'updated (old one kept as .env.vault.old-*)')), PHP_EOL;
+} elseif (! empty($vaultPush) && is_file($vLocal) && str_contains((string) file_get_contents($vLocal), 'FILE_VAULT_KEY=')) {
+    $jx->exec("mkdir -p '".$jHome."/murano_deploy'");
+    $jx->put($jHome.'/murano_deploy/.env.vault', file_get_contents($vLocal));
+    $jx->chmod(0600, $jHome.'/murano_deploy/.env.vault');
+    echo "File vault key: production had none -- this PC's .env.vault uploaded (the other PCs take it with Wake-up).\n";
+} else {
+    echo "File vault key: production has no murano_deploy/.env.vault -- files are stored unencrypted until Pa Llevar uploads one.\n";
+}
+
 $src = $root.'/storage/app/jelaf/archive';
 $list = (string) $jx->exec('[ -d '.escapeshellarg($src).' ] && cd '.escapeshellarg($src).' && find . -type f -printf "%P\t%s\t%T@\n"');
 $dest = base_path('KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRACION');

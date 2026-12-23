@@ -9,6 +9,14 @@
           <template #icon><FolderAddOutlined /></template>
           New folder
         </a-button>
+        <a-button v-if="canShare" @click="openTransfer('request')">
+          <template #icon><InboxOutlined /></template>
+          {{ tr('Request files', 'Solicitar archivos') }}
+        </a-button>
+        <a-button v-if="canShare" @click="openTransfer('send')">
+          <template #icon><SendOutlined /></template>
+          {{ tr('Send files', 'Enviar archivos') }}
+        </a-button>
         <a-button v-if="canAdd" type="primary" @click="openUpload">
           <template #icon><CloudUploadOutlined /></template>
           Upload
@@ -84,6 +92,9 @@
               <FileOutlined /><span>Uncategorised</span>
               <span class="rail-count">{{ uncategorised }}</span>
             </button>
+            <button type="button" class="rail-item" :class="{ active: mode === 'transfers' }" @click="mode = 'transfers'">
+              <SwapOutlined /><span>{{ tr('Sends and requests', 'Envíos y solicitudes') }}</span>
+            </button>
           </nav>
 
           <div class="rail-head">
@@ -142,7 +153,10 @@
 
       <!-- Documents -->
       <a-col :xs="24" :lg="17" :xl="18" :xxl="19">
-        <a-card :body-style="{ padding: '16px' }">
+        <a-card v-if="mode === 'transfers'" :body-style="{ padding: '16px' }">
+          <TransfersPanel ref="transfersRef" />
+        </a-card>
+        <a-card v-else :body-style="{ padding: '16px' }">
           <div class="toolbar">
             <a-input-search
               v-model:value="crud.search.value"
@@ -191,6 +205,7 @@
               :field-names="{ label: 'title', value: 'value', children: 'children' }"
             />
             <a-button v-if="canEdit" :loading="moving" @click="moveSelected">Move</a-button>
+            <a-button v-if="canShare" @click="sendSelected"><SendOutlined /> {{ tr('Send', 'Enviar') }}</a-button>
             <a-button v-if="canDelete" danger @click="crud.removeSelected">
               <template #icon><DeleteOutlined /></template>
               {{ $t('Delete') }}
@@ -234,6 +249,7 @@
                           <a-menu @click="({ key }) => rowAction(key, record)">
                             <a-menu-item key="open"><EyeOutlined /> Preview</a-menu-item>
                             <a-menu-item key="download"><DownloadOutlined /> Download</a-menu-item>
+                            <a-menu-item v-if="canShare" key="send"><SendOutlined /> {{ tr('Send', 'Enviar') }}</a-menu-item>
                             <a-menu-item v-if="canEdit" key="edit"><EditOutlined /> {{ $t('Edit') }}</a-menu-item>
                             <a-menu-divider v-if="canDelete" />
                             <a-menu-item v-if="canDelete" key="delete" danger><DeleteOutlined /> {{ $t('Delete') }}</a-menu-item>
@@ -398,6 +414,12 @@
       @saved="onFolderSaved"
     />
 
+    <TransferModal
+      :open="transferOpen" :kind="transferKind" :documents="transferDocs" :folders="folders"
+      :default-folder-id="typeof folderId === 'number' ? folderId : null"
+      @close="transferOpen = false" @done="onTransferDone" @uploaded="refreshAll"
+    />
+
     <DocumentPreviewDrawer
       ref="drawerRef"
       :open="drawerOpen"
@@ -431,8 +453,11 @@ import {
   DatabaseOutlined, ClockCircleOutlined, StarFilled, StarOutlined, InboxOutlined,
   FileOutlined, PlusOutlined, MoreOutlined, EditOutlined, DeleteOutlined,
   DownloadOutlined, EyeOutlined, AppstoreOutlined, UnorderedListOutlined,
-  ExclamationCircleOutlined,
+  ExclamationCircleOutlined, SendOutlined, SwapOutlined,
 } from '@ant-design/icons-vue';
+import TransferModal from './TransferModal.vue';
+import TransfersPanel from './TransfersPanel.vue';
+import { useTr } from '../../lib/useTr';
 import PageHeader from '../../components/PageHeader.vue';
 import DocumentFormModal from './DocumentFormModal.vue';
 import DocumentPreviewDrawer from './DocumentPreviewDrawer.vue';
@@ -450,6 +475,10 @@ const { date, dateTime } = useFormat();
 const canAdd = computed(() => auth.can('documents_add'));
 const canEdit = computed(() => auth.can('documents_edit'));
 const canDelete = computed(() => auth.can('documents_delete'));
+const canShare = computed(() => auth.can('documents_share'));
+const tr = useTr();
+// files = the archive; transfers = sends and requests (2026-12-23).
+const mode = ref('files');
 
 const simpleEmptyImage = Empty.PRESENTED_IMAGE_SIMPLE;
 
@@ -559,17 +588,20 @@ function clearFilters() {
 }
 
 function showAll() {
+  mode.value = 'files';
   folderId.value = null;
   scope.value = 'all';
   crud.reload();
 }
 
 function setScope(next) {
+  mode.value = 'files';
   scope.value = scope.value === next ? 'all' : next;
   crud.reload();
 }
 
 function selectFolder(id) {
+  mode.value = 'files';
   folderId.value = id;
   if (id !== null) scope.value = 'all';
   crud.reload();
@@ -744,6 +776,27 @@ function rowAction(action, record) {
   else if (action === 'download') downloadDocument(record);
   else if (action === 'edit') editDocument(record);
   else if (action === 'delete') crud.remove(record, { label: record.title });
+  else if (action === 'send') openTransfer('send', [record]);
+}
+
+// ---------------- transfers (2026-12-23) ----------------
+
+const transferOpen = ref(false);
+const transferKind = ref('send');
+const transferDocs = ref([]);
+const transfersRef = ref();
+
+function openTransfer(kind, docs = []) {
+  transferKind.value = kind;
+  transferDocs.value = docs.map(d => ({ id: d.id, title: d.title, file_name: d.file_name }));
+  transferOpen.value = true;
+}
+function sendSelected() {
+  const ids = crud.selectedIds.value;
+  openTransfer('send', crud.rows.value.filter(r => ids.includes(r.id)));
+}
+function onTransferDone() {
+  transfersRef.value?.reload?.();
 }
 
 // ---------------- bulk move ----------------

@@ -507,6 +507,22 @@ Route::middleware(['web', 'request.safety'])->prefix('support')->group(function 
         ->middleware('throttle:60,1,support-file')->name('support.attachment');
 });
 
+// Document Archive (2026-12-23): the screens' preview of a stored file (short-lived signed link, the folder is private
+// and the file may be encrypted) and the public pages of its transfers (sends / requests; the 48-character token is the
+// access, plus the sender's password / email code).
+Route::get('/doc-file/{type}/{id}', [\App\Http\Controllers\DocumentArchiveController::class, 'file'])
+    ->where('type', '[dv]')->whereNumber('id')->middleware(['signed:relative', 'throttle:240,1'])->name('documents.file');
+Route::middleware(['web', 'request.safety'])->prefix('transfer/{token}')->where(['token' => '[A-Za-z0-9]{48}'])->group(function () {
+    $c = \App\Http\Controllers\DocumentTransferController::class;
+    Route::get('/', [$c, 'show'])->middleware('throttle:60,1,transfer-view')->name('transfer.show');
+    Route::post('/password', [$c, 'password'])->middleware('throttle:10,1,transfer-pass');
+    Route::post('/email', [$c, 'email'])->middleware('throttle:5,1,transfer-email');
+    Route::post('/code', [$c, 'code'])->middleware('throttle:10,1,transfer-code');
+    Route::get('/file/{item}', [$c, 'file'])->whereNumber('item')->middleware('throttle:60,1,transfer-file');
+    Route::get('/zip', [$c, 'zip'])->middleware('throttle:10,1,transfer-zip');
+    Route::post('/upload', [$c, 'upload'])->middleware('throttle:10,1,transfer-upload');
+});
+
 // Forms module (2026-10-24): a public form -- own page, iframe page (embedded on any
 // website by /embed/murano-forms.js) and its POST (CSRF-exempt like /book: posted
 // from cross-site iframes; throttle + honeypot + time-to-submit in the controller).
@@ -615,7 +631,7 @@ Route::group(['middleware' => ['web', 'auth:web', 'Is_Active', 'request.safety']
             }
 
             return redirect('/next');
-        })->where('vue', '^(?!'.$storeExclusion.'api|setup|update|password|online_store|customer-display|order-ready|quickbooks|salla|xero|google-sheets|portal|recruit|api-docs|next|csrf-token|login|logout|set-locale|support|book(?:/|$)|invoice/|acceso/|company-docs/).*$');
+        })->where('vue', '^(?!'.$storeExclusion.'api|setup|update|password|online_store|customer-display|order-ready|quickbooks|salla|xero|google-sheets|portal|recruit|api-docs|next|csrf-token|login|logout|set-locale|support|book(?:/|$)|invoice/|acceso/|company-docs/|transfer/|doc-file/).*$');
     // acceso/: the WhatsApp sign-in links (2026-11-12), registered further down.
     // invoice/: the public signed invoice (/invoice/{id}/{signature}, registered further down) --
     // this wildcard swallowed it and sent the customer to /login (2026-10-26).

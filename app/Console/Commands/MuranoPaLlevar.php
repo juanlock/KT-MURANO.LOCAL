@@ -171,8 +171,10 @@ class MuranoPaLlevar extends Command
         $this->script('protocol_answers_file.php', '', 300);
         // The Jelaf reports production downloaded by itself -> KT-TOOLS before the push (user, 2026-12-09: in Pa Llevar too,
         // not only in Wake-up). Read only on the server.
-        [, $o] = $this->script('protocol_prod_jelaf.php', '', 900);
+        // $vaultPush: the Document Archive's encryption key goes up the first time production has none (2026-12-23).
+        [, $o] = $this->script('protocol_prod_jelaf.php', '$vaultPush = true;', 900);
         $this->say('Jelaf files from production:', $this->tail($o, 1));
+        $this->say('file vault key:', $this->pick($o, ['/^File vault key/'], 1));
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'push';", 3600);
         $this->say('KT-TOOLS -> clouds:', $this->tail($o, 3));
         // 11. Goku's office documents (\\10.1.10.6\Users\juanlock) -> OneDrive\Docs_Work\HTD LLc (user, 2026-12-22): the

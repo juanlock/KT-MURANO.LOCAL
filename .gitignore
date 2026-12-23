@@ -13,6 +13,8 @@
 /.env.production-db
 /.env.production-ssh
 /.env.jelaf
+/.env.vault
+/.env.vault.old-*
 /.env.secondary-ssh
 /.env.secondary-db
 /node_modules

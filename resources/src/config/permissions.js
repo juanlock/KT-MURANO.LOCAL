@@ -1575,6 +1575,10 @@ export const PERMISSION_GROUPS = [
             {
                 "v": "documents_delete",
                 "l": "Del"
+            },
+            {
+                "v": "documents_share",
+                "l": "Share"
             }
         ]
     },

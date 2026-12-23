@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-23 (Hogwarts)
+- **Archivo de documentos: Envíos y solicitudes** (como Hexiosec Transfer). **Enviar archivos**: los archivos del Archivo salen por un enlace seguro con vencimiento, contraseña opcional, código por correo solo para los destinatarios, límite de descargas, «Descargar todo (zip)», revocar / extender / reenviar y aviso cuando descargan. **Solicitar archivos**: un enlace para que alguien de fuera suba archivos a una carpeta, con las mismas protecciones y un máximo de archivos. Cada paso queda registrado (quién, cuándo, IP) en «Envíos y solicitudes». En el formulario, botón **Subir archivo** y los últimos archivos ya listados.
+- Los archivos del Archivo de documentos se guardan **cifrados** en una carpeta privada (ya no se abren por URL directa); los antiguos siguen funcionando. Permiso nuevo «Share» y, por compañía, vencimiento máximo y dominios permitidos.
+- **Reporte de almacén** pasa a ser parte de Compras: no lo ve una compañía sin Compras (menú, pantalla y datos). Descuentos e Impuestos siguen a Ventas, Asistencia a RRHH, Trabajos de servicio / Checklist / Mantenimiento a Servicio e Historial de lote a Productos.
+- Compras apagado en las 10 compañías demo.
+- Setup: migración nueva (envíos, cifrado, permiso; corre sola en el deploy). La clave del cifrado (`.env.vault`) la sube este Pa Llevar a producción la primera vez y cada Wake-up la copia a las demás PCs: nunca borrarla ni regenerarla.
 ### 2026-12-22 (Optimum)
 - El respaldo de documentos de la oficina solo corre en Hogwarts y Thundera; en Optimum (fuera de la red de la oficina) se omite sin aviso.
 
@@ -229,14 +235,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Manual de la app: secciones «Tablero móvil y qué tan al día están los datos» y «El puente Jelaf».
 - Facturas en dólares de Turismo 2026: las 409 que tenían 3,75 supuesto llevan ahora el tipo de cambio venta SUNAT de su fecha (nota en cada factura); los gastos en soles bajan S/ 286.156. Comando `transport:payables-sunat-rates` para las nuevas.
 - Setup: migraciones nuevas (VENTAWEB, combustible Repsol real, T.C. supuesto y T.C. SUNAT 2026); corren solas en el deploy.
-
-### 2026-12-20 (Optimum)
-- Contáctenos (tablero de Turismo y Formularios): en la ventana de un mensaje, botón **Marcar como spam** / **No es spam**. Marcado como spam queda leído y atendido (nota «Spam»), deja de esperar y el tablero lo cuenta como publicidad / spam.
-- IT Admin igual a HTD-IT (15 al 18-12): una sola lista **Tipo de servicio** para proveedores y servicios; «También provee» con píldoras; aviso de los servicios que ya tiene el proveedor al crear uno nuevo; proveedor vinculado en firewalls y equipos de red; **Proveedores y servicios** con equipos, vista por tipo de servicio y «Todos los servicios»; tablas más compactas.
-- Monitoreo con lo de HTD: pestaña **Hosts**, chequeos SNMP, NSClient, impresoras, QNAP y SSH, modo Nagios con importación.
-- Menú de IT Admin como HTD: **IT Proc** y **Apps** lado a lado arriba, «Alertas Equipos-Servicios», Droplists en Configuración.
-- Datos demo de IT Admin en todas las pestañas, en Altamira Logistics (IT demo) y KcolTech Net.
-- Setup: `php artisan migrate`.
 
 ## Session protocols
 

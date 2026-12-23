@@ -52,4 +52,18 @@ the start of each session).
   `protocol_prod_deploy.php` re-points production's branch to the new twin of
   its old commit by itself (mixed reset on the server, disk untouched).
 
+### Document Archive: private, encrypted, transfers (2026-12-23)
 
+- The archive's files live in `public/files/company_{id}/documents/{Y}/{m}/`, a **private** folder (`.htaccess`), and are
+  **encrypted at rest** (`App\Support\FileVault`: AES-256-GCM in 1 MB chunks, `.enc` files, `documents.encrypted`). The
+  screens get short-lived signed links (route `documents.file`, `/doc-file/{d|v}/{id}`); old plain files keep working.
+- **The key is not the APP_KEY** (dev PCs and production have different ones): `.env.vault` (`FILE_VAULT_KEY=base64:...`),
+  git-ignored, never printed. Production's `~/murano_deploy/.env.vault` is the only source; Wake-up copies it to every PC
+  (`protocol_prod_jelaf.php`; a different old key is kept as `.env.vault.old-*`), and Pa Llevar uploads this PC's only
+  when production has none. **Losing that file = losing every encrypted document**: never regenerate it while
+  production has one, and keep it on more than one PC (every Wake-up does).
+- **Transfers** (user, 2026-12-23, Hexiosec Transfer as the model): sends (archive files by link) and requests (a link to
+  upload into a folder) -- `DocumentShareController` (screens, permission `documents_share`) and
+  `DocumentTransferController` (public `/transfer/{48-char token}`): expiry (company max `settings.doc_share_max_days`),
+  password, email code to the listed recipients, download / file caps, revoke / extend, allowed recipient domains
+  (`settings.doc_share_domains`), owner notices, and every step in `document_share_events`.

@@ -13,7 +13,7 @@ class DocumentVersion extends Model
 
     protected $fillable = [
         'document_id', 'version', 'file_name', 'file_path', 'mime_type',
-        'extension', 'size', 'note', 'uploaded_by',
+        'extension', 'size', 'note', 'uploaded_by', 'encrypted',
     ];
 
     protected $casts = [

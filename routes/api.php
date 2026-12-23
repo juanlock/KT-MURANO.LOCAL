@@ -1596,6 +1596,16 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
     Route::delete('documents/folders/{id}', 'DocumentArchiveController@destroyFolder');
     Route::post('documents/delete/by_selection', 'DocumentArchiveController@deleteBySelection');
     Route::post('documents/move/by_selection', 'DocumentArchiveController@moveBySelection');
+    // Transfers (2026-12-23): sends (files by link) and requests (an upload link) -- DocumentShareController.
+    Route::get('documents/shares', 'DocumentShareController@index');
+    Route::get('documents/shares/rules', 'DocumentShareController@rules');
+    Route::put('documents/shares/rules', 'DocumentShareController@saveRules');
+    Route::post('documents/shares/send', 'DocumentShareController@storeSend');
+    Route::post('documents/shares/request', 'DocumentShareController@storeRequest');
+    Route::get('documents/shares/{id}', 'DocumentShareController@show')->whereNumber('id');
+    Route::post('documents/shares/{id}/revoke', 'DocumentShareController@revoke')->whereNumber('id');
+    Route::post('documents/shares/{id}/extend', 'DocumentShareController@extend')->whereNumber('id');
+    Route::post('documents/shares/{id}/resend', 'DocumentShareController@resend')->whereNumber('id');
     // No preview route: files are served directly from public/images/documents,
     // so the UI reads `url` off the row. download() only forces the attachment.
     Route::get('documents/{id}/download', 'DocumentArchiveController@download');

@@ -89,10 +89,25 @@ class EnforceModuleFlags
 
     ];
 
+    /** report/<name> that follows a module (the rest of report/ stays open). */
+    private const REPORTS = [
+        // Location (warehouse) report -> Purchases (user, 2026-12-23).
+        'warehouse_report' => 'purchases', 'warhouse_count_stock' => 'purchases', 'sales_warehouse' => 'purchases',
+        'purchases_warehouse' => 'purchases', 'quotations_warehouse' => 'purchases', 'returns_sale_warehouse' => 'purchases',
+        'returns_purchase_warehouse' => 'purchases', 'expenses_warehouse' => 'purchases',
+        // Reports that belonged to no module (user, 2026-12-23).
+        'discount_summary' => 'sales', 'tax_summary' => 'sales', 'attendance_summary' => 'hrm',
+        'service_jobs' => 'service', 'service_checklist_completion' => 'service', 'customer_maintenance_history' => 'service',
+        'batches' => 'products',
+    ];
+
     public function handle(Request $request, Closure $next)
     {
         $segments = explode('/', trim(preg_replace('#^api/#', '', $request->path()), '/'));
         $module = self::PREFIXES[$segments[0] ?? ''] ?? null;
+        if (! $module && ($segments[0] ?? '') === 'report') {
+            $module = self::REPORTS[$segments[1] ?? ''] ?? null;
+        }
         if ($module === 'Store' && $segments[0] === 'store' && array_key_exists($segments[1] ?? '', self::STORE_OVERRIDES)) {
             $module = self::STORE_OVERRIDES[$segments[1]];
         }

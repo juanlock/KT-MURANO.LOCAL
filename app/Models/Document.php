@@ -17,7 +17,7 @@ class Document extends Model
     protected $fillable = [
         'folder_id', 'title', 'description', 'file_name', 'file_path',
         'mime_type', 'extension', 'size', 'tags', 'reference',
-        'expiry_date', 'is_starred', 'version', 'uploaded_by',
+        'expiry_date', 'is_starred', 'version', 'uploaded_by', 'encrypted',
     ];
 
     protected $casts = [

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Document;
 use App\Models\DocumentFolder;
 use App\Models\DocumentVersion;
+use App\Support\DocumentFiles;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,14 +14,9 @@ use Illuminate\Support\Str;
 /**
  * Document Archive — central store for business documents.
  *
- * Files live under public/images/documents, the same place expenses, purchases
- * and meetings put their uploads (and one of the paths the auto-updater
- * preserves across releases). They are therefore served directly by the web
- * server: `url` on each row points straight at the file, and download() exists
- * only to force the original filename as an attachment.
- *
- * Because that directory is web-reachable, uploads with an executable
- * extension are rejected — see EXECUTABLE_EXTENSIONS.
+ * Files live in public/files/company_{id}/documents, a PRIVATE folder (2026-12-23), encrypted at rest when the
+ * machine has the vault key (App\Support\DocumentFiles / FileVault). `url` on each row is a short-lived signed link
+ * (route documents.file); download() streams the original under its own name. Transfers: DocumentShareController.
  *
  * The list endpoint follows the admin's usual contract
  * (page/SortField/SortType/search/limit -> { documents, totalRows }) so the
@@ -156,7 +152,7 @@ class DocumentArchiveController extends Controller
             'id' => $v->id,
             'version' => $v->version,
             'file_name' => $v->file_name,
-            'url' => $v->file_path ? asset($v->file_path) : null,
+            'url' => $v->file_path ? DocumentFiles::signedUrl('v', (int) $v->id) : null,
             'size' => (int) $v->size,
             'size_label' => $this->humanSize($v->size),
             'note' => $v->note,
@@ -318,13 +314,27 @@ class DocumentArchiveController extends Controller
         $this->authorizeForUser($request->user('api'), 'view', Document::class);
 
         $document = Document::whereNull('deleted_at')->findOrFail($id);
-        $path = public_path($document->file_path);
-
-        if (! file_exists($path)) {
+        if (! $document->file_path || ! is_file(public_path($document->file_path))) {
             return response()->json(['message' => __('File not found')], 404);
         }
 
-        return response()->download($path, $document->file_name);
+        return DocumentFiles::response($document->file_path, $document->file_name, $document->mime_type);
+    }
+
+    /**
+     * GET /doc-file/{type}/{id} (web, signed, no login): the preview / thumbnail of a document (type d) or one of its
+     * versions (type v). The short-lived signature made by present()/show() after the permission check is the access
+     * (2026-12-23: the folder is private and the files may be encrypted, so there is no plain URL any more).
+     */
+    public function file(Request $request, string $type, int $id)
+    {
+        if ($type === 'v') {
+            $row = DocumentVersion::withoutGlobalScopes()->findOrFail($id);
+        } else {
+            $row = Document::withoutGlobalScopes()->whereNull('deleted_at')->findOrFail($id);
+        }
+
+        return DocumentFiles::response($row->file_path, $row->file_name, $row->mime_type, ! $request->boolean('download'));
     }
 
     // ------------------------------------------------------------------
@@ -361,14 +371,13 @@ class DocumentArchiveController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'view', Document::class);
 
+        Document::whereNull('deleted_at')->findOrFail($documentId);   // the company scope
         $version = DocumentVersion::where('document_id', $documentId)->findOrFail($versionId);
-        $path = public_path($version->file_path);
-
-        if (! file_exists($path)) {
+        if (! $version->file_path || ! is_file(public_path($version->file_path))) {
             return response()->json(['message' => __('File not found')], 404);
         }
 
-        return response()->download($path, $version->file_name);
+        return DocumentFiles::response($version->file_path, $version->file_name, $version->mime_type);
     }
 
     /**
@@ -391,6 +400,7 @@ class DocumentArchiveController extends Controller
             'mime_type' => $old->mime_type,
             'extension' => $old->extension,
             'size' => $old->size,
+            'encrypted' => $old->encrypted ?? 0,
             'note' => 'Restored from v' . $old->version,
             'uploaded_by' => optional($request->user('api'))->id,
         ]);
@@ -401,6 +411,7 @@ class DocumentArchiveController extends Controller
             'mime_type' => $old->mime_type,
             'extension' => $old->extension,
             'size' => $old->size,
+            'encrypted' => $old->encrypted ?? 0,
             'version' => $version,
         ]);
 
@@ -548,34 +559,8 @@ class DocumentArchiveController extends Controller
      */
     private function storeFile($file)
     {
-        $original = $file->getClientOriginalName();
-        $extension = strtolower($file->getClientOriginalExtension());
-
-        if (in_array($extension, self::EXECUTABLE_EXTENSIONS, true)) {
-            abort(422, 'Files of type .' . $extension . ' cannot be archived.');
-        }
-
-        // Project standard: public/files/company_{id}/documents (CompanyFiles).
-        $relDir = \App\Support\CompanyFiles::dir(\App\Support\CompanyFiles::actingCompanyId(), 'documents');
-        $uploadPath = public_path($relDir);
-
-        // Capture metadata BEFORE move() — the temp file is unreadable after.
-        $size = $file->getSize();
-        $mime = $file->getClientMimeType();
-
-        // basename() strips any directory the client smuggled into the name.
-        $safeName = Str::slug(pathinfo(basename($original), PATHINFO_FILENAME)) ?: 'file';
-        $filename = time() . '_' . Str::random(10) . '_' . $safeName . ($extension ? '.' . $extension : '');
-
-        $file->move($uploadPath, $filename);
-
-        return [
-            'file_name' => $original,
-            'file_path' => $relDir . '/' . $filename,
-            'mime_type' => $mime,
-            'extension' => $extension,
-            'size' => $size,
-        ];
+        // 2026-12-23: private folder (no direct URL) + encrypted when this machine has the vault key.
+        return DocumentFiles::store($file, \App\Support\CompanyFiles::actingCompanyId());
     }
 
     private function present(Document $doc, array $uploaders = [])
@@ -589,8 +574,9 @@ class DocumentArchiveController extends Controller
             'folder_id' => $doc->folder_id,
             'folder_name' => $doc->folder ? $doc->folder->name : null,
             'file_name' => $doc->file_name,
-            // Served straight from public/ — the preview pane points at this.
-            'url' => $doc->file_path ? asset($doc->file_path) : null,
+            // A short-lived signed link (the folder is private and the file may be encrypted, 2026-12-23).
+            'url' => $doc->file_path ? DocumentFiles::signedUrl('d', (int) $doc->id) : null,
+            'encrypted' => (bool) ($doc->encrypted ?? false),
             'mime_type' => $doc->mime_type,
             'extension' => $doc->extension,
             'kind' => $doc->kind,
