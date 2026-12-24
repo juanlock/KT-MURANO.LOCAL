@@ -208,6 +208,7 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Claves estándar**: Murano ya no las reconoce. No obliga a cambiarlas al entrar, la regla de contraseñas no las rechaza y ningún texto las menciona; el cambio forzado queda solo cuando un admin marca «debe cambiarla».
 - **IT Admin** al día con HTD-IT (21–24/12): Monitoreo con Tipo y Branch por host, Copiar host, «+ check», formulario en 2 columnas, historial de alertas de Nagios e instalador NSClient++; IT Dashboard con alertas de equipos y servicios, estado con «Ver más», contratos y botón Asistencia; Applications y Providers con tabs y vista rápida nueva.
 - **Pa Llevar** respalda también la carpeta **Broker Installs** de la PC de oficina en OneDrive `Docs_Work\HTD LLc` (solo lo nuevo o más reciente; la primera copia, 8,8 GB, ya está hecha).
+- **Protocolo A Dormir eliminado**: el día siempre cierra con Pa Llevar. Los respaldos viejos de A Dormir se conservan y se pueden restaurar.
 - Setup: migración nueva de IT Admin (corre sola en el deploy). Los logins ya marcados por la detección vieja de claves estándar pedirán cambio una vez.
 
 ### 2026-12-23 (Hogwarts)
