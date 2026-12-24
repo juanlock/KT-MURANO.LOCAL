@@ -4,8 +4,8 @@
  * Goku's office documents -> his OneDrive backup (user's rule, 2026-12-22). The office PC has no OneDrive or other cloud
  * client, so Pa Llevar copies its shared user folder from here:
  *
- *   \\10.1.10.6\Users\juanlock\{Desktop, Documents, Pictures, Downloads}
- *     -> D:\NetLock\OneDrive\Docs_Work\HTD LLc\{Desktop, Documents, Pictures, Download}
+ *   \\10.1.10.6\Users\juanlock\{Desktop, Documents, Pictures, Downloads, Broker Installs}
+ *     -> D:\NetLock\OneDrive\Docs_Work\HTD LLc\{Desktop, Documents, Pictures, Download, Broker Installs}
  *
  * New and newer files are copied; nothing is ever deleted or overwritten with an older copy (no /MIR, /XO).
  * Per-PC overrides in .env: DOCS_BACKUP_SOURCE, DOCS_BACKUP_DEST.
@@ -29,7 +29,7 @@ if (! in_array(strtoupper(gethostname()), ['KT-HOGWARTS', 'KT-THUNDERA'], true))
 }
 $src = rtrim((string) (env('DOCS_BACKUP_SOURCE') ?: '\\\\10.1.10.6\\Users\\juanlock'), '\\');
 $dest = rtrim((string) (env('DOCS_BACKUP_DEST') ?: 'D:\\NetLock\\OneDrive\\Docs_Work\\HTD LLc'), '\\');
-$folders = ['Desktop' => 'Desktop', 'Documents' => 'Documents', 'Pictures' => 'Pictures', 'Downloads' => 'Download'];
+$folders = ['Desktop' => 'Desktop', 'Documents' => 'Documents', 'Pictures' => 'Pictures', 'Downloads' => 'Download', 'Broker Installs' => 'Broker Installs'];
 
 if (! is_dir($dest)) {
     echo "docs backup: destination $dest not found on ".gethostname()." -- skipped.\n";

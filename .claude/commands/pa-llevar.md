@@ -18,7 +18,7 @@ Saying "pa llevar" IS the user's yes to deploy. Detail of every step: `docs/rule
    `vendor/`, `.env*`; stops on files over 50 MB); commit with the body built from kt_logs; push (never forced; a clean
    pull --no-rebase when rejected); deploy (`$apply = true`); dev data up (`protocol_prod_push.php`, never a live
    company); this PC's dev version (`dev_sync save`); the answers page; KT-TOOLS push to both clouds; the user's office documents
-   (`\\10.1.10.6\Users\juanlock` Desktop / Documents / Pictures / Downloads -> `D:\NetLock\OneDrive\Docs_Work\HTD LLc`,
+   (`\\10.1.10.6\Users\juanlock` Desktop / Documents / Pictures / Downloads / Broker Installs -> `D:\NetLock\OneDrive\Docs_Work\HTD LLc`,
    `protocol_docs_backup.php`, copy only, never deletes; runs in the background, log `storage/logs/docs_backup-<date>.log`). No
    `murano:from-prod` at the end any more (user, 2026-12-22: Pa Llevar was 23 min): the next Wake-up brings production's copy.
    Full output: `storage/logs/pallevar-<date>.log` -- read it ONLY if a step says FAILED / STOP.
