@@ -5,9 +5,9 @@
  * debe sincronizarse con la última versión"; production is never touched by this script).
  *
  * Each morning Wake-up replaces a PC's dev database with production's copy, which used to wipe what any PC had done in dev
- * (a live company's data never goes to production, and A Dormir sends nothing). Now:
+ * (a live company's data never goes to production). Now:
  *
- *   $devSyncMode = 'save'   -- the end of A Dormir / Pa Llevar, after its local backup: <archive>/dev_sync/<PC>.json says
+ *   $devSyncMode = 'save'   -- the end of Pa Llevar, after its local backup: <archive>/dev_sync/<PC>.json says
  *                              "this PC's latest dev version is that backup", with the PC's morning sync record (what is
  *                              new in dev = after it) and which other versions it already holds. Pa Llevar passes
  *                              $pushedToProd = true once protocol_prod_push.php went well (then only the companies in
@@ -57,7 +57,7 @@ if ($mode === 'save') {
     return;
 }
 
-if ($mode !== 'apply') { echo "dev sync: say \$devSyncMode = 'save' (A Dormir / Pa Llevar) or 'apply' (Wake-up) -- nothing done.\n"; return; }
+if ($mode !== 'apply') { echo "dev sync: say \$devSyncMode = 'save' (Pa Llevar) or 'apply' (Wake-up) -- nothing done.\n"; return; }
 if (DB::getDatabaseName() !== 'dbmurano') { echo "dev sync: not a dev database -- nothing applied.\n"; return; }
 $dryRun = isset($apply) && ! $apply;
 

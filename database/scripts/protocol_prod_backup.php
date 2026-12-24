@@ -20,10 +20,10 @@ $label = isset($backupLabel) && preg_match('/^[a-z0-9_]+$/', (string) $backupLab
 
 // Fast way (user's rule, 2026-11-18: a slow backup step is left pending, never waited for): the backup is made ON the
 // server (gzip, ~30 s) BEFORE anything is written; bringing it into Google Drive (download, clean, zip) is left for the
-// next Pa Llevar / A Dormir (protocol_prod_backup_pending.php). Without SSH, the full local backup below.
+// next Pa Llevar (protocol_prod_backup_pending.php). Without SSH, the full local backup below.
 $serverCopy = \App\Services\ProdDump::serverBackup($prodEnv, ltrim($label, '_'));
 if ($serverCopy) {
-    echo 'Production backup (on the server, brought to Drive by the next Pa Llevar / A Dormir): ~/', $serverCopy, PHP_EOL;
+    echo 'Production backup (on the server, brought to Drive by the next Pa Llevar): ~/', $serverCopy, PHP_EOL;
 
     return $serverCopy;
 }

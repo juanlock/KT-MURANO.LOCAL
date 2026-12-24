@@ -2,7 +2,7 @@
 
 (Moved verbatim from CLAUDE.md on 2026-12-03 to cut the cost of every message; CLAUDE.md keeps the core rules and an index.)
 
-## Protocols: Wake-up, Pa Llevar, A Dormir, Copia BD, Kelsy (user's rules, 2026-10-19 / 2026-10-20)
+## Protocols: Wake-up, Pa Llevar, Copia BD, Kelsy (user's rules, 2026-10-19 / 2026-10-20)
 
 Only four protocols (`.claude/commands/`), no repeated orders between them:
 **Production is the only real database (user's rule, 2026-10-20).** A
@@ -51,23 +51,17 @@ Turismo Cautivo and Arce were created in production with a one-off script).
   the live companies; 2026-10-26). **No protocol ever shuts the PC down**
   (user's rule, 2026-11-03, replacing 2026-10-25's automatic shutdown): only
   when the user asks for it at that moment (`shutdown /s /t 120`, cancel with
-  `shutdown /a`). Not ready for production: A Dormir.
-- **A Dormir** (`/a-dormir`, "Jarvis, a dormir", 2026-10-20) -- the end of the
-  day WITHOUT touching production, for work not ready / not tested yet: local
-  dev backup tagged `adormir` (PC folder + a copy in the root of
-  `KT-TOOLS/database/`, the root's older copy moved to its PC folder), a
-  production backup (`php artisan murano:prod-backup` ->
-  `<archive>/HOSTINGER/hostinger-<date>_<time>-<PC>-a-dormir.zip`,
-  git-ignored: customer data), Kelsy, README (block marked "not in production
-  yet"), commit, push. No deploy, no migrations or data to production.
+  `shutdown /a`).
+- **A Dormir: removed (user, 2026-12-24: "borra de todo Claude el a dormir").** The day always ends with Pa Llevar. Old
+  backups tagged `adormir` / `a-dormir` are kept and still restore.
 **Dev work is never lost between dev PCs (user's rule, 2026-11-20: "lo que yo haga en Optimum, Hogwarts, Thundera (dev)
-siempre debe sincronizarse con la última versión... no tocar producción a menos que te lo pida"):** A Dormir and Pa Llevar
+siempre debe sincronizarse con la última versión... no tocar producción a menos que te lo pida"):** Pa Llevar
 save the PC's dev version (`protocol_dev_sync.php` `save`: `<archive>/dev_sync/<PC>.json` -> that day's local backup + the
 PC's morning sync record; Pa Llevar marks it "already in production except the live companies"); every Wake-up, after
 `murano:from-prod`, applies on top the latest version of each PC that no other version already contains (`apply`: the
 backup into a scratch database `dbmurano_devsync`, then `protocol_prod_push.php` dev -> dev, live companies included,
 same id when free else a new one, conflicts reported and production's value kept; files from the Drive mirror). So a
-live company's dev data (KcolTech's project, a test) and an A Dormir day reach every PC; production still gets only what
+live company's dev data (KcolTech's project, a test) reach every PC; production still gets only what
 Pa Llevar sends (never a live company) or what the user asks for. Each PC's morning record is its own file
 (`BackupPaths::lastSync()`: `<archive>/production/last_sync_<PC>.json`; the old shared `last_sync.json` let one PC's
 Wake-up move another PC's push time). Never carried: Email Office tables, audit / login history, sessions.
@@ -108,14 +102,14 @@ and leaves a **copy of the latest backup in its root**
 `protocol_backup_tidy.php`; user's rule, 2026-10-19).
 **KT-TOOLS outside git goes through Google Drive (user's rule, 2026-11-04):** photos and material for a company
 (e.g. `KT-TOOLS/files/Turismo Cautivo (1025)`, moved there by the user on 2026-11-18; since 2026-12-21 one folder per company named `<Company> (<id>)`, map and rules in `KT-TOOLS/files/00 LEEME.txt`; `Turismo Cautivo (1025)` (its JELAF_INTEGRACION and puente: `JelafSync::archiveDir`, `protocol_prod_jelaf.php`, `transport:jelaf-bridge-key`), `countries.xlsx`, `uscities.xlsx` and `COA-usa2026.csv` keep their names -- code reads them) don't depend on one PC: `database/scripts/protocol_tools_sync.php` syncs them both ways with
-the clouds (push / pull, see "KT-TOOLS in the clouds" below). Wake-up, Pa Llevar and A Dormir run it. **Everything in KT-TOOLS reaches
+the clouds (push / pull, see "KT-TOOLS in the clouds" below). Wake-up and Pa Llevar run it. **Everything in KT-TOOLS reaches
 every PC (user's rule, 2026-11-15):** what git doesn't carry travels through Drive -- backups (`database`, `SQL`), `Temp`,
 `.env_modelo` and reports with customer data included (only `desktop.ini` left out); GitHub still never gets backups / `.env`
 (2026-10-27) nor files over 100 MB. The backup tidy removes an old root copy in `KT-TOOLS/database` on the PC only.
 **Never wait on a slow backup step (user's rule, 2026-11-18: "déjalos pendiente y pasa a la siguiente"):** the backup
 before a production write is still made first, but ON the server (`ProdDump::serverBackup`, mysqldump | gzip into
 `murano_deploy/backups_pending/`, ~6 s); bringing it into `<archive>/production/` (download, clean, zip -- 12 min when Drive
-is busy) is left pending in `storage/app/prod_backups_pending.json` for the next Pa Llevar / A Dormir
+is busy) is left pending in `storage/app/prod_backups_pending.json` for the next Pa Llevar
 (`protocol_prod_backup_pending.php`, run in the background). Any other backup step that drags: background it, go on, and
 report it as pending.
 **`KT-TOOLS\files\<company>\` is the repository of each company's material (user's rule, 2026-11-18):** PDFs, Excel templates,
@@ -124,7 +118,7 @@ PCs) and never a company folder in the root of KT-TOOLS (the user moved turismo,
 turismo, ARCE and kcoltech copies were deleted locally and on Drive with the user's yes). Then the KT-TOOLS sync.
 **KT-TOOLS in the clouds, like git (user's rules, 2026-11-18):** two copies hold the latest pushed KT-TOOLS -- Google Drive
 `G:\My Drive\Bck_WEBSITE-LOCAL\KT-MURANO\Versions\KT-TOOLS` and OneDrive `D:\NetLock\OneDrive\A_WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS`
-(same paths on Thundera and Optimum; `.env` `KT_TOOLS_ONEDRIVE` overrides). **Push = the LAST step of Pa Llevar and A Dormir**
+(same paths on Thundera and Optimum; `.env` `KT_TOOLS_ONEDRIVE` overrides). **Push = the LAST step of Pa Llevar**
 (`$toolsMode = 'push'`): both clouds become exactly this PC's `D:\WEBSITES-LOCAL\KT-MURANO.LOCAL\KT-TOOLS` (a folder created or a
 file deleted here is created / deleted there) and get a `_sync.json` receipt (PC, time, file list). **Pull = Wake-up**
 (`$toolsMode = 'pull'`): it **never writes or deletes in a cloud**; it compares both, takes the newest complete push and makes
@@ -277,7 +271,7 @@ Needs on this PC (per machine, git-ignored -- never ask for passwords, never pri
    - `migrate --force` (this PC's migrations production doesn't have yet -- list them), `optimize:clear`.
    `--backup` makes a local backup first (tag `wakeup`) -- only when the user asks, or when this PC holds something not yet in production that must not be lost (ask first).
 
-2b. **The other dev PCs' work on top** (user's rule, 2026-11-20: what is done in dev on Optimum, Hogwarts or Thundera always reaches the latest version, never lost; production untouched) -- `php artisan tinker --execute="$devSyncMode = 'apply'; require '<repo>\database\scripts\protocol_dev_sync.php';"` (absolute path, long timeout): the latest dev version each PC saved with A Dormir / Pa Llevar (`<archive>/dev_sync/<PC>.json`, this PC's own included) that no other version already contains is imported into a scratch database and its dev changes go on top of this morning's copy (`protocol_prod_push.php` rules dev -> dev: same id when free, else a new id; both sides changed = conflict, production's value kept and reported); files from the Drive mirror. A backup not yet downloaded by Drive is skipped and said so. Report what came from each PC and any conflict.
+2b. **The other dev PCs' work on top** (user's rule, 2026-11-20: what is done in dev on Optimum, Hogwarts or Thundera always reaches the latest version, never lost; production untouched) -- `php artisan tinker --execute="$devSyncMode = 'apply'; require '<repo>\database\scripts\protocol_dev_sync.php';"` (absolute path, long timeout): the latest dev version each PC saved with Pa Llevar (`<archive>/dev_sync/<PC>.json`, this PC's own included) that no other version already contains is imported into a scratch database and its dev changes go on top of this morning's copy (`protocol_prod_push.php` rules dev -> dev: same id when free, else a new id; both sides changed = conflict, production's value kept and reported); files from the Drive mirror. A backup not yet downloaded by Drive is skipped and said so. Report what came from each PC and any conflict.
 
 3. **Build** -- `npm run build` (`public/js` is not in git; long timeout).
 
@@ -300,9 +294,9 @@ Why this exists: the user works on Murano from several PCs and production (Hosti
 
 Run Protocol Pa Llevar ("to go") -- the end-of-day counterpart of Wake-up (`.claude/commands/wake-up.md`; user's rule, 2026-10-19). In this order. Stop and report if a step fails; never skip ahead silently.
 
-0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home). Work not ready for production yet: use **A Dormir** instead (`.claude/commands/a-dormir.md`).
+0. **Which PC** -- run `hostname` (don't ask the user): the PC name for the backup names, and the Kelsy location (`KT-THUNDERA` -> Thundera, `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, any other -> Home).
 
-1. **Production code -- deployed WITHOUT asking** (user's rule, 2026-10-25: saying "pa llevar" IS the yes; work not ready for production goes through A Dormir instead). Runs after this protocol's commit and push (steps 7-8: the deploy needs everything committed): dry run of `protocol_prod_deploy.php` (show what goes up: commits, migrations, composer), then `$apply = true` right away -- production backup first (if it fails, nothing is deployed and the protocol stops), production `.env` kept, maintenance page only during the change, `/login` checked (200). A failed deploy: `$rollback = true`, stop and report. What a feature needs (schema, permissions, settings, translations, menus) still travels as a migration. If Claude Code's permission check blocks the production write, don't work around it: report it as pending. Note deployed / pending for the report.
+1. **Production code -- deployed WITHOUT asking** (user's rule, 2026-10-25: saying "pa llevar" IS the yes). Runs after this protocol's commit and push (steps 7-8: the deploy needs everything committed): dry run of `protocol_prod_deploy.php` (show what goes up: commits, migrations, composer), then `$apply = true` right away -- production backup first (if it fails, nothing is deployed and the protocol stops), production `.env` kept, maintenance page only during the change, `/login` checked (200). A failed deploy: `$rollback = true`, stop and report. What a feature needs (schema, permissions, settings, translations, menus) still travels as a migration. If Claude Code's permission check blocks the production write, don't work around it: report it as pending. Note deployed / pending for the report.
 
 1b. **Dev data -- after the deploy, WITHOUT asking** (user's rule, 2026-10-26, replacing "no data goes up"): `php artisan tinker --execute="$apply = false; require '<repo>\database\scripts\protocol_prod_push.php';"` (dry run: what dev created / changed since the morning's `murano:from-prod`, the **companies in production** it skips -- `companies.is_live`, read from production: Ruba, New Era, Turismo Cautivo... --, rows that will get a new id, conflicts), then `$apply = true` (production backup first, one transaction). Never sent: anything of a live company, conflicts (both sides changed -- list them in the report). "No production pull recorded" (no `last_sync.json`, i.e. no `murano:from-prod` on this PC today): skip with a note. "The last push gave new ids": `murano:from-prod` is needed first -- skip with a note. Then, if rows got a new id, `php artisan murano:from-prod` so dev matches production again (after the local backup of step 5).
 

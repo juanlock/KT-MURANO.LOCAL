@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Process;
 /**
  * Restore the local dev database from a Murano backup (user's request,
  * 2026-10-25, protocol "Restaura BD Dev"): the main zip + its office_emails
- * 1/2/3 parts made by Copia BD / Wake-up / Pa Llevar / A Dormir
+ * 1/2/3 parts made by Copia BD / Wake-up / Pa Llevar (and the old A Dormir)
  * (KT-TOOLS/database/<PC>/ and the copy in its root).
  *
  *  php artisan murano:restore-dev --list        the latest backups, newest first

@@ -1,5 +1,5 @@
 ---
-description: "Protocol Pa Llevar -- the end of the day on any PC: README + kt_logs by Jarvis, then ONE command (`php artisan murano:pa-llevar`) builds, backs up, commits, pushes, deploys to production WITHOUT asking (saying \"pa llevar\" is the yes), sends the dev data up except the live companies, saves this PC's dev version and pushes KT-TOOLS to the clouds. The PC is never shut down. Work not ready for production: A Dormir. Triggers on \"Claude/Jarvis, run protocol pa llevar\" / \"protocolo pa llevar\" / \"pa llevar\"."
+description: "Protocol Pa Llevar -- the end of the day on any PC: README + kt_logs by Jarvis, then ONE command (`php artisan murano:pa-llevar`) builds, backs up, commits, pushes, deploys to production WITHOUT asking (saying \"pa llevar\" is the yes), sends the dev data up except the live companies, saves this PC's dev version and pushes KT-TOOLS to the clouds. The PC is never shut down. Triggers on \"Claude/Jarvis, run protocol pa llevar\" / \"protocolo pa llevar\" / \"pa llevar\"."
 model: sonnet
 ---
 

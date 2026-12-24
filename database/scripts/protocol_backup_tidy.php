@@ -35,7 +35,7 @@ $place = function (string $file, string $pc, string $date, string $time, ?string
     if (is_file($target)) {
         if (filesize($target) === filesize($file)) {
             @unlink($file);   // a copy of a file already in place (on this PC only: the clouds change only with the
-            $removed++;       // KT-TOOLS push of Pa Llevar / A Dormir, which then mirrors this removal -- 2026-11-18)
+            $removed++;       // KT-TOOLS push of Pa Llevar, which then mirrors this removal -- 2026-11-18)
         }
         return;
     }

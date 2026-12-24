@@ -3,7 +3,7 @@
 /*
  * KT-TOOLS <-> the clouds (user's rules, 2026-11-18, replacing the two-way "newest wins" merge):
  *
- *   $toolsMode = 'push'  -- the LAST step of Pa Llevar and A Dormir, the ONLY time the clouds change: each cloud copy becomes
+ *   $toolsMode = 'push'  -- the LAST step of Pa Llevar, the ONLY time the clouds change: each cloud copy becomes
  *                           EXACTLY this PC's D:\...\KT-MURANO.LOCAL\KT-TOOLS (new / changed files go up, files and folders
  *                           deleted here are deleted there), then a receipt _sync.json {pc, at, files} is written in it.
  *   $toolsMode = 'pull'  -- Wake-up: READS ONLY, never writes or deletes in a cloud. It compares both clouds, takes the one with
@@ -28,7 +28,7 @@
 
 $mode = in_array($toolsMode ?? null, ['push', 'pull', 'merge'], true) ? $toolsMode : null;
 if (! $mode) {
-    echo "KT-TOOLS sync: say \$toolsMode = 'push' (Pa Llevar / A Dormir) or 'pull' (Wake-up) -- nothing done.\n";
+    echo "KT-TOOLS sync: say \$toolsMode = 'push' (Pa Llevar) or 'pull' (Wake-up) -- nothing done.\n";
 
     return;
 }
@@ -221,7 +221,7 @@ foreach ($clouds as $name => $cloud) {
 }
 usort($candidates, fn ($a, $b) => $b['r']['at'] <=> $a['r']['at']);
 if (! $candidates) {
-    echo "KT-TOOLS pull: no cloud has a push receipt yet -- nothing changed on this PC (the next Pa Llevar / A Dormir writes one).\n";
+    echo "KT-TOOLS pull: no cloud has a push receipt yet -- nothing changed on this PC (the next Pa Llevar writes one).\n";
 
     return;
 }

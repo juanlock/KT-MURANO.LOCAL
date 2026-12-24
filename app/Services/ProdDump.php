@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Process;
 /**
  * A full mysqldump of PRODUCTION into a local file (2026-10-20), shared by
  * `murano:from-prod` (Wake-up: copy production to this PC) and
- * `murano:prod-backup` (A Dormir: keep a production backup). Read-only on
+ * `murano:prod-backup` (a production backup on request). Read-only on
  * production.
  *
  * Fast way: mysqldump | gzip ON the server (the database is local there), one
@@ -55,7 +55,7 @@ class ProdDump
      * Quick backup before a write (user's rule, 2026-11-18: "no esperes" -- a backup that takes long is left pending):
      * mysqldump | gzip ON the server into murano_deploy/backups_pending/ (outside the website, ~30 s) and nothing more.
      * The download, phpMyAdmin clean-up and zip into <archive>/production/ is done later by
-     * protocol_prod_backup_pending.php (Pa Llevar / A Dormir). Returns the remote path, or null (SSH not available /
+     * protocol_prod_backup_pending.php (Pa Llevar). Returns the remote path, or null (SSH not available /
      * dump failed: the caller falls back to the full local backup).
      */
     public static function serverBackup(array $prodEnv, string $label): ?string
@@ -80,7 +80,7 @@ class ProdDump
 
             return null;
         }
-        // remembered on this PC: its next Pa Llevar / A Dormir brings it into <archive>/production/
+        // remembered on this PC: its next Pa Llevar brings it into <archive>/production/
         $list = storage_path('app/prod_backups_pending.json');
         $pending = is_file($list) ? (json_decode((string) file_get_contents($list), true) ?: []) : [];
         $pending[] = ['remote' => "$dir/$name", 'db' => $prodEnv['PROD_DB_DATABASE'], 'label' => $label, 'at' => now()->toDateTimeString()];

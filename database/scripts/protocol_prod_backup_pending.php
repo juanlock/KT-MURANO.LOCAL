@@ -2,7 +2,7 @@
 
 /*
  * Pending production backups -> Google Drive (user's rule, 2026-11-18: a backup step that takes long is left pending and
- * done by the next Pa Llevar / A Dormir). protocol_prod_backup.php makes the backup ON the server before any write
+ * done by the next Pa Llevar). protocol_prod_backup.php makes the backup ON the server before any write
  * (murano_deploy/backups_pending/*.sql.gz) and lists it in storage/app/prod_backups_pending.json; this script downloads
  * each one, makes it phpMyAdmin-ready and zips it into <archive>/production/ like every backup, then removes the
  * server copy. A failed one stays in the list for the next run.

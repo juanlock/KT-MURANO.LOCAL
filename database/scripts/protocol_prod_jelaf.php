@@ -117,7 +117,7 @@ echo "Jelaf files (server -> KT-TOOLS/files/Turismo Cautivo (1025)/JELAF_INTEGRA
     ($failed ? ', FAILED '.count($failed).': '.implode(', ', array_slice($failed, 0, 10)) : ''), PHP_EOL;
 
 // ...and straight on to OneDrive and Google Drive (user, 2026-12-09: "quiero tenerlos en mis OneDrive y GDrive"), right after
-// the Wake-up too, not only at the next Pa Llevar / A Dormir push. ADD ONLY: a file the cloud lacks (or holds with another
+// the Wake-up too, not only at the next Pa Llevar push. ADD ONLY: a file the cloud lacks (or holds with another
 // size) is copied; nothing is ever deleted or renamed there -- the next push still makes each cloud equal to this PC.
 $cloudRoots = [];
 $archive = \App\Support\BackupPaths::archive();

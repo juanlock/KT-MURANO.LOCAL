@@ -78,7 +78,7 @@ if (! $mysqldump) {
 // the copy of the latest backup stays in the repo (KT-TOOLS/database/, tidy step).
 // Another folder under KT-TOOLS can still be set before the require, e.g. $outSubdir = 'SQL'.
 // Which protocol made it goes in the name ($backupTag, set before the require):
-// 'wakeup' (start of the day), 'pallevar' (end of the day), 'adormir' (end of
+// 'wakeup' (start of the day), 'pallevar' (end of the day), 'adormir' (old backups of the removed A Dormir, end of
 // the day without touching production), 'copiabd' (a database copy on demand --
 // the default).
 $host = gethostname() ?: 'unknown-host';
@@ -238,7 +238,7 @@ $written = [];
 foreach ($parts as $outFile => $part) {
     $fh = fopen($outFile, 'w');
     $tagLabel = ['wakeup' => 'Wake-up, start of the day', 'pallevar' => 'Pa Llevar, end of the day', 'copiabd' => 'Copia BD, on demand',
-        'adormir' => 'A Dormir, end of the day without touching production'][$backupTag] ?? $backupTag;
+        'adormir' => 'A Dormir (removed 2026-12-24), old end-of-day backup'][$backupTag] ?? $backupTag;
     fwrite($fh, "-- Murano database copy ({$backupTag}: {$tagLabel}) -- PC {$host}, {$date} {$time}, phpMyAdmin-ready:\n"
         ."-- Contains: {$part['title']}.\n"
         ."-- phpMyAdmin -> select the target database -> Import -> this file.\n"

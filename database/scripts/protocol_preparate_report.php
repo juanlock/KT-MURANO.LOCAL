@@ -16,7 +16,7 @@
 // Then open the printed path (e.g. via `Start-Process <path>` on Windows).
 // Another count (e.g. "report for the last 3 requests"): set $reportLimit
 // first -- php artisan tinker --execute="$reportLimit = 3; require '...';"
-// A whole day's requests (A Dormir's daily report): set $reportDate
+// A whole day's requests (a daily report): set $reportDate
 // ('Y-m-d') instead -- php artisan tinker --execute="$reportDate = '2026-09-30'; require '...';"
 //
 // Output: KT-TOOLS/Report/ (git-tracked, so every programmer gets them),

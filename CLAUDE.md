@@ -15,7 +15,7 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
   `KTOPTIMUM_NB` -> Optimum, `KT-HOGWARTS` -> Hogwarts, other -> Home.
 - **Save credits** (2026-12-03): no polling / sleeping loops, read only the part of a file you need, keep command output
   short (`Select-Object -Last N`), don't re-read what is already in context. **Remind the user to type `/clear`**
-  (Claude can't run it) in ONE closing line: at the end of Wake-up (before switching jobs), Pa Llevar and A Dormir (now,
+  (Claude can't run it) in ONE closing line: at the end of Wake-up (before switching jobs), Pa Llevar (now,
   and a new conversation tomorrow), and when a request starts a job unrelated to the long session above it.
 - Ask before deciding anything the user should decide (leaving something out of git / sync, merging customers, data in production).
 - Deliverables for the user go in `KT-TOOLS\files\<company>\`, never Desktop / Downloads. Paths given to the user are clickable links.
@@ -32,8 +32,8 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
 - **Dev first, always** (user's convention, 2026-12-07): every change -- code AND data (roles, settings, addresses,
   records) -- is made and tested in dev; production only when the user asks for it ("actualiza X" is not that yes).
 - **Deploy only with the user's yes** -- saying "pa llevar" IS the yes. Production is backed up before any write.
-  "A dormir" = close the day without touching production. No protocol ever shuts the PC down.
-- Protocols: **Wake-up** (`/wake-up`, "Jarvis, wake up", "prepárate"), **Pa Llevar** (`/pa-llevar`), **A Dormir**,
+  No protocol ever shuts the PC down.
+- Protocols: **Wake-up** (`/wake-up`, "Jarvis, wake up", "prepárate"), **Pa Llevar** (`/pa-llevar`),
   **Copia BD**, **Restaura BD Dev**, **Kelsy**, **Preparación** (before a meeting: link + panel check).
 - Production access only in `.env.production-db` / `.env.production-ssh` -- never print or commit them. No backup, dump,
   `.env` or customer document in git; `KT-TOOLS/` and `public/files` are not in git (they travel by Google Drive / OneDrive
@@ -72,7 +72,7 @@ on a topic, read its file** (index at the end) -- and when a rule changes, edit 
 
 | File | Read it when working on |
 |---|---|
-| `protocols.md` | Wake-up / Pa Llevar / A Dormir / backups / dev sync / KT-TOOLS clouds / answers page |
+| `protocols.md` | Wake-up / Pa Llevar / backups / dev sync / KT-TOOLS clouds / answers page |
 | `multicompany.md` | company scoping, SuperAdmin / AdminSystem screens, Manage Menu, "Solo SuperAdmin", own menus |
 | `people.md` | employees, customers, logins, usernames, standard roles / logins, booking, portal, payroll, removals |
 | `security-server.md` | login security / 2FA / lockout, network security, Hostinger limits and CDN, scheduler, mail guard |
