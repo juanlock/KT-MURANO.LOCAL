@@ -17,10 +17,10 @@ use Illuminate\Support\Str;
  *  - LOCKOUT: 7 wrong passwords in an hour lock that login for 1 hour, from any IP (5 until 2026-11-22)
  *    (the per-IP throttle stays too). The user and the company's admins get an email;
  *    an admin unlocks it in Settings -> Login security (or Users).
- *  - STANDARD PASSWORD: whoever signs in with a standard password (CompanyLogins
- *    PASSWORDS / ACCESS_PASSWORD, or the company's default password of their type)
- *    must change it before entering -- except the demos' people (demo_records),
- *    which keep them on purpose so every role can be tested.
+ *  - FORCED CHANGE: only when an admin ticked "must change" (users.must_change_password).
+ *    Murano no longer recognizes standard passwords at sign-in (user's rule, 2026-12-24:
+ *    telling someone "you used a standard password" helps an attacker). Never the demos'
+ *    people (demo_records) nor a password_locked login.
  *  - TWO-STEP VERIFICATION: required for the user types each company ticks
  *    (settings.security_2fa_types; the SuperAdmin follows AdminSystem's), or by the
  *    user's own choice (Profile). A 6-digit code by email, or the authenticator app
@@ -113,27 +113,11 @@ class LoginSecurity
             : "For security this account is locked after too many failed attempts. Try again in $mins min, reset your password, or ask an administrator to unlock it.";
     }
 
-    // ---------------------------------------------------- standard password
+    // ------------------------------------------------------ forced change
 
     public static function isDemo(object $user): bool
     {
         return DB::table('demo_records')->where('record_type', 'users')->where('record_id', $user->id)->exists();
-    }
-
-    /** The plain password typed is one of the standard ones (constants or the company's default for the type). */
-    public static function isStandardPassword(object $user, string $plain): bool
-    {
-        $std = array_merge(array_values(CompanyLogins::PASSWORDS), [CompanyLogins::ACCESS_PASSWORD]);
-        if (in_array($plain, $std, true)) {
-            return true;
-        }
-        $key = ['employee' => 'employee', 'customer' => 'customer', 'supplier' => 'supplier', 'sales_agent' => 'sales_agent', 'online_store' => 'online_store'][strtolower((string) $user->type)] ?? null;
-        if (! $key || ! $user->company_id) {
-            return false;
-        }
-        $hash = DB::table('settings')->where('company_id', $user->company_id)->whereNull('deleted_at')->value('default_password_'.$key);
-
-        return $hash && Hash::check($plain, $hash);
     }
 
     public static function mustChangePassword(object $user, ?string $plain = null): bool
@@ -143,7 +127,8 @@ class LoginSecurity
             return false;
         }
 
-        return (bool) ($user->must_change_password ?? false) || ($plain !== null && self::isStandardPassword($user, $plain));
+        // Only the admin's "must change" flag: the password typed is never compared with the standard ones (2026-12-24).
+        return (bool) ($user->must_change_password ?? false);
     }
 
     // -------------------------------------------------------------- 2-step
@@ -195,9 +180,6 @@ class LoginSecurity
         }
         if (self::mustChangePassword($user, $plain)) {
             $steps[] = 'password';
-            if (! ($user->must_change_password ?? false)) {
-                DB::table('users')->where('id', $user->id)->update(['must_change_password' => true]);
-            }
         }
 
         return $steps;

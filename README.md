@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-24 (Hogwarts)
+- **Satélites sin freno de permiso**: un satélite ya no se detiene por pasar días sin sincronizar; la central firma permisos de 10 años, así el de HORDEX (paquete del 08-12) queda libre con su próximo envío. A los 4 días sin enviar sigue llegando la alerta por correo. El instructivo del paquete ya no dice que se detiene.
+- **Claves estándar**: Murano ya no las reconoce. No obliga a cambiarlas al entrar, la regla de contraseñas no las rechaza y ningún texto las menciona; el cambio forzado queda solo cuando un admin marca «debe cambiarla».
+- **IT Admin** al día con HTD-IT (21–24/12): Monitoreo con Tipo y Branch por host, Copiar host, «+ check», formulario en 2 columnas, historial de alertas de Nagios e instalador NSClient++; IT Dashboard con alertas de equipos y servicios, estado con «Ver más», contratos y botón Asistencia; Applications y Providers con tabs y vista rápida nueva.
+- Setup: migración nueva de IT Admin (corre sola en el deploy). Los logins ya marcados por la detección vieja de claves estándar pedirán cambio una vez.
+
 ### 2026-12-23 (Hogwarts)
 - **Archivo de documentos: Envíos y solicitudes** (como Hexiosec Transfer). **Enviar archivos**: los archivos del Archivo salen por un enlace seguro con vencimiento, contraseña opcional, código por correo solo para los destinatarios, límite de descargas, «Descargar todo (zip)», revocar / extender / reenviar y aviso cuando descargan. **Solicitar archivos**: un enlace para que alguien de fuera suba archivos a una carpeta, con las mismas protecciones y un máximo de archivos. Cada paso queda registrado (quién, cuándo, IP) en «Envíos y solicitudes». En el formulario, botón **Subir archivo** y los últimos archivos ya listados.
 - Los archivos del Archivo de documentos se guardan **cifrados** en una carpeta privada (ya no se abren por URL directa); los antiguos siguen funcionando. Permiso nuevo «Share» y, por compañía, vencimiento máximo y dominios permitidos.
@@ -224,17 +230,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - «De dónde sale: Combustible» (Gastos): lo calculado se marca «calc.», con columnas **Repsol real** y **Diferencia**, y una nota que explica cómo se calcula y por qué un día difiere y en el mes se acerca.
 - La PC KT-HOGWARTS se llama ahora **Hogwarts** en kt_logs y en las páginas de respuestas (sus filas desde el 02-11 corregidas).
 - Wake-up: rehace desde kt_logs toda página de respuestas que falte, de cualquier PC, desde el 02-12.
-
-### 2026-12-21 (Home)
-- Turismo, reportes de cuadre (Producción por bus, vueltas de cada bus, Ventas del día y sus Excel): el combustible es ahora **la carga real de Repsol**. Cada carga va completa a la primera salida de su bus después de cargar, sin promedios. El cálculo por km queda solo como ayuda: al pasar el mouse se ven la carga y la diferencia, y en el Excel en la columna nueva **DETALLE COMBUSTIBLE (REPSOL)**. Ganancia sigue repartiendo por km. En la vista del día o del período, el mouse sobre Comb. de un bus muestra sus cargas Repsol.
-- Combustible en tres colores en todos los tableros: **azul** = carga real de Repsol, **ámbar** = calculado por km (ya no se llama «validado»), **rojo** = digitado o estimado. Reporte de salidas, Salidas diarias y Viajes muestran la carga real.
-- Facturas en dólares sin tipo de cambio propio: quedan marcadas como «T.C. supuesto» (3,75). Gastos, Cuentas por pagar, Proveedores y la lista de facturas lo avisan (⚠, ≈, «T.C.?»).
-- Pa Llevar: al terminar baja la copia de producción a dev (lo que entró durante el día: Repsol, satélites, Jelaf). Los archivos de Jelaf ya no se copian duplicados en la carpeta vieja de las nubes.
-- Tablero **Combustible Repsol**: alerta de las placas de Repsol que no son buses de Murano (cargas que no entran a ningún reporte), con «Ver placas». Las marcadas como bus van primero.
-- VENTAWEB del puente Jelaf entra a la base: Canales › Ventas por internet con todo el año, y los pasajeros reciben su celular. Las ventas sin celular ya no se duplican.
-- Manual de la app: secciones «Tablero móvil y qué tan al día están los datos» y «El puente Jelaf».
-- Facturas en dólares de Turismo 2026: las 409 que tenían 3,75 supuesto llevan ahora el tipo de cambio venta SUNAT de su fecha (nota en cada factura); los gastos en soles bajan S/ 286.156. Comando `transport:payables-sunat-rates` para las nuevas.
-- Setup: migraciones nuevas (VENTAWEB, combustible Repsol real, T.C. supuesto y T.C. SUNAT 2026); corren solas en el deploy.
 
 ## Session protocols
 

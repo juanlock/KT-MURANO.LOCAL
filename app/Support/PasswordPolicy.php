@@ -7,12 +7,11 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Password rules (user's rules, 2026-10-27) for every password a person chooses
- * for themselves -- the forced change after a standard password, Profile, the
- * "forgot password" links, the customer portal: at least 8 characters with letters
- * and numbers, not a standard password (LoginSecurity::isStandardPassword), not
- * the login's email, and none of its last HISTORY passwords. Passwords an admin
- * sets for someone else (Users, System access) are not checked here: that person
- * is asked to change a standard one at sign-in.
+ * for themselves -- the forced change at sign-in, Profile, the "forgot password"
+ * links, the customer portal: at least 8 characters with letters and numbers, not
+ * the login's email, and none of its last HISTORY passwords. No check against the
+ * standard passwords (user's rule, 2026-12-24: Murano never reveals them). Passwords
+ * an admin sets for someone else (Users, System access) are not checked here.
  */
 class PasswordPolicy
 {
@@ -38,9 +37,6 @@ class PasswordPolicy
                 // A shared test login (users.password_locked, 2026-11-19): only an admin changes its password.
                 if ((bool) (DB::table('users')->where('id', $user->id)->value('password_locked') ?? false)) {
                     return $fail($es ? 'Este acceso no permite cambiar la contraseña. Pídaselo al administrador.' : 'This login can\'t change its password. Ask the administrator.');
-                }
-                if (LoginSecurity::isStandardPassword($user, $value)) {
-                    return $fail($es ? 'No puede usar una contraseña estándar: elija una propia.' : 'You can\'t use a standard password: choose your own.');
                 }
                 if ($user->email && mb_strtolower($value) === mb_strtolower((string) $user->email)) {
                     return $fail($es ? 'La contraseña no puede ser su email.' : 'The password can\'t be your email.');

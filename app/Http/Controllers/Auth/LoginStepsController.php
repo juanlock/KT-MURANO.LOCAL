@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Hash;
  * The extra steps of a staff sign-in (2026-10-27), after the right password and
  * before the session starts (App\Support\LoginSecurity::pendingSteps):
  *  - /login/verify   the two-step code (email, or the authenticator app / a recovery code)
- *  - /login/password a new password, when the one used is a standard password
+ *  - /login/password a new password, when an admin marked the login "must change"
  * The sign-in waits in the session (WebLogin::PENDING) for 15 minutes. Wrong codes
  * count as failed attempts (5 = the account is locked for an hour).
  */

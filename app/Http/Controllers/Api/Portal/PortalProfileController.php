@@ -49,7 +49,7 @@ class PortalProfileController extends Controller
         $portalClient = Auth::guard('portal')->user();
         $this->assertPortalActive($portalClient);
 
-        // Password rules (2026-10-27): App\Support\PasswordPolicy (history, no standard passwords).
+        // Password rules (2026-10-27): App\Support\PasswordPolicy (history, not the email).
         $data = $request->validate([
             'current_password' => ['required', 'string'],
             'password' => \App\Support\PasswordPolicy::rules($portalClient),

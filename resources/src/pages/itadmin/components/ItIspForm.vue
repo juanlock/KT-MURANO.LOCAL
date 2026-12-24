@@ -195,7 +195,7 @@ async function loadProvider() {
 watch(() => [props.form.id, props.form.d.provider_id, props.form.d.location_id], loadProvider, { immediate: true });
 
 function frame(path, title) { openFrame(path, { title, form: true, onSaved: loadProvider }); }
-function openProvider() { frame(`/itadmin/providers?open=${provider.value.id}`, provider.value.name); }
+function openProvider() { frame(`/itadmin/provider-summary?id=${provider.value.id}${props.form.d.location_id ? `&location_id=${props.form.d.location_id}` : ''}`, provider.value.name); } // quick view (HTD-IT v321)
 function addService(key) {
   const base = { location_id: props.form.d.location_id, provider_id: props.form.d.provider_id };
   const pname = provider.value?.name || '';

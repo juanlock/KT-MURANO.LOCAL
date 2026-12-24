@@ -20,7 +20,9 @@ return [
     'sign_secret' => (string) env('SATELLITE_SIGN_SECRET', ''),
     // modules the satellite carries (every other Business Module is off there)
     'modules' => ['sales', 'purchases', 'suppliers', 'products', 'customers', 'b2b'],
-    // days a permit lasts; after it expires the satellite still works this many days without internet
-    'permit_days' => 7,
+    // days a permit lasts. 3650 (user, 2026-12-24: "quita el limitador de permiso"): satellites built before 2026-12-09
+    // still stop when exp + grace_days passes, so the central signs 10-year permits and their next sync frees them.
+    // Today's code never stops on days offline (Satellite::blocked) -- the 4-day email alert is the only warning.
+    'permit_days' => 3650,
     'grace_days' => 3,
 ];

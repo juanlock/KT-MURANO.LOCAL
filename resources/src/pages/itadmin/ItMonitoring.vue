@@ -54,8 +54,25 @@
             <template v-if="column.key === 'state'"><span :class="['st', 's' + (record.hostState ?? 'p')]">{{ record.ping ? hostName(record.hostState) : '—' }}</span></template>
             <template v-else-if="column.key === 'worst'"><span :class="['st', 's' + (record.worst ?? 'p')]">{{ stName(record.worst) }}</span></template>
             <template v-else-if="column.key === 'n'">{{ record.checks.length }}</template>
+            <template v-else-if="column.key === 'branch'">
+              <a-select v-if="can.manage" :value="record.location_id" size="small" allow-clear :options="locOpts" :placeholder="L('No branch', 'Sin sucursal')"
+                        style="width: 100%" @change="v => hostSet(record, 'location_id', v ?? null)" />
+              <span v-else>{{ record.location }}</span>
+            </template>
+            <template v-else-if="column.key === 'htype'">
+              <a-select v-if="can.manage" :value="record.type_override || ''" size="small" :options="typeOverrideOpts" style="width: 100%"
+                        @change="v => hostSet(record, 'type_override', v || null)" />
+              <span v-else>{{ record.type_override || L('Auto', 'Auto') }}</span>
+            </template>
+            <template v-else-if="column.key === 'hact'">
+              <span v-if="can.manage" class="acts">
+                <a :title="L('Add a check to this host', 'Agregar un chequeo a este host')" @click="addToHost(record)">+ {{ L('check', 'chequeo') }}</a>
+                <a :title="L('Copy this device: the same checks for another address', 'Copiar este equipo: los mismos chequeos para otra dirección')" @click="openClone(record)">⧉ {{ L('Copy', 'Copiar') }}</a>
+              </span>
+            </template>
           </template>
           <template #expandedRowRender="{ record }">
+            <div v-if="can.manage" class="bar sub-bar"><a-button size="small" @click="addToHost(record)">+ {{ L('Check for this host', 'Chequeo para este host') }}</a-button></div>
             <a-table class="it-tbl" size="small" :data-source="record.checks" :columns="svcCols" :pagination="false" row-key="id">
               <template #bodyCell="{ column, record: r }"><component :is="cell(column, r)" /></template>
             </a-table>
@@ -129,8 +146,28 @@
           <label>{{ L('NSClient password', 'Clave NSClient') }}</label>
           <div><a-input-password v-model:value="cfg.nsclient_password" :placeholder="cfg.nsclient_password_set ? L('(saved -- type to change)', '(guardada -- escribe para cambiar)') : ''" style="width: 220px" />
             {{ L('port', 'puerto') }} <a-input-number v-model:value="cfg.nsclient_port" :min="1" :max="65535" /></div>
+          <label>{{ L('NSClient allowed hosts', 'Hosts permitidos NSClient') }}</label>
+          <a-input v-model:value="cfg.nsclient_allowed_hosts" style="max-width: 420px" :placeholder="L('IPs that read NSClient, comma separated', 'IPs que leen NSClient, separadas por coma')" />
           <label></label><div><a-button v-if="can.manage" type="primary" @click="saveCfg">{{ L('Save settings', 'Guardar ajustes') }}</a-button></div>
         </div>
+        <template v-if="can.manage">
+          <!-- 2026-12-24 (HTD-IT v340): Monitoring -> Installer, NSClient++ on a Windows PC in one ZIP -->
+          <h3 class="sec-h">{{ L('NSClient++ installer (Windows)', 'Instalador NSClient++ (Windows)') }}</h3>
+          <p class="muted">{{ L('Sets up a Windows PC or server so the monitor can read it (CPU, disk, memory, services, uptime): it installs NSClient++ if missing, lets in the allowed hosts, sets the port and the NSClient password of these settings, opens the firewall and restarts the service.',
+            'Prepara una PC o servidor Windows para que el monitor lo lea (CPU, disco, memoria, servicios, uptime): instala NSClient++ si falta, deja entrar a los hosts permitidos, pone el puerto y la clave NSClient de estos ajustes, abre el firewall y reinicia el servicio.') }}</p>
+          <ol v-if="inst" class="steps">
+            <li>{{ L('Download the ZIP and extract it on the PC (not from inside the zip).', 'Descarga el ZIP y descomprímelo en la PC (no desde dentro del zip).') }}</li>
+            <li>{{ L('Right-click monitor-install.cmd -> Run as administrator.', 'Clic derecho en monitor-install.cmd -> Ejecutar como administrador.') }}</li>
+            <li>{{ L('Done: the monitor reads it on its next check.', 'Listo: el monitor lo lee en su próximo chequeo.') }}</li>
+          </ol>
+          <div v-if="inst" class="muted">
+            {{ L('Allowed hosts', 'Hosts permitidos') }}: <b>{{ inst.allowed.join(', ') || '—' }}</b> · {{ L('port', 'puerto') }} {{ inst.port }} ·
+            {{ inst.password_set ? L('NSClient password: included', 'Clave NSClient: incluida') : L('no NSClient password set', 'sin clave NSClient') }} ·
+            {{ inst.msi ? L(`installer included (${inst.msi})`, `instalador incluido (${inst.msi})`) : L('the installer is downloaded from the official site', 'el instalador se descarga del sitio oficial') }}
+          </div>
+          <a-button style="margin-top: 6px" :disabled="!inst?.allowed?.length" :loading="zipLoading" @click="downloadZip">⬇ {{ L('Download the ZIP', 'Descargar el ZIP') }}</a-button>
+          <span v-if="inst && !inst.allowed.length" class="danger" style="margin-left: 8px">{{ L('Set the NSClient allowed hosts first.', 'Primero pon los hosts permitidos de NSClient.') }}</span>
+        </template>
         <h3 class="sec-h">{{ L('Nagios servers', 'Servidores Nagios') }}</h3>
         <p class="muted">{{ L('Read only (JSON CGIs). Used by the Nagios mode and to import their hosts and services as Murano checks.', 'Solo lectura (CGIs JSON). Se usan en el modo Nagios y para importar sus hosts y servicios como chequeos de Murano.') }}
           <span v-if="cfg?.imported">· {{ cfg.imported }} {{ L('imported checks', 'chequeos importados') }}</span></p>
@@ -173,9 +210,27 @@
       </template>
     </ItTabs>
 
-    <a-modal v-model:open="formOpen" :title="form.id ? L('Edit check', 'Editar chequeo') : L('Add check', 'Agregar chequeo')" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" width="640px" @ok="save">
-      <div class="frm">
+    <a-modal v-model:open="formOpen" :title="form.id ? L('Edit check', 'Editar chequeo') : L('Add check', 'Agregar chequeo')" :ok-text="L('Save', 'Guardar')" :cancel-text="L('Cancel', 'Cancelar')" width="960px" @ok="save">
+      <!-- 2026-12-24 (HTD-IT v344): two columns -- the service (name, where, how often) | what it checks -->
+      <div class="frm-2col">
+      <div>
+        <h3 class="sec-h">{{ L('Service', 'Servicio') }}</h3>
+        <div class="frm">
         <label>{{ L('Name', 'Nombre') }}</label><a-input v-model:value="form.name" />
+        <label>{{ L('Location', 'Ubicación') }}</label><a-select v-model:value="form.location_id" allow-clear :options="locOpts" @change="loadAssets" />
+        <label>{{ L('Device', 'Equipo') }}</label><a-select v-model:value="form.asset_id" allow-clear show-search option-filter-prop="label" :options="assetOpts" />
+        <label>{{ L('Host type', 'Tipo de host') }}</label><a-select v-model:value="form.type_override" :options="typeOverrideOpts" />
+        <label>{{ L('Host group', 'Grupo de hosts') }}</label><a-input v-model:value="form.host_group" />
+        <label>{{ L('Run by', 'Lo corre') }}</label>
+        <a-radio-group v-model:value="form.runner"><a-radio value="agent" :disabled="serverOnly.includes(form.type)">{{ L('Local agent', 'Agente local') }}</a-radio><a-radio value="server">{{ L('Server', 'Servidor') }}</a-radio></a-radio-group>
+        <label>{{ L('Every', 'Cada') }}</label><div><a-input-number v-model:value="form.interval_min" :min="1" :max="1440" style="width: 70px" /> min · {{ L('re-check', 're-chequear') }} <a-input-number v-model:value="form.retry_min" :min="1" :max="1440" style="width: 70px" /> min</div>
+        <label>{{ L('Alert after', 'Alerta tras') }}</label><div><a-input-number v-model:value="form.max_attempts" :min="1" :max="10" style="width: 70px" /> {{ L('failed checks in a row', 'fallas seguidas') }}</div>
+        <label>{{ L('Active', 'Activo') }}</label><div><a-switch v-model:checked="form.enabled" /> &nbsp; {{ L('E-mail alerts', 'Correo de alertas') }} <a-switch v-model:checked="form.notify" /></div>
+        </div>
+      </div>
+      <div>
+        <h3 class="sec-h">{{ L('What it checks', 'Qué chequea') }}</h3>
+        <div class="frm">
         <label>{{ L('Type', 'Tipo') }}</label><a-select v-model:value="form.type" :options="typeOpts" @change="onType" />
         <label>{{ L('Target', 'Destino') }}</label><a-input v-model:value="form.target" :placeholder="targetHint" />
         <template v-if="form.type === 'snmp'">
@@ -205,13 +260,18 @@
         <template v-if="['ping', 'tcp', 'http'].includes(form.type)"><label>{{ L('Warning / critical at', 'Warning / crítico desde') }}</label>
           <div><a-input-number v-model:value="form.warn_ms" :min="1" /> / <a-input-number v-model:value="form.crit_ms" :min="1" /> ms</div></template>
         <template v-if="form.type === 'ssl'"><label>{{ L('Warn days before expiry', 'Avisar días antes de vencer') }}</label><a-input-number v-model:value="form.ssl_warn_days" :min="1" :max="365" /></template>
-        <label>{{ L('Run by', 'Lo corre') }}</label>
-        <a-radio-group v-model:value="form.runner"><a-radio value="agent" :disabled="serverOnly.includes(form.type)">{{ L('Local agent', 'Agente local') }}</a-radio><a-radio value="server">{{ L('Server (public targets)', 'Servidor (destinos públicos)') }}</a-radio></a-radio-group>
-        <label>{{ L('Location', 'Ubicación') }}</label><a-select v-model:value="form.location_id" allow-clear :options="locOpts" @change="loadAssets" />
-        <label>{{ L('Device', 'Equipo') }}</label><a-select v-model:value="form.asset_id" allow-clear show-search option-filter-prop="label" :options="assetOpts" />
-        <label>{{ L('Every', 'Cada') }}</label><div><a-input-number v-model:value="form.interval_min" :min="1" :max="1440" /> min · {{ L('alert after', 'alerta tras') }} <a-input-number v-model:value="form.max_attempts" :min="1" :max="10" /> {{ L('failed checks in a row', 'fallas seguidas') }}, {{ L('re-check every', 're-chequear cada') }} <a-input-number v-model:value="form.retry_min" :min="1" :max="1440" /> min</div>
-        <label>{{ L('Host group', 'Grupo de hosts') }}</label><a-input v-model:value="form.host_group" />
-        <label>{{ L('Active', 'Activo') }}</label><div><a-switch v-model:checked="form.enabled" /> &nbsp; {{ L('E-mail alerts', 'Correo de alertas') }} <a-switch v-model:checked="form.notify" /></div>
+        </div>
+      </div>
+      </div>
+    </a-modal>
+
+    <a-modal v-model:open="cloneOpen" :title="L('Copy an existing device', 'Copiar un equipo existente')" :ok-text="L('Create the copy', 'Crear la copia')" :cancel-text="L('Cancel', 'Cancelar')" @ok="saveClone">
+      <p class="muted">{{ L(`Every check of "${cl.src?.name}" (${cl.src?.checks?.length || 0}) again for another device: its address and name replace the old ones in each check.`,
+        `Cada chequeo de "${cl.src?.name}" (${cl.src?.checks?.length || 0}) otra vez para otro equipo: su dirección y nombre reemplazan a los anteriores en cada chequeo.`) }}</p>
+      <div class="frm">
+        <label>{{ L('New name', 'Nombre nuevo') }}</label><a-input v-model:value="cl.name" />
+        <label>{{ L('New address', 'Dirección nueva') }}</label><a-input v-model:value="cl.target" :placeholder="cl.src?.address" />
+        <label>{{ L('Branch', 'Sucursal') }}</label><a-select v-model:value="cl.location_id" allow-clear :options="locOpts" />
       </div>
     </a-modal>
 
@@ -405,8 +465,8 @@ function onType(t) {
   if (['ssl', 'dns', 'http'].includes(t) && !form.value.id && !form.value.location_id) form.value.runner = 'server';
 }
 function edit(r) {
-  form.value = r ? { ...r, enabled: !!r.enabled, notify: !!r.notify, params: { ...(r.params || {}) }, secret: '', clear_secret: false, retry_min: r.retry_min || 1 }
-    : { id: null, params: {}, secret: '', clear_secret: false, retry_min: 1, host_group: '', name: '', type: 'ping', target: '', port: null, expect: '', warn_ms: 100, crit_ms: 500, ssl_warn_days: 21, runner: 'agent', interval_min: 5, max_attempts: 3,
+  form.value = r ? { ...r, enabled: !!r.enabled, notify: !!r.notify, params: { ...(r.params || {}) }, secret: '', clear_secret: false, retry_min: r.retry_min || 1, type_override: r.type_override || '' }
+    : { id: null, params: {}, secret: '', clear_secret: false, retry_min: 1, host_group: '', name: '', type_override: '', type: 'ping', target: '', port: null, expect: '', warn_ms: 100, crit_ms: 500, ssl_warn_days: 21, runner: 'agent', interval_min: 5, max_attempts: 3,
       enabled: true, notify: true, location_id: loc.value || props.locationId || null, asset_id: props.assetId || null };
   formOpen.value = true;
   loadAssets();
@@ -416,7 +476,7 @@ async function save() {
   const body = { name: f.name, type: f.type, target: f.target, port: f.port || null, expect: f.expect || null, warn_ms: f.warn_ms || null, crit_ms: f.crit_ms || null,
     ssl_warn_days: f.ssl_warn_days || 21, runner: f.runner, interval_min: f.interval_min, max_attempts: f.max_attempts, enabled: !!f.enabled, notify: !!f.notify,
     location_id: f.location_id || null, asset_id: f.asset_id || null, params: f.params || {}, secret: f.secret || null, clear_secret: !!f.clear_secret,
-    retry_min: f.retry_min || 1, host_group: f.host_group || null };
+    retry_min: f.retry_min || 1, host_group: f.host_group || null, type_override: f.type_override || null };
   try {
     await (f.id ? http.post(`itadmin/monitoring/checks/${f.id}`, body) : http.post('itadmin/monitoring/checks', body));
     formOpen.value = false; message.success(L('Check saved', 'Chequeo guardado')); await load();
@@ -429,9 +489,11 @@ const hostRows = computed(() => {
   const m = new Map();
   checks.value.forEach(c => {
     const key = c.asset_id ? 'a' + c.asset_id : 't' + (c.nagios_host || c.target);
-    if (!m.has(key)) m.set(key, { key, name: c.asset || c.nagios_host || c.target, address: c.target, location: c.location, group: c.host_group, checks: [], ping: null });
+    if (!m.has(key)) m.set(key, { key, name: c.asset || c.nagios_host || c.target, address: c.target, location: c.location, location_id: c.location_id, group: c.host_group,
+      asset_id: c.asset_id || null, host: c.asset_id ? null : (c.nagios_host || c.target), type_override: c.type_override || null, checks: [], ping: null });
     const h0 = m.get(key);
     h0.checks.push(c);
+    if (!h0.type_override && c.type_override) h0.type_override = c.type_override;
     if (c.type === 'ping' && !h0.ping) { h0.ping = c; h0.address = c.target; }
   });
   return [...m.values()].map(x => {
@@ -442,10 +504,40 @@ const hostRows = computed(() => {
 const hostCols = computed(() => [
   { key: 'state', title: L('Host', 'Host'), width: 90 }, { key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', width: 220, ellipsis: true },
   { key: 'address', title: L('Address', 'Dirección'), dataIndex: 'address', width: 150 },
-  ...(props.locationId ? [] : [{ key: 'location', title: L('Location', 'Ubicación'), dataIndex: 'location', width: 150, ellipsis: true }]),
+  ...(props.locationId ? [] : [{ key: 'branch', title: L('Branch', 'Sucursal'), width: 170 }]),
+  { key: 'htype', title: L('Type', 'Tipo'), width: 120 },
   { key: 'group', title: L('Group', 'Grupo'), dataIndex: 'group', ellipsis: true }, { key: 'n', title: L('Services', 'Servicios'), width: 90 },
   { key: 'worst', title: L('Worst service', 'Peor servicio'), width: 120 },
+  ...(can.value.manage ? [{ key: 'hact', title: '', width: 150 }] : []),
 ]);
+// A host's Branch / Type on every one of its checks (2026-12-24, HTD-IT v340); Type "Auto" = none chosen.
+const typeOverrideOpts = computed(() => [{ value: '', label: L('Auto', 'Auto') },
+  ...(data.value?.type_overrides || []).map(t => ({ value: t, label: t }))]);
+const hostRef = r => ({ asset_id: r.asset_id || undefined, host: r.asset_id ? undefined : r.host });
+async function hostSet(r, field, value) {
+  try {
+    const x = await http.post('itadmin/monitoring/hosts/set', { ...hostRef(r), field, value });
+    message.success(L(`${x.updated} checks updated`, `${x.updated} chequeos actualizados`)); await load();
+  } catch (e) { message.error(errorOf(e)); }
+}
+function addToHost(r) {
+  edit(null);
+  Object.assign(form.value, { target: r.address || '', asset_id: r.asset_id || null, location_id: r.location_id || form.value.location_id, host_group: r.group || '',
+    type_override: r.type_override || '', name: `${r.name} - ` });
+  loadAssets();
+}
+// "Copy an existing device": the same checks for a new address
+const cloneOpen = ref(false);
+const cl = ref({});
+function openClone(r) { cl.value = { src: r, name: '', target: '', location_id: r.location_id || null }; cloneOpen.value = true; }
+async function saveClone() {
+  const c = cl.value;
+  if (!c.name || !c.target) { message.warning(L('Name and address are required', 'Nombre y dirección son obligatorios')); return; }
+  try {
+    const x = await http.post('itadmin/monitoring/hosts/clone', { ...hostRef(c.src), old_name: c.src.name, name: c.name, target: c.target, location_id: c.location_id || null });
+    cloneOpen.value = false; message.success(L(`${x.created} checks created`, `${x.created} chequeos creados`)); await load();
+  } catch (e) { message.error(errorOf(e)); }
+}
 
 // ---- settings + Nagios (2026-12-20, HTD-IT's Settings -> Monitoring and mode switch)
 const cfg = ref(null);
@@ -457,8 +549,8 @@ async function saveCfg() {
   const c = cfg.value;
   try {
     await http.post('itadmin/monitoring/settings', { mode: c.mode, snmp_version: c.snmp_version, nsclient_port: c.nsclient_port,
-      snmp_community: c.snmp_community || null, nsclient_password: c.nsclient_password || null });
-    message.success(L('Settings saved', 'Ajustes guardados')); await loadCfg(); await load(); if (nagiosMode.value) loadNagios(true);
+      snmp_community: c.snmp_community || null, nsclient_password: c.nsclient_password || null, nsclient_allowed_hosts: c.nsclient_allowed_hosts || '' });
+    message.success(L('Settings saved', 'Ajustes guardados')); await loadCfg(); await load(); if (nagiosMode.value) loadNagios(true); if (can.value.manage) loadInstaller();
   } catch (e) { message.error(errorOf(e)); }
 }
 const ngSrvCols = computed(() => [{ key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', width: 160 }, { key: 'url', title: 'URL', dataIndex: 'url', ellipsis: true },
@@ -507,7 +599,15 @@ const ngCols = computed(() => [{ key: 'state', title: L('State', 'Estado'), widt
   { key: 'last', title: L('Last check', 'Último chequeo'), width: 140 }, { key: 'dur', title: L('Duration', 'Duración'), width: 90 },
   { key: 'attempt', title: L('Attempt', 'Intento'), dataIndex: 'attempt', width: 80 }, { key: 'output', title: L('Status information', 'Información'), dataIndex: 'output', ellipsis: true }]);
 watch(nagiosMode, v => { if (v) loadNagios(); });
-watch(tab, t => { if (t === 'setup' && !cfg.value) loadCfg(); });
+watch(tab, t => { if (t === 'setup' && !cfg.value) loadCfg(); if (t === 'setup' && can.value.manage) loadInstaller(); });
+// NSClient++ installer (2026-12-24, HTD-IT v340): what the ZIP carries, and its download
+const inst = ref(null);
+const zipLoading = ref(false);
+async function loadInstaller() { try { inst.value = await http.get('itadmin/monitoring/installer'); } catch (e) { /* the section stays without details */ } }
+async function downloadZip() {
+  zipLoading.value = true;
+  try { await http.download('itadmin/monitoring/installer-zip', 'monitor-install.zip'); } catch (e) { message.error(L('The ZIP could not be built: check the allowed hosts.', 'No se pudo armar el ZIP: revisa los hosts permitidos.')); } finally { zipLoading.value = false; }
+}
 
 // ---- alerts
 const range = ref([dayjs().subtract(6, 'day').format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')]);
@@ -626,4 +726,8 @@ onUnmounted(() => { clearInterval(t1); clearInterval(t2); });
 .cmd pre { white-space: pre-wrap; word-break: break-all; background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; font-size: 12px; max-height: 160px; overflow: auto; }
 .frm { display: grid; grid-template-columns: 210px 1fr; gap: 8px 12px; align-items: center; }
 .frm label { white-space: nowrap; color: #334155; }
+.frm-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.frm-2col .frm { grid-template-columns: 130px 1fr; }
+.sub-bar { margin: 4px 0 6px; }
+.steps { margin: 4px 0 6px 18px; padding: 0; }
 </style>

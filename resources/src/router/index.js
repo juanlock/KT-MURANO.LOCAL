@@ -836,6 +836,7 @@ const routes = [
             // Phase 2 (2026-11-29): one screen (ItCatalog) for the list + form kinds; the gallery, the network map, home networks.
             { path: 'itadmin/providers', name: 'itadmin-providers', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Providers', permission: 'itadmin_view', kind: 'providers' } },
             // Providers & Services tree (HTD-IT 2026-12-17).
+            { path: 'itadmin/provider-summary', name: 'itadmin-provider-summary', component: () => import('../pages/itadmin/ItProviderSummary.vue'), meta: { title: 'IT_Providers', permission: 'itadmin_view' } }, // HTD-IT v317/v321 quick view (frame modal)
             { path: 'itadmin/provider-services', name: 'itadmin-provider-services', component: () => import('../pages/itadmin/ItProviderServices.vue'), meta: { title: 'IT_ProvidersServices', permission: 'itadmin_view' } },
             { path: 'itadmin/rooms', name: 'itadmin-rooms', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_Rooms', permission: 'itadmin_view', kind: 'rooms' } },
             { path: 'itadmin/isp', name: 'itadmin-isp', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_ISP', permission: 'itadmin_view', kind: 'isp' } },

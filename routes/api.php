@@ -1301,6 +1301,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::put('home-offices/{id}', [$ho, 'save'])->whereNumber('id');
         Route::delete('home-offices/{id}', [$ho, 'destroy'])->whereNumber('id');
         Route::get('applications/{id}/info', [$ct, 'appInfo'])->whereNumber('id');
+        Route::post('applications/{id}/category', [$ct, 'appCategory'])->whereNumber('id'); // HTD-IT v325 (2026-12-22)
+        Route::get('providers/{id}/summary', [$ct, 'providerSummary'])->whereNumber('id'); // HTD-IT v317/v321/v322
+        Route::post('providers/quick', [$ct, 'providerQuick']); // HTD-IT v328: quick-add from a Provider field
         Route::get('photos', [$ct, 'photos']);
         Route::post('photos', [$ct, 'uploadPhotos']);
         Route::post('assets/{id}/model-photo/{photo}', [$ct, 'setModelPhoto'])->whereNumber('id')->whereNumber('photo');
@@ -1375,6 +1378,8 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('kb/secrets/{sid}/reveal', [$kb, 'revealSecret'])->whereNumber('sid');
         Route::post('c/applications/{id}/logo', [$ct, 'appLogo'])->whereNumber('id');
         Route::get('dashboard', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'index']);
+        Route::get('dashboard/alerts', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'alerts']);
+        Route::get('dashboard/alert-events', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'alertEvents']);
         // Monitoring (2026-12-13): Murano's own Nagios-like monitor.
         $mo = \App\Http\Controllers\ItAdmin\ItMonitorController::class;
         Route::get('monitoring', [$mo, 'index']);
@@ -1397,6 +1402,11 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::delete('monitoring/nagios/{id}', [$mo, 'deleteNagios'])->whereNumber('id');
         Route::post('monitoring/nagios/{id}/import', [$mo, 'importNagios'])->whereNumber('id');
         Route::get('monitoring/nagios-status', [$mo, 'nagiosStatus']);
+        // 2026-12-24 (HTD-IT v340): a host's Branch / Type on all its checks, "Copy an existing device", the NSClient++ installer ZIP.
+        Route::post('monitoring/hosts/set', [$mo, 'hostSet']);
+        Route::post('monitoring/hosts/clone', [$mo, 'hostClone']);
+        Route::get('monitoring/installer', [$mo, 'installerInfo']);
+        Route::get('monitoring/installer-zip', [$mo, 'installerZip']);
         Route::get('locations/{id}/scan', [$sc, 'locationInfo'])->whereNumber('id');
         Route::post('locations/{id}/scan', [$sc, 'locationStart'])->whereNumber('id');
         Route::get('location-scans/{id}/status', [$sc, 'locationStatus'])->whereNumber('id');

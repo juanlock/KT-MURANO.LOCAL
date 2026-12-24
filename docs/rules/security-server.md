@@ -12,14 +12,15 @@
   **Lockout:** 7 wrong passwords in an hour (5 until 2026-11-22) lock that login for **1 hour**, from
   any IP (the per-IP throttle stays); the person and the company's admins get an
   email; unlock in Settings -> Login security or Users (tag "Locked until"), a
-  password reset also unlocks. **Standard password:** whoever signs in with one
-  (`CompanyLogins` PASSWORDS / ACCESS_PASSWORD or the company's default of the
-  type) must choose their own before entering -- except the demos' people
-  (`demo_records` users), who keep them to test roles. **Password rules** for
-  every password a person chooses (forced change, Profile, reset links, portal):
-  8+ with letters and numbers, not standard, not the email, not one of the last
-  3 (`password_histories`); passwords an admin sets for someone else are not
-  checked (a standard one is forced to change at sign-in). **Two-step
+  password reset also unlocks. **Standard passwords are never recognized**
+  (user's rule, 2026-12-24: saying "you used a standard password" tells an attacker
+  how to get in): no check at sign-in, none in the password rules, no screen text
+  mentions them. A forced change happens only when an admin ticked "must change"
+  (`users.must_change_password`; never demos nor `password_locked`), and its screen
+  just says "Choose a new password to continue". **Password rules** for every
+  password a person chooses (forced change, Profile, reset links, portal): 8+ with
+  letters and numbers, not the email, not one of the last 3 (`password_histories`);
+  passwords an admin sets for someone else are not checked. **Two-step
   verification:** per company and user type (Settings -> Login security,
   permission `login_security`, `settings.security_2fa_types`; the SuperAdmin
   follows AdminSystem's), or by the person's own choice (Profile): a 6-digit

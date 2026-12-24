@@ -741,7 +741,132 @@ class ItCatalogController extends ItAdminController
             ->whereIn('id', DB::table('it_kb_article_applications')->where('application_id', $id)->select('article_id'))
             ->orderBy('number')->get(['id', 'number', 'title', 'subtitle', 'category']);
 
-        return response()->json(['app' => $app, 'logins' => $logins, 'procedures' => $procedures]);
+        // HTD-IT v323/v326 (2026-12-22): the app's own licenses for its Licenses tab (hidden when none).
+        $licenses = DB::table('it_licenses as x')->leftJoin('it_locations as l', 'l.id', '=', 'x.location_id')
+            ->where('x.company_id', $cid)->where('x.application_id', $id)
+            ->orderByRaw("x.status = 'Inactive'")->orderBy('l.name')->orderBy('x.account')
+            ->get(['x.id', 'x.product', 'x.type', 'x.account', 'x.serial_number', 'x.seats', 'x.expiration_date', 'x.status', 'x.location_id', 'l.name as location']);
+        $categories = DB::table('it_droplist_options')->where('company_id', $cid)->where('list', 'app_categories')->where('active', 1)
+            ->orderBy('value')->pluck('value');
+
+        return response()->json(['app' => $app, 'logins' => $logins, 'procedures' => $procedures, 'licenses' => $licenses, 'categories' => $categories]);
+    }
+
+    /**
+     * POST applications/{id}/category (HTD-IT v325, 2026-12-22): the Category in the app modal's header, editable with
+     * add-new -- a value not in the list yet becomes an `app_categories` droplist option of the company.
+     */
+    public function appCategory(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        abort_unless(DB::table('it_applications')->where('company_id', $cid)->where('id', $id)->exists(), 404);
+        $request->validate(['value' => 'nullable|string|max:100']);
+        $value = trim((string) $request->input('value'));
+        if ($value !== '' && ! DB::table('it_droplist_options')->where('company_id', $cid)->where('list', 'app_categories')->where('value', $value)->exists()) {
+            DB::table('it_droplist_options')->insert(['company_id' => $cid, 'list' => 'app_categories', 'value' => $value, 'active' => 1,
+                'sort_order' => (int) DB::table('it_droplist_options')->where('company_id', $cid)->where('list', 'app_categories')->max('sort_order') + 1,
+                'created_at' => now(), 'updated_at' => now()]);
+        }
+        DB::table('it_applications')->where('id', $id)->update(['category' => $value === '' ? null : $value, 'updated_at' => now()]);
+
+        return response()->json(['success' => true, 'message' => __('Saved')]);
+    }
+
+    /**
+     * POST providers/quick (HTD-IT v328, 2026-12-22): a provider added from a form's Provider field (name, website, phone)
+     * without leaving the form. Returns {id, name} for the select.
+     */
+    public function providerQuick(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['name' => 'required|string|max:150', 'website' => 'nullable|string|max:255', 'phone' => 'nullable|string|max:60',
+            'location_id' => 'nullable|integer']);
+        $name = trim($d['name']);
+        $existing = DB::table('it_providers')->where('company_id', $cid)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first(['id', 'name']);
+        if ($existing) {
+            return response()->json(['id' => $existing->id, 'name' => $existing->name, 'existing' => true]);
+        }
+        $loc = ! empty($d['location_id']) && DB::table('it_locations')->where('company_id', $cid)->where('id', $d['location_id'])->exists() ? (int) $d['location_id'] : null;
+        $id = DB::table('it_providers')->insertGetId(['company_id' => $cid, 'name' => $name, 'website' => $d['website'] ?? null, 'phone' => $d['phone'] ?? null,
+            'location_id' => $loc, 'all_locations' => $loc ? 0 : 1, 'status' => 'Active', 'source_note' => 'Quick add', 'created_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['id' => $id, 'name' => $name, 'existing' => false]);
+    }
+
+    /**
+     * GET providers/{id}/summary?location_id= (HTD-IT v317/v321/v322, 2026-12-21/22): the provider's quick view --
+     * General, one tab per LOCATION it serves (its home location = its own account fields, the others = it_provider_branches,
+     * or a location where it gives a service), and Logins. Opened from a location: the client starts on that tab and hides
+     * the others behind "All locations (N)". Read-only; Edit opens the provider form.
+     */
+    public function providerSummary(Request $request, int $id)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $p = DB::table('it_providers')->where('company_id', $cid)->where('id', $id)->first();
+        abort_unless($p, 404);
+        $locNames = DB::table('it_locations')->where('company_id', $cid)->pluck('name', 'id');
+        $acct = ['account_number', 'circuit_id', 'bandwidth', 'static_ip_block', 'service_description', 'monthly_cost', 'contract_start',
+            'contract_end', 'auto_renew', 'contract_status', 'account_rep', 'rep_phone', 'sla'];
+        $pick = fn ($src, array $keys) => collect($keys)->mapWithKeys(fn ($k) => [$k => $src->{$k} ?? null])
+            ->filter(fn ($v) => $v !== null && $v !== '')->all();
+
+        // services at each location (IT services + internet lines), null location = general
+        $svc = DB::table('it_services')->where('company_id', $cid)->where('provider_id', $id)
+            ->get(['id', 'name', 'category', 'location_id', 'account_number', 'cost', 'contract_start', 'contract_end', 'contract_term', 'status'])
+            ->map(fn ($r) => ['kind' => 'service', 'id' => $r->id, 'name' => $r->name, 'what' => $r->category, 'acct' => $r->account_number,
+                'cost' => $r->cost, 'start' => $r->contract_start, 'end' => $r->contract_end, 'term' => $r->contract_term, 'status' => $r->status, 'location_id' => $r->location_id]);
+        $isp = DB::table('it_isp_connections')->where('company_id', $cid)->where('provider_id', $id)->whereNull('home_network_id')
+            ->get(['id', 'name', 'connection_type', 'location_id', 'account_number', 'monthly_cost', 'contract_end', 'contract_term', 'status'])
+            ->map(fn ($r) => ['kind' => 'isp', 'id' => $r->id, 'name' => $r->name, 'what' => $r->connection_type, 'acct' => $r->account_number,
+                'cost' => $r->monthly_cost, 'start' => null, 'end' => $r->contract_end, 'term' => $r->contract_term, 'status' => $r->status, 'location_id' => $r->location_id]);
+        $services = $svc->concat($isp)->sortBy('name')->values();
+        $contacts = DB::table('it_provider_contacts')->where('provider_id', $id)->orderBy('name')
+            ->get(['id', 'location_id', 'name', 'role', 'phone', 'ext', 'mobile', 'email']);
+
+        $tabs = [];
+        $add = function (int $lid, array $fields, bool $home, ?string $notes = null, ?string $support = null) use (&$tabs, $locNames, $services, $contacts) {
+            if (isset($tabs[$lid]) || ! isset($locNames[$lid])) {
+                return;
+            }
+            $tabs[$lid] = ['key' => 'loc' . $lid, 'location_id' => $lid, 'name' => $locNames[$lid], 'home' => $home,
+                'fields' => $fields + array_filter(['support_phone' => $support]), 'notes' => $notes,
+                'services' => $services->where('location_id', $lid)->values(), 'contacts' => $contacts->where('location_id', $lid)->values()];
+        };
+        if ($p->location_id && ! $p->all_locations) {
+            $add((int) $p->location_id, $pick($p, $acct), true);
+        }
+        foreach (DB::table('it_provider_branches')->where('provider_id', $id)->get() as $b) {
+            $add((int) $b->location_id, $pick($b, ['account_number', 'circuit_id', 'bandwidth', 'monthly_cost', 'contract_end']), false, $b->notes, $b->support_phone);
+        }
+        foreach ($services->pluck('location_id')->filter()->unique() as $lid) {
+            $add((int) $lid, [], false);
+        }
+        uasort($tabs, fn ($a, $b) => [! $a['home'], $a['name']] <=> [! $b['home'], $b['name']]);
+        $homeShown = $p->location_id && ! $p->all_locations && isset($tabs[(int) $p->location_id]);
+
+        $general = $pick($p, ['service_type', 'other_service_types', 'phone', 'main_phone', 'email', 'website', 'support_phone', 'support_email',
+            'portal_url', 'address', 'billing_address', 'billing_phone', 'billing_email']);
+        if (! $homeShown) { // no office of its own: its account / contract show in General (HTD 2026-11-12)
+            $general += $pick($p, $acct);
+        }
+        $logins = $this->can($request, 'itadmin_passwords')
+            ? DB::table('it_credentials as c')->leftJoin('it_locations as l', 'l.id', '=', 'c.location_id')->where('c.company_id', $cid)->where('c.provider_id', $id)
+                ->orderByRaw("c.status = 'Inactive'")->orderBy('l.name')->orderBy('c.name')
+                ->get(['c.id', 'c.name', 'c.username', 'c.status', 'c.location_id', 'l.name as location', DB::raw('c.password IS NOT NULL as has_password')])
+            : null;
+
+        return response()->json([
+            'provider' => ['id' => $p->id, 'name' => $p->name, 'code' => $p->provider_code, 'status' => $p->status ?: 'Active',
+                'service_type' => $p->service_type, 'all_locations' => (bool) $p->all_locations, 'notes' => $p->notes],
+            'general' => $general,
+            'general_services' => $services->whereNull('location_id')->values(),
+            'general_contacts' => $contacts->whereNull('location_id')->values(),
+            'locations' => array_values($tabs),
+            'logins' => $logins,
+        ]);
     }
 
     public function appLogo(Request $request, int $id)

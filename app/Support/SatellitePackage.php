@@ -161,8 +161,7 @@ class SatellitePackage
             ."2. El sitio web apunta a la carpeta public\\ de este paquete (vhost de Apache; extensiones openssl, pdo_mysql, mbstring, gd, zip).\r\n"
             ."3. Ejecutar instalar.bat una vez (prepara el registro de cambios y las llaves de acceso).\r\n"
             ."4. Programar sincronizar.bat cada hora en el Programador de tareas de Windows.\r\n"
-            ."   Envia los cambios a la central y renueva la licencia. Sin sincronizar mas de "
-            .(config('satellite.permit_days') + config('satellite.grace_days'))." dias, el sistema se detiene.\r\n"
+            ."   Envia los cambios a la central. Si pasa mas de 4 dias sin sincronizar, KcolTech recibe una alerta.\r\n"
             ."5. Cuando el sitio ya abra: xampp-arranque-automatico.bat (misma pagina de descargas), como administrador, una vez.\r\n"
             ."   Apache y MySQL quedan como servicios y arrancan al prender la PC.\r\n";
     }

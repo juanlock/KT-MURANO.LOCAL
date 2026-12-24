@@ -62,7 +62,7 @@
               </div>
             </template>
 
-            <!-- 3. new password instead of a standard one -->
+            <!-- 3. new password (an admin marked the login "must change") -->
             <template v-else>
               <h2 class="h2 text-center mb-1">{{ $t('sec_password_title') }}</h2>
               <p class="text-secondary text-center mb-4">{{ $t('sec_password_lead') }}</p>

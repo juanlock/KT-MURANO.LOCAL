@@ -10,6 +10,10 @@
         <router-link to="/itadmin/locations" class="itd-btn itd-right" :title="L('The Locations table (filters)', 'La tabla de ubicaciones (filtros)')">
           <i class="fa-solid fa-table-list"></i> {{ L('Locations table', 'Tabla de ubicaciones') }}
         </router-link>
+        <!-- HTD-IT v345: today's attendance, beside the Locations table -->
+        <PermLink to="/hrm/attendance-sheet" permission="attendance_sheet" class="itd-btn" :title="L('Today\'s attendance', 'La asistencia de hoy')">
+          <i class="fa-solid fa-user-clock"></i> {{ L('Attendance', 'Asistencia') }}
+        </PermLink>
       </div>
 
       <template v-if="data">
@@ -21,7 +25,10 @@
             </router-link>
           </div>
           <div class="itd-kpis">
-            <component :is="k.link ? 'router-link' : 'div'" v-for="k in data.kpis" :key="k.key" :to="k.link || undefined" class="itd-kpi" :class="k.status ? 'is-' + k.status : ''">
+            <component :is="k.link ? 'router-link' : 'div'" v-for="k in data.kpis" :key="k.key" :to="k.link || undefined" class="itd-kpi"
+              :class="[k.status ? 'is-' + k.status : '', { 'is-chart': k.chart, 'is-col4': k.key === 'ngServices' }]"
+              :role="k.chart ? 'button' : undefined" :title="k.chart ? L('Open the chart of the most alerts', 'Abrir el gráfico de más alertas') : undefined"
+              @click="k.chart && (alertsGroup = k.chart, alertsOpen = true)">
               <span class="itd-kpi-label"><i class="fa-solid" :class="KPI[k.key][2]"></i> {{ L(KPI[k.key][0], KPI[k.key][1]) }}</span>
               <b class="itd-kpi-value">{{ k.money ? '$' + num(k.value) : num(k.value) }}</b>
               <span class="itd-kpi-note"><template v-if="k.status && k.status !== 'good'"><i class="fa-solid" :class="STATUS_ICON[k.status]"></i> {{ L('needs attention', 'requiere atención') }} · </template>{{ kpiNote(k) }}</span>
@@ -30,6 +37,10 @@
         </div>
 
         <div class="itd-grid">
+          <!-- Monitor status (HTD-IT v339): Devices (local LAN) | Services (external), problems first -->
+          <ItDashStatus style="order: 1" group="devices" :title="L('Devices status', 'Estado de equipos')" :status="data.deviceStatus" />
+          <ItDashStatus style="order: 1" group="services" :title="L('Services status', 'Estado de servicios')" :status="data.serviceStatus" />
+
           <!-- Devices per location: at the end of the board -->
           <section class="itd-card is-wide" style="order: 10">
             <h3><i class="fa-solid fa-laptop"></i> {{ L('Devices per location', 'Equipos por ubicación') }} <small>{{ L('active, by kind', 'activos, por tipo') }}</small></h3>
@@ -155,6 +166,7 @@
         </div>
       </template>
     </a-spin>
+    <ItDashAlerts v-model:open="alertsOpen" :group="alertsGroup" />
   </div>
 </template>
 
@@ -171,8 +183,12 @@ import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
 import { useTr } from '../../lib/useTr';
 import { openFrame } from './components/frameModal';
+import ItDashStatus from './components/ItDashStatus.vue';
+import ItDashAlerts from './components/ItDashAlerts.vue';
 
 const L = useTr();
+const alertsOpen = ref(false);
+const alertsGroup = ref('devices');
 useBarTitle(() => 'IT Dashboard');
 const { date } = useFormat();
 const data = ref(null);
@@ -181,8 +197,9 @@ const loading = ref(false);
 const STATUS_ICON = { good: 'fa-circle-check', warning: 'fa-triangle-exclamation', serious: 'fa-circle-exclamation', critical: 'fa-circle-xmark' };
 const KPI = {
   devices: ['Active devices', 'Equipos activos', 'fa-laptop'], people: ['Employees', 'Empleados', 'fa-users'], isp: ['Internet lines', 'Líneas de internet', 'fa-globe'],
-  renew: ['Renewals ≤ 60 days', 'Renovaciones ≤ 60 días', 'fa-calendar-xmark'], warranty: ['Warranties expired', 'Garantías vencidas', 'fa-shield-virus'],
-  cost: ['Monthly IT cost', 'Costo mensual de TI', 'fa-dollar-sign'], alerts: ['Monitoring alerts', 'Alertas de monitoreo', 'fa-heart-pulse'],
+  renew: ['Contracts / Leases', 'Contratos / Arriendos', 'fa-calendar-xmark'],
+  cost: ['Monthly IT cost', 'Costo mensual de TI', 'fa-dollar-sign'],
+  ngDevices: ['Alerts - Devices', 'Alertas - Equipos', 'fa-server'], ngServices: ['Alerts - Services', 'Alertas - Servicios', 'fa-cloud'],
 };
 const CHECKS = {
   backup: ['Internet backup', 'Respaldo de internet', 'fa-globe'], firewall: ['Firewall', 'Firewall', 'fa-shield-halved'], ha: ['Firewall HA', 'Firewall HA', 'fa-clone'],
@@ -223,9 +240,9 @@ const healthText = t => {
   return hit ? t.replace(hit[0], hit[1]) : t;
 };
 const kpiNote = k => {
-  if (k.key === 'isp') return L(`${num(k.mbps)} Mbps down in total`, `${num(k.mbps)} Mbps de bajada en total`);
-  if (k.key === 'cost') return L(`licenses $${num(k.parts.licenses)} · internet $${num(k.parts.internet)} · services $${num(k.parts.services)}`,
-    `licencias $${num(k.parts.licenses)} · internet $${num(k.parts.internet)} · servicios $${num(k.parts.services)}`);
+  if (k.key === 'isp') return L(`${num(k.mbps)} Mbps down · +${num(k.phones)} phones`, `${num(k.mbps)} Mbps de bajada · +${num(k.phones)} teléfonos`);
+  if (k.key === 'cost') return L(`services + internet $${num(k.parts.services)} · licenses $${num(k.parts.licenses)}`,
+    `servicios + internet $${num(k.parts.services)} · licencias $${num(k.parts.licenses)}`);
   return L(...k.note);
 };
 
@@ -267,6 +284,12 @@ a.itd-kpi:hover { border-color: #0078d4; box-shadow: 0 4px 14px rgba(29, 78, 216
 .itd-kpi.is-warning { border-left: 4px solid var(--warning); } .itd-kpi.is-warning .itd-kpi-note i { color: #ca5010; }
 .itd-kpi.is-serious { border-left: 4px solid var(--serious); } .itd-kpi.is-serious .itd-kpi-note i { color: var(--serious); }
 .itd-kpi.is-good { border-left: 4px solid var(--good); }
+/* HTD-IT v339: an Alerts card with a standing critical problem turns red; both open their chart; Alerts - Services sits in the 4th column */
+.itd-kpi.is-critical { border-left: 4px solid var(--critical); background: color-mix(in srgb, var(--critical) 9%, #fff); }
+.itd-kpi.is-critical .itd-kpi-value, .itd-kpi.is-critical .itd-kpi-note i { color: var(--critical); }
+.itd-kpi.is-chart { cursor: pointer; }
+.itd-kpi.is-chart:hover { border-color: #0078d4; box-shadow: 0 4px 14px rgba(29, 78, 216, .12); }
+.itd-kpi.is-col4 { grid-column: 4; }
 .itd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .itd-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); min-width: 0; }
 .itd-card.is-wide { grid-column: 1 / -1; }

@@ -31,6 +31,12 @@ class ItMonitorController extends ItAdminController
 
     public const TASK = 'ITAdmin-Monitoring';
 
+    /** The host's Type chosen by hand (HTD-IT v340, MonitorHost::TYPE_OVERRIDES); null = Auto. */
+    public const TYPE_OVERRIDES = ['Firewall', 'Web', 'Computer', 'Printer', 'Server', 'Network', 'Phone', 'Mobile', 'Device'];
+
+    /** NSClient++ 0.5.2.41 x64, the official download: used by the installer when the MSI is not hosted with Murano. */
+    public const NSCP_URL = 'https://github.com/mickem/nscp/releases/download/0.5.2.41/NSCP-0.5.2.41-x64.msi';
+
     private function check(Request $request, int $id): object
     {
         $c = DB::table('it_monitor_checks')->where('company_id', $this->company($request))->where('id', $id)->first();
@@ -107,7 +113,7 @@ class ItMonitorController extends ItAdminController
             'tiles' => $t, 'checks' => $checks, 'locations' => $locations, 'agents' => $agents,
             'last_event_id' => (int) DB::table('it_monitor_events')->where('company_id', $cid)->max('id'),
             'can' => ['manage' => $this->can($request, 'itadmin_manage'), 'monitor' => $this->can($request, 'itadmin_monitor')],
-            'types' => Monitor::TYPES, 'server_only' => Monitor::SERVER_ONLY, 'mode' => Monitor::mode($cid),
+            'types' => Monitor::TYPES, 'server_only' => Monitor::SERVER_ONLY, 'mode' => Monitor::mode($cid), 'type_overrides' => self::TYPE_OVERRIDES,
         ]);
     }
 
@@ -186,8 +192,9 @@ class ItMonitorController extends ItAdminController
             'interval_min' => 'required|integer|min:1|max:1440', 'max_attempts' => 'required|integer|min:1|max:10', 'enabled' => 'boolean', 'notify' => 'boolean',
             'location_id' => 'nullable|integer', 'asset_id' => 'nullable|integer', 'isp_connection_id' => 'nullable|integer',
             'retry_min' => 'nullable|integer|min:1|max:1440', 'host_group' => 'nullable|string|max:191', 'params' => 'nullable|array',
-            'secret' => 'nullable|string|max:255', 'clear_secret' => 'boolean',
+            'secret' => 'nullable|string|max:255', 'clear_secret' => 'boolean', 'type_override' => 'nullable|in:' . implode(',', self::TYPE_OVERRIDES),
         ]);
+        $d['type_override'] = $d['type_override'] ?? null;
         $d['retry_min'] = $d['retry_min'] ?? 1;
         $d['params'] = json_encode($this->cleanParams($d['type'], $d['params'] ?? []));
         $secret = $d['secret'] ?? null;
@@ -347,6 +354,261 @@ class ItMonitorController extends ItAdminController
         return response()->json(['created' => $n]);
     }
 
+    // ------------------------------------------------------------------ hosts (2026-12-24, HTD-IT v340)
+
+    /**
+     * The checks of one host, as the Hosts tab groups them: a device (asset_id) or, without a device, the Nagios host name or
+     * the target (`nagios_host || target` on the screen).
+     */
+    private function hostChecks(Request $request, int $cid)
+    {
+        $d = $request->validate(['asset_id' => 'nullable|integer', 'host' => 'nullable|string|max:255']);
+        $q = DB::table('it_monitor_checks')->where('company_id', $cid);
+        if (! empty($d['asset_id'])) {
+            return $q->where('asset_id', (int) $d['asset_id']);
+        }
+        abort_if(($d['host'] ?? '') === '', 422, __('Which host?'));
+
+        return $q->whereNull('asset_id')->whereRaw("COALESCE(NULLIF(nagios_host, ''), target) = ?", [$d['host']]);
+    }
+
+    /** POST itadmin/monitoring/hosts/set {asset_id | host, field: location_id | type_override, value}: on every check of the host. */
+    public function hostSet(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['field' => 'required|in:location_id,type_override', 'value' => 'nullable']);
+        $v = $d['value'] ?? null;
+        if ($d['field'] === 'location_id') {
+            $v = $v ? (int) $v : null;
+            abort_if($v && ! DB::table('it_locations')->where('company_id', $cid)->where('id', $v)->exists(), 422);
+        } else {
+            $v = $v ?: null;
+            abort_if($v !== null && ! in_array($v, self::TYPE_OVERRIDES, true), 422);
+        }
+        $q = $this->hostChecks($request, $cid);
+        if ($d['field'] === 'location_id' && ! $v && (clone $q)->where('runner', 'agent')->exists()) {
+            abort(422, __('A check run by the local agent needs a location.'));
+        }
+        $n = $q->update([$d['field'] => $v, 'updated_at' => now()]);
+
+        return response()->json(['updated' => $n]);
+    }
+
+    /**
+     * POST itadmin/monitoring/hosts/clone {asset_id | host, target, name, asset_id_new?, location_id?} -- "Copy an existing device":
+     * every check of the host again for a new address, the old address / name replaced in each target and check name. The copies
+     * start as manual checks (no Nagios link) with no state.
+     */
+    public function hostClone(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['target' => 'required|string|max:255', 'name' => 'required|string|max:120', 'asset_id_new' => 'nullable|integer', 'location_id' => 'nullable|integer']);
+        $src = $this->hostChecks($request, $cid)->orderBy('id')->get();
+        abort_if($src->isEmpty(), 404);
+        foreach (['asset_id_new' => 'it_assets', 'location_id' => 'it_locations'] as $k => $tb) {
+            if (! empty($d[$k])) {
+                abort_unless(DB::table($tb)->where('company_id', $cid)->where('id', $d[$k])->exists(), 422);
+            }
+        }
+        $ping = $src->firstWhere('type', 'ping');
+        $oldAddr = (string) ($ping->target ?? $src->first()->target);
+        $oldName = (string) ($request->input('old_name') ?: ($src->first()->asset_id ? DB::table('it_assets')->where('id', $src->first()->asset_id)->value('asset_tag') : ($src->first()->nagios_host ?: $oldAddr)));
+        $newAddr = trim($d['target']);
+        $newName = trim($d['name']);
+        $uid = $request->user('api')->id;
+        $n = 0;
+        foreach ($src as $c) {
+            $row = (array) $c;
+            unset($row['id']);
+            $row['target'] = $oldAddr !== '' ? str_replace($oldAddr, $newAddr, (string) $c->target) : $newAddr;
+            $row['name'] = mb_substr($oldName !== '' && str_contains((string) $c->name, $oldName) ? str_replace($oldName, $newName, (string) $c->name) : $newName . ' - ' . $c->name, 0, 150);
+            $row['asset_id'] = $d['asset_id_new'] ?? null;
+            if (! empty($d['location_id'])) {
+                $row['location_id'] = (int) $d['location_id'];
+            }
+            $row = array_merge($row, ['source' => 'manual', 'nagios_host' => null, 'nagios_service' => null, 'state' => null, 'hard_state' => null, 'attempt' => 0,
+                'state_type' => 'hard', 'last_check_at' => null, 'last_change_at' => null, 'last_ms' => null, 'last_output' => null, 'ack_by' => null, 'ack_at' => null,
+                'ack_note' => null, 'downtime_until' => null, 'downtime_note' => null, 'created_by' => $uid, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('it_monitor_checks')->insert($row);
+            $n++;
+        }
+
+        return response()->json(['created' => $n]);
+    }
+
+    // ------------------------------------------------------------------ NSClient++ installer (2026-12-24, HTD-IT v340)
+
+    /** The IPs NSClient++ must let in: Setup -> NSClient allowed hosts (comma separated). */
+    private function allowedIps(int $cid): array
+    {
+        $raw = (string) (Monitor::settings($cid)->nsclient_allowed_hosts ?? '');
+
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', $raw)), fn ($ip) => filter_var($ip, FILTER_VALIDATE_IP) || preg_match('/^[\w.-]+$/', $ip))));
+    }
+
+    /** The NSClient++ MSI hosted with Murano (storage/app/itadmin/nsclient, then KT-TOOLS/Nagios on a dev PC), or null. */
+    private function agentFile(): ?string
+    {
+        foreach ([storage_path('app/itadmin/nsclient'), base_path('KT-TOOLS/Nagios')] as $dir) {
+            $files = is_dir($dir) ? (glob($dir . DIRECTORY_SEPARATOR . '*.{msi,MSI}', GLOB_BRACE) ?: []) : [];
+            if ($files) {
+                return $files[0];
+            }
+        }
+
+        return null;
+    }
+
+    /** GET itadmin/monitoring/installer: what the ZIP will carry (for the Setup tab). */
+    public function installerInfo(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $f = $this->agentFile();
+
+        return response()->json(['allowed' => $this->allowedIps($cid), 'port' => (int) (Monitor::settings($cid)->nsclient_port ?? 12489),
+            'msi' => $f ? basename($f) : null, 'msi_size' => $f ? filesize($f) : null, 'download_url' => self::NSCP_URL,
+            'password_set' => ! empty(Monitor::settings($cid)->nsclient_password_enc)]);
+    }
+
+    /**
+     * GET itadmin/monitoring/installer-zip: ONE ZIP for the Windows PC -- the self-elevating .cmd (installs NSClient++ from the
+     * MSI next to it, or downloads it from the official site, adds the allowed hosts, port, password and modules, restarts the
+     * service), the MSI when Murano hosts it, and a README. The password goes only inside the file, never to a log.
+     */
+    public function installerZip(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        abort_if(! $this->allowedIps($cid), 422, __('Set the NSClient allowed hosts first (Setup -> Settings).'));
+        $msi = $this->agentFile();
+        $tmp = tempnam(sys_get_temp_dir(), 'itmon');
+        $zip = new \ZipArchive();
+        abort_if($zip->open($tmp, \ZipArchive::OVERWRITE) !== true, 500, 'Could not build the zip.');
+        $zip->addFromString('monitor-install.cmd', $this->installBatchText($cid));
+        if ($msi) {
+            $zip->addFile($msi, 'nsclient-setup.msi');
+        }
+        $zip->addFromString('README.txt', $this->installReadme($cid, (bool) $msi));
+        $zip->close();
+
+        return response()->download($tmp, 'monitor-install.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend(true);
+    }
+
+    private function installReadme(int $cid, bool $hasMsi): string
+    {
+        $allowed = implode(',', $this->allowedIps($cid));
+        $port = (int) (Monitor::settings($cid)->nsclient_port ?? 12489);
+
+        return implode("\r\n", [
+            'IT Admin - Monitoring: NSClient++ setup', '=======================================', '',
+            'Sets up a Windows PC / server so the monitor (' . $allowed . ') can read it (CPU, disk, memory, services, uptime).', '',
+            $hasMsi ? 'Included: nsclient-setup.msi (the NSClient++ installer).' : 'The NSClient++ installer is not included: the .cmd downloads it from ' . self::NSCP_URL . '.', '',
+            'STEPS', '-----',
+            '1. EXTRACT this zip to a folder on the Windows PC (do not run it from inside the zip).',
+            '2. Right-click monitor-install.cmd -> Run as administrator (or double-click and click "Yes").',
+            '3. It installs NSClient++ if missing, allows ' . $allowed . ', opens port ' . $port . ' and restarts the service.',
+            '4. Done - the monitor reads this PC on its next check.', '',
+            'WHAT IT WRITES in nsclient.ini (to do it by hand)', '-------------------------------------------------',
+            '[/settings/default]         allowed hosts = ' . $allowed,
+            '[/settings/NSClient/server] allowed hosts = ' . $allowed,
+            '[/settings/NSClient/server] port = ' . $port,
+            '[/modules]                  NSClientServer = enabled',
+            'Then restart the NSClient++ service (net stop nscp & net start nscp).',
+        ]) . "\r\n";
+    }
+
+    /** The .cmd: self-elevate, then decode the PowerShell (base64 in an env var, far from cmd's 8191-char limit) and run it. */
+    private function installBatchText(int $cid): string
+    {
+        $b64 = base64_encode($this->installPsScript($cid));
+
+        return implode("\r\n", [
+            '@echo off', 'setlocal', 'title IT Admin - Monitoring: NSClient++ setup',
+            'net session >nul 2>&1', 'if errorlevel 1 (', '  echo Asking Windows for administrator rights - click "Yes"...',
+            "  powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\" >nul 2>&1", '  exit /b', ')',
+            'echo.', 'echo  Setting up NSClient++ so the monitor can read this PC', 'echo.',
+            'set "PS=%TEMP%\\monitor-install.ps1"', 'set "MON_AGENTDIR=%~dp0"', 'set "B64=' . $b64 . '"',
+            'powershell -NoProfile -Command "[IO.File]::WriteAllBytes($env:PS,[Convert]::FromBase64String($env:B64))"',
+            'powershell -NoProfile -ExecutionPolicy Bypass -File "%PS%"', 'del "%PS%" >nul 2>&1', 'echo.', 'pause',
+        ]) . "\r\n";
+    }
+
+    /** The PowerShell the .cmd runs (HTD-IT's installPsScript): install if missing, allowed hosts, port, password, modules, restart. */
+    private function installPsScript(int $cid): string
+    {
+        $s = Monitor::settings($cid);
+        $ips = $this->allowedIps($cid);
+        $pass = '';
+        try {
+            $pass = $s->nsclient_password_enc ? Crypt::decryptString($s->nsclient_password_enc) : '';
+        } catch (\Throwable $e) {
+            $pass = '';
+        }
+        $ps = <<<'PS'
+$ErrorActionPreference='Stop'
+$ips=@(__IPS__)
+$agentUrl='__URL__'
+$port='__PORT__'
+$pass=__PASS__
+function Say($m){Write-Host $m}
+Say 'IT Admin - Monitoring: NSClient++ setup'
+$dirs=@("$env:ProgramFiles\NSClient++","${env:ProgramFiles(x86)}\NSClient++")
+function FindIni{foreach($d in $dirs){foreach($f in @('nsclient.ini','NSC.ini')){$p=Join-Path $d $f;if(Test-Path $p){return $p}}};return $null}
+$ini=FindIni
+if(-not $ini){
+ $msi=$null
+ if($env:MON_AGENTDIR -and (Test-Path $env:MON_AGENTDIR)){
+  foreach($pat in @('nsclient-setup.msi','*.msi')){
+   $c=Get-ChildItem -LiteralPath $env:MON_AGENTDIR -Filter $pat -File -ErrorAction SilentlyContinue | Select-Object -First 1
+   if($c){$msi=$c.FullName;break}
+  }
+ }
+ if($msi){Say "Installing NSClient++ from the file next to this installer: $msi"}
+ else{
+  Say 'NSClient++ not installed - downloading it...'
+  $msi=Join-Path $env:TEMP 'nsclient-setup.msi'
+  try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;Invoke-WebRequest -Uri $agentUrl -OutFile $msi -UseBasicParsing}
+  catch{Say "ERROR downloading $agentUrl";Say $_.Exception.Message;Say 'Install NSClient++ by hand and run this again.';return}
+ }
+ Say 'Installing NSClient++ silently...'
+ Start-Process msiexec.exe -ArgumentList @('/i',"`"$msi`"",'/qn','/norestart','ADDLOCAL=ALL',"ALLOWED_HOSTS=`"$($ips -join ',')`"",'CONF_NSCLIENT=1','MONITORING_TOOL=none') -Wait
+ Start-Sleep -Seconds 3;$ini=FindIni
+ if(-not $ini){Say 'ERROR: NSClient++ did not install.';return}
+}
+Say "Config file: $ini"
+Copy-Item -LiteralPath $ini -Destination ($ini + '.bak') -Force
+$lines=[System.Collections.Generic.List[string]]::new()
+((Get-Content -LiteralPath $ini -Raw) -split "`r?`n")|ForEach-Object{$lines.Add($_)}
+function Range($s){$a=-1;for($i=0;$i -lt $lines.Count;$i++){if($lines[$i].Trim() -eq $s){$a=$i;break}};if($a -lt 0){return @(-1,-1)};$b=$lines.Count;for($i=$a+1;$i -lt $lines.Count;$i++){if($lines[$i].Trim() -match '^\[.*\]$'){$b=$i;break}};return @($a,$b)}
+function GetK($s,$k){$r=Range $s;if($r[0] -lt 0){return ''};for($i=$r[0]+1;$i -lt $r[1];$i++){if($lines[$i] -match ('^\s*'+[regex]::Escape($k)+'\s*=\s*(.*)$')){return $Matches[1].Trim()}};return ''}
+function SetK($s,$k,$v){$r=Range $s;if($r[0] -lt 0){if($lines.Count -gt 0 -and $lines[$lines.Count-1].Trim() -ne ''){$lines.Add('')};$lines.Add($s);$lines.Add("$k = $v");return};for($i=$r[0]+1;$i -lt $r[1];$i++){if($lines[$i] -match ('^\s*'+[regex]::Escape($k)+'\s*=')){$lines[$i]="$k = $v";return}};$lines.Insert($r[0]+1,"$k = $v")}
+foreach($sec in @('[/settings/default]','[/settings/NSClient/server]')){
+ $set=@();$cur=GetK $sec 'allowed hosts'
+ if($cur){($cur -split ',')|ForEach-Object{$t=$_.Trim();if($t){$set+=$t}}}
+ foreach($ip in $ips){if($set -notcontains $ip){$set+=$ip}}
+ SetK $sec 'allowed hosts' ($set -join ',')
+}
+SetK '[/settings/NSClient/server]' 'port' $port
+if($pass){SetK '[/settings/NSClient/server]' 'password' $pass;Say 'NSClient password set to match the monitor.'}
+SetK '[/modules]' 'NSClientServer' 'enabled'
+foreach($mod in @('CheckSystem','CheckDisk','CheckHelpers','CheckEventLog','CheckExternalScripts')){SetK '[/modules]' $mod 'enabled'}
+[System.IO.File]::WriteAllText($ini,($lines -join "`r`n"),(New-Object System.Text.UTF8Encoding($false)))
+Say 'Allowed hosts, port and modules updated (backup: nsclient.ini.bak).'
+try{New-NetFirewallRule -DisplayName 'NSClient++ (monitor)' -Direction Inbound -Protocol TCP -LocalPort $port -RemoteAddress $ips -Action Allow -ErrorAction SilentlyContinue | Out-Null}catch{}
+$svc=Get-Service -Name 'nscp' -ErrorAction SilentlyContinue
+if(-not $svc){$svc=Get-Service -ErrorAction SilentlyContinue|Where-Object{$_.DisplayName -like 'NSClient*'}|Select-Object -First 1}
+if($svc){Restart-Service -Name $svc.Name -Force;Say "Service $($svc.Name) restarted."}else{Say 'WARNING: NSClient++ service not found - start it by hand.'}
+Say ''
+Say 'DONE. This PC now lets the monitor in.'
+PS;
+
+        return str_replace(['__IPS__', '__URL__', '__PORT__', '__PASS__'],
+            ["'" . implode("','", array_map(fn ($ip) => str_replace("'", "''", $ip), $ips)) . "'", self::NSCP_URL, (string) (int) ($s->nsclient_port ?? 12489), "'" . str_replace("'", "''", $pass) . "'"], $ps);
+    }
+
     // ------------------------------------------------------------------ the local agent
 
     public function agentInstall(Request $request, int $locationId)
@@ -472,6 +734,7 @@ class ItMonitorController extends ItAdminController
         return response()->json([
             'mode' => Monitor::mode($cid), 'snmp_version' => (int) ($s->snmp_version ?? 1), 'nsclient_port' => (int) ($s->nsclient_port ?? 12489),
             'snmp_community_set' => ! empty($s->snmp_community_enc), 'nsclient_password_set' => ! empty($s->nsclient_password_enc),
+            'nsclient_allowed_hosts' => (string) ($s->nsclient_allowed_hosts ?? ''),
             'nagios' => DB::table('it_monitor_nagios')->where('company_id', $cid)->orderBy('name')
                 ->get(['id', 'name', 'url', 'username', 'verify_ssl', 'last_import_at', 'password_enc'])
                 ->map(function ($n) {
@@ -489,11 +752,15 @@ class ItMonitorController extends ItAdminController
         $this->allow($request, 'itadmin_manage');
         $cid = $this->company($request);
         $d = $request->validate(['mode' => 'required|in:murano,nagios', 'snmp_version' => 'required|in:1,2', 'nsclient_port' => 'required|integer|min:1|max:65535',
-            'snmp_community' => 'nullable|string|max:255', 'nsclient_password' => 'nullable|string|max:255', 'clear_snmp_community' => 'boolean', 'clear_nsclient_password' => 'boolean']);
+            'snmp_community' => 'nullable|string|max:255', 'nsclient_password' => 'nullable|string|max:255', 'clear_snmp_community' => 'boolean', 'clear_nsclient_password' => 'boolean',
+            'nsclient_allowed_hosts' => ['nullable', 'string', 'max:255', 'regex:/^[\w.\-]+(\s*,\s*[\w.\-]+)*$/']]);
         if ($d['mode'] === 'nagios' && ! DB::table('it_monitor_nagios')->where('company_id', $cid)->exists()) {
             abort(422, __('Add a Nagios server first.'));
         }
         $row = ['mode' => $d['mode'], 'snmp_version' => (int) $d['snmp_version'], 'nsclient_port' => (int) $d['nsclient_port'], 'updated_by' => $request->user('api')->id, 'updated_at' => now()];
+        if ($request->has('nsclient_allowed_hosts') && \Illuminate\Support\Facades\Schema::hasColumn('it_monitor_settings', 'nsclient_allowed_hosts')) {
+            $row['nsclient_allowed_hosts'] = trim(preg_replace('/\s*,\s*/', ',', (string) ($d['nsclient_allowed_hosts'] ?? ''))) ?: null;
+        }
         foreach (['snmp_community', 'nsclient_password'] as $k) {
             if (! empty($d[$k])) {
                 $row[$k . '_enc'] = Crypt::encryptString($d[$k]);

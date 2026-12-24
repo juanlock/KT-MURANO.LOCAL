@@ -103,7 +103,7 @@
           <form method="POST" action="{{ route('login.cancel') }}">@csrf<button type="submit" class="muted">{{ $L('Cancel', 'Cancelar') }}</button></form>
         </div>
       @else
-        <p class="lead">{{ $L('You signed in with a standard password. For your security, choose your own before entering.', 'Ingresó con una contraseña estándar. Por su seguridad, elija una propia antes de entrar.') }}</p>
+        <p class="lead">{{ $L('Choose a new password to continue.', 'Elija una contraseña nueva para continuar.') }}</p>
         <form method="POST" action="{{ route('login.password') }}">
           @csrf
           <label for="password">{{ $L('New password', 'Contraseña nueva') }}</label>
@@ -112,7 +112,7 @@
           <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
           <ul class="rules">
             <li>{{ $L('At least 8 characters, with letters and numbers', 'Al menos 8 caracteres, con letras y números') }}</li>
-            <li>{{ $L('Not a standard password, not your email', 'Que no sea una contraseña estándar ni su email') }}</li>
+            <li>{{ $L('Not your email', 'Que no sea su email') }}</li>
             <li>{{ $L('Not one of your last 3 passwords', 'Que no sea una de sus 3 últimas contraseñas') }}</li>
           </ul>
           <button type="submit" class="btn">{{ $L('Save and enter', 'Guardar y entrar') }}</button>

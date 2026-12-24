@@ -24,7 +24,7 @@
         <!-- HTD-IT table standard (ItTable): Status switch + Actions first, filters = columns, hidden columns, group, sort, export. -->
         <ItTable ref="tbl" :key="kind + area + (multi ? 'm' : '')" :endpoint="`itadmin/c/${kind}`" :storage-id="`cat-${kind}${multi ? '-multi' : ''}`" :title="multi ? L('Providers Multi-Location', 'Proveedores multi-ubicación') : L(...cfg.title)" :columns="columns"
           :params="tableParams" :has-status="hasStatus" :status-toggle="hasStatus && opts.can?.manage ? toggleStatus : null"
-          :quick-view="r => openForm(r)" :row-key="cfg.rowKey || 'id'" :inline-url="opts.can?.manage ? `itadmin/c/${kind}/:id/inline` : ''" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
+          :quick-view="quickView" :row-key="cfg.rowKey || 'id'" :inline-url="opts.can?.manage ? `itadmin/c/${kind}/:id/inline` : ''" :export-name="L(...cfg.title)" @loaded="p => (payload = p)">
           <template #add>
             <button v-if="opts.can?.manage" class="itl-btn itl-btn--primary" @click="openForm()"><i class="fa fa-plus" /> {{ L('Add', 'Agregar') }}</button>
             <!-- Purchases: upload an Amazon Business order report (checked first, then imported) -->
@@ -91,6 +91,18 @@
             </a>
           </div>
           <ItIspForm v-if="kind === 'isp'" :cfg="cfg" :form="form" :opts="opts" :options-for="optionsFor" :can-manage="!!opts.can?.manage" @save="save" />
+          <!-- IT Services: every section is a tab of one form, one Save (HTD-IT v324, 2026-12-22) -->
+          <a-form v-else-if="kind === 'services'" layout="vertical" class="ct-form" :disabled="!opts.can?.manage">
+            <ItTabs id="svcf" :tabs="cfg.sections.map((sec, si) => ({ key: 's' + si, label: sec.title ? L(...sec.title) : L('General', 'General'), color: '#0078d4' }))">
+              <template v-for="(sec, si) in cfg.sections" :key="si" #[`s${si}`]>
+                <a-row :gutter="10">
+                  <a-col v-for="f in sec.fields.filter(x => !x.perm || opts.can?.[x.perm])" :key="f.key" :xs="24" :md="f.span || 8">
+                    <ItField :f="f" :d="form.d" :has="form.has" :options-for="optionsFor" :net-options="netOptions" :can-manage="!!opts.can?.manage" />
+                  </a-col>
+                </a-row>
+              </template>
+            </ItTabs>
+          </a-form>
           <a-form v-else layout="vertical" class="ct-form" :disabled="!opts.can?.manage">
             <template v-for="(sec, si) in cfg.sections" :key="si">
               <div v-if="sec.title" class="ct-sub">{{ L(...sec.title) }}</div>
@@ -144,6 +156,7 @@ import ItMergeModal from './components/ItMergeModal.vue';
 import ItField from './components/ItField.vue';
 import ItAppCards from './components/ItAppCards.vue';
 import ItIspForm from './components/ItIspForm.vue';
+import ItTabs from './components/ItTabs.vue';
 import { markFrameSaved, openFrame } from './components/frameModal';
 import { useFormat } from '../../composables/useFormat';
 import { useBarTitle } from '../../composables/useBarTitle';
@@ -319,6 +332,14 @@ async function uploadLogo(file) {
     reloadTable();
   } catch (e) { message.error(errorOf(e)); }
   return false;
+}
+// HTD-IT v317/v321: a provider's name opens its quick view (per-location tabs), scoped to the list's location; the rest open their form.
+function quickView(r) {
+  if (kind.value === 'providers' && r?.id) {
+    openFrame(`/itadmin/provider-summary?id=${r.id}${filters.location_id ? `&location_id=${filters.location_id}` : ''}`, { title: r.name, form: true, onSaved: reloadTable });
+    return;
+  }
+  openForm(r);
 }
 async function openForm(r) {
   if (r?.src === 'isp') { openFrame(`/itadmin/isp?open=${r.id}`, { title: r.name, form: true, onSaved: reloadTable }); return; }

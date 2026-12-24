@@ -112,6 +112,27 @@ class Nagios
         return $out;
     }
 
+    /** archivejson.cgi alertlist states (HTD-IT's Nagios::ARCHIVE_STATE). */
+    public const ARCHIVE_STATE = [1 => 'UP', 2 => 'DOWN', 4 => 'UNREACHABLE', 8 => 'OK', 16 => 'WARNING', 32 => 'CRITICAL', 64 => 'UNKNOWN'];
+
+    /**
+     * The alert archive (archivejson.cgi alertlist, READ ONLY) between two times (2026-12-24, HTD-IT v340): [time, kind host|service,
+     * host, service, state, state_type HARD|SOFT, output]. Not cached: the history import reads each month once.
+     */
+    public function alerts(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        $data = $this->get('archivejson.cgi', ['query' => 'alertlist', 'starttime' => $from->getTimestamp(), 'endtime' => min($to->getTimestamp(), time())]);
+        $out = [];
+        foreach ((array) ($data['alertlist'] ?? []) as $a) {
+            $out[] = ['time' => self::time($a['timestamp'] ?? null), 'kind' => ($a['object_type'] ?? 1) == 2 ? 'service' : 'host',
+                'host' => (string) ($a['host_name'] ?? $a['name'] ?? ''), 'service' => (string) ($a['description'] ?? ''),
+                'state' => self::ARCHIVE_STATE[$a['state'] ?? 0] ?? 'UNKNOWN', 'state_type' => ($a['state_type'] ?? 2) == 1 ? 'SOFT' : 'HARD',
+                'output' => (string) ($a['plugin_output'] ?? '')];
+        }
+
+        return $out;
+    }
+
     public function forget(): void
     {
         foreach (['hoststatus', 'services'] as $k) {

@@ -8,8 +8,8 @@
         <template #description>
           <ul class="rules">
             <li>{{ tx('5 wrong passwords in an hour lock the login for 1 hour, from any IP. The person and the admins get an email.', '5 contraseñas incorrectas en una hora bloquean el login por 1 hora, desde cualquier IP. La persona y los admins reciben un email.') }}</li>
-            <li>{{ tx('Whoever signs in with a standard password must choose their own before entering (demo logins excepted).', 'Quien entra con una contraseña estándar debe elegir una propia antes de entrar (salvo los logins de demos).') }}</li>
-            <li>{{ tx('Passwords: at least 8 characters with letters and numbers, not standard, not the email, not one of the last 3.', 'Contraseñas: al menos 8 caracteres con letras y números, ni estándar, ni el email, ni una de las 3 últimas.') }}</li>
+            <li>{{ tx('A login an admin marks as "must change" chooses a new password at sign-in (demo logins excepted).', 'Un login que un admin marca como "debe cambiarla" elige una contraseña nueva al entrar (salvo los logins de demos).') }}</li>
+            <li>{{ tx('Passwords: at least 8 characters with letters and numbers, not the email, not one of the last 3.', 'Contraseñas: al menos 8 caracteres con letras y números, ni el email, ni una de las 3 últimas.') }}</li>
           </ul>
         </template>
       </a-alert>

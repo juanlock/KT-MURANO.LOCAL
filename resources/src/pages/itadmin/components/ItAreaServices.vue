@@ -18,7 +18,7 @@
       </div>
       <div v-show="!folded[s.id]" class="ias-cols">
         <div class="ias-col">
-          <div v-if="s.provider" class="ias-kv"><small>{{ L('Provider', 'Proveedor') }}</small><span class="ias-link" @click="emit('open', `/itadmin/providers?open=${s.provider_id}`, s.provider)">{{ s.provider }}</span></div>
+          <div v-if="s.provider" class="ias-kv"><small>{{ L('Provider', 'Proveedor') }}</small><span class="ias-link" @click="emit('open', `/itadmin/provider-summary?id=${s.provider_id}&location_id=${location.id}`, s.provider)">{{ s.provider }}</span></div>
           <div v-if="s.support_phone" class="ias-kv"><small>{{ L('Support #', 'Soporte') }}</small><span class="ias-copy" @click="copy(s.support_phone)">{{ s.support_phone }}</span></div>
           <div v-if="s.support_email" class="ias-kv"><small>E-mail</small><span class="ias-copy" @click="copy(s.support_email)">{{ s.support_email }}</span></div>
           <span v-if="!s.provider && !s.support_phone && !s.support_email" class="ias-none">{{ L('No support data', 'Sin datos de soporte') }}</span>
@@ -57,7 +57,7 @@
     <div class="ias-provs">
       <div v-for="p in sortedProviders" :key="p.id" class="ias-prov">
         <div class="ias-prov-head">
-          <span class="ias-link" @click="emit('open', `/itadmin/providers?open=${p.id}`, p.name)">{{ p.name }}</span>
+          <span class="ias-link" @click="emit('open', `/itadmin/provider-summary?id=${p.id}&location_id=${location.id}`, p.name)">{{ p.name }}</span>
           <small v-if="p.provider_code">{{ p.provider_code }}</small>
           <span v-if="p.shared" class="ias-chip is-gray">{{ L('every location', 'todas las ubicaciones') }}</span>
           <button type="button" class="ias-edit" :title="L('Edit', 'Editar')" @click="emit('open', `/itadmin/providers?open=${p.id}`, p.name)"><i class="fa-regular fa-pen-to-square"></i></button>

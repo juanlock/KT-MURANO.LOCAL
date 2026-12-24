@@ -32,7 +32,7 @@
             <tr class="ps-parent" :class="{ 'is-off': !p.active, 'is-open': open[p.id] }">
               <td class="ps-name">
                 <button type="button" class="ps-toggle" :disabled="!p.services.length" @click="open[p.id] = !open[p.id]"><i class="fa-solid fa-chevron-right"></i></button>
-                <span class="ps-link" @click="frame(`/itadmin/providers?open=${p.id}`, p.name)">{{ p.name }}</span>
+                <span class="ps-link" @click="frame(`/itadmin/provider-summary?id=${p.id}`, p.name)">{{ p.name }}</span>
               </td>
               <td>{{ p.type || '—' }}</td>
               <td>{{ p.location === 'MultiOffice' ? L('MultiOffice', 'Multisede') : (p.location || '—') }}</td>
@@ -76,7 +76,7 @@
             </tr>
             <template v-if="openT[t.type]">
               <tr v-for="x in t.providers" :key="t.type + x.p.id" class="ps-child" :class="{ 'is-off': !x.p.active }">
-                <td class="ps-name"><span class="ps-link" @click="frame(`/itadmin/providers?open=${x.p.id}`, x.p.name)"><i class="fa-solid fa-building"></i> {{ x.p.name }}</span>
+                <td class="ps-name"><span class="ps-link" @click="frame(`/itadmin/provider-summary?id=${x.p.id}`, x.p.name)"><i class="fa-solid fa-building"></i> {{ x.p.name }}</span>
                   <span v-if="!x.main" class="ps-also">{{ L('also provides', 'también provee') }}</span></td>
                 <td><span v-for="s in x.svcs" :key="s.kind + s.id" class="ps-kind ps-svc" :class="s.kind" @click="frame(svcUrl(s), s.name)">{{ s.name }}</span><template v-if="!x.svcs.length">—</template></td>
                 <td>{{ x.p.location === 'MultiOffice' ? L('MultiOffice', 'Multisede') : (x.p.location || '—') }}</td>
