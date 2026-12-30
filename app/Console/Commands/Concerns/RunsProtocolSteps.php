@@ -118,6 +118,27 @@ trait RunsProtocolSteps
         return array_slice(array_values(array_filter($lines, fn ($l) => trim($l) !== '')), -$n);
     }
 
+    /**
+     * Goku's office documents -> OneDrive (protocol_docs_backup.php: copy only, never deletes). In Pa Llevar since
+     * 2026-12-22 and in Wake-up since 2026-12-30 (user), only on Hogwarts / Thundera. Runs in the background, never waited
+     * for; another PC, or share / destination missing -> run here so its "skipped" / "ASK" line reaches Jarvis.
+     */
+    protected function officeDocuments(): void
+    {
+        $src = rtrim((string) (env('DOCS_BACKUP_SOURCE') ?: '\\\\10.1.10.6\\Users\\juanlock'), '\\');
+        $dest = rtrim((string) (env('DOCS_BACKUP_DEST') ?: 'D:\\NetLock\\OneDrive\\Docs_Work\\HTD LLc'), '\\');
+        if (in_array($this->location(), ['Hogwarts', 'Thundera'], true) && is_dir($dest) && is_dir($src.'\\Desktop')) {
+            $log = storage_path('logs/docs_backup-'.now()->format('Y-m-d').'.log');
+            $script = base_path('database/scripts/protocol_docs_backup.php');
+            // >> : Wake-up and Pa Llevar of the same day share the log.
+            pclose(popen('start "" /B "'.PHP_BINARY.'" "'.base_path('artisan').'" tinker --execute="require \''.$script.'\';" >> "'.$log.'" 2>&1', 'r'));
+            $this->say('office documents -> OneDrive: running in the background (log '.basename($log).')');
+        } else {
+            [, $o] = $this->script('protocol_docs_backup.php', '', 300);
+            $this->say('office documents -> OneDrive:', $this->tail($o, 1));
+        }
+    }
+
     protected function location(): string
     {
         return match (strtoupper((string) gethostname())) {

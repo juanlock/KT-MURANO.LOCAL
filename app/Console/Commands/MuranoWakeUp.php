@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Protocol Wake-up in ONE command (user's rule, 2026-12-03: fewer credits -- Jarvis runs this once and reads a short
  * summary instead of a dozen tool calls). Steps: git (fast-forward only), composer / npm ci when their lock changed,
- * KT-TOOLS pull, murano:from-prod, the other PCs' dev versions, build, production code dry run, answers pages, last 5
- * changes. Full output: storage/logs/wakeup-<date>.log. Production is only READ here; a deploy needs the user's yes.
+ * office documents -> OneDrive (Hogwarts / Thundera), KT-TOOLS pull, murano:from-prod, the other PCs' dev
+ * versions, build, production code dry run, answers pages, last 5 changes. Full output: storage/logs/wakeup-<date>.log. Production is only READ here; a deploy needs the user's yes.
  */
 class MuranoWakeUp extends Command
 {
@@ -70,6 +70,9 @@ class MuranoWakeUp extends Command
                 }
             }
         }
+
+        // Office documents -> OneDrive, in the background (user, 2026-12-30); before the steps that can stop the run.
+        $this->officeDocuments();
 
         // 2. KT-TOOLS from the clouds (read only) ------------------------------------------------------------
         [, $o] = $this->script('protocol_tools_sync.php', "\$toolsMode = 'pull';");

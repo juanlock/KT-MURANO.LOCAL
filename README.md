@@ -203,6 +203,9 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-30 (Hogwarts)
+- **Wake-up** también respalda los documentos de la PC de oficina en OneDrive (Escritorio, Documentos, Imágenes, Descargas y Broker Installs), igual que Pa Llevar: en segundo plano, solo lo nuevo o más reciente, sin borrar nada. Solo en Thundera y Hogwarts.
+
 ### 2026-12-29 (Optimum)
 
 - Wake-up: la versión dev de otra PC ya no se queda sin memoria cuando trae solo las compañías live (trae solo lo cambiado).
@@ -227,16 +230,13 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Reporte de almacén** pasa a ser parte de Compras: no lo ve una compañía sin Compras (menú, pantalla y datos). Descuentos e Impuestos siguen a Ventas, Asistencia a RRHH, Trabajos de servicio / Checklist / Mantenimiento a Servicio e Historial de lote a Productos.
 - Compras apagado en las 10 compañías demo.
 - Setup: migración nueva (envíos, cifrado, permiso; corre sola en el deploy). La clave del cifrado (`.env.vault`) la sube este Pa Llevar a producción la primera vez y cada Wake-up la copia a las demás PCs: nunca borrarla ni regenerarla.
-### 2026-12-22 (Optimum)
-- El respaldo de documentos de la oficina solo corre en Hogwarts y Thundera; en Optimum (fuera de la red de la oficina) se omite sin aviso.
-
 ## Session protocols
 
 These are run from Claude Code. The definitions are in `.claude/commands/`.
 
 | Protocol | What it does |
 |----------|--------------|
-| **Wake-up** | Start of the day on any PC. Updates the PC from GitHub (installs only when needed), replaces the local database with a copy of production (`php artisan murano:from-prod`, about a minute, then the local migrations), builds, offers to deploy this PC's newer code (your OK), reloads the rules and the history, and sums up in the chat with the last 5 changes. |
+| **Wake-up** | Start of the day on any PC. Updates the PC from GitHub (installs only when needed), copies the office PC's documents to OneDrive in the background (Hogwarts / Thundera), replaces the local database with a copy of production (`php artisan murano:from-prod`, about a minute, then the local migrations), builds, offers to deploy this PC's newer code (your OK), reloads the rules and the history, and sums up in the chat with the last 5 changes. |
 | **Pa Llevar** | End of the day. Build, logs, a local backup (`…_pallevar.zip`, also copied to `KT-TOOLS/SQL/` for the external backup program), this README, commit, push, then the code deploy to production **without asking** (production is backed up first) and the dev data, never the companies in production. Also copies the office PC's documents to OneDrive. The PC is never shut down by a protocol (only when asked at that moment). The user manual only when asked. |
 | **Copia BD** | A copy of the local database on demand (`<archive>/<PC>/…_copiabd.zip`): a main zip plus 3 Email Office zips. Every backup (dev and production) is compressed and imports as-is in phpMyAdmin. |
 | **Restaura BD Dev** | Restores THIS PC's dev database from a backup: shows the latest one and asks first; the current database is backed up before (`…_prerestore.zip`). Never production. The usual way to align a PC is still Wake-up. |

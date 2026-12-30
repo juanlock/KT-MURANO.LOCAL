@@ -2,7 +2,7 @@
 
 /*
  * Goku's office documents -> his OneDrive backup (user's rule, 2026-12-22). The office PC has no OneDrive or other cloud
- * client, so Pa Llevar copies its shared user folder from here:
+ * client, so Pa Llevar and (2026-12-30) Wake-up copy its shared user folder from here:
  *
  *   \\10.1.10.6\Users\juanlock\{Desktop, Documents, Pictures, Downloads, Broker Installs}
  *     -> D:\NetLock\OneDrive\Docs_Work\HTD LLc\{Desktop, Documents, Pictures, Download, Broker Installs}
@@ -47,7 +47,7 @@ $running = [];
 exec('powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"name=\'robocopy.exe\'\").CommandLine"', $running);
 $share = strtolower(ltrim($src, '\\'));
 if (array_filter($running, fn ($l) => str_contains(strtolower($l), $share))) {
-    echo "docs backup: a copy of $src is still running -- left alone, the next Pa Llevar continues it.\n";
+    echo "docs backup: a copy of $src is still running -- left alone, the next Wake-up / Pa Llevar continues it.\n";
 
     return;
 }

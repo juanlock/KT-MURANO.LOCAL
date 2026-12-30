@@ -181,17 +181,7 @@ class MuranoPaLlevar extends Command
         // office PC has no cloud client. Runs in the background, never waited for (user, 2026-12-22: Pa Llevar was 23 min);
         // share or destination missing -> run here so its "ASK" / "skipped" line reaches Jarvis (ask the user to map it).
         // The production copy -> dev that used to follow left Pa Llevar the same day: the next Wake-up brings it.
-        $docsSrc = rtrim((string) (env('DOCS_BACKUP_SOURCE') ?: '\\\\10.1.10.6\\Users\\juanlock'), '\\');
-        $docsDest = rtrim((string) (env('DOCS_BACKUP_DEST') ?: 'D:\\NetLock\\OneDrive\\Docs_Work\\HTD LLc'), '\\');
-        if (PHP_OS_FAMILY === 'Windows' && is_dir($docsDest) && is_dir($docsSrc.'\\Desktop')) {
-            $docsLog = storage_path('logs/docs_backup-'.$date.'.log');
-            $docsScript = base_path('database/scripts/protocol_docs_backup.php');
-            pclose(popen('start "" /B "'.PHP_BINARY.'" "'.base_path('artisan').'" tinker --execute="require \''.$docsScript.'\';" > "'.$docsLog.'" 2>&1', 'r'));
-            $this->say('office documents -> OneDrive: running in the background (log '.basename($docsLog).')');
-        } else {
-            [, $o] = $this->script('protocol_docs_backup.php', '', 300);
-            $this->say('office documents -> OneDrive:', $this->tail($o, 1));
-        }
+        $this->officeDocuments();
 
         $this->line('Pa Llevar done in '.round(microtime(true) - $t0).' s. Full log: '.$this->logFile);
 

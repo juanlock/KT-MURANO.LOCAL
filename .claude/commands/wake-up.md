@@ -9,7 +9,8 @@ only read here. Detail of every step: `docs/rules/protocols.md`.
 1. Run, **in the background** (`run_in_background: true`; it takes 4-8 minutes; never poll it, wait for the notification):
    `php artisan murano:wake-up`
    It does: `hostname`; git fetch + fast-forward (stops on uncommitted changes or a history that is not on origin/main);
-   `composer install` / `npm ci` only when their lock changed; KT-TOOLS pull from the clouds (read only);
+   `composer install` / `npm ci` only when their lock changed; on Hogwarts / Thundera the user's office documents -> OneDrive in the background
+   (user, 2026-12-30; same copy as Pa Llevar, log `storage/logs/docs_backup-<date>.log`); KT-TOOLS pull from the clouds (read only);
    `murano:from-prod` (production's database, new files, Jelaf files, local migrations); the other PCs' dev versions
    (`protocol_dev_sync.php` apply, 4 GB); `npm run build`; production code dry run; every missing answers page (any PC, since 12-02) rebuilt from kt_logs;
    the last 5 kt_logs. Full output: `storage/logs/wakeup-<date>.log` -- read it ONLY if a step says FAILED / STOP.
@@ -17,6 +18,8 @@ only read here. Detail of every step: `docs/rules/protocols.md`.
    ask; never stash, reset or discard on your own.
 3. If the dry run shows this PC **ahead of production**: ask (AskUserQuestion: deploy / not now). On yes:
    `php artisan tinker --execute="$apply = true; require '<repo>\database\scripts\protocol_prod_deploy.php';"`.
+   "docs backup: ASK" / "destination not found": same as in `pa-llevar.md` step 5 (ask the user to map the share, never
+   the password in the chat). "skipped on KTOPTIMUM_NB" is expected.
 4. If it said the Wake-up itself changed in the pull: read this file again.
 5. Kelsy row for the run (`protocol_kt_log.php`), then the **report in the chat** (Spanish): git, installs, production copy
    (time, size, migrations), dev versions (from which PC, conflicts), build, production code, last 5 changes (date, PC).
