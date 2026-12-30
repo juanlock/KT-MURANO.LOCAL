@@ -251,7 +251,9 @@ foreach (array_diff(array_intersect($tablesOf($d), $tablesOf($p)), $skip, array_
     $byId = isset($devMaxAtPull[$t]);
     // One company sent on its own: every row of it (imported history keeps its old dates, and a table born today has no
     // id at the pull); rows without company_id still by the dates / ids, kept when they hang from that company.
-    $wholeCompany = $keepOnly && in_array('company_id', $c, true);
+    // Not in a dev sync (dev -> dev, live companies only): reading every row of the live companies ran out of 4 GB on
+    // 2026-12-29; there only the rows changed since the pull go, still limited to those companies by $dropLive.
+    $wholeCompany = $keepOnly && ! $devToDev && in_array('company_id', $c, true);
     $born = $bornAfterPull($t);
     $synced = array_keys($devSyncIds[$t] ?? []);
     if (! $hasC && ! $hasU && ! $byId && ! $wholeCompany && ! $born && ! $synced) continue;   // no way to tell what changed in dev
