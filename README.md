@@ -203,6 +203,10 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-29 (Optimum)
+
+- Wake-up: la versión dev de otra PC ya no se queda sin memoria cuando trae solo las compañías live (trae solo lo cambiado).
+
 ### 2026-12-29 (Hogwarts)
 - **IT Admin al día con HTD-IT (v346 a v360)**. **Home office**: botón «+ Nuevo empleado» (formulario corto, con sus correos y claves en el baúl), teléfono principal en la pestaña Empleado, equipos que se abren desde su nombre y «+ Nueva PC / equipo» con la persona y su red ya puestas, y pestaña nueva **Accesos** (cada clave vista queda registrada y se oculta a los 30 segundos). Un equipo de casa sin IP ya no pierde su red al guardarlo.
 - **Monitoreo**: panel por host con chequeos, historial de alertas y registro de chequeos; hosts separados en Equipos y Servicios; tarjetas de Estado ocultas al inicio. En Redes IP se marcan varias IPs y se agregan al monitor. El IT Dashboard abre ese panel, y la IP tiene menú de Ping, https y http.
@@ -225,13 +229,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - Setup: migración nueva (envíos, cifrado, permiso; corre sola en el deploy). La clave del cifrado (`.env.vault`) la sube este Pa Llevar a producción la primera vez y cada Wake-up la copia a las demás PCs: nunca borrarla ni regenerarla.
 ### 2026-12-22 (Optimum)
 - El respaldo de documentos de la oficina solo corre en Hogwarts y Thundera; en Optimum (fuera de la red de la oficina) se omite sin aviso.
-
-### 2026-12-22 (Hogwarts)
-- **Pa Llevar** ahora también respalda los documentos de la PC de oficina (Escritorio, Documentos, Imágenes y Descargas de la carpeta compartida) en OneDrive `Docs_Work\HTD LLc`: solo copia lo nuevo o más reciente, nunca borra.
-- Setup (otra PC, p. ej. Thundera): la primera vez Jarvis pide mapear la carpeta compartida de la oficina con sus credenciales.
-- **Pa Llevar más corto**: la copia de documentos corre en segundo plano y ya no baja la copia de producción al final (la trae el Wake-up).
-- **Tipo de cambio del día**: Murano guarda la compra y venta SUNAT de cada día (todo 2026), se actualiza sola a las 08:10 y 13:10 hora de Perú; las facturas en dólares la usan como referencia.
-- Setup: migración nueva del tipo de cambio (corre sola en el deploy); después, una vez en el servidor, llenar el año con el comando del tipo de cambio desde el 01-01.
 
 ## Session protocols
 
