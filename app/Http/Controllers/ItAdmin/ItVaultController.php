@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ItVaultController extends ItAdminController
 {
-    public const CATEGORIES = ['Application', 'Cloud / Hosting', 'Domain / DNS', 'E-mail', 'Firewall', 'ISP / Router', 'Network device', 'Phone system',
+    public const CATEGORIES = ['Application', 'Branch email default', 'Cloud / Hosting', 'Domain / DNS', 'E-mail', 'Firewall', 'ISP / Router', 'Network device', 'Phone system',
         'Printer', 'Server', 'Software license', 'VPN', 'VPN client', 'Portal', 'Website', 'Wi-Fi', 'Other'];
 
     private const LINKS = ['location_id' => 'it_locations', 'provider_id' => 'it_providers', 'asset_id' => 'it_assets', 'isp_id' => 'it_isp_connections',

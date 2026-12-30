@@ -118,7 +118,8 @@
                 <div class="itl-call-head"><i class="fa-solid" :class="AREAS[a.key][2]"></i> {{ L(AREAS[a.key][0], AREAS[a.key][1]) }}</div>
                 <div v-for="c in a.rows" :key="c.open" class="itl-call-row">
                   <span class="itl-call-name"><span class="itl-link" @click="frame(c.open, c.name, true)">{{ c.name }}</span><small v-if="c.sub">{{ c.sub }}</small></span>
-                  <span class="itl-call-phone"><span v-if="c.phone" class="itl-copy" @click="copy(c.phone)">{{ c.phone }}</span><span v-else class="itl-none">—</span></span>
+                  <span class="itl-call-phone"><span v-if="c.phone" class="itl-copy" @click="copy(c.phone)">{{ c.phone }}</span><span v-else class="itl-none">—</span>
+                    <small v-if="c.acct" class="itl-copy itl-acct" :title="L('Account number: click to copy', 'Número de cuenta: clic para copiar')" @click="copy(c.acct)"># {{ c.acct }}</small></span>
                 </div>
               </div>
             </div>
@@ -275,9 +276,9 @@ const devRows = list => list.map(a => ({ open: `/itadmin/assets?open=${a.id}`, n
 const callAreas = computed(() => {
   if (!d.value) return [];
   const A = d.value.areas;
-  const out = { internet: A.internet.isps.slice(0, 3).map(i => ({ open: `/itadmin/isp?open=${i.id}`, name: i.name, sub: [i.provider, i.role].filter(Boolean).join(' · '), phone: i.support_phone })) };
+  const out = { internet: A.internet.isps.slice(0, 3).map(i => ({ open: `/itadmin/isp?open=${i.id}`, name: i.name, sub: [i.provider, i.role].filter(Boolean).join(' · '), phone: i.support_phone, acct: i.account_number })) };
   for (const k of ['internet', 'telephony', 'systems', 'building']) {
-    out[k] = (out[k] || []).concat(A[k].services.filter(s => s.support_phone).slice(0, 4).map(s => ({ open: `/itadmin/services?open=${s.id}`, name: s.name, sub: [s.provider, s.category].filter(Boolean).join(' · '), phone: s.support_phone })));
+    out[k] = (out[k] || []).concat(A[k].services.filter(s => s.support_phone).slice(0, 4).map(s => ({ open: `/itadmin/services?open=${s.id}`, name: s.name, sub: [s.provider, s.category].filter(Boolean).join(' · '), phone: s.support_phone, acct: s.account_number })));
   }
   return Object.keys(AREAS).filter(k => out[k].length).map(k => ({ key: k, rows: out[k] }));
 });
@@ -382,6 +383,7 @@ onUnmounted(() => Object.values(pics.value).forEach(u => u && URL.revokeObjectUR
 .itl-ext > span:first-child { color: #0063b1; font-weight: 600; }
 .itl-ext { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; border-bottom: 1px dashed #eee; padding: 2px 0; }
 .itl-copy { cursor: copy; } .itl-copy:hover { text-decoration: underline dotted; }
+.itl-acct { display: block; font-size: 12px; font-weight: 500; color: #6b7280; text-align: right; }
 .itl-add { color: #0078d4; cursor: pointer; font-size: 12.5px; }
 .itl-none { color: #9ca3af; font-style: italic; }
 .itl-tiles { display: flex; gap: 10px; margin: 14px 0; align-items: flex-start; }

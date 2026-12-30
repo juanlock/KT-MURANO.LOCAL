@@ -866,6 +866,9 @@ const routes = [
             // "coming" page until each one is built.
             { path: 'itadmin/ip-addresses', name: 'itadmin-ip-addresses', component: () => import('../pages/itadmin/ItIpAddresses.vue'), meta: { title: 'IT_IpAddress', permission: 'itadmin_view' } },
             { path: 'itadmin/monitoring', name: 'itadmin-monitoring', component: () => import('../pages/itadmin/ItMonitoring.vue'), meta: { title: 'IT_Monitoring', permission: 'itadmin_view' } },
+            // 2026-12-29 (HTD-IT v349 / v356): one host's checks, alerts and check log (frame modal); the Phone Directory.
+            { path: 'itadmin/monitoring/host', name: 'itadmin-monitoring-host', component: () => import('../pages/itadmin/ItMonHost.vue'), meta: { title: 'IT_Monitoring', permission: 'itadmin_view' } },
+            { path: 'itadmin/phone-directory', name: 'itadmin-phone-directory', component: () => import('../pages/itadmin/ItPhoneDirectory.vue'), meta: { title: 'IT_PhoneDirectory', permission: 'itadmin_view' } },
             { path: 'itadmin/providers-multi', name: 'itadmin-providers-multi', component: () => import('../pages/itadmin/ItCatalog.vue'), meta: { title: 'IT_ProvidersMulti', permission: 'itadmin_view', kind: 'providers', multi: true } },
             { path: 'itadmin/soon/:key', name: 'itadmin-soon', component: () => import('../pages/itadmin/ItSoon.vue'), meta: { title: 'IT_Admin', permission: 'itadmin_view' } },
             { path: 'b2b/dashboard', name: 'b2b-dashboard', component: () => import('../pages/b2b/B2bDashboard.vue'), meta: { title: 'B2B_Board', permission: 'b2b_view' } },

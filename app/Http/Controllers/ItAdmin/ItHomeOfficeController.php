@@ -55,13 +55,49 @@ class ItHomeOfficeController extends ItAdminController
             'id' => ['sql' => 'n.id', 'type' => 'num'],
         ];
         $select = ['n.id', 'n.status', 'n.location_id'];
+        foreach (['address', 'city'] as $f) {
+            $select[] = DB::raw("(SELECT e.$f FROM employees e WHERE e.id = $person) as person_$f");
+        }
         foreach ($cols as $k => $c) {
             if ($k !== 'id') {
                 $select[] = DB::raw("{$c['sql']} as `$k`");
             }
         }
 
-        return ItTable::respond($request, $q, $cols, ['select' => $select, 'countKey' => 'n.id', 'status' => "n.status = 'Active'", 'defaultSort' => ['person', 'asc']]);
+        return ItTable::respond($request, $q, $cols, ['select' => $select, 'countKey' => 'n.id', 'status' => "n.status = 'Active'", 'defaultSort' => ['person', 'asc'],
+            'after' => fn ($rows) => $rows->each(function ($r) {   // "Name (City)", HTD-IT v360
+                $r->city = self::cityFromAddress($r->home_address) ?: ($r->person_city ?: self::cityFromAddress($r->person_address));
+                unset($r->person_address, $r->person_city);
+            })]);
+    }
+
+    /** The city of a free-text US address ("street, City, State ZIP"); null when it can't be told. */
+    public static function cityFromAddress(?string $addr): ?string
+    {
+        $s = preg_replace('/\s+/', ' ', preg_replace('/\s*[\r\n]+\s*/', ', ', trim((string) $addr)));
+
+        return preg_match("/,\s*([\p{L}][\p{L}.'\- ]*?)\s*,\s*[\p{L}][\p{L}. ]*?\s+\d{5}(?:-\d{4})?\s*$/u", $s, $m) ? trim($m[1]) : null;
+    }
+
+    /**
+     * Logins tab (HTD-IT v358): every vault entry of this home -- its internet lines, its devices and the person's own. A login of a
+     * device that is not in this home (the person's office PC) stays out. Never a password here (the vault's logged reveal shows it).
+     */
+    private function logins(int $cid, ?object $n, int $empId): array
+    {
+        $isps = $n ? DB::table('it_isp_connections')->where('company_id', $cid)->where('home_network_id', $n->id)->pluck('id')->all() : [];
+        $assets = $n ? DB::table('it_assets')->where('company_id', $cid)->where(fn ($q) => $q->where('ip_network_id', $n->id)->orWhere('id', $n->managed_by_asset_id ?? 0))->pluck('id')->all() : [];
+        if (! $isps && ! $assets && ! $empId) {
+            return [];
+        }
+
+        return DB::table('it_credentials as c')->leftJoin('it_assets as a', 'a.id', '=', 'c.asset_id')->where('c.company_id', $cid)
+            ->where(fn ($q) => $q->whereIn('c.isp_id', $isps ?: [0])->orWhereIn('c.asset_id', $assets ?: [0])->when($empId, fn ($w) => $w->orWhere('c.employee_id', $empId)))
+            ->where(fn ($q) => $q->whereNull('c.asset_id')->orWhereIn('c.asset_id', $assets ?: [0]))
+            ->orderByRaw("c.status = 'Inactive'")->orderBy('c.name')
+            ->get(['c.id', 'c.name', 'c.category', 'c.username', 'c.phone', 'c.status', 'c.isp_id', 'c.asset_id', 'a.asset_tag', 'a.type as asset_type',
+                DB::raw('(c.password IS NOT NULL OR c.secret IS NOT NULL OR c.extra_passwords IS NOT NULL) as has_secret')])
+            ->map(fn ($c) => (array) $c + ['group' => $c->isp_id && in_array($c->isp_id, $isps) ? 'isp' : ($c->asset_id ? 'device' : 'person')])->all();
     }
 
     /** One home office for the form (id 0 = a new one: ?employee_id= fills the person's devices). */
@@ -105,6 +141,7 @@ class ItHomeOfficeController extends ItAdminController
             'employee' => $emp ? ['id' => $emp->id, 'name' => trim($emp->firstname . ' ' . $emp->lastname), 'phone' => $emp->phone, 'address' => $emp->address, 'email' => $emp->email] : null,
             'router' => $router ? ['id' => $router->id, 'asset_tag' => $router->asset_tag, 'model' => $router->model, 'manufacturer' => $router->manufacturer, 'provider_id' => $router->provider_id] : null,
             'wifi' => $wifi,
+            'logins' => $vault ? $this->logins($cid, $n, $empId) : null,
             'devices' => $devices,
             'firewalls' => $homeFws->map(fn ($a) => ['id' => $a->id, 'asset_tag' => $a->asset_tag, 'model' => $a->model])->values(),
             'vpn' => $vpn ? ['firewall_id' => $vpn->firewall_asset_id, 'username' => $vpn->username, 'status' => $vpn->status, 'has_password' => (bool) $vpn->credential_id] : null,

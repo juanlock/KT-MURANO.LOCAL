@@ -126,6 +126,8 @@
             </a-radio-group>
             <a-tag v-if="ips.data.duplicates" color="red">{{ ips.data.duplicates }} {{ L('duplicated', 'duplicadas') }}</a-tag>
             <a-input v-model:value="ips.search" size="small" allow-clear :placeholder="L('Search IP or device', 'Buscar IP o equipo')" style="width: 220px" />
+            <!-- HTD-IT v353: tick devices, the gateway or free IPs and watch them -->
+            <a-button v-if="opts.can?.manage" size="small" type="primary" :disabled="!ips.sel.length" :loading="ips.adding" @click="addToMonitor"><i class="fa fa-heart-pulse" />&nbsp;{{ L('Add to Monitor', 'Agregar al monitor') }} ({{ ips.sel.length }})</a-button>
             <a-button v-if="opts.can?.scan" size="small" @click="openScan(ips.row)"><ScanOutlined /> {{ L('Scan this network', 'Escanear esta red') }}</a-button>
             <a-dropdown :trigger="['click']">
               <a-button size="small"><i class="fa fa-file-export" />&nbsp;{{ L('Export', 'Exportar') }} ▾</a-button>
@@ -137,11 +139,12 @@
               </template>
             </a-dropdown>
           </div>
-          <a-table class="it-tbl" :data-source="ipRows" :columns="ipCols" size="small" row-key="ip" :pagination="{ pageSize: 50, size: 'small' }">
+          <a-table class="it-tbl" :data-source="ipRows" :columns="ipCols" size="small" row-key="ip" :row-selection="ipSelection" :pagination="{ pageSize: 50, size: 'small' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'ip'">
                 <span class="it-mono">{{ record.ip }}</span>
                 <a-tag v-if="record.gateway" color="blue" class="it-mini">GW</a-tag><a-tag v-if="record.dhcp" class="it-mini">DHCP</a-tag>
+                <a-tag v-if="record.monitored" color="cyan" class="it-mini">{{ L('Monitored', 'Monitoreada') }}</a-tag>
               </template>
               <template v-else-if="column.key === 'holder'">
                 <div v-for="h in record.holders" :key="h.asset_id + h.iface" :class="{ 'it-dup': record.holders.length > 1 }">
@@ -303,10 +306,11 @@ async function saveForm() {
 }
 
 // ---- IP list
-const ips = reactive({ open: false, loading: false, data: null, row: null, show: 'all', search: '' });
+const ips = reactive({ open: false, loading: false, data: null, row: null, show: 'all', search: '', sel: [], adding: false });
 async function openIps(r) {
   ips.open = true;
   ips.row = r;
+  ips.sel = [];
   ips.loading = true;
   try { ips.data = await http.get(`itadmin/networks/${r.id}/ips`); } catch (e) { message.error(errorOf(e)); ips.open = false; } finally { ips.loading = false; }
 }
@@ -315,8 +319,19 @@ const ipRows = computed(() => {
   return (ips.data?.rows || []).filter(r => (ips.show === 'all' || (ips.show === 'used' ? r.holders.length : !r.holders.length))
     && (!s || r.ip.includes(s) || r.holders.some(h => (h.tag + ' ' + (h.hostname || '')).toLowerCase().includes(s))));
 });
+const ipSelection = computed(() => (opts.value.can?.manage ? { selectedRowKeys: ips.sel, onChange: k => { ips.sel = k; }, getCheckboxProps: r => ({ disabled: !!r.monitored }) } : null));
+async function addToMonitor() {
+  ips.adding = true;
+  try {
+    const items = (ips.data?.rows || []).filter(r => ips.sel.includes(r.ip)).map(r => ({ ip: r.ip, asset_id: r.holders[0]?.asset_id || null }));
+    const x = await http.post('itadmin/monitoring/hosts/from-ips', { network_id: ips.row.id, items });
+    message.success(L(`${x.added} added to the monitor`, `${x.added} agregadas al monitor`) + (x.skipped ? L(` · ${x.skipped} already there`, ` · ${x.skipped} ya estaban`) : ''));
+    if (!x.agent) message.warning(L('This location has no monitoring agent yet: install it in Monitoring -> Setup, or these checks will not run.', 'Esta ubicación todavía no tiene agente de monitoreo: instálalo en Monitoreo -> Configuración, o estos chequeos no correrán.'), 10);
+    await openIps(ips.row);
+  } catch (e) { message.error(errorOf(e)); } finally { ips.adding = false; }
+}
 const ipCols = computed(() => [
-  { title: 'IP', key: 'ip', width: 170 }, { title: L('Device', 'Equipo'), key: 'holder' },
+  { title: 'IP', key: 'ip', width: 230 }, { title: L('Device', 'Equipo'), key: 'holder' },
   { title: L('Last seen by a scan', 'Visto por un escaneo'), key: 'seen', width: 170 }, { title: '', key: 'hist', width: 40 },
 ]);
 const assign = reactive({ open: false, ip: '', asset_id: null, iface: 'lan', saving: false });

@@ -411,7 +411,10 @@ onMounted(async () => {
     openForm({ id: Number(route.query.open) });
   } else if (route.query.new) {
     // "+ Add" from another screen (HTD-IT, e.g. a location's empty count): a new device of that location / type.
-    openForm(null, { location_id: Number(route.query.location_id) || undefined, type: route.query.type || undefined });
+    // From a home office (HTD-IT v357): the person and their home network come filled in.
+    const homeNet = Number(route.query.home_network_id) || null;
+    openForm(null, { location_id: Number(route.query.location_id) || undefined, type: route.query.type || (homeNet ? 'Computer' : undefined),
+      ...(Number(route.query.employee_id) ? { employee_id: Number(route.query.employee_id) } : {}), ...(homeNet ? { ip_network_id: homeNet, work_mode: 'Home' } : {}) });
   }
 });
 </script>

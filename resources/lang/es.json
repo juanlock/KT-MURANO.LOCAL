@@ -415,5 +415,16 @@
     "Give the device a model first.": "Primero ponle un modelo al equipo.",
     "Only a photo can be the model photo.": "Solo una foto puede ser la foto del modelo.",
     "Model photo set for :n device(s) :m.": "Foto del modelo guardada para :n equipo(s) :m.",
-    "Pick another record.": "Elige otro registro."
+    "Pick another record.": "Elige otro registro.",
+    "This address is not monitored.": "Esta dirección no está monitoreada.",
+    "No answer.": "No responde.",
+    "No answer. The server may not be on this local network: the local agent's result is the one that counts.": "No responde. Puede que el servidor no esté en esta red local: el resultado que vale es el del agente local.",
+    "The server cannot ping this address.": "El servidor no puede hacer ping a esta dirección.",
+    ":ip is not inside :net.": ":ip no está dentro de :net.",
+    "Not found in this company.": "No se encontró en esta compañía.",
+    "Pick the designation.": "Elige el cargo.",
+    ":name is already an employee of this company.": ":name ya es empleado(a) de esta compañía.",
+    "The company has no office shift yet: create one in Human Resources first.": "La compañía todavía no tiene un turno de trabajo: créalo primero en Recursos Humanos.",
+    "Type the whole e-mail address.": "Escribe el correo completo.",
+    "This e-mail address is not valid.": "Este correo no es válido."
 }

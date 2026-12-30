@@ -63,7 +63,7 @@ class ItAdminController extends Controller
         $cid = $this->company($request);
 
         return response()->json([
-            'locations' => DB::table('it_locations')->where('company_id', $cid)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'code', 'status']),
+            'locations' => DB::table('it_locations')->where('company_id', $cid)->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'code', 'status', 'main_phone']),
             'networks' => DB::table('it_networks')->where('company_id', $cid)->orderBy('name')->get(['id', 'name', 'location_id', 'network_address', 'cidr', 'type', 'is_wired', 'is_wifi', 'status']),
             'employees' => DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('firstname')
                 ->get(['id', DB::raw("TRIM(CONCAT(firstname, ' ', COALESCE(lastname, ''))) as name")]),
@@ -631,6 +631,7 @@ class ItAdminController extends Controller
         }
         $seen = DB::table('it_ip_history')->where('network_id', $id)->where('event', 'seen')->select('ip', DB::raw('MAX(last_at) as at'))->groupBy('ip')->pluck('at', 'ip');
         $hist = DB::table('it_ip_history')->where('network_id', $id)->distinct()->pluck('ip')->flip();
+        $watched = array_flip(ItMonitorController::monitoredIps($cid, $n->location_id));   // "Add to Monitor" (HTD-IT v353)
         $rows = [];
         $from = IpCalc::toLong(IpCalc::firstHost($n->network_address, (int) $n->cidr));
         $to = IpCalc::toLong(IpCalc::lastHost($n->network_address, (int) $n->cidr));
@@ -638,7 +639,7 @@ class ItAdminController extends Controller
             $ip = IpCalc::fromLong($l);
             $rows[] = ['ip' => $ip, 'holders' => $holders[$ip] ?? [], 'gateway' => $ip === $n->gateway,
                 'dhcp' => $n->dhcp_enabled && $n->dhcp_start && $n->dhcp_end && $l >= IpCalc::toLong($n->dhcp_start) && $l <= IpCalc::toLong($n->dhcp_end),
-                'last_seen' => $seen[$ip] ?? null, 'has_history' => isset($hist[$ip])];
+                'last_seen' => $seen[$ip] ?? null, 'has_history' => isset($hist[$ip]), 'monitored' => isset($watched[$ip])];
         }
 
         return response()->json(['network' => ['id' => $n->id, 'name' => $n->name, 'network_address' => $n->network_address, 'cidr' => (int) $n->cidr, 'kinds' => ItAssets::kinds($n),
@@ -943,6 +944,10 @@ class ItAdminController extends Controller
             [$err, $net] = ItAssets::resolveIp($cid, $d[$ipCol] ?? null, $d[$netCol] ?? null, $loc, $old->$ipCol ?? null, $old->$netCol ?? null, $iface !== 'wan');
             if ($err) {
                 $this->fail($ipCol, $err);
+            }
+            // A device at home has no fixed IP: it stays on (or joins) the home network without one (2026-12-29).
+            if (! $net && $iface === 'lan' && ! empty($d[$netCol]) && trim((string) ($d[$ipCol] ?? '')) === '') {
+                $net = DB::table('it_networks')->where('company_id', $cid)->where('location_id', $loc)->where('id', $d[$netCol])->where('type', 'LAN-HOME')->value('id');
             }
             $d[$ipCol] = trim((string) ($d[$ipCol] ?? '')) ?: null;
             $d[$netCol] = $net;

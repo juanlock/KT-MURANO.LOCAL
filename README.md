@@ -203,6 +203,12 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2026-12-29 (Hogwarts)
+- **IT Admin al día con HTD-IT (v346 a v360)**. **Home office**: botón «+ Nuevo empleado» (formulario corto, con sus correos y claves en el baúl), teléfono principal en la pestaña Empleado, equipos que se abren desde su nombre y «+ Nueva PC / equipo» con la persona y su red ya puestas, y pestaña nueva **Accesos** (cada clave vista queda registrada y se oculta a los 30 segundos). Un equipo de casa sin IP ya no pierde su red al guardarlo.
+- **Monitoreo**: panel por host con chequeos, historial de alertas y registro de chequeos; hosts separados en Equipos y Servicios; tarjetas de Estado ocultas al inicio. En Redes IP se marcan varias IPs y se agregan al monitor. El IT Dashboard abre ese panel, y la IP tiene menú de Ping, https y http.
+- **Directorio telefónico** (menú nuevo de IT Admin): los teléfonos de empleados, ubicaciones, proveedores, contactos, servicios y casas en una sola lista; un clic copia el número. «A quién llamar» incluye el número de cuenta.
+- Setup: migración nueva de IT Admin (corre sola en el deploy).
+
 ### 2026-12-24 (Hogwarts)
 - **Satélites sin freno de permiso**: un satélite ya no se detiene por pasar días sin sincronizar; la central firma permisos de 10 años, así el de HORDEX (paquete del 08-12) queda libre con su próximo envío. A los 4 días sin enviar sigue llegando la alerta por correo. El instructivo del paquete ya no dice que se detiene.
 - **Claves estándar**: Murano ya no las reconoce. No obliga a cambiarlas al entrar, la regla de contraseñas no las rechaza y ningún texto las menciona; el cambio forzado queda solo cuando un admin marca «debe cambiarla».
@@ -226,12 +232,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Pa Llevar más corto**: la copia de documentos corre en segundo plano y ya no baja la copia de producción al final (la trae el Wake-up).
 - **Tipo de cambio del día**: Murano guarda la compra y venta SUNAT de cada día (todo 2026), se actualiza sola a las 08:10 y 13:10 hora de Perú; las facturas en dólares la usan como referencia.
 - Setup: migración nueva del tipo de cambio (corre sola en el deploy); después, una vez en el servidor, llenar el año con el comando del tipo de cambio desde el 01-01.
-
-### 2026-12-21 (Optimum)
-- Turismo, tableros Rentabilidad, Gastos, Combustible, Mando y Resumen del negocio: selector **Real / Por km** junto a la leyenda de combustible. Real = cada carga de Repsol completa en la siguiente salida del bus (azul); Por km = el cálculo de siempre (ámbar). La elección queda guardada en el navegador.
-- «De dónde sale: Combustible» (Gastos): lo calculado se marca «calc.», con columnas **Repsol real** y **Diferencia**, y una nota que explica cómo se calcula y por qué un día difiere y en el mes se acerca.
-- La PC KT-HOGWARTS se llama ahora **Hogwarts** en kt_logs y en las páginas de respuestas (sus filas desde el 02-11 corregidas).
-- Wake-up: rehace desde kt_logs toda página de respuestas que falte, de cualquier PC, desde el 02-12.
 
 ## Session protocols
 

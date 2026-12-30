@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ItAdmin;
 
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,6 +74,108 @@ class ItEmployeeController extends ItAdminController
         DB::table('it_employee_info')->updateOrInsert(['employee_id' => $id], ['company_id' => $cid, $field => $value, 'updated_at' => now()]);
 
         return response()->json(['success' => true, 'value' => $value]);
+    }
+
+    private const FREE_MAIL = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'icloud.com', 'live.com'];
+
+    /** The company's own mail domain (its e-mail's), or null when it uses a free mailbox. */
+    private function mailDomain(int $cid): ?string
+    {
+        $dom = strtolower((string) \Illuminate\Support\Str::after((string) DB::table('companies')->where('id', $cid)->value('email'), '@'));
+
+        return $dom !== '' && ! in_array($dom, self::FREE_MAIL, true) ? $dom : null;
+    }
+
+    /** The location's default password for company mailboxes: its vault entry "Branch email default" (HTD-IT). */
+    private function branchDefault(int $cid, $locationId): ?object
+    {
+        return $locationId ? DB::table('it_credentials')->where('company_id', $cid)->where('category', 'Branch email default')->where('status', 'Active')
+            ->where('location_id', $locationId)->whereNotNull('password')->first(['id', 'password']) : null;
+    }
+
+    /** GET itadmin/employees-quick?location_id= : what the quick "New employee" form needs (HTD-IT v359, from the Home office form). */
+    public function quickOptions(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $this->allow($request, 'add_employee');
+        $cid = $this->company($request);
+        $vault = $this->can($request, 'itadmin_passwords');
+
+        return response()->json([
+            'designations' => DB::table('designations as g')->join('departments as d', 'd.id', '=', 'g.department_id')->where('g.company_id', $cid)->where('d.company_id', $cid)
+                ->whereNull('g.deleted_at')->whereNull('d.deleted_at')->orderBy('g.designation')->get(['g.id', 'g.designation', 'd.department']),
+            'domain' => $this->mailDomain($cid), 'passwords' => $vault, 'has_branch_default' => $vault && $this->branchDefault($cid, $request->integer('location_id')) !== null,
+        ]);
+    }
+
+    /**
+     * POST itadmin/employees-quick: a new employee with only the basics (name, gender, designation). The login is provisioned by the
+     * Employee model as for any employee. The personal e-mail and the company mailbox go to the Passwords vault, linked to the person.
+     */
+    public function quickStore(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $this->allow($request, 'add_employee');
+        $cid = $this->company($request);
+        $d = $request->validate(['firstname' => 'required|string|max:60', 'lastname' => 'required|string|max:60', 'gender' => 'required|in:male,female', 'designation_id' => 'required|integer',
+            'location_id' => 'nullable|integer', 'personal_email' => 'nullable|email|max:191', 'personal_password' => 'nullable|string|max:1000',
+            'company_login' => 'nullable|string|max:191', 'company_password' => 'nullable|string|max:1000']);
+        $fail = fn (string $f, string $m) => throw \Illuminate\Validation\ValidationException::withMessages([$f => $m]);
+        $des = DB::table('designations as g')->join('departments as d', 'd.id', '=', 'g.department_id')->where('g.company_id', $cid)->where('d.company_id', $cid)
+            ->whereNull('g.deleted_at')->whereNull('d.deleted_at')->where('g.id', $d['designation_id'])->first(['g.id', 'g.department_id']);
+        $des || $fail('designation_id', __('Pick the designation.'));
+        [$first, $last] = [trim($d['firstname']), trim($d['lastname'])];
+        $dup = DB::table('employees')->where('company_id', $cid)->whereNull('deleted_at')->whereRaw("LOWER(TRIM(CONCAT(firstname, ' ', COALESCE(lastname, '')))) = ?", [mb_strtolower("$first $last")])->value('id');
+        $dup && $fail('firstname', __(':name is already an employee of this company.', ['name' => "$first $last"]));
+        $shift = DB::table('office_shifts')->where('company_id', $cid)->whereNull('deleted_at')->orderBy('id')->value('id');
+        $shift || $fail('firstname', __('The company has no office shift yet: create one in Human Resources first.'));
+
+        $logins = [];
+        if ($this->can($request, 'itadmin_passwords')) {
+            $enc = fn (?string $v) => trim((string) $v) !== '' ? Crypt::encryptString($v) : null;
+            if (! empty($d['personal_email'])) {
+                $logins[] = ['name' => 'Personal email', 'username' => $d['personal_email'], 'password' => $enc($d['personal_password'] ?? null)];
+            }
+            if ($login = trim((string) ($d['company_login'] ?? ''))) {
+                if (! str_contains($login, '@')) {
+                    $dom = $this->mailDomain($cid) ?: $fail('company_login', __('Type the whole e-mail address.'));
+                    $login .= '@' . $dom;
+                }
+                filter_var($login, FILTER_VALIDATE_EMAIL) || $fail('company_login', __('This e-mail address is not valid.'));
+                $logins[] = ['name' => 'Company email', 'username' => $login, 'password' => $enc($d['company_password'] ?? null) ?: ($this->branchDefault($cid, $d['location_id'] ?? null)->password ?? null)];
+            }
+        }
+        $uid = $request->user('api')->id;
+        $id = DB::transaction(function () use ($cid, $first, $last, $d, $des, $shift, $logins, $uid, $request) {
+            $e = \App\Models\Employee::create(['firstname' => $first, 'lastname' => $last, 'username' => "$first $last", 'gender' => $d['gender'], 'company_id' => $cid,
+                'department_id' => $des->department_id, 'designation_id' => $des->id, 'office_shift_id' => $shift, 'joining_date' => now()->toDateString()]);
+            \App\Models\EmployeePosition::create(['employee_id' => $e->id, 'department_id' => $des->department_id, 'designation_id' => $des->id, 'is_primary' => true]);
+            foreach ($logins as $l) {
+                $lid = DB::table('it_credentials')->insertGetId($l + ['company_id' => $cid, 'category' => 'E-mail', 'employee_id' => $e->id, 'status' => 'Active',
+                    'created_by' => $uid, 'updated_by' => $uid, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('it_credential_logs')->insert(['company_id' => $cid, 'credential_id' => $lid, 'credential_name' => $l['name'], 'user_id' => $uid,
+                    'action' => 'Created from the quick New employee form', 'ip' => $request->ip(), 'created_at' => now()]);
+            }
+
+            return $e->id;
+        });
+
+        return response()->json(['id' => $id, 'name' => "$first $last"]);
+    }
+
+    /** GET itadmin/phone-directory?category=&branch= (2026-12-29, HTD-IT's Phone Directory). */
+    public function phoneDirectory(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $rows = (new \App\Support\ItAdmin\PhoneDirectory($this->company($request)))->rows();
+        if ($c = $request->input('category')) {
+            $rows = $rows->where('kind', $c);
+        }
+        if ($b = $request->input('branch')) {
+            $rows = $rows->filter(fn ($r) => in_array($b, explode(', ', $r['branch']), true));
+        }
+
+        return \App\Support\ItAdmin\ItTable::respondRows($request, $rows, ['name', 'category', 'detail', 'branch', ...\App\Support\ItAdmin\PhoneDirectory::COLUMNS]);
     }
 
     public function show(Request $request, int $id)

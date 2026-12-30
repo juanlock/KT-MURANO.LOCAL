@@ -90,6 +90,16 @@ Para cada una: columnas en el orden de HTD-IT (`~` ocultas), filtros, toolbar y 
   Servicios · Alertas (rango) · Gráficos (ms + franja de estado, 24 h / 7 / 30 días, disponibilidad) · Configuración (agente,
   crear pings desde los equipos). Popup + pitido de alertas nuevas. Pestaña Monitoreo en la ubicación. Resultados 45 días.
 - [x] (2026-12-13) Pestaña Monitoreo en el equipo (modal del equipo) y KPI "Alertas de monitoreo" en el IT Dashboard.
+- [x] (2026-12-29) HTD-IT v346-v360 + Phone Directory:
+  - Monitoreo -> Hosts: Equipos (locales) / Servicios (externos) / Todos, columnas Monitoreo / Servicios / Alertas (30 días); panel del host
+    (`ItMonHost.vue`: Chequeos ahora · Historial de alertas · Registro de chequeos, `it_monitor_results.output`); tarjetas de Estado ocultas por
+    defecto (preferencia del usuario). IT Dashboard: el estado abre el panel; menú de la IP (ping desde el servidor, https, http).
+  - Redes IP -> lista de IPs: marcar y "Agregar al monitor" (ping por el agente de la ubicación, cada 1 min, alerta tras 2 fallas).
+  - Home office: teléfono principal en Empleado, "+ Nuevo empleado" (`ItQuickEmployee.vue`; correos y claves al baúl), "+ Nueva PC / equipo",
+    pestaña Accesos; un equipo de casa sin IP conserva su red. Redes de casa: "Nombre (Ciudad)". Ubicación -> A quién llamar: n.º de cuenta.
+  - Directorio telefónico (`/itadmin/phone-directory`, `App\Support\ItAdmin\PhoneDirectory`).
+  - NO portado: v361 (datos de HTD) y v362-v366 (asistencia / feriados / correos de RR. HH.: no son IT Admin).
+
 ## 6. Datos demo
 - [x] Compañía ficticia "Altamira Logistics (IT demo)" (#1031 en dev): `php artisan itadmin:demo-company` (se puede correr
   dos veces). 8 ubicaciones, 12 redes, 66 equipos, 9 líneas ISP, 7 VPN, proveedores, servicios, licencias, baúl, KB, un

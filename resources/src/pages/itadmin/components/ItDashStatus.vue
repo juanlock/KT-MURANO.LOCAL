@@ -10,9 +10,11 @@
     <table v-else class="ids-table">
       <tbody>
         <tr v-for="h in status.items.slice(0, limit)" :key="h.key" :class="'is-' + h.severity" :title="h.info">
-          <td class="ids-state"><span class="ids-pill">{{ stateName(h.state) }}</span></td>
+          <td class="ids-state"><a role="button" tabindex="0" class="ids-pill" :title="L('Why it has this state', 'Por qué tiene este estado')" @click="openFrame(h.panel, { title: h.name })">{{ stateName(h.state) }}</a></td>
           <td class="ids-name"><a role="button" tabindex="0" @click="openFrame(h.url, { title: h.name })">{{ h.name }}</a></td>
-          <td class="ids-ip">{{ h.ip }}</td>
+          <td class="ids-ip"><a-dropdown v-if="h.ip" :trigger="['click']"><a role="button" tabindex="0">{{ h.ip }}</a>
+            <template #overlay><a-menu @click="({ key }) => ipAction(key, h)"><a-menu-item key="ping">Ping</a-menu-item>
+              <a-menu-item key="https">{{ L('Open', 'Abrir') }} https</a-menu-item><a-menu-item key="http">{{ L('Open', 'Abrir') }} http</a-menu-item></a-menu></template></a-dropdown></td>
           <td class="ids-type">{{ typeName(h.type) }}</td>
           <td class="ids-branch">{{ h.branchSlug }}</td>
           <td class="ids-since">{{ h.severity === 'ok' ? '' : h.since }}</td>
@@ -33,9 +35,11 @@
               <th>{{ L('Since', 'Desde') }}</th><th>{{ L('Information', 'Información') }}</th></tr></thead>
             <tbody>
               <tr v-for="h in g.items" :key="h.key" :class="'is-' + h.severity">
-                <td class="ids-state"><span class="ids-pill">{{ stateName(h.state) }}</span></td>
+                <td class="ids-state"><a role="button" tabindex="0" class="ids-pill" :title="L('Why it has this state', 'Por qué tiene este estado')" @click="openFrame(h.panel, { title: h.name })">{{ stateName(h.state) }}</a></td>
                 <td class="ids-name"><a role="button" tabindex="0" @click="openFrame(h.url, { title: h.name })">{{ h.name }}</a></td>
-                <td class="ids-ip">{{ h.ip }}</td><td>{{ typeName(h.type) }}</td><td>{{ h.branch }}</td>
+                <td class="ids-ip"><a-dropdown v-if="h.ip" :trigger="['click']"><a role="button" tabindex="0">{{ h.ip }}</a>
+            <template #overlay><a-menu @click="({ key }) => ipAction(key, h)"><a-menu-item key="ping">Ping</a-menu-item>
+              <a-menu-item key="https">{{ L('Open', 'Abrir') }} https</a-menu-item><a-menu-item key="http">{{ L('Open', 'Abrir') }} http</a-menu-item></a-menu></template></a-dropdown></td><td>{{ typeName(h.type) }}</td><td>{{ h.branch }}</td>
                 <td class="ids-since">{{ h.severity === 'ok' ? '' : h.since }}</td>
                 <td class="ids-info" :title="h.info">{{ h.info }}</td>
               </tr>
@@ -49,6 +53,8 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import { message } from 'ant-design-vue';
+import http from '../../../lib/http';
 import { useTr } from '../../../lib/useTr';
 import { openFrame } from './frameModal';
 
@@ -66,6 +72,16 @@ const STATES = { OK: ['OK', 'OK'], WARNING: ['WARNING', 'ADVERTENCIA'], CRITICAL
 const TYPES = { Computer: 'Computadora', Printer: 'Impresora', Server: 'Servidor', Firewall: 'Firewall', Network: 'Red', Phone: 'Teléfono', Mobile: 'Móvil', Device: 'Equipo', Web: 'Web' };
 const stateName = s => L(...(STATES[s] || [s, s]));
 const typeName = t => L(t, TYPES[t] || t);
+
+// IP menu (HTD-IT v346): ping from the server; the page of the device in a new tab.
+async function ipAction(key, h) {
+  if (key !== 'ping') { window.open(`${key}://${h.ip}`, '_blank', 'noopener'); return; }
+  const done = message.loading(`Ping ${h.ip}…`, 0);
+  try {
+    const r = await http.post('itadmin/dashboard/ping', { ip: h.ip });
+    if (r.ok) message.success(`${h.ip}: ${r.rta} ms · ${L('loss', 'pérdida')} ${r.loss}%`, 6); else message.warning(`${h.ip}: ${r.note}`, 8);
+  } catch (e) { message.error(e?.data?.message || e.message); } finally { done(); }
+}
 
 // The modal: Devices = one list; Services = grouped by branch or by service type (problems first inside each group).
 const groups = computed(() => {
@@ -91,6 +107,9 @@ const groups = computed(() => {
 .ids-table th { text-align: left; font-size: 11px; color: #6b7280; padding: 3px 6px; border-bottom: 1px solid #e1e0d9; white-space: nowrap; position: sticky; top: 0; background: #fff; }
 .ids-table td { padding: 3px 6px; border-bottom: 1px solid #f0efea; white-space: nowrap; }
 .ids-name a { font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ids-ip a { color: inherit; cursor: pointer; }
+.ids-ip a:hover { text-decoration: underline; }
+a.ids-pill { cursor: pointer; }
 .ids-ip, .ids-since { font-variant-numeric: tabular-nums; color: #555; }
 .ids-type, .ids-branch { color: #6b7280; }
 .ids-info { max-width: 320px; overflow: hidden; text-overflow: ellipsis; color: #555; }

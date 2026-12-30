@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *   indicators  licenses tiles + contracts (ISP / providers / services: not ended, ends <= 90 d, ended, no end)
  * Not here yet (HTD has them): Open tickets (no tickets in IT Admin) and Nagios alerts (module `nagios`, plan section 5).
  *
- *  GET itadmin/dashboard
+ *  GET itadmin/dashboard   POST itadmin/dashboard/ping {ip} (HTD-IT v346: the IP cells' menu)
  */
 class ItDashboardController extends ItAdminController
 {
@@ -265,6 +265,7 @@ class ItDashboardController extends ItAdminController
                 'severity' => $sev, 'open' => count($open), 'handled' => count($handled), 'checks' => count($h['checks']),
                 'state' => $worst ? [1 => 'WARNING', 2 => 'CRITICAL', 3 => 'UNKNOWN'][(int) $worst->state] ?? 'CRITICAL' : 'OK',
                 'info' => (string) ($worst->last_output ?? ''), 'since' => ($worst && $worst->last_change_at) ? Carbon::parse($worst->last_change_at)->diffForHumans(null, true) : '—',
+                'panel' => '/itadmin/monitoring/host?' . http_build_query($a ? ['asset_id' => $a->id] : ['host' => substr((string) $k, 1)]),
                 'checkIds' => collect($h['checks'])->pluck('id')->all(),
                 'url' => $a ? '/itadmin/assets?open=' . $a->id : '/itadmin/monitoring?src=hosts' . ($h['locationId'] ? '&location_id=' . $h['locationId'] : ''),
             ];
@@ -273,6 +274,20 @@ class ItDashboardController extends ItAdminController
         uasort($hosts, fn ($x, $y) => [$order[$x['severity']], strtolower($x['name'])] <=> [$order[$y['severity']], strtolower($y['name'])]);
 
         return $hosts;
+    }
+
+    /** Ping one monitored address from the server (a browser cannot). Only an address the company monitors -- never any host typed in. */
+    public function ping(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $ip = (string) $request->validate(['ip' => 'required|string|max:191'])['ip'];
+        abort_unless(in_array($ip, array_column($this->monitorHosts($this->company($request)), 'ip'), true), 422, __('This address is not monitored.'));
+        $r = rescue(fn () => \App\Support\ItAdmin\MonitorChecks::pingMany([$ip], 3)[$ip] ?? null, null, false);
+        $ok = $r && $r['rta'] !== null;
+        $note = $ok ? null : (self::isPrivateIp($ip) ? __('No answer. The server may not be on this local network: the local agent\'s result is the one that counts.')
+            : (! $r || ! empty($r['error']) ? __('The server cannot ping this address.') : __('No answer.')));
+
+        return response()->json(['ok' => $ok, 'rta' => $r['rta'] ?? null, 'loss' => $r['loss'] ?? 100, 'note' => $note]);
     }
 
     /** One KPI card for a group: hosts with an open (not acknowledged) HARD problem; red when any is critical. */

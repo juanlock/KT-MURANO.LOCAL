@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
  * States as Nagios: 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN (null = pending, never checked). A problem first is SOFT and is
  * re-checked up to max_attempts times; only then it is HARD -- an alert (it_monitor_events) and, unless acknowledged or in
  * downtime, an e-mail to the company's users with itadmin_monitor. A hard problem going back to OK is a recovery (alert +
- * e-mail). Response times go to it_monitor_results (45 days kept) for the charts.
+ * e-mail). Response times go to it_monitor_results (45 days kept) with the status text: the charts and the host panel's Check log.
  *
  * Runners: 'server' (this class, from itadmin:monitor every 10 minutes -- Hostinger has no ICMP, so ping is agent-only) and
  * 'agent' (the PowerShell task on a PC of the location, ItMonitorController::agentScript / agentResults).
@@ -103,7 +103,7 @@ class Monitor
         $at = $at ? \Illuminate\Support\Carbon::instance($at) : now();
         $state = max(0, min(3, $state));
         $output = mb_substr(trim($output), 0, 500);
-        DB::table('it_monitor_results')->insert(['check_id' => $c->id, 'checked_at' => $at, 'state' => $state, 'ms' => $ms]);
+        DB::table('it_monitor_results')->insert(['check_id' => $c->id, 'checked_at' => $at, 'state' => $state, 'ms' => $ms, 'output' => $output ?: null]);
 
         $prevHard = $c->hard_state;
         $u = ['state' => $state, 'last_check_at' => $at, 'last_ms' => $ms, 'last_output' => $output, 'updated_at' => now()];

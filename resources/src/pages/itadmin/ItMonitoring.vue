@@ -15,7 +15,9 @@
 
     <ItTabs id="mon" v-model="tab" :tabs="tabs" sub>
       <template #status>
-        <div class="tiles">
+        <!-- HTD-IT v349: the count cards hidden until asked for; the choice follows the user -->
+        <div class="bar"><a-button size="small" @click="toggleCards">{{ showCards ? L('Hide cards', 'Ocultar tarjetas') : L('Show cards', 'Mostrar tarjetas') }}</a-button></div>
+        <div v-if="showCards" class="tiles">
           <div v-for="t in tiles" :key="t.k" class="tile" :style="{ borderTopColor: t.c }" @click="t.state !== undefined && openServices(t.state)">
             <div class="n" :style="{ color: t.c }">{{ data?.tiles?.[t.k] ?? 0 }}</div>
             <div class="l">{{ t.l }}</div>
@@ -47,13 +49,28 @@
       </template>
 
       <template #hosts>
-        <p class="muted">{{ L('Each host (device / address) with its services; the host state is its PING check. Click a host to see its services.',
-          'Cada host (equipo / dirección) con sus servicios; el estado del host es su chequeo de PING. Haz clic en un host para ver sus servicios.') }}</p>
-        <a-table class="it-tbl" size="small" :data-source="hostRows" :columns="hostCols" :pagination="false" row-key="key" :loading="loading">
+        <div class="bar">
+          <span class="muted">{{ L('The host state is its PING check. The services link says why; the alerts link shows its history.',
+            'El estado del host es su chequeo de PING. El enlace de servicios dice por qué; el de alertas muestra su historial.') }}</span>
+          <a-radio-group v-model:value="scope" size="small" button-style="solid" class="bar-end">
+            <a-radio-button value="local">{{ L('Devices (local)', 'Equipos (locales)') }} ({{ scopeCount.local }})</a-radio-button>
+            <a-radio-button value="external">{{ L('Services (external)', 'Servicios (externos)') }} ({{ scopeCount.external }})</a-radio-button>
+            <a-radio-button value="all">{{ L('All', 'Todos') }} ({{ hostRows.length }})</a-radio-button>
+          </a-radio-group>
+        </div>
+        <a-table class="it-tbl" size="small" :data-source="scopedHosts" :columns="hostCols" :pagination="false" row-key="key" :loading="loading">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'state'"><span :class="['st', 's' + (record.hostState ?? 'p')]">{{ record.ping ? hostName(record.hostState) : '—' }}</span></template>
-            <template v-else-if="column.key === 'worst'"><span :class="['st', 's' + (record.worst ?? 'p')]">{{ stName(record.worst) }}</span></template>
-            <template v-else-if="column.key === 'n'">{{ record.checks.length }}</template>
+            <template v-else-if="column.key === 'name'"><span :title="record.name">{{ record.name }}</span><span v-if="record.group" class="muted"> · {{ record.group }}</span></template>
+            <template v-else-if="column.key === 'mon'"><span class="mons" :title="record.types.join(', ')"><span v-for="t in record.types" :key="t" class="ty">{{ t }}</span></span></template>
+            <template v-else-if="column.key === 'n'">
+              <a :title="L('Checks now', 'Chequeos ahora')" @click="openHost(record, 'checks')">{{ record.checks.length }}<b v-if="record.problems" :class="'pb' + record.worst"> · {{ record.problems }} {{ record.problems === 1 ? L('problem', 'problema') : L('problems', 'problemas') }}</b></a>
+            </template>
+            <template v-else-if="column.key === 'alerts'">
+              <a v-if="record.alerts30" :title="L('Alerts of the last 30 days', 'Alertas de los últimos 30 días')" @click="openHost(record, 'alerts')"><span :class="['st', 's' + record.lastAlert.last_alert_state]">{{ stName(record.lastAlert.last_alert_state) }}</span>
+                {{ L(since(record.lastAlert.last_alert_at) + ' ago', 'hace ' + since(record.lastAlert.last_alert_at)) }} · {{ record.alerts30 }}</a>
+              <a v-else class="muted" @click="openHost(record, 'alerts')">{{ L('none in 30 d', 'ninguna en 30 d') }}</a>
+            </template>
             <template v-else-if="column.key === 'branch'">
               <a-select v-if="can.manage" :value="record.location_id" size="small" allow-clear :options="locOpts" :placeholder="L('No branch', 'Sin sucursal')"
                         style="width: 100%" @change="v => hostSet(record, 'location_id', v ?? null)" />
@@ -308,6 +325,8 @@ import { useTr } from '../../lib/useTr';
 import { sortByLabel } from '../../lib/filterOptions';
 import DateRangePicker from '../../components/DateRangePicker.vue';
 import ItTabs from './components/ItTabs.vue';
+import { openFrame } from './components/frameModal';
+import { getUserPref, setUserPref } from '../../lib/userPrefs';
 
 const props = defineProps({ locationId: { type: Number, default: null }, assetId: { type: Number, default: null } });
 const L = useTr();
@@ -328,7 +347,7 @@ const stName = s => (s === null || s === undefined ? 'PENDING' : ST[s]);
 const tabs = computed(() => [
   { key: 'status', label: L('Status', 'Estado'), icon: 'fa-solid fa-heart-pulse', color: '#d13438' },
   { key: 'hosts', label: L('Hosts', 'Hosts'), icon: 'fa-solid fa-server', color: '#5c2d91', hidden: !!props.assetId || nagiosMode.value },
-  { key: 'services', label: L('Services', 'Servicios'), icon: 'fa-solid fa-list-check', color: '#0078d4' },
+  { key: 'services', label: L('Service checks', 'Chequeos de servicio'), icon: 'fa-solid fa-list-check', color: '#0078d4' },
   { key: 'alerts', label: L('Alerts', 'Alertas'), icon: 'fa-solid fa-bell', color: '#ca5010' },
   { key: 'charts', label: L('Charts', 'Gráficos'), icon: 'fa-solid fa-chart-line', color: '#038387' },
   { key: 'setup', label: L('Setup', 'Configuración'), icon: 'fa-solid fa-gear', color: '#475569', hidden: !!props.assetId },
@@ -344,6 +363,9 @@ const tiles = computed(() => [
   { k: 'acked', l: L('Acknowledged', 'Reconocidos'), c: '#0e7490', state: 'ack' },
   { k: 'downtime', l: L('In downtime', 'En mantenimiento'), c: '#475569', state: 'dt' },
 ]);
+
+const showCards = ref(getUserPref('itMonCards') === true);
+function toggleCards() { showCards.value = !showCards.value; setUserPref('itMonCards', showCards.value); }
 
 const params = () => ({ location_id: loc.value || undefined, asset_id: props.assetId || undefined });
 async function load() {
@@ -498,17 +520,26 @@ const hostRows = computed(() => {
   });
   return [...m.values()].map(x => {
     const states = x.checks.filter(c => c.enabled && c.state !== null).map(c => c.state);
-    return { ...x, hostState: x.ping?.state ?? null, worst: states.length ? Math.max(...states) : null };
+    const alerted = x.checks.filter(c => c.last_alert_at).sort((a, b) => String(b.last_alert_at).localeCompare(String(a.last_alert_at)));
+    return { ...x, hostState: x.ping?.state ?? null, worst: states.length ? Math.max(...states) : null, problems: states.filter(s => s > 0).length,
+      types: [...new Set(x.checks.map(c => c.type.toUpperCase()))], alerts30: x.checks.reduce((n, c) => n + (c.alerts30 || 0), 0), lastAlert: alerted[0] || null,
+      local: isPrivateIp(x.address) || (!!x.asset_id && !/^\d+(\.\d+){3}$/.test(x.address || '')) };
   }).sort((a, b) => (b.worst ?? -1) - (a.worst ?? -1) || String(a.name).localeCompare(String(b.name)));
 });
+// Devices (local) / Services (external): the dashboard's rule -- a private address, or a device known by its hostname, is local.
+const isPrivateIp = ip => /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip || '');
+const scope = ref('all');
+const scopeCount = computed(() => { const local = hostRows.value.filter(r => r.local).length; return { local, external: hostRows.value.length - local }; });
+const scopedHosts = computed(() => (scope.value === 'all' ? hostRows.value : hostRows.value.filter(r => r.local === (scope.value === 'local'))));
+const openHost = (r, t) => openFrame(`/itadmin/monitoring/host?${r.asset_id ? `asset_id=${r.asset_id}` : `host=${encodeURIComponent(r.host)}`}&tab=${t}`, { title: r.name });
 const hostCols = computed(() => [
-  { key: 'state', title: L('Host', 'Host'), width: 90 }, { key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', width: 220, ellipsis: true },
-  { key: 'address', title: L('Address', 'Dirección'), dataIndex: 'address', width: 150 },
-  ...(props.locationId ? [] : [{ key: 'branch', title: L('Branch', 'Sucursal'), width: 170 }]),
-  { key: 'htype', title: L('Type', 'Tipo'), width: 120 },
-  { key: 'group', title: L('Group', 'Grupo'), dataIndex: 'group', ellipsis: true }, { key: 'n', title: L('Services', 'Servicios'), width: 90 },
-  { key: 'worst', title: L('Worst service', 'Peor servicio'), width: 120 },
-  ...(can.value.manage ? [{ key: 'hact', title: '', width: 150 }] : []),
+  { key: 'state', title: L('Host', 'Host'), width: 80 }, { key: 'name', title: L('Name', 'Nombre'), dataIndex: 'name', ellipsis: true },
+  { key: 'address', title: L('Address', 'Dirección'), dataIndex: 'address', width: 125, ellipsis: true },
+  ...(props.locationId ? [] : [{ key: 'branch', title: L('Branch', 'Sucursal'), width: 130 }]),
+  { key: 'htype', title: L('Type', 'Tipo'), width: 95 },
+  { key: 'mon', title: L('Monitoring', 'Monitoreo'), width: 110 },
+  { key: 'n', title: L('Services', 'Servicios'), width: 115 }, { key: 'alerts', title: L('Alerts', 'Alertas'), width: 190 },
+  ...(can.value.manage ? [{ key: 'hact', title: '', width: 125 }] : []),
 ]);
 // A host's Branch / Type on every one of its checks (2026-12-24, HTD-IT v340); Type "Auto" = none chosen.
 const typeOverrideOpts = computed(() => [{ value: '', label: L('Auto', 'Auto') },
@@ -719,6 +750,9 @@ onUnmounted(() => { clearInterval(t1); clearInterval(t2); });
 :deep(.muted), .muted { color: #64748b; }
 :deep(.acts) { display: flex; gap: 10px; white-space: nowrap; }
 :deep(.danger), .danger { color: #d13438; }
+.bar-end { margin-left: auto; }
+.mons { display: flex; gap: 4px; overflow: hidden; white-space: nowrap; }
+.pb1 { color: #ca5010; } .pb2 { color: #d13438; } .pb3 { color: #9333ea; }
 .kind { font-weight: 600; } .kind.alert { color: #d13438; } .kind.recovery { color: #107c10; } .kind.ack { color: #0e7490; } .kind.downtime { color: #475569; }
 .chart-sum { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .chart { width: 100%; height: 280px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; }

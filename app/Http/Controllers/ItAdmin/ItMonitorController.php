@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  *  POST itadmin/monitoring/agents/{locationId}/install | revoke
  *  GET  api/itadmin-monitor/agent (public, X-Monitor-Token)   POST api/itadmin-monitor/results (public, X-Monitor-Token)
  * 2026-12-20 (HTD-IT's monitor merged in): SSH / SNMP / NSClient / printer / QNAP checks, the mode switch and Nagios:
+ *  GET itadmin/monitoring/hosts/panel   POST itadmin/monitoring/hosts/from-ips (2026-12-29, HTD-IT v349 / v353 / v356)
  *  GET|POST itadmin/monitoring/settings   POST itadmin/monitoring/nagios(/{id})   DELETE itadmin/monitoring/nagios/{id}
  *  POST itadmin/monitoring/nagios/{id}/import (dry run unless force)              GET itadmin/monitoring/nagios-status
  */
@@ -108,6 +109,17 @@ class ItMonitorController extends ItAdminController
             });
         $agents = DB::table('it_monitor_agents')->where('company_id', $cid)->where('status', 'active')->when($loc, fn ($q) => $q->where('location_id', $loc))
             ->get(['id', 'location_id', 'every_min', 'computer', 'last_ip', 'last_seen_at', 'created_at']);
+
+        // Alerts column of the Hosts tab (HTD-IT v350): hard alerts of the last 30 days by check + the latest one.
+        $alerts = DB::table('it_monitor_events')->where('company_id', $cid)->where('kind', 'alert')->where('created_at', '>=', now()->subDays(30))
+            ->selectRaw('check_id, COUNT(*) n, MAX(id) last_id')->groupBy('check_id')->get()->keyBy('check_id');
+        $last = DB::table('it_monitor_events')->whereIn('id', $alerts->pluck('last_id')->all() ?: [0])->get(['id', 'state', 'created_at'])->keyBy('id');
+        foreach ($checks as $c) {
+            $a = $alerts[$c->id] ?? null;
+            $c->alerts30 = (int) ($a->n ?? 0);
+            $c->last_alert_at = $a ? $last[$a->last_id]->created_at : null;
+            $c->last_alert_state = $a ? (int) $last[$a->last_id]->state : null;
+        }
 
         return response()->json([
             'tiles' => $t, 'checks' => $checks, 'locations' => $locations, 'agents' => $agents,
@@ -436,6 +448,86 @@ class ItMonitorController extends ItAdminController
         }
 
         return response()->json(['created' => $n]);
+    }
+
+    /**
+     * GET itadmin/monitoring/hosts/panel {asset_id | host, tab: checks|alerts|log, period: 24h|7d|30d|all} -- HTD-IT v349 / v356: why a
+     * host has its state (its checks, problems first), its alert history and the record of every check (it_monitor_results).
+     */
+    public function hostPanel(Request $request)
+    {
+        $this->allow($request, 'itadmin_view');
+        $cid = $this->company($request);
+        $d = $request->validate(['tab' => 'nullable|in:checks,alerts,log', 'period' => 'nullable|in:24h,7d,30d,all']);
+        $checks = $this->decorate($this->hostChecks($request, $cid)->orderByRaw('CASE WHEN enabled = 0 THEN 9 WHEN state IS NULL THEN 4 WHEN state = 0 THEN 5 ELSE 3 - state END')
+            ->orderByRaw("type <> 'ping'")->orderBy('name')->get());
+        abort_if(! $checks, 404);
+        $ping = collect($checks)->firstWhere('type', 'ping') ?: $checks[0];
+        $out = ['host' => ['name' => $checks[0]->asset ?: ($checks[0]->nagios_host ?: $ping->target), 'address' => $ping->target, 'location' => $ping->location, 'asset_id' => $checks[0]->asset_id],
+            'checks' => $checks, 'mode' => Monitor::mode($cid), 'keep_days' => Monitor::KEEP_DAYS, 'can' => ['monitor' => $this->can($request, 'itadmin_monitor')]];
+        $ids = array_column($checks, 'id');
+        $from = ['24h' => now()->subDay(), '7d' => now()->subDays(7), '30d' => now()->subDays(30), 'all' => null][$d['period'] ?? '7d'];
+        if (($d['tab'] ?? '') === 'alerts') {
+            $q = DB::table('it_monitor_events as e')->join('it_monitor_checks as c', 'c.id', '=', 'e.check_id')->leftJoin('users as u', 'u.id', '=', 'e.user_id')
+                ->where('e.company_id', $cid)->whereIn('e.check_id', $ids)->when($from, fn ($q) => $q->where('e.created_at', '>=', $from));
+            $out['total'] = (clone $q)->count();
+            $out['rows'] = $q->orderByDesc('e.created_at')->orderByDesc('e.id')->limit(1000)
+                ->get(['e.id', 'e.created_at', 'e.kind', 'e.state', 'e.prev_state', 'e.output', 'e.notified', 'c.name as check_name', 'u.username as user']);
+        } elseif (($d['tab'] ?? '') === 'log') {
+            $q = DB::table('it_monitor_results as r')->join('it_monitor_checks as c', 'c.id', '=', 'r.check_id')->whereIn('r.check_id', $ids)
+                ->when($from, fn ($q) => $q->where('r.checked_at', '>=', $from));
+            $out['total'] = (clone $q)->count();
+            $out['rows'] = $q->orderByDesc('r.checked_at')->orderByDesc('r.id')->limit(1000)->get(['r.id', 'r.checked_at', 'r.state', 'r.ms', 'r.output', 'c.name as check_name', 'c.type'])
+                ->map(function ($r) {
+                    // the exact round trip when the check wrote it ("RTA = 0.42 ms"), else the stored whole milliseconds
+                    $r->rta = $r->type === 'ping' && preg_match('/rta\s*=?\s*([\d.]+)\s*ms/i', (string) $r->output, $m) ? (float) $m[1] : $r->ms;
+
+                    return $r;
+                });
+        }
+
+        return response()->json($out);
+    }
+
+    /**
+     * POST itadmin/monitoring/hosts/from-ips {network_id, items: [{ip, asset_id?}]} -- HTD-IT v353 "Add to Monitor" of a network's IP
+     * list: a ping check per IP (device, gateway or free IP), run by the location's agent (Hostinger has no ICMP), alert after 2
+     * failures in a row. An IP already watched at that location is skipped.
+     */
+    public function hostsFromIps(Request $request)
+    {
+        $this->allow($request, 'itadmin_manage');
+        $cid = $this->company($request);
+        $d = $request->validate(['network_id' => 'required|integer', 'items' => 'required|array|min:1|max:500', 'items.*.ip' => 'required|ipv4', 'items.*.asset_id' => 'nullable|integer']);
+        $n = DB::table('it_networks')->where('company_id', $cid)->where('id', $d['network_id'])->first();
+        abort_unless($n, 404);
+        $watched = array_flip(self::monitoredIps($cid, $n->location_id));
+        $assets = DB::table('it_assets')->where('company_id', $cid)->whereIn('id', array_filter(array_column($d['items'], 'asset_id')) ?: [0])->get(['id', 'asset_tag', 'details'])->keyBy('id');
+        $added = $skipped = 0;
+        foreach ($d['items'] as $it) {
+            $ip = $it['ip'];
+            abort_unless(\App\Support\ItAdmin\ItAssets::contains($n, $ip), 422, __(':ip is not inside :net.', ['ip' => $ip, 'net' => "$n->network_address/$n->cidr"]));
+            if (isset($watched[$ip])) {
+                $skipped++;
+                continue;
+            }
+            $watched[$ip] = true;
+            $a = ! empty($it['asset_id']) ? ($assets[$it['asset_id']] ?? abort(422, __('Not found in this company.'))) : null;
+            $name = $a ? ($a->asset_tag ?: (json_decode((string) $a->details, true)['hostname'] ?? null) ?: $ip) : $ip;
+            DB::table('it_monitor_checks')->insert(['company_id' => $cid, 'location_id' => $n->location_id, 'asset_id' => $a->id ?? null, 'name' => mb_substr($name, 0, 140) . ' - PING',
+                'type' => 'ping', 'target' => $ip, 'warn_ms' => 100, 'crit_ms' => 500, 'runner' => 'agent', 'interval_min' => 1, 'retry_min' => 1, 'max_attempts' => 2,
+                'created_by' => $request->user('api')->id, 'created_at' => now(), 'updated_at' => now()]);
+            $added++;
+        }
+        $agent = DB::table('it_monitor_agents')->where('company_id', $cid)->where('location_id', $n->location_id)->where('status', 'active')->exists();
+
+        return response()->json(['added' => $added, 'skipped' => $skipped, 'agent' => $agent]);
+    }
+
+    /** The addresses with a check at a location (private IPs repeat between locations, so never company-wide). */
+    public static function monitoredIps(int $cid, $locationId): array
+    {
+        return DB::table('it_monitor_checks')->where('company_id', $cid)->where(fn ($q) => $q->where('location_id', $locationId)->orWhereNull('location_id'))->distinct()->pluck('target')->all();
     }
 
     // ------------------------------------------------------------------ NSClient++ installer (2026-12-24, HTD-IT v340)

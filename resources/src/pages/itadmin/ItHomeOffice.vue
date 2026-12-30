@@ -23,10 +23,13 @@
                 </a-form-item></a-col>
                 <a-col :xs="24" :md="8"><a-form-item :label="L('Employee', 'Empleado')" required>
                   <a-select v-model:value="f.employee_id" show-search option-filter-prop="label" :options="employeeOptions" :dropdown-style="{ minWidth: '260px' }" @change="pickEmployee" />
+                  <a v-if="canAddEmployee" class="ho-plus" @click="quickEmployee"><i class="fa-solid fa-plus" /> {{ L('New employee', 'Nuevo empleado') }}</a>
                 </a-form-item></a-col>
                 <a-col :xs="24" :md="8"><a-form-item :label="L('Home network name', 'Nombre de la red de casa')" required><a-input v-model:value="f.name" /></a-form-item></a-col>
-                <a-col :xs="24" :md="8"><a-form-item :label="L('Phone', 'Teléfono')"><PhoneInput v-model:value="f.emp_phone" /></a-form-item></a-col>
-                <a-col :xs="24" :md="16"><a-form-item :label="L('Home address (employee)', 'Dirección de su casa (empleado)')"><a-input :value="emp?.address || '—'" disabled /></a-form-item></a-col>
+                <a-col :xs="24" :md="8"><a-form-item :label="L('Main phone (home office)', 'Teléfono principal (casa)')"><PhoneInput v-model:value="f.home_phone" />
+                  <div v-if="locationPhone" class="it-muted">{{ L('Location\'s main number', 'Principal de la ubicación') }}: {{ locationPhone }}</div></a-form-item></a-col>
+                <a-col :xs="24" :md="8"><a-form-item :label="L('Mobile (employee)', 'Celular (empleado)')"><PhoneInput v-model:value="f.emp_phone" /></a-form-item></a-col>
+                <a-col :xs="24" :md="8"><a-form-item :label="L('Home address (employee)', 'Dirección de su casa (empleado)')"><a-input :value="emp?.address || '—'" disabled /></a-form-item></a-col>
               </a-row>
             </section>
           </template>
@@ -37,8 +40,7 @@
               <a-row :gutter="12">
                 <a-col :span="24"><a-form-item :label="L('Home office address', 'Dirección del trabajo en casa')"><a-textarea v-model:value="f.home_address" :rows="2" /></a-form-item></a-col>
                 <a-col v-if="emp && !emp.address" :span="24"><a-checkbox v-model:checked="f.emp_copy_address">{{ L('Save it as the employee\'s home address too', 'Guardarla también como dirección del empleado') }}</a-checkbox></a-col>
-                <a-col :xs="24" :md="8"><a-form-item :label="L('Home office phone', 'Teléfono de la casa')"><PhoneInput v-model:value="f.home_phone" /></a-form-item></a-col>
-                <a-col :xs="24" :md="16"><a-form-item :label="L('Billing address (empty = the same)', 'Dirección de facturación (vacío = la misma)')"><a-textarea v-model:value="f.home_billing_address" :rows="2" /></a-form-item></a-col>
+                <a-col :span="24"><a-form-item :label="L('Billing address (empty = the same)', 'Dirección de facturación (vacío = la misma)')"><a-textarea v-model:value="f.home_billing_address" :rows="2" /></a-form-item></a-col>
               </a-row>
             </section>
           </template>
@@ -106,17 +108,37 @@
           <!-- 5 Devices -->
           <template #devices>
             <section class="it-sec" style="--c: #038387">
-              <h3><i class="fa-solid fa-laptop-house" /> {{ L('Devices', 'Equipos') }} <small>{{ L('ticked ones join this network', 'los marcados entran a esta red') }}</small></h3>
+              <h3><i class="fa-solid fa-laptop-house" /> {{ L('Devices', 'Equipos') }} <small>{{ L('ticked ones join this network; the name opens the device', 'los marcados entran a esta red; el nombre abre el equipo') }}</small>
+                <a-button v-if="id" size="small" class="ho-newdev" @click="newDevice"><i class="fa-solid fa-plus" />&nbsp;{{ L('New PC / device', 'Nueva PC / equipo') }}</a-button></h3>
               <div v-if="!data.devices.length" class="it-muted">{{ L('The person has no devices yet.', 'La persona todavía no tiene equipos.') }}</div>
               <a-checkbox-group v-model:value="f.devices" class="ho-devs">
-                <a-checkbox v-for="dv in data.devices" :key="dv.id" :value="dv.id">
-                  <b>{{ dv.asset_tag }}</b> · {{ dv.type }}<span v-if="dv.model"> · {{ dv.model }}</span><span v-if="dv.ip_address" class="it-mono"> · {{ dv.ip_address }}</span>
-                </a-checkbox>
+                <div v-for="dv in data.devices" :key="dv.id" class="ho-dev"><a-checkbox :value="dv.id" />
+                  <a @click="openDevice(dv.id, dv.asset_tag)"><b>{{ dv.asset_tag }}</b></a><span>· {{ dv.type }}</span><span v-if="dv.model">· {{ dv.model }}</span><span v-if="dv.ip_address" class="it-mono">· {{ dv.ip_address }}</span>
+                </div>
               </a-checkbox-group>
               <div class="ho-new">
                 <a-checkbox v-model:checked="f.new_printer">{{ L('Add a home printer', 'Agregar una impresora de casa') }}</a-checkbox>
                 <a-checkbox v-model:checked="f.new_phone">{{ L('Add a home phone', 'Agregar un teléfono de casa') }}</a-checkbox>
               </div>
+            </section>
+          </template>
+          <!-- Logins (HTD-IT v358): the vault entries of this home, by what they open; a password only on demand, logged -->
+          <template #logins>
+            <section class="it-sec" style="--c: #a4262c">
+              <h3><i class="fa-solid fa-key" /> {{ L('Logins', 'Accesos') }}
+                <a-button v-if="emp" size="small" class="ho-newdev" @click="addLogin"><i class="fa-solid fa-plus" />&nbsp;{{ L('Add login', 'Agregar acceso') }}</a-button></h3>
+              <div v-if="!(data.logins || []).length" class="it-muted">{{ L('No logins of this home yet.', 'Todavía no hay accesos de esta casa.') }}</div>
+              <template v-for="g in loginGroups" :key="g.key">
+                <h4 class="ho-lg">{{ g.label }}</h4>
+                <div v-for="c in g.rows" :key="c.id" class="ho-login" :class="{ off: c.status === 'Inactive' }">
+                  <a @click="openFrame(`/itadmin/passwords?open=${c.id}`, { title: c.name, form: true, onSaved: refreshLinked })">{{ c.name }}</a>
+                  <span class="it-muted">{{ [c.asset_tag && `${c.asset_tag} · ${c.asset_type}`, c.category].filter(Boolean).join(' · ') }}</span>
+                  <span class="it-mono ho-copy" :title="L('Copy', 'Copiar')" @click="copy(c.username)">{{ c.username || c.phone || '—' }}</span>
+                  <span class="ho-sec"><template v-if="shown[c.id]"><b class="it-mono ho-copy" @click="copy(shown[c.id])">{{ shown[c.id] }}</b></template>
+                    <a v-else-if="Number(c.has_secret)" :title="L('Reveal (logged, 30 seconds)', 'Revelar (queda registrado, 30 segundos)')" @click="reveal(c)"><i class="fa-regular fa-eye" /> {{ L('Show', 'Ver') }}</a>
+                    <span v-else class="it-muted">{{ L('no password', 'sin clave') }}</span></span>
+                </div>
+              </template>
             </section>
           </template>
           <!-- 6 Map: devices -> home router -> internet, as HTD-IT's Home offices chain -->
@@ -181,15 +203,17 @@
         </ItTabs>
       </a-form>
     </a-spin>
+    <ItQuickEmployee v-model:open="quickOpen" :location-id="f.location_id" @created="onEmployee" />
   </div>
 </template>
 
 <script setup>
 import '@fortawesome/fontawesome-free/css/all.min.css';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
 import ItTabs from './components/ItTabs.vue';
+import ItQuickEmployee from './components/ItQuickEmployee.vue';
 import ItAssetPhotos from './components/ItAssetPhotos.vue';
 import { inFrame, markFrameSaved, openFrame } from './components/frameModal';
 import { useBarTitle } from '../../composables/useBarTitle';
@@ -197,6 +221,7 @@ import { sortByLabel } from '../../lib/filterOptions';
 import { goBack } from '../../lib/goBack';
 import http from '../../lib/http';
 import { useTr } from '../../lib/useTr';
+import { useAuthStore } from '../../stores/auth';
 
 const L = useTr();
 const route = useRoute();
@@ -228,6 +253,7 @@ const tabs = computed(() => [
   { key: 'internet', label: L('Internet (ISP)', 'Internet (ISP)'), icon: 'fa-solid fa-globe', color: '#ca5010' },
   { key: 'router', label: L('Router & Wi-Fi', 'Router y Wi-Fi'), icon: 'fa-solid fa-tower-broadcast', color: '#8764b8' },
   { key: 'devices', label: L('Devices', 'Equipos'), icon: 'fa-solid fa-laptop-house', color: '#038387', badge: f.devices.length },
+  { key: 'logins', label: L('Logins', 'Accesos'), icon: 'fa-solid fa-key', color: '#a4262c', badge: (data.value.logins || []).length, hidden: !opts.value.can?.passwords },
   { key: 'map', label: L('Map', 'Mapa'), icon: 'fa-solid fa-diagram-project', color: '#5c2d91' },
   { key: 'services', label: L('Services', 'Servicios'), icon: 'fa-solid fa-headset', color: '#0078d4' },
   { key: 'vpn', label: 'VPN', icon: 'fa-solid fa-shield-halved', color: '#c239b3', hidden: !data.value.firewalls.length },
@@ -273,6 +299,47 @@ async function load() {
     ready.value = true;
   } catch (e) { message.error(errorOf(e)); } finally { loading.value = false; }
 }
+// ---- quick employee, devices and logins (HTD-IT v357-v359, 2026-12-29)
+const auth = useAuthStore();
+const canAddEmployee = computed(() => !id.value && !!opts.value.can?.manage && auth.can('add_employee'));
+const quickOpen = ref(false);
+function quickEmployee() {
+  if (!f.location_id) { message.warning(L('Pick the location first.', 'Primero elige la ubicación.')); return; }
+  quickOpen.value = true;
+}
+async function onEmployee(e) {
+  opts.value = { ...opts.value, employees: [...(opts.value.employees || []), { id: e.id, name: e.name }] };
+  f.employee_id = e.id;
+  await pickEmployee();
+}
+const locationPhone = computed(() => (opts.value.locations || []).find(l => l.id === f.location_id)?.main_phone || '');
+// After a device / login is saved in its frame: only those lists are read again, what is typed here stays.
+async function refreshLinked() {
+  try {
+    const r = await http.get(`itadmin/home-offices/${id.value || 0}`, !id.value && f.employee_id ? { employee_id: f.employee_id } : {});
+    const known = new Set(data.value.devices.map(x => x.id));
+    f.devices = [...f.devices.filter(x => r.devices.some(y => y.id === x)), ...r.devices.filter(x => !known.has(x.id) && (x.on || !id.value)).map(x => x.id)];
+    data.value = { ...data.value, devices: r.devices, firewalls: r.firewalls, logins: r.logins };
+  } catch (e) { message.error(errorOf(e)); }
+}
+const openDevice = (devId, tag) => openFrame(`/itadmin/assets?open=${devId}`, { title: tag, form: true, onSaved: refreshLinked });
+const newDevice = () => openFrame(`/itadmin/assets?new=1&home_network_id=${id.value}&location_id=${f.location_id}${emp.value ? `&employee_id=${emp.value.id}` : ''}`,
+  { title: L('New PC / device', 'Nueva PC / equipo'), form: true, onSaved: refreshLinked });
+const addLogin = () => openFrame(`/itadmin/passwords?ctx=1&employee_id=${emp.value.id}&location_id=${f.location_id}`, { title: L('Add login', 'Agregar acceso'), form: true, onSaved: refreshLinked });
+const loginGroups = computed(() => [['isp', L('Internet', 'Internet')], ['device', L('Devices', 'Equipos')], ['person', L('Personal', 'Personales')]]
+  .map(([key, label]) => ({ key, label, rows: (data.value.logins || []).filter(c => c.group === key) })).filter(g => g.rows.length));
+const shown = reactive({});
+const timers = [];
+async function reveal(c) {
+  try {
+    const r = await http.post(`itadmin/vault/${c.id}/reveal`);
+    shown[c.id] = [r.password, ...(r.extra || []).map(x => `${x.label || ''} ${x.value}`.trim()), r.secret].filter(Boolean).join(' · ') || '—';
+    timers.push(setTimeout(() => { delete shown[c.id]; }, 30000));
+  } catch (e) { message.error(errorOf(e)); }
+}
+onBeforeUnmount(() => timers.forEach(clearTimeout));
+async function copy(v) { if (!v) return; try { await navigator.clipboard.writeText(v); message.success(L('Copied', 'Copiado')); } catch { /* no clipboard */ } }
+
 async function pickEmployee() { if (!id.value) await load(); }
 
 async function save() {
@@ -310,6 +377,14 @@ onMounted(async () => {
 .it-muted { color: #6b7280; font-size: 12px; }
 .it-act { margin-left: 8px; }
 .ho-devs { display: flex; flex-direction: column; gap: 4px; }
+.ho-dev { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ho-plus { display: inline-block; margin-top: 4px; font-size: 13px; }
+.ho-newdev { margin-left: auto; color: #107c10; border-color: #107c10; }
+.ho-lg { margin: 10px 0 2px; font-size: 13px; font-weight: 700; color: #334155; }
+.ho-login { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(120px, 1fr) minmax(160px, 1.4fr) minmax(120px, 1fr); gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid #f1f5f9; }
+.ho-login > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ho-login.off { opacity: .55; }
+.ho-copy { cursor: copy; }
 .ho-new { display: flex; gap: 16px; margin-top: 10px; }
 .ho-map { display: flex; align-items: center; gap: 0; flex-wrap: wrap; padding: 8px 0; }
 .ho-node { display: flex; flex-direction: column; align-items: center; min-width: 120px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #fff; }

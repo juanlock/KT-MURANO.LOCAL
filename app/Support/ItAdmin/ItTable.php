@@ -75,6 +75,58 @@ class ItTable
         return response()->json(['rows' => $rows->values(), 'totalRows' => $total] + ($opts['extra'] ?? []));
     }
 
+    /**
+     * The same list protocol for rows built in PHP (no query), 2026-12-29: the Phone Directory. $cols = the keys that can be
+     * searched / filtered / sorted (text, "contains"; a value with 4+ digits and no letters also matches by digits only).
+     */
+    public static function respondRows(Request $request, \Illuminate\Support\Collection $rows, array $cols, string $defaultSort = 'name')
+    {
+        $has = function ($value, string $q): bool {
+            if (mb_stripos((string) $value, $q) !== false) {
+                return true;
+            }
+            $digits = preg_replace('/\D/', '', $q);
+
+            return strlen($digits) >= 4 && ! preg_match('/[a-z]/i', $q) && str_contains(preg_replace('/\D/', '', (string) $value), $digits);
+        };
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $rows = $rows->filter(fn ($r) => collect($cols)->contains(fn ($c) => $has($r[$c] ?? '', $search)));
+        }
+        foreach ((array) $request->input('colFilters', []) as $key => $value) {
+            $value = trim((string) $value);
+            if ($value !== '' && in_array($key, $cols, true)) {
+                $rows = $rows->filter(fn ($r) => $value === '(empty)' ? (string) ($r[$key] ?? '') === '' : $has($r[$key] ?? '', $value));
+            }
+        }
+        if ($key = $request->input('_colValues')) {
+            abort_unless(in_array($key, $cols, true), 422);
+
+            return response()->json(['values' => $rows->pluck($key)->filter()->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->take(200)->values()]);
+        }
+        $sorts = json_decode((string) $request->input('sorts', ''), true) ?: [[$defaultSort, 'asc']];
+        $sorts = array_filter((array) $sorts, fn ($s) => in_array($s[0] ?? '', $cols, true));
+        $list = $rows->values()->all();
+        usort($list, function ($a, $b) use ($sorts) {
+            foreach ($sorts as $s) {
+                [$x, $y] = [(string) ($a[$s[0]] ?? ''), (string) ($b[$s[0]] ?? '')];
+                if ($x === '' || $y === '') {
+                    $c = ($x === '') <=> ($y === '');   // empty values always last
+                } else {
+                    $c = strnatcasecmp($x, $y) * (strtolower($s[1] ?? 'asc') === 'desc' ? -1 : 1);
+                }
+                if ($c) {
+                    return $c;
+                }
+            }
+
+            return 0;
+        });
+        $limit = max(1, min(100000, (int) $request->input('limit', 50)));
+
+        return response()->json(['rows' => array_slice($list, (max(1, (int) $request->input('page', 1)) - 1) * $limit, $limit), 'totalRows' => count($list)]);
+    }
+
     private static function applySearch(Builder $q, string $search, array $cols): void
     {
         if ($search === '') {

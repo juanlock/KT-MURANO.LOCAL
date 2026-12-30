@@ -49,7 +49,7 @@ const toggleStatus = (r, on) => http.put(`itadmin/networks/${r.id}/status`, { ac
 const locationOptions = computed(() => sortByLabel((opts.value.locations || []).map(l => ({ value: l.id, label: l.name }))));
 
 const columns = computed(() => [
-  { key: 'person', title: L('Person', 'Persona'), core: true },
+  { key: 'person', title: L('Person', 'Persona'), core: true, format: r => [r.person, r.city && `(${r.city})`].filter(Boolean).join(' ') },
   { key: 'location', title: L('Location', 'Ubicación') },
   { key: 'home_address', title: L('Address', 'Dirección') },
   { key: 'range', title: L('Home network', 'Red de casa'), code: true },

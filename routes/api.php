@@ -1314,6 +1314,9 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         $em = \App\Http\Controllers\ItAdmin\ItEmployeeController::class;
         Route::get('employees-list', [$em, 'index']);
         Route::post('employees-list/{id}/inline', [$em, 'inline'])->whereNumber('id');
+        Route::get('employees-quick', [$em, 'quickOptions']); // HTD-IT v359: quick New employee (Home office form)
+        Route::post('employees-quick', [$em, 'quickStore']);
+        Route::get('phone-directory', [$em, 'phoneDirectory']); // HTD-IT 2026-12-29
         Route::get('employees/{id}/summary', [$em, 'show'])->whereNumber('id');
         Route::post('employees/{id}/summary/{section}', [$em, 'save'])->whereNumber('id');
         $fm = \App\Http\Controllers\ItAdmin\ItFloorMapController::class;
@@ -1379,6 +1382,7 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         Route::post('c/applications/{id}/logo', [$ct, 'appLogo'])->whereNumber('id');
         Route::get('dashboard', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'index']);
         Route::get('dashboard/alerts', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'alerts']);
+        Route::post('dashboard/ping', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'ping']);
         Route::get('dashboard/alert-events', [\App\Http\Controllers\ItAdmin\ItDashboardController::class, 'alertEvents']);
         // Monitoring (2026-12-13): Murano's own Nagios-like monitor.
         $mo = \App\Http\Controllers\ItAdmin\ItMonitorController::class;
@@ -1405,6 +1409,8 @@ Route::post('company/{id}/menu-own', "hrm\CompanyController@setMenuOwn")->whereN
         // 2026-12-24 (HTD-IT v340): a host's Branch / Type on all its checks, "Copy an existing device", the NSClient++ installer ZIP.
         Route::post('monitoring/hosts/set', [$mo, 'hostSet']);
         Route::post('monitoring/hosts/clone', [$mo, 'hostClone']);
+        Route::get('monitoring/hosts/panel', [$mo, 'hostPanel']);
+        Route::post('monitoring/hosts/from-ips', [$mo, 'hostsFromIps']);
         Route::get('monitoring/installer', [$mo, 'installerInfo']);
         Route::get('monitoring/installer-zip', [$mo, 'installerZip']);
         Route::get('locations/{id}/scan', [$sc, 'locationInfo'])->whereNumber('id');
