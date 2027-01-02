@@ -133,6 +133,8 @@ class FrontPageMenu
         $entry = public_path($s->front_page_path);
         $dir = dirname($entry);
 
+        // A site whose menu says "you are here" (aria-current): each page marks its own link, not the front page's.
+        $marksPage = str_contains((string) json_encode([$current, $items]), 'aria-current');
         $pages = 0;
         foreach (self::htmlFiles($dir) as $file) {
             // On other pages, a section link ("#about") must go back to the
@@ -152,6 +154,15 @@ class FrontPageMenu
             $home = str_repeat('../', $depth).$entryName;
             $pageItems = $es ? self::spanish($items, $dir) : $items;
             $html = self::render($isEntry ? $pageItems : self::pointSectionsHome($pageItems, $home));
+            if ($marksPage) {
+                $html = preg_replace('/\s+aria-current="[^"]*"/', '', $html);
+                $here = $depth ? basename(dirname($file)).'.html' : basename($file); // an article marks its list (noticias/x -> noticias.html)
+                $html = str_replace('href="'.$here.'"', 'href="'.$here.'" aria-current="page"', $html);
+            }
+            // A page in a folder reaches the site's pages through ../ (2027-01-01: the links of noticias/x.html broke).
+            if ($depth) {
+                $html = preg_replace('~(\shref=")(?![a-z][a-z0-9+.-]*:|[/#"]|\.\./)~i', '${1}'.str_repeat('../', $depth), $html);
+            }
 
             $new = preg_replace_callback('/'.preg_quote(self::START, '/').'.*?'.preg_quote(self::END, '/').'/s',
                 fn () => self::START.$html.self::END, $doc, -1, $n);

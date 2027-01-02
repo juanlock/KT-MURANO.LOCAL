@@ -227,7 +227,7 @@ class SiteStructure
         $e = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
         $top = preg_replace_callback('~(<title[^>]*>)(.*?)(</title>)~is', fn ($m) => $m[1].$e.' | '.$m[2].$m[3], $p['before'], 1);
         $top = preg_replace('~<meta name="description"[^>]*>~i', '', $top);
-        $top = preg_replace('~\s+class="?on"?\s+aria-current="?page"?~i', '', $top); // the menu's "you are here"
+        $top = preg_replace('~(\s+class="?on"?)?\s+aria-current="?page"?~i', '', $top); // the menu's "you are here"
         $top = preg_replace('~</head>~i', self::PAGE_MARK.'</head>', $top, 1);
         File::put("{$dir}/{$slug}.html", $top."\n<section class=\"b rojo\"><h1>{$e}</h1></section>\n".$p['after'], true);
 

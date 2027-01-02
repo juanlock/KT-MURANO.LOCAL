@@ -278,6 +278,35 @@ class WebsiteContent
         return $report;
     }
 
+    /**
+     * "Partido político" (2027-01-01): its menu becomes a real list, which is what the Menu editor (FrontPageMenu) reads.
+     * display:contents keeps it looking the same. Safe to run twice; returns the pages changed.
+     */
+    public static function upgradeMenu(string $dir): int
+    {
+        $n = 0;
+        foreach (self::pages($dir, true) as $f) {
+            $html = (string) file_get_contents($f);
+            $new = preg_replace_callback('~<nav>((?:<a\b[^>]*>[^<]*</a>)+)</nav>~', fn ($m) => '<nav><ul>'.preg_replace('~<a\b.*?</a>~', '<li>$0</li>',
+                preg_replace('~\sclass="?on"?\s+aria-current="?page"?~', ' aria-current="page"', $m[1])).'</ul></nav>', $html);
+            if (is_string($new) && $new !== $html) {
+                File::put($f, $new, true);
+                $n++;
+            }
+        }
+        $css = is_file($dir.'/style.css') ? (string) file_get_contents($dir.'/style.css') : '';
+        if (str_contains($css, 'nav a.on{') && ! str_contains($css, 'nav ul')) {
+            File::put($dir.'/style.css', str_replace('nav a.on{', 'nav ul,nav li{display:contents}nav a[aria-current]{', $css), true);
+            $v = substr(md5_file($dir.'/style.css'), 0, 8);
+            foreach (self::pages($dir, true) as $f) {
+                $html = (string) file_get_contents($f);
+                File::put($f, preg_replace('~(href="(?:\.\./)?style\.css)(?:\?v=\w+)?"~', '$1?v='.$v.'"', $html), true);
+            }
+        }
+
+        return $n;
+    }
+
     /** @return string[] */
     private static function pages(string $dir, bool $deep = false): array
     {
