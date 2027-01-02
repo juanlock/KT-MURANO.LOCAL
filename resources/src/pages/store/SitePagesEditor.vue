@@ -7,29 +7,29 @@
       <!-- toolbar -->
       <div class="sp-bar">
         <a-space wrap>
-          <a-tooltip :title="full ? 'Exit full screen' : 'Full screen'">
+          <a-tooltip :title="full ? tr('Exit full screen', 'Salir de pantalla completa') : tr('Full screen', 'Pantalla completa')">
             <a-button @click="full = !full">
               <template #icon><FullscreenExitOutlined v-if="full" /><FullscreenOutlined v-else /></template>
             </a-button>
           </a-tooltip>
-          <span class="sp-bar-label">Page</span>
+          <span class="sp-bar-label">{{ tr('Page', 'Página') }}</span>
           <a-select :value="current?.file" style="min-width: 240px" :options="pageOptions" @change="f => open(f)" />
-          <a-segmented v-model:value="view" :options="[{ label: 'Visual', value: 'visual' }, { label: 'List', value: 'list' }]" />
+          <a-segmented v-model:value="view" :options="[{ label: 'Visual', value: 'visual' }, { label: tr('List', 'Lista'), value: 'list' }]" />
           <a-segmented
             v-if="view === 'visual'" v-model:value="device"
-            :options="[{ label: 'Desktop', value: 'desktop' }, { label: 'Mobile', value: 'mobile' }]"
+            :options="[{ label: tr('Desktop', 'PC'), value: 'desktop' }, { label: tr('Mobile', 'Teléfono'), value: 'mobile' }]"
           />
         </a-space>
         <a-space wrap>
           <a-button v-if="current" :href="current.url" target="_blank" rel="noopener">
-            <template #icon><EyeOutlined /></template> View live
+            <template #icon><EyeOutlined /></template> {{ tr('View live', 'Ver en vivo') }}
           </a-button>
-          <a-button v-if="dirtyCount" @click="discard">Discard changes</a-button>
+          <a-button v-if="dirtyCount" @click="discard">{{ tr('Discard changes', 'Descartar cambios') }}</a-button>
           <a-popconfirm
-            v-if="current?.edited" title="Undo ALL saved edits of this page and put back the imported version?"
-            ok-text="Restore" ok-type="danger" @confirm="restore"
+            v-if="current?.edited" :title="tr('Undo ALL saved edits of this page and put back the imported version?', '¿Deshacer TODOS los cambios guardados de esta página y volver a la versión original?')"
+            :ok-text="tr('Restore', 'Volver')" ok-type="danger" @confirm="restore"
           >
-            <a-button danger :loading="restoring">Restore original</a-button>
+            <a-button danger :loading="restoring">{{ tr('Restore original', 'Volver al original') }}</a-button>
           </a-popconfirm>
           <a-badge :count="dirtyCount" :offset="[-4, 2]">
             <a-button type="primary" :loading="saving" :disabled="!dirtyCount" @click="save">
@@ -52,77 +52,77 @@
           <!-- side panel -->
           <div class="sp-side">
             <template v-if="sel?.type === 'text'">
-              <div class="sp-side-title">Text</div>
+              <div class="sp-side-title">{{ tr('Text', 'Texto') }}</div>
               <a-textarea v-model:value="edits.texts[sel.id]" :auto-size="{ minRows: 3, maxRows: 12 }" @input="pushText(sel.id)" />
-              <div class="sp-side-hint">Or type directly on the page.</div>
+              <div class="sp-side-hint">{{ tr('Or type directly on the page.', 'O escribe directamente en la página.') }}</div>
               <template v-if="selLink">
-                <div class="sp-side-title" style="margin-top: 14px">This text is a link — it goes to</div>
+                <div class="sp-side-title" style="margin-top: 14px">{{ tr('This text is a link — it goes to', 'Este texto es un enlace; abre') }}</div>
                 <a-auto-complete v-model:value="edits.links[selLink.id]" :options="linkTargets" style="width: 100%" placeholder="page.html, #section, https://…" />
               </template>
-              <a-button v-if="isTextChanged(sel.id)" size="small" style="margin-top: 12px" @click="undoText(sel.id)">Undo this text</a-button>
+              <a-button v-if="isTextChanged(sel.id)" size="small" style="margin-top: 12px" @click="undoText(sel.id)">{{ tr('Undo this text', 'Deshacer este texto') }}</a-button>
             </template>
 
             <template v-else-if="sel?.type === 'image'">
-              <div class="sp-side-title">Picture</div>
+              <div class="sp-side-title">{{ tr('Picture', 'Foto') }}</div>
               <div class="sp-side-img"><img :src="previewOf(selImage)" alt="" /></div>
               <a-space direction="vertical" style="width: 100%">
                 <a-upload :show-upload-list="false" accept="image/jpeg,image/png,image/webp,image/gif" :before-upload="f => upload(selImage, f)">
-                  <a-button block :loading="uploadingId === selImage.id"><template #icon><UploadOutlined /></template> Upload a new picture</a-button>
+                  <a-button block :loading="uploadingId === selImage.id"><template #icon><UploadOutlined /></template> {{ tr('Upload a new picture', 'Subir otra foto') }}</a-button>
                 </a-upload>
-                <a-button block @click="pickFromGallery(selImage)"><template #icon><PictureOutlined /></template> Choose from Gallery</a-button>
+                <a-button block @click="pickFromGallery(selImage)"><template #icon><PictureOutlined /></template> {{ tr('Choose from Gallery', 'Elegir de la Galería') }}</a-button>
                 <template v-if="!selImage.bg">
-                  <div class="sp-side-title" style="margin-top: 6px">{{ selImage.popup ? 'Caption' : 'Description (for Google / blind visitors)' }}</div>
+                  <div class="sp-side-title" style="margin-top: 6px">{{ selImage.popup ? tr('Caption', 'Leyenda') : tr('Description (for Google / blind visitors)', 'Descripción (para Google y personas ciegas)') }}</div>
                   <a-input v-model:value="edits.images[selImage.id].alt" />
                 </template>
                 <template v-if="selLink && !selImage.popup">
-                  <div class="sp-side-title" style="margin-top: 6px">Clicking the picture goes to</div>
+                  <div class="sp-side-title" style="margin-top: 6px">{{ tr('Clicking the picture goes to', 'Al pulsar la foto abre') }}</div>
                   <a-auto-complete v-model:value="edits.links[selLink.id]" :options="linkTargets" style="width: 100%" />
                 </template>
-                <a-button v-if="isImageChanged(selImage)" size="small" @click="undoImage(selImage)">Undo this picture</a-button>
+                <a-button v-if="isImageChanged(selImage)" size="small" @click="undoImage(selImage)">{{ tr('Undo this picture', 'Deshacer esta foto') }}</a-button>
               </a-space>
             </template>
 
             <template v-else-if="sel?.type === 'link'">
-              <div class="sp-side-title">Link (button / icon)</div>
+              <div class="sp-side-title">{{ tr('Link (button / icon)', 'Enlace (botón o ícono)') }}</div>
               <div class="sp-side-hint" style="margin-bottom: 8px">{{ selLink.label || 'No text — an icon or button.' }}</div>
               <a-auto-complete v-model:value="edits.links[selLink.id]" :options="linkTargets" style="width: 100%" placeholder="page.html, #section, https://…" />
-              <a-button v-if="edits.links[selLink.id] !== selLink.href" size="small" style="margin-top: 12px" @click="edits.links[selLink.id] = selLink.href">Undo this link</a-button>
+              <a-button v-if="edits.links[selLink.id] !== selLink.href" size="small" style="margin-top: 12px" @click="edits.links[selLink.id] = selLink.href">{{ tr('Undo this link', 'Deshacer este enlace') }}</a-button>
             </template>
 
             <template v-else>
               <div class="sp-steps">
-                <div><span>1</span> <b>Click any text</b> on the page and type over it.</div>
-                <div><span>2</span> <b>Click a picture</b> to upload a new one or choose one from the Gallery.</div>
-                <div><span>3</span> Press <b>Save</b>. Changed spots are outlined in <em class="sp-orange">orange</em>.</div>
+                <div><span>1</span> <b>{{ tr('Click any text', 'Pulsa un texto') }}</b> {{ tr('on the page and type over it.', 'de la página y escribe encima.') }}</div>
+                <div><span>2</span> <b>{{ tr('Click a picture', 'Pulsa una foto') }}</b> {{ tr('to upload a new one or choose one from the Gallery.', 'para subir otra o elegir una de la Galería.') }}</div>
+                <div><span>3</span> {{ tr('Press Save. Changed spots are outlined in orange.', 'Pulsa Guardar. Lo cambiado se marca en naranja.') }}</div>
               </div>
               <div v-if="titleText" style="margin-top: 16px">
-                <div class="sp-side-title">Browser tab title</div>
+                <div class="sp-side-title">{{ tr('Browser tab title', 'Título de la pestaña') }}</div>
                 <a-input v-model:value="edits.texts[titleText.id]" />
               </div>
               <div class="sp-side-hint" style="margin-top: 16px">
-                The menu at the top is edited in the <b>Website menu</b> tab.
+                {{ tr('The menu at the top is edited in the Menu tab.', 'El menú de arriba se cambia en la pestaña Menú.') }}
               </div>
-              <a-button v-if="current?.sections?.length" block style="margin-top: 14px" @click="view = 'list'; tab = 'sections'">
+              <a-button v-if="isSuper && current?.sections?.length" block style="margin-top: 14px" @click="view = 'list'; tab = 'sections'">
                 Page sections &amp; embeds ({{ current.sections.length }})
               </a-button>
-              <div v-if="current?.sections?.length" class="sp-side-hint">Change a whole block of the page, e.g. replace a booking calendar.</div>
+              <div v-if="isSuper && current?.sections?.length" class="sp-side-hint">Change a whole block of the page, e.g. replace a booking calendar.</div>
             </template>
-            <a-button v-if="sel" type="link" size="small" style="padding: 0; margin-top: 16px" @click="select(null)">← Back to help</a-button>
+            <a-button v-if="sel" type="link" size="small" style="padding: 0; margin-top: 16px" @click="select(null)">{{ tr('← Back to help', '← Volver a la ayuda') }}</a-button>
           </div>
         </div>
 
         <!-- ===================== LIST ===================== -->
         <div v-if="view === 'list' && current">
           <a-tabs v-model:activeKey="tab" size="small">
-            <a-tab-pane key="texts" :tab="`Texts (${current.texts.length})`">
-              <a-input-search v-model:value="filter" placeholder="Find text…" allow-clear size="small" style="max-width: 280px; margin-bottom: 10px" />
+            <a-tab-pane key="texts" :tab="`${tr('Texts', 'Textos')} (${current.texts.length})`">
+              <a-input-search v-model:value="filter" :placeholder="tr('Find text…', 'Buscar texto…')" allow-clear size="small" style="max-width: 280px; margin-bottom: 10px" />
               <div v-for="t in filteredTexts" :key="t.id" class="sp-text">
                 <a-tag class="sp-el">{{ t.tag || 'text' }}</a-tag>
                 <a-textarea v-model:value="edits.texts[t.id]" :auto-size="{ minRows: 1, maxRows: 8 }" :class="{ changed: isTextChanged(t.id) }" />
               </div>
               <a-empty v-if="!filteredTexts.length" />
             </a-tab-pane>
-            <a-tab-pane key="images" :tab="`Pictures (${current.images.length})`">
+            <a-tab-pane key="images" :tab="`${tr('Pictures', 'Fotos')} (${current.images.length})`">
               <div class="sp-images">
                 <div v-for="img in current.images" :key="img.id" class="sp-img" :class="{ changed: isImageChanged(img) }">
                   <a :href="previewOf(img)" target="_blank" rel="noopener" class="sp-thumb"><img :src="previewOf(img)" alt="" loading="lazy" /></a>
@@ -131,19 +131,19 @@
                       <a-button size="small" :loading="uploadingId === img.id"><template #icon><UploadOutlined /></template>Upload</a-button>
                     </a-upload>
                     <a-button size="small" @click="pickFromGallery(img)"><template #icon><PictureOutlined /></template>Gallery</a-button>
-                    <a-button v-if="isImageChanged(img)" size="small" @click="undoImage(img)">Undo</a-button>
+                    <a-button v-if="isImageChanged(img)" size="small" @click="undoImage(img)">{{ tr('Undo', 'Deshacer') }}</a-button>
                   </a-space>
                 </div>
               </div>
             </a-tab-pane>
-            <a-tab-pane key="links" :tab="`Links (${current.links.length})`">
-              <a-input-search v-model:value="filter" placeholder="Find link…" allow-clear size="small" style="max-width: 280px; margin-bottom: 10px" />
+            <a-tab-pane key="links" :tab="`${tr('Links', 'Enlaces')} (${current.links.length})`">
+              <a-input-search v-model:value="filter" :placeholder="tr('Find link…', 'Buscar enlace…')" allow-clear size="small" style="max-width: 280px; margin-bottom: 10px" />
               <div v-for="l in filteredLinks" :key="l.id" class="sp-link">
                 <span class="sp-link-label" :title="l.label">{{ l.label || '(no text)' }}</span>
                 <a-input v-model:value="edits.links[l.id]" size="small" :class="{ changed: edits.links[l.id] !== l.href }" />
               </div>
             </a-tab-pane>
-            <a-tab-pane key="sections" :tab="`Page sections (${(current.sections || []).length})`">
+            <a-tab-pane v-if="isSuper" key="sections" :tab="`Page sections (${(current.sections || []).length})`">
               <div class="sp-side-hint" style="margin-bottom: 10px">
                 The blocks the page's menu jumps to (e.g. <b>#booking</b>) and every block with an embedded frame or script.
                 Edit a block's HTML, or swap an old booking calendar for ours.
@@ -230,8 +230,13 @@ import {
   EyeOutlined, UploadOutlined, PictureOutlined, SaveOutlined, FullscreenOutlined, FullscreenExitOutlined,
 } from '@ant-design/icons-vue';
 import http from '../../lib/http';
+import { useTr } from '../../lib/useTr';
+import { useAuthStore } from '../../stores/auth';
 import { uploadForm } from '../../lib/upload';
 import { sortByLabel } from '../../lib/filterOptions';
+
+const tr = useTr();
+const isSuper = computed(() => useAuthStore().user?.type === 'SuperAdmin'); // a block's raw HTML: SuperAdmin only
 
 const loadingList = ref(true);
 const loadingPage = ref(false);

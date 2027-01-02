@@ -1,0 +1,166 @@
+{
+    "social": [
+        {
+            "url": "https://www.instagram.com/apraoficial/",
+            "title": "",
+            "text": "",
+            "embed": true
+        },
+        {
+            "url": "https://www.facebook.com/APRA-Oficial-505028896291420/",
+            "title": "",
+            "text": "",
+            "embed": true
+        },
+        {
+            "url": "https://twitter.com/apraint",
+            "title": "",
+            "text": "Comunicados y posición del partido.",
+            "embed": false
+        },
+        {
+            "url": "https://apraperu.com/",
+            "title": "Sitio web",
+            "text": "Noticias, artículos y eventos.",
+            "embed": false
+        }
+    ],
+    "people": [
+        {
+            "name": "César Trelles Lara",
+            "role": "Presidente del partido",
+            "text": "",
+            "image": "",
+            "url": ""
+        },
+        {
+            "name": "Mauricio Mulder Bedoya",
+            "role": "Presidente de la Dirección Nacional Política",
+            "text": "",
+            "image": "",
+            "url": ""
+        },
+        {
+            "name": "Benigno Chirinos Sotelo",
+            "role": "Secretario general político",
+            "text": "",
+            "image": "",
+            "url": ""
+        },
+        {
+            "name": "Belén García Mendoza",
+            "role": "Secretaria general institucional",
+            "text": "",
+            "image": "",
+            "url": ""
+        }
+    ],
+    "services": [
+        {
+            "title": "Defensa del ciudadano",
+            "text": "Orientación sobre trámites y reclamos ante entidades públicas.",
+            "url": ""
+        },
+        {
+            "title": "Capacitación",
+            "text": "Talleres y cursos para militantes, dirigentes y vecinos.",
+            "url": ""
+        },
+        {
+            "title": "Mypes y producción",
+            "text": "Asesoría a emprendedores y pequeños negocios.",
+            "url": ""
+        },
+        {
+            "title": "Juventudes",
+            "text": "Encuentros, voluntariado y formación para jóvenes.",
+            "url": ""
+        },
+        {
+            "title": "Mujer",
+            "text": "Espacios de participación y apoyo para mujeres.",
+            "url": ""
+        },
+        {
+            "title": "Cultura y deporte",
+            "text": "Actividades culturales, peñas y campeonatos.",
+            "url": ""
+        }
+    ],
+    "activities": [
+        {
+            "title": "Cien años del APRA",
+            "date": "Mayo de 2024",
+            "text": "El 7 de mayo se cumplieron cien años de la entrega de la bandera indoamericana en México.",
+            "image": "img/centenario.jpg",
+            "url": "https://apraperu.com/el-apra-continental-cumple-100-anos/"
+        },
+        {
+            "title": "Segundo encuentro regional de la JAP",
+            "date": "24 de setiembre de 2023",
+            "text": "La Juventud Aprista Peruana de La Libertad convocó a su encuentro en la Casa del Pueblo de Trujillo.",
+            "image": "img/encuentro-jap.jpg",
+            "url": "https://apraperu.com/segundo-encuentro-regional-la-libertad-de-la-jap/"
+        },
+        {
+            "title": "Presentación de «Armando por siempre»",
+            "date": "2023",
+            "text": "Germán Luna Segura presentó su libro en el Comité Distrital de Lince, con Mauricio Mulder en el discurso de fondo.",
+            "image": "img/libro-armando.jpg",
+            "url": "https://apraperu.com/armando-por-siempre/"
+        },
+        {
+            "title": "92 años con el pueblo",
+            "date": "20 de setiembre de 2022",
+            "text": "Romería, movilización a la Casa del Pueblo y ceremonia por el aniversario del partido.",
+            "image": "img/aniversario-92.jpg",
+            "url": "https://apraperu.com/92o-aniversario-del-partido-aprista-peruano/"
+        }
+    ],
+    "areas": [
+        {
+            "area": "Organización y Movilización",
+            "person": "Enrique Melgar Moscoso"
+        },
+        {
+            "area": "Capacitación y UPGP",
+            "person": "Álvaro Quispe Pérez"
+        },
+        {
+            "area": "Formación Política",
+            "person": "Giovanna Temple Dueñas"
+        },
+        {
+            "area": "Producción y Mypes",
+            "person": "Hernán Echevarría Ardiles"
+        },
+        {
+            "area": "Juventudes",
+            "person": "César Aranguren García"
+        },
+        {
+            "area": "Mujer",
+            "person": "Laura Angulo Robles"
+        },
+        {
+            "area": "Cultura",
+            "person": "Rosa Bazán Flores"
+        },
+        {
+            "area": "Asuntos Deportivos",
+            "person": "Félix Manrique Huamán"
+        },
+        {
+            "area": "Prensa y Difusión",
+            "person": "Pedro Palma Morales"
+        },
+        {
+            "area": "Relaciones Internacionales",
+            "person": "Gerardo Morris Abarca"
+        },
+        {
+            "area": "Defensa del Ciudadano",
+            "person": "Rafael Zevallos Bueno"
+        }
+    ]
+}

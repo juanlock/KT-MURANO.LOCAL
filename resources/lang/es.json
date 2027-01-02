@@ -426,5 +426,14 @@
     ":name is already an employee of this company.": ":name ya es empleado(a) de esta compañía.",
     "The company has no office shift yet: create one in Human Resources first.": "La compañía todavía no tiene un turno de trabajo: créalo primero en Recursos Humanos.",
     "Type the whole e-mail address.": "Escribe el correo completo.",
-    "This e-mail address is not valid.": "Este correo no es válido."
+    "This e-mail address is not valid.": "Este correo no es válido.",
+    "The link is not valid": "El enlace no es válido",
+    "The picture is not valid": "La foto no es válida",
+    "Fill in the required fields": "Completa los campos obligatorios",
+    "Someone else changed this list. It was loaded again.": "Otra persona cambió esta lista. Se volvió a cargar.",
+    "This page changed since you opened it. It was loaded again.": "Esta página cambió desde que la abriste. Se volvió a cargar.",
+    "The sections of this page cannot be managed here.": "Las secciones de esta página no se pueden administrar aquí.",
+    "This section came with the website: hide it instead.": "Esta sección vino con el sitio: ocúltala en vez de eliminarla.",
+    "There is already a page with that name": "Ya existe una página con ese nombre",
+    "This page came with the website and cannot be deleted here.": "Esta página vino con el sitio y no se puede eliminar aquí."
 }

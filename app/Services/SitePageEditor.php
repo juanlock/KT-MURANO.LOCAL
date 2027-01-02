@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Not editable here on purpose: <head> (except the <title>), scripts/styles,
  * the navigation menu between the <!--murano-menu--> markers (Store -> Menu
- * edits that) and the Murano store bar.
+ * edits that), the Murano store bar and the <!--murano-list:x--> lists
+ * (Website -> Site content, App\Support\WebsiteContent).
  *
  * Every segment is addressed by its token index, and every save must send the
  * page `version` (md5) it was loaded with, so an edit never lands on a page
@@ -175,9 +176,9 @@ class SitePageEditor
         $skip = 0;
         foreach ($tokens as $i => [$raw, $start]) {
             if (str_starts_with($raw, '<!--')) {
-                if (preg_match('~^<!--\s*(murano-menu|murano:store-bar)\s*-->$~', $raw)) {
+                if (preg_match('~^<!--\s*(murano-menu|murano:store-bar|murano-list:[a-z0-9:]+)\s*-->$~', $raw)) {
                     $skip++;
-                } elseif (preg_match('~^<!--\s*(/murano-menu|/murano:store-bar)\s*-->$~', $raw)) {
+                } elseif (preg_match('~^<!--\s*(/murano-menu|/murano:store-bar|/murano-list:[a-z]+)\s*-->$~', $raw)) {
                     $skip = max(0, $skip - 1);
                 }
 
@@ -528,6 +529,7 @@ CSS;
         abort_unless(is_file($orig), 422, 'This page has no edits to undo.');
         copy($orig, $abs);
         @unlink($orig);
+        \App\Support\WebsiteContent::publish(dirname($abs)); // its lists, as they are today
 
         return self::load($companyId, $file);
     }
@@ -567,9 +569,9 @@ CSS;
         $openLink = null;
         foreach ($m[0] as $i => [$raw, $start]) {
             if (str_starts_with($raw, '<!--')) {
-                if (preg_match('~^<!--\s*(murano-menu|murano:store-bar)\s*-->$~', $raw)) {
+                if (preg_match('~^<!--\s*(murano-menu|murano:store-bar|murano-list:[a-z0-9:]+)\s*-->$~', $raw)) {
                     $skip++;
-                } elseif (preg_match('~^<!--\s*(/murano-menu|/murano:store-bar)\s*-->$~', $raw)) {
+                } elseif (preg_match('~^<!--\s*(/murano-menu|/murano:store-bar|/murano-list:[a-z]+)\s*-->$~', $raw)) {
                     $skip = max(0, $skip - 1);
                 }
 
@@ -710,6 +712,28 @@ CSS;
     public static function forgetOriginals(int $companyId): void
     {
         \Illuminate\Support\Facades\File::deleteDirectory(storage_path('app/'.self::ORIGINALS.'/company_'.$companyId));
+    }
+
+    /** The page has edits made in Website -> Pages. */
+    public static function isEdited(int $companyId, string $file): bool
+    {
+        return is_file(self::originalPath($companyId, $file));
+    }
+
+    public static function originalFile(int $companyId, string $file): string
+    {
+        return self::originalPath($companyId, $file);
+    }
+
+    /** Keep the page's first version before changing it (App\Support\SiteStructure). */
+    public static function keep(int $companyId, string $file): void
+    {
+        self::keepOriginal(self::path($companyId, $file), self::originalPath($companyId, $file));
+    }
+
+    public static function forgetOriginal(int $companyId, string $file): void
+    {
+        @unlink(self::originalPath($companyId, $file));
     }
 
     private static function keepOriginal(string $abs, string $orig): void

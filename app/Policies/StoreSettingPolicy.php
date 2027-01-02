@@ -34,6 +34,22 @@ class StoreSettingPolicy
     }
 
     /**
+     * Admin Website (2027-01-01): the pages and menu of the company's own website -- website_content, or the store's
+     * settings permission as before. Building the website itself is Website Management: SuperAdmin only.
+     */
+    public function content(User $user)
+    {
+        $p = Permission::where('name', 'website_content')->first();
+
+        return ($p && $user->hasRole($p->roles)) || $this->view($user);
+    }
+
+    public function build(User $user)
+    {
+        return $user->type === 'SuperAdmin';
+    }
+
+    /**
      * Determine whether the user can create models.
      *
      * @return mixed

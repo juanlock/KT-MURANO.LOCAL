@@ -236,6 +236,7 @@ export const MIGRATED_ROUTES = {
     '/app/gallery': '/gallery',
     '/app/website/portfolio': '/website/portfolio',
     '/app/website/settings': '/website/settings',
+    '/app/website/admin': '/website/admin',
     '/app/intranet/home': '/intranet',
     '/app/intranet/calendar': '/intranet/calendar',
     '/app/intranet/files': '/intranet/files',
@@ -555,12 +556,21 @@ export const MENU = [
         icon: 'globe',
         label: 'Website_Management',
         permissions: ['Store_settings_view'],
+        superAdminOnly: true, // building a website is the SuperAdmin's (user, 2027-01-01); a company has Admin Website
         // Front page, Homepage blocks, Pages, Menus, Hero, Branding, SEO... are TABS of
         // Website settings (no separate menu entries -- user's request, 2026-10-06).
         // Gallery and Portfolio are their own menus (Gallery below, Portfolio = the Portfolio module).
         children: [
             { label: 'Website_Settings', to: '/app/website/settings', permissions: ['Store_settings_view'] },
         ],
+    },
+    {
+        // Admin Website (2027-01-01): a company manages its own website's content, menu, structure and contact form.
+        key: 'admin_website',
+        icon: 'globe',
+        label: 'Admin_Website',
+        to: '/app/website/admin',
+        permissions: ['website_content'],
     },
     {
         // Gallery (its own module since 2026-10-06): the company's pictures, shown on the

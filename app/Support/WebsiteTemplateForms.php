@@ -105,7 +105,7 @@ class WebsiteTemplateForms
     }
 
     /** The company's website contact form: the one made before, else a new one; the Forms module switched on. */
-    private static function ensureForm(int $companyId): object
+    public static function ensureForm(int $companyId): object
     {
         return DB::transaction(function () use ($companyId) {
             $s = DB::table('settings')->where('company_id', $companyId)->whereNull('deleted_at')->first();

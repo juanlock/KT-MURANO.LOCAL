@@ -627,11 +627,11 @@ const routes = [
             { path: 'store/reviews', name: 'store-reviews', component: StoreReviews, meta: { title: 'Product Reviews', permission: 'Store_settings_view' } },
             { path: 'store/returns', name: 'store-returns', component: StoreReturns, meta: { title: 'Returns Requests', permission: 'Orders_view' } },
             // Pages and Menus: Website Management (2026-10-06).
-            { path: 'store/menus', name: 'store-menus', redirect: '/website/menus' },
+            { path: 'store/menus', name: 'store-menus', redirect: '/website/admin?tab=menu' },
             { path: 'store/coupons', name: 'store-coupons', component: StoreCoupons, meta: { title: 'Coupons', permission: 'Store_settings_view' } },
             { path: 'store/tax-rates', name: 'store-tax-rates', component: StoreTaxRates, meta: { title: 'Tax Rates', permission: 'Store_settings_view' } },
             { path: 'store/pending-customers', name: 'store-pending-customers', component: StorePendingCustomers, meta: { title: 'Pending Customers', permission: 'Store_settings_view' } },
-            { path: 'store/pages', name: 'store-pages', redirect: '/website/pages' },
+            { path: 'store/pages', name: 'store-pages', redirect: '/website/admin?tab=pages' },
             { path: 'store/popups', name: 'store-popups', component: StorePopups, meta: { title: 'Popup Messages', permission: 'Store_settings_view' } },
             { path: 'store/shipping-methods', name: 'store-shipping-methods', component: StoreShippingMethods, meta: { title: 'Shipping Methods', permission: 'Store_settings_view' } },
             { path: 'store/shipping-zones', name: 'store-shipping-zones', component: StoreShippingZones, meta: { title: 'Shipping Zones', permission: 'Store_settings_view' } },
@@ -651,15 +651,17 @@ const routes = [
             // Website Management (split from the Store, 2026-10-06): the Store Settings page in
             // its "website" scope, one route per tab (= one menu entry each), + Gallery / Portfolio.
             { path: 'website', redirect: '/website/front-page' },
-            { path: 'website/front-page', name: 'website-front-page', component: StoreSettings, meta: { title: 'Website · Front page', permission: 'Store_settings_view', scope: 'website', tab: 'front_page' } },
-            { path: 'website/homepage', name: 'website-homepage', component: StoreSettings, meta: { title: 'Website · Homepage blocks', permission: 'Store_settings_view', scope: 'website', tab: 'homepage', sub: 'blocks' } },
-            { path: 'website/pages', name: 'website-pages', component: StoreSettings, meta: { title: 'Website · Pages', permission: 'Store_settings_view', scope: 'website', tab: 'homepage', sub: 'pages' } },
-            { path: 'website/menus', name: 'website-menus', component: StoreSettings, meta: { title: 'Website · Menus', permission: 'Store_settings_view', scope: 'website', tab: 'homepage', sub: 'menu' } },
-            { path: 'website/hero', name: 'website-hero', component: StoreSettings, meta: { title: 'Website · Hero', permission: 'Store_settings_view', scope: 'website', tab: 'hero' } },
+            { path: 'website/front-page', name: 'website-front-page', component: StoreSettings, meta: { title: 'Website · Front page', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'front_page' } },
+            { path: 'website/homepage', name: 'website-homepage', component: StoreSettings, meta: { title: 'Website · Homepage blocks', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'homepage', sub: 'blocks' } },
+            { path: 'website/pages', name: 'website-pages', component: StoreSettings, meta: { title: 'Website · Pages', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'homepage', sub: 'pages' } },
+            { path: 'website/menus', name: 'website-menus', component: StoreSettings, meta: { title: 'Website · Menus', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'homepage', sub: 'menu' } },
+            { path: 'website/hero', name: 'website-hero', component: StoreSettings, meta: { title: 'Website · Hero', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'hero' } },
             // The one menu entry: opens on the Front page tab (the other routes above stay as deep links).
-            { path: 'website/settings', name: 'website-settings', component: StoreSettings, meta: { title: 'Website · Settings', permission: 'Store_settings_view', scope: 'website', tab: 'front_page' } },
+            { path: 'website/settings', name: 'website-settings', component: StoreSettings, meta: { title: 'Website · Settings', permission: 'Store_settings_view', scope: 'website', superAdminOnly: true, tab: 'front_page' } },
             // Gallery: its own module since 2026-10-06.
             { path: 'gallery', name: 'gallery', component: StoreGallery, meta: { title: 'Gallery', permission: 'Store_settings_view' } },
+            { path: 'website/admin', name: 'website-admin', component: () => import('../pages/website/AdminWebsite.vue'), meta: { title: 'Admin_Website', permission: 'website_content' } },
+            { path: 'website/content', redirect: '/website/admin' },
             { path: 'website/gallery', redirect: '/gallery' },
             // One Portfolio (the module) since 2026-10-06: the old store screen redirects there.
             { path: 'website/portfolio', redirect: '/portfolio/photos' },

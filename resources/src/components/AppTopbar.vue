@@ -406,6 +406,7 @@ import { useUiStore } from '../stores/ui';
 import { useCompanyStore } from '../stores/company';
 import { SUPPORTED_LOCALES } from '../i18n';
 import http from '../lib/http';
+import { sortByLabel } from '../lib/filterOptions';
 import { message, Modal } from 'ant-design-vue';
 
 defineProps({
@@ -478,7 +479,7 @@ watch(() => auth.user?.my_questions, (q) => {
 
 // ---------------- company switcher ----------------
 
-const companyOptions = computed(() => company.companies.map(c => ({ value: c.id, label: `🏢 ${c.name}` })));
+const companyOptions = computed(() => sortByLabel(company.companies.map(c => ({ value: c.id, label: `🏢 ${c.name}` }))));
 
 function onCompanyChange(id) {
   company.setCompany(id);

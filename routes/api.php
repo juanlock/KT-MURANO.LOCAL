@@ -184,6 +184,18 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('/admin/website/onepage', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'updateOnePage']);
     Route::post('/admin/website/onepage/template', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'onePageTemplate']);
     Route::post('/admin/website/onepage/image', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'onePageImage']);
+    // Site content (2027-01-01, permission website_content): the lists of a ready-made website its company manages.
+    Route::get('/admin/website/content', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'index']);
+    Route::post('/admin/website/content/upload', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'upload']);
+    Route::put('/admin/website/content/{list}', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'update'])->where('list', '[a-z]+');
+    Route::get('/admin/website/structure/{file}', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'structure'])->where('file', '[A-Za-z0-9._-]+');
+    Route::post('/admin/website/structure/{file}', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'changeStructure'])->where('file', '[A-Za-z0-9._-]+');
+    Route::delete('/admin/website/structure/{file}', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'deletePage'])->where('file', '[A-Za-z0-9._-]+');
+    Route::post('/admin/website/structure-pages', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'addPage']);
+    Route::get('/admin/website/look', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'look']);
+    Route::put('/admin/website/look', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'saveLook']);
+    Route::get('/admin/website/contact-form', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'form']);
+    Route::put('/admin/website/contact-form', [\App\Http\Controllers\Api\Store\SiteContentController::class, 'saveForm']);
     Route::get('/admin/website/templates', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'templates']);
     Route::post('/admin/website/templates/{key}/use', [\App\Http\Controllers\Api\Store\WebsiteSettingsController::class, 'useTemplate'])->where('key', '[a-z0-9-]+');
     Route::get('/admin/store/site-menu', [SettingsApiController::class, 'siteMenu']);

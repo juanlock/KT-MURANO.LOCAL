@@ -146,7 +146,7 @@ class SettingsApiController extends Controller
      */
     public function siteMenu(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'content', StoreSetting::class);
         $companyId = (int) $this->resolveActingCompanyId($request);
         $path = fn (string $route, array $p = []) => parse_url(route($route, $p), PHP_URL_PATH) ?: '/';
 
@@ -171,7 +171,7 @@ class SettingsApiController extends Controller
 
     public function updateSiteMenu(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'content', StoreSetting::class);
         $request->validate([
             'items' => 'present|array|max:40',
             'items.*.id' => 'nullable|string|max:40',
@@ -196,7 +196,7 @@ class SettingsApiController extends Controller
 
     public function detectSiteMenu(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'content', StoreSetting::class);
         $companyId = (int) $this->resolveActingCompanyId($request);
         \App\Services\FrontPageMenu::detect($companyId);
 
@@ -212,7 +212,7 @@ class SettingsApiController extends Controller
      */
     public function frontPage(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'build', StoreSetting::class);
         $data = $request->validate([
             'mode' => 'required|in:sections,imported,onepage',
             'url' => 'nullable|required_if:mode,imported|url|max:255',
@@ -266,7 +266,7 @@ class SettingsApiController extends Controller
      */
     public function frontPageUpload(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'build', StoreSetting::class);
         $es = app()->getLocale() === 'es';
         $request->validate(['zip' => 'required|file|max:102400']); // KB: 100 MB
         $companyId = (int) $this->resolveActingCompanyId($request);

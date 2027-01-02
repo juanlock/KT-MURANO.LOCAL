@@ -1992,6 +1992,11 @@ export const PERMISSION_GROUPS = [
                 "f": "Store Settings"
             },
             {
+                "v": "website_content",
+                "l": "website_content",
+                "f": "Admin Website: content, texts, menu, structure and contact form"
+            },
+            {
                 "v": "ewallet",
                 "l": "ewallet",
                 "f": "E-Wallet"

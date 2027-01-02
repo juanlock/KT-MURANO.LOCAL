@@ -19,14 +19,14 @@
       />
       <a-card v-if="mode !== 'store' && site.available" size="small" style="margin-bottom: 16px">
         <template #title>
-          Imported website menu
+          {{ tr('Website menu', 'Menú del sitio') }}
           <a-tag color="purple" style="margin-left: 8px">{{ site.items.length }}</a-tag>
-          <span v-if="site.pages" class="site-sub">used in {{ site.pages }} page(s) of the imported site</span>
+          <span v-if="site.pages" class="site-sub">{{ tr(`used in ${site.pages} pages`, `usado en ${site.pages} páginas`) }}</span>
         </template>
         <template #extra>
           <a-space>
-            <a-button size="small" :loading="site.detecting" @click="detectSite">Re-read from website</a-button>
-            <a-button size="small" type="primary" :loading="site.saving" :disabled="!site.detected" @click="saveSite">Save website menu</a-button>
+            <a-button size="small" :loading="site.detecting" @click="detectSite">{{ tr('Re-read from website', 'Leer de nuevo del sitio') }}</a-button>
+            <a-button size="small" type="primary" :loading="site.saving" :disabled="!site.detected" @click="saveSite">{{ tr('Save website menu', 'Guardar menú') }}</a-button>
           </a-space>
         </template>
 
@@ -36,13 +36,11 @@
         />
         <template v-else>
           <div class="site-help">
-            Rename, re-link, add, remove, reorder or nest the website's menu items. The site's own design is kept —
-            new items copy the style of the existing ones. Links starting with <code>#</code> jump to a section of the front page.
-            <b>ES</b>: the label on the Spanish pages (<code>name-es.html</code> or <code>lang="es"</code>); their links go to the <code>-es</code> page by themselves when it exists.
+            {{ tr('Rename, re-link, add, remove, reorder or nest the menu items; the design is kept. A link starting with # jumps to a section of the front page. ES is the label on the Spanish pages.', 'Cambia el nombre o el enlace, agrega, quita, ordena o anida las opciones; el diseño se conserva. Un enlace que empieza con # salta a una sección de la portada. ES es el nombre en las páginas en español.') }}
           </div>
           <div v-for="(item, idx) in site.items" :key="'s' + idx" class="menu-item">
             <div class="site-row">
-              <a-input v-model:value="item.label" size="small" placeholder="Label" style="flex: 1" />
+              <a-input v-model:value="item.label" size="small" :placeholder="tr('Label', 'Nombre')" style="flex: 1" />
               <a-input v-model:value="item.label_es" size="small" :placeholder="'ES: ' + (item.label || 'Etiqueta')" style="flex: 1" />
               <a-auto-complete
                 v-model:value="item.href" size="small" style="flex: 1.4" placeholder="Link (#section, page, https://…)"
@@ -50,14 +48,14 @@
               />
               <a-button size="small" :disabled="idx === 0" @click="moveIn(site.items, idx, -1)">↑</a-button>
               <a-button size="small" :disabled="idx === site.items.length - 1" @click="moveIn(site.items, idx, 1)">↓</a-button>
-              <a-tooltip title="Add sub-item">
+              <a-tooltip :title="tr('Add sub-item', 'Agregar subopción')">
                 <a-button size="small" @click="item.children.push({ label: '', href: '', children: [] })"><template #icon><PlusOutlined /></template></a-button>
               </a-tooltip>
               <a-button size="small" danger @click="site.items.splice(idx, 1)"><template #icon><DeleteOutlined /></template></a-button>
             </div>
             <div v-for="(child, cidx) in item.children" :key="'s' + idx + '-' + cidx" class="site-row site-child">
               <span class="site-branch">↳</span>
-              <a-input v-model:value="child.label" size="small" placeholder="Label" style="flex: 1" />
+              <a-input v-model:value="child.label" size="small" :placeholder="tr('Label', 'Nombre')" style="flex: 1" />
               <a-input v-model:value="child.label_es" size="small" :placeholder="'ES: ' + (child.label || 'Etiqueta')" style="flex: 1" />
               <a-auto-complete
                 v-model:value="child.href" size="small" style="flex: 1.4" placeholder="Link"
@@ -157,6 +155,9 @@ import { useI18n } from 'vue-i18n';
 import { PlusOutlined, DeleteOutlined, GlobalOutlined } from '@ant-design/icons-vue';
 import PageHeader from '../../components/PageHeader.vue';
 import http from '../../lib/http';
+import { useTr } from '../../lib/useTr';
+
+const tr = useTr();
 
 // Also used inside Store Settings -> Homepage Blocks: `embedded` drops the
 // page header, `mode` shows only the store's own menus ('store') or only the

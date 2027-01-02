@@ -92,6 +92,13 @@
 
 ### Online Store vs Website Management (user's rule, 2026-10-06)
 
+- **Website Management is the SuperAdmin's only; companies have "Admin Website" (user's rule, 2027-01-01):** a company never
+  chooses, imports or redesigns its website (menu and routes `superAdminOnly`, API `StoreSettingPolicy::build`, raw HTML
+  sections included). It manages what is inside in **Admin Website** (`/website/admin`, permission `website_content`,
+  `pages/website/AdminWebsite.vue`): Content (lists, `WebsiteContent`), Texts and pictures (`SitePagesEditor`), Menu,
+  Structure (`SiteStructure`: order / hide / add sections, new pages; the site's own sections are hidden, never deleted) and
+  Contact form. Appearance (notice on top, Google, colours) is a tab there for the SuperAdmin only.
+
 - Two separate modules, each with its own menus, options and files:
   **Online Store** (the shop: store_settings, files/company_{id}/store/) and
   **Website Management** (the company website: `App\Models\WebsiteSetting`,

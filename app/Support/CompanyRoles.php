@@ -52,7 +52,7 @@ class CompanyRoles
     public const MANAGER_EXCLUDED = [
         'setting_system', 'appearance_settings', 'datatable_customize', 'notification_template', 'warehouse', 'warehouse_locations',
         'network_security', 'login_security', 'login_device_management', 'company_logins_view', 'report_device_management',
-        'report_error_logs', 'customer_display_screen_setup', 'Store_settings_view', 'marketing_settings', 'hms_setup',
+        'report_error_logs', 'customer_display_screen_setup', 'Store_settings_view', 'website_content', 'marketing_settings', 'hms_setup',
         'kt_logs_view', 'company_manuals_view', 'roles_matrix_view',
         'users_view', 'users_add', 'users_edit', 'users_delete', 'users_report',
         'permissions_view', 'permissions_add', 'permissions_edit', 'permissions_delete',
@@ -87,7 +87,7 @@ class CompanyRoles
 
     /** name => [description, home page, permissions] for the roles defined here. */
     public const DEFINED = [
-        self::WEBSITE => ['Website management and Portfolio of the company.', '/website/settings', ['Store_settings_view', 'portfolio_manage']],
+        self::WEBSITE => ['The content of the company\'s website and its Portfolio.', '/website/admin', ['Store_settings_view', 'website_content', 'portfolio_manage']],
         self::FORMS => ['The company\'s forms and their submissions, read only (no new form, no delete).', '/forms', ['forms_view']],
     ];
 

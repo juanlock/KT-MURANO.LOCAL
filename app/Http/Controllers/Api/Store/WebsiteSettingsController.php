@@ -35,9 +35,10 @@ class WebsiteSettingsController extends Controller
 {
     use ScopesToCompany;
 
-    private function companyId(Request $request): int
+    /** Website Management is the SuperAdmin's (user, 2027-01-01); a company manages its menu and one-page content ('content'). */
+    private function companyId(Request $request, string $ability = 'build'): int
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), $ability, StoreSetting::class);
 
         return (int) $this->resolveActingCompanyId($request);
     }
@@ -161,7 +162,7 @@ class WebsiteSettingsController extends Controller
 
     public function menus(Request $request)
     {
-        $cid = $this->companyId($request);
+        $cid = $this->companyId($request, 'content');
         $w = WebsiteSetting::forCompany($cid);
 
         return response()->json([
@@ -174,7 +175,7 @@ class WebsiteSettingsController extends Controller
 
     public function updateMenus(Request $request)
     {
-        $cid = $this->companyId($request);
+        $cid = $this->companyId($request, 'content');
         $menus = SettingsApiController::normalizeMenus($request->validate(['menus' => 'nullable'])['menus'] ?? []);
         $w = WebsiteSetting::forCompany($cid);
         $w->menus = $menus;
@@ -192,7 +193,7 @@ class WebsiteSettingsController extends Controller
      */
     public function onePage(Request $request)
     {
-        $cid = $this->companyId($request);
+        $cid = $this->companyId($request, 'content');
         $w = WebsiteSetting::forCompany($cid);
         $page = is_array($w->onepage) && ! empty($w->onepage['sections']) ? $w->onepage : \App\Support\OnePageTemplates::build($cid);
 
@@ -201,7 +202,7 @@ class WebsiteSettingsController extends Controller
 
     public function updateOnePage(Request $request)
     {
-        $cid = $this->companyId($request);
+        $cid = $this->companyId($request, 'content');
         $in = $request->validate(['onepage' => 'required|array'])['onepage'];
         $w = WebsiteSetting::forCompany($cid);
         $w->onepage = \App\Support\OnePageTemplates::sanitize($in, $cid);
@@ -229,7 +230,7 @@ class WebsiteSettingsController extends Controller
 
     public function onePageImage(Request $request)
     {
-        $cid = $this->companyId($request);
+        $cid = $this->companyId($request, 'content');
         $request->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp|max:8192']);
         $file = $request->file('image');
         $dir = CompanyFiles::dir($cid, 'website').'/onepage';

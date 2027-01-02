@@ -25,7 +25,7 @@ class SitePagesApiController extends Controller
 
     private function companyId(Request $request): int
     {
-        $this->authorizeForUser($request->user('api'), 'view', StoreSetting::class);
+        $this->authorizeForUser($request->user('api'), 'content', StoreSetting::class);
 
         return (int) $this->resolveActingCompanyId($request);
     }
@@ -68,6 +68,7 @@ class SitePagesApiController extends Controller
     /** PUT .../{file}/sections/{id} {version, html}: replace one section's HTML (SitePageEditor::sections). */
     public function updateSection(Request $request, string $file, int $id)
     {
+        $this->authorizeForUser($request->user('api'), 'build', StoreSetting::class); // raw HTML: SuperAdmin (2027-01-01)
         $companyId = $this->companyId($request);
         $data = $request->validate([
             'version' => 'required|string|size:32',
