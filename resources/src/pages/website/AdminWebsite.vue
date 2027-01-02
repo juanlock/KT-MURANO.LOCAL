@@ -12,9 +12,9 @@
         <template v-if="info.mode === 'imported'">
           <a-tab-pane v-if="info.available" key="content" :tab="tr('Content', 'Contenido')"><SiteContent /></a-tab-pane>
           <a-tab-pane key="pages" :tab="tr('Texts and pictures', 'Textos y fotos')"><SitePagesEditor /></a-tab-pane>
-          <a-tab-pane key="menu" :tab="tr('Menu', 'Menú')"><StoreMenusPanel embedded owner="website" mode="site" /></a-tab-pane>
-          <a-tab-pane key="structure" :tab="tr('Structure', 'Estructura')"><SiteStructure /></a-tab-pane>
-          <a-tab-pane key="form" :tab="tr('Contact form', 'Formulario de contacto')"><SiteForm /></a-tab-pane>
+          <a-tab-pane v-if="info.features?.menu || isSuper" key="menu" :tab="tr('Menu', 'Menú')"><StoreMenusPanel embedded owner="website" mode="site" /></a-tab-pane>
+          <a-tab-pane v-if="info.features?.structure" key="structure" :tab="tr('Structure', 'Estructura')"><SiteStructure /></a-tab-pane>
+          <a-tab-pane v-if="info.features?.form || info.features?.structure" key="form" :tab="tr('Contact form', 'Formulario de contacto')"><SiteForm /></a-tab-pane>
           <a-tab-pane v-if="isSuper" key="look" :tab="tr('Appearance', 'Apariencia')"><SiteLook /></a-tab-pane>
         </template>
         <a-tab-pane v-else-if="info.mode === 'onepage'" key="onepage" :tab="tr('Content', 'Contenido')"><OnePageEditor applied :public-url="info.site_url" /></a-tab-pane>
@@ -59,6 +59,10 @@ const tab = ref(String(route.query.tab || ''));
 onMounted(async () => {
   try {
     info.value = await http.get('admin/website/content');
+    // A tab this website doesn't have (an old link): the first one.
+    const f = info.value.features || {};
+    const has = { content: info.value.available, menu: f.menu || isSuper.value, structure: f.structure, form: f.form || f.structure, look: isSuper.value, pages: true };
+    if (info.value.mode === 'imported' && !has[tab.value]) tab.value = '';
     if (!tab.value) tab.value = info.value.mode === 'onepage' ? 'onepage' : (info.value.available ? 'content' : 'pages');
   } catch (e) {
     failed.value = e?.response?.data?.message || tr('It could not be loaded', 'No se pudo cargar');

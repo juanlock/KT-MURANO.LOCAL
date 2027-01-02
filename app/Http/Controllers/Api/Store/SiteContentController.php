@@ -151,6 +151,8 @@ class SiteContentController extends Controller
         return [
             'mode' => \App\Models\StoreSetting::forCompany($cid)->front_page_mode ?: 'sections',
             'site_url' => \App\Support\WebsitePaths::url('', $cid),
+            // The tabs follow the website's own template.
+            'features' => $dir ? SiteStructure::features($dir) + ['menu' => \App\Services\FrontPageMenu::get($cid)['detected']] : null,
             'available' => (bool) $found,
             'version' => $dir ? WebsiteContent::version($dir) : null,
             'base_url' => $dir ? url(SitePageEditor::relDir($cid)).'/' : null,

@@ -35,7 +35,7 @@ export const TOGGLEABLE_MODULES = [
     // Real Estate: its own switch since 2026-10-18 (it used to follow the Store switch and couldn't be turned off alone).
     { key: 'realestate', label: 'Real Estate', description: 'Property listings with photos, categories and the inquiries customers send about them.', pathPrefixes: ['realestate'] },
     // The company website (split from the Store, 2026-10-06): front page, homepage blocks, pages, menus, gallery, portfolio.
-    { key: 'website', label: 'Website Management', description: 'The company website: front page (our website theme or an imported website), homepage blocks, hero, pages, menus, branding, SEO and social links — its own, separate from the online store.', pathPrefixes: ['website'] },
+    { key: 'website', label: 'Admin Website', description: 'The company website is public and the company manages its content, texts, menu, structure and contact form. Website Management (choose, import or redesign the website) is not a module: only the SuperAdmin has it, always.', pathPrefixes: ['website/admin'] },
     // Gallery: its own module since 2026-10-06 (pictures for the website's gallery page / block).
     { key: 'gallery', label: 'Gallery', description: 'The company pictures: upload, order and show/hide them, or import them from the imported website. Shown on the website gallery page and its Gallery block.', pathPrefixes: ['gallery'] },
     // One switch for both sidebar entries (Intranet for staff + Intranet Management).
@@ -161,6 +161,7 @@ export function isModuleEnabled(flags, key, businessType) {
  * follows its module's switch. pathOf maps a menu 	o to the SPA path.
  */
 export function isEntryEnabled(flags, entry, pathOf, businessType) {
+    if (entry.noModule) return true; // Website Management: the SuperAdmin's tool, no company switch (user, 2027-01-01)
     if (!isModuleEnabled(flags, entry.key, businessType)) return false;
     // Links outside the SPA (href: '/portal') follow their module too.
     const path = entry.to && pathOf ? pathOf(entry.to) : (typeof entry.href === 'string' && entry.href.startsWith('/') ? entry.href : null);
@@ -175,6 +176,7 @@ export function isEntryEnabled(flags, entry, pathOf, businessType) {
 export function moduleKeysOfEntry(entry, pathOf) {
     const out = new Set();
     const walk = e => {
+        if (e.noModule) return;
         const own = MENU_KEY_TO_MODULE[e.key] || e.key;
         if (own && MODULE_KEYS.has(own)) out.add(own);
         const path = e.to && pathOf ? pathOf(e.to) : null;

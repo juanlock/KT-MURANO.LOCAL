@@ -98,6 +98,8 @@
   `pages/website/AdminWebsite.vue`): Content (lists, `WebsiteContent`), Texts and pictures (`SitePagesEditor`), Menu,
   Structure (`SiteStructure`: order / hide / add sections, new pages; the site's own sections are hidden, never deleted) and
   Contact form. Appearance (notice on top, Google, colours) is a tab there for the SuperAdmin only.
+  The module switch `website` (Settings -> Modules) is **Admin Website** (off = no public website either); Website Management
+  is not a module (`noModule` in menu.js): the SuperAdmin always has it.
 
 - Two separate modules, each with its own menus, options and files:
   **Online Store** (the shop: store_settings, files/company_{id}/store/) and

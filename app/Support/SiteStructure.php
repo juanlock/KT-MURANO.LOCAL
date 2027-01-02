@@ -83,6 +83,22 @@ class SiteStructure
         return ['before' => substr($html, 0, $start), 'blocks' => $blocks, 'after' => substr($html, $end)];
     }
 
+    /** What this website allows, by its template: Admin Website shows only these tabs (user, 2027-01-01). */
+    public static function features(string $dir): array
+    {
+        $out = ['structure' => false, 'form' => false];
+        foreach (glob($dir.'/*.html') ?: [] as $f) {
+            $html = (string) file_get_contents($f);
+            $out['form'] = $out['form'] || str_contains($html, 'data-murano-form="');
+            $out['structure'] = $out['structure'] || self::split($html) !== null;
+            if ($out['form'] && $out['structure']) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     public static function load(int $companyId, string $file): array
     {
         $abs = SitePageEditor::path($companyId, $file);

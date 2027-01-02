@@ -557,6 +557,7 @@ export const MENU = [
         label: 'Website_Management',
         permissions: ['Store_settings_view'],
         superAdminOnly: true, // building a website is the SuperAdmin's (user, 2027-01-01); a company has Admin Website
+        noModule: true, // not in Settings -> Modules: the 'website' switch is Admin Website's
         // Front page, Homepage blocks, Pages, Menus, Hero, Branding, SEO... are TABS of
         // Website settings (no separate menu entries -- user's request, 2026-10-06).
         // Gallery and Portfolio are their own menus (Gallery below, Portfolio = the Portfolio module).

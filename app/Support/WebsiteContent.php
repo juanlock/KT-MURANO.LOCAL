@@ -109,7 +109,8 @@ class WebsiteContent
                 }
                 $v = mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, $type === 'long' ? 1000 : ($type === 'text' ? 200 : 500));
                 if ($type === 'url' && $v !== '') {
-                    $v = self::link($v, $n);
+                    // A page of the site itself (noticias/x.html, historia.html#y) stays as it is.
+                    $v = preg_match('~^[A-Za-z0-9_][A-Za-z0-9_/-]*\.html(#[\w-]+)?$~', $v) ? $v : self::link($v, $n);
                 }
                 $v = $type === 'image' ? self::picture($v, $n) : $v;
                 $row[$key] = $v;
@@ -171,6 +172,10 @@ class WebsiteContent
         }
         $network = self::network($url);
         if ($network === 'Facebook') {
+            // One publication (a photo, post, video or reel), not a page: its own frame; the page's one came out empty.
+            if (preg_match('~^(photo|photo\.php|permalink\.php|story\.php|watch|reel|share)(/|$)|/(posts|photos|videos|reels)/~', $path)) {
+                return 'https://www.facebook.com/plugins/post.php?href='.rawurlencode($url).'&show_text=true&width=500';
+            }
             return 'https://www.facebook.com/plugins/page.php?href='.rawurlencode($url).'&tabs=timeline&width=500&height=520&adapt_container_width=true';
         }
 

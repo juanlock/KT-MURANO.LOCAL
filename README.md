@@ -203,6 +203,16 @@ The full list is in [CLAUDE.md](CLAUDE.md). The most important ones:
 The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 `KT-TOOLS/Report/`, in Google Drive).
 
+### 2027-01-01 (Optimum)
+- **Admin Website** (módulo nuevo que se asigna a cada compañía): la compañía administra el contenido, los textos y fotos, el menú, la estructura y el formulario de contacto de su propio sitio. Las pestañas dependen de la plantilla que use.
+- **Website Management** es solo del SuperAdmin y ya no aparece en la lista de módulos.
+- Tipo de compañía nuevo: **Organización política / partido**, con su sitio listo «Partido político».
+- **Apra**: sitio completo en www.apra.org.pe, con las noticias y documentos de su página anterior.
+- Una publicación suelta de Facebook ya se ve en Redes sociales (antes salía un cuadro vacío).
+- El selector de compañías de la barra de arriba sale en orden alfabético.
+- Turismo, reembolsos de Jelaf: la tarjeta «Postergados» vuelve a mostrar su cantidad y porcentaje.
+- Setup: migraciones nuevas (corren solas en el deploy).
+
 ### 2026-12-30 (Hogwarts)
 - **Wake-up** también respalda los documentos de la PC de oficina en OneDrive (Escritorio, Documentos, Imágenes, Descargas y Broker Installs), igual que Pa Llevar: en segundo plano, solo lo nuevo o más reciente, sin borrar nada. Solo en Thundera y Hogwarts.
 
@@ -224,12 +234,6 @@ The last 5 sessions. The full history is in `kt_logs` (older daily reports in
 - **Protocolo A Dormir eliminado**: el día siempre cierra con Pa Llevar. Los respaldos viejos de A Dormir se conservan y se pueden restaurar.
 - Setup: migración nueva de IT Admin (corre sola en el deploy). Los logins ya marcados por la detección vieja de claves estándar pedirán cambio una vez.
 
-### 2026-12-23 (Hogwarts)
-- **Archivo de documentos: Envíos y solicitudes** (como Hexiosec Transfer). **Enviar archivos**: los archivos del Archivo salen por un enlace seguro con vencimiento, contraseña opcional, código por correo solo para los destinatarios, límite de descargas, «Descargar todo (zip)», revocar / extender / reenviar y aviso cuando descargan. **Solicitar archivos**: un enlace para que alguien de fuera suba archivos a una carpeta, con las mismas protecciones y un máximo de archivos. Cada paso queda registrado (quién, cuándo, IP) en «Envíos y solicitudes». En el formulario, botón **Subir archivo** y los últimos archivos ya listados.
-- Los archivos del Archivo de documentos se guardan **cifrados** en una carpeta privada (ya no se abren por URL directa); los antiguos siguen funcionando. Permiso nuevo «Share» y, por compañía, vencimiento máximo y dominios permitidos.
-- **Reporte de almacén** pasa a ser parte de Compras: no lo ve una compañía sin Compras (menú, pantalla y datos). Descuentos e Impuestos siguen a Ventas, Asistencia a RRHH, Trabajos de servicio / Checklist / Mantenimiento a Servicio e Historial de lote a Productos.
-- Compras apagado en las 10 compañías demo.
-- Setup: migración nueva (envíos, cifrado, permiso; corre sola en el deploy). La clave del cifrado (`.env.vault`) la sube este Pa Llevar a producción la primera vez y cada Wake-up la copia a las demás PCs: nunca borrarla ni regenerarla.
 ## Session protocols
 
 These are run from Claude Code. The definitions are in `.claude/commands/`.
