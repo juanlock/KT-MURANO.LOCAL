@@ -47,6 +47,8 @@ class BusinessTypes
         'tourism' => 'Tourism / travel agency',
         // 2026-12-08: a company that runs IT (networks, assets, licenses, passwords) -- IT Admin module first, with its employees.
         'it_admin' => 'IT Admin (IT department / network management)',
+        // 2027-01-01: a political party / movement: its website first, then documents, meetings, events and campaigns.
+        'political' => 'Political organization / party',
     ];
 
     /**
@@ -84,6 +86,8 @@ class BusinessTypes
         // IT Admin (user's rule, 2026-12-08): ONLY the IT Admin module + its employees (HRM) -- none of the other base modules.
         'it_admin' => ['accounting', 'assets', 'documents', 'email_office', 'forms', 'gallery', 'helpdesk', 'website',
             'sales', 'pos', 'purchases', 'suppliers', 'products', 'customers'],
+        // A political organization (2027-01-01) sells nothing: no sales, POS or products; suppliers and purchases stay (campaign spending).
+        'political' => ['sales', 'pos', 'products'],
     ];
 
     /**
@@ -189,6 +193,8 @@ class BusinessTypes
         'tourism' => ['bookings', 'commissions', 'fleet', 'marketing', 'promotions', 'transport'],
         // IT Admin (2026-12-08): the IT Admin module; HRM (its employees) comes from BASE, everything else is in EXCLUDE.
         'it_admin' => ['itadmin'],
+        // Meetings with its leaders (Bookings), assemblies (Meetings), campaigns (Marketing), staff intranet, projects (2027-01-01).
+        'political' => ['bookings', 'intranet', 'marketing', 'meeting', 'projects'],
     ];
 
     /** The modules a company of $type starts with (base + the type's own). */
@@ -267,6 +273,11 @@ class BusinessTypes
             ['6068', '6000-6999', 'Tour and Package Costs', 'Costos de tours y paquetes'],
             ['7579', '7500-7999', 'Tourist Transport', 'Transporte turístico'],
             ['8591', '8500-8999', 'Tourism Licenses and Permits', 'Licencias y permisos de turismo'],
+        ],
+        'political' => [
+            ['8585', '8500-8999', 'Events and Assemblies', 'Eventos y asambleas'],
+            ['8586', '8500-8999', 'Campaign Advertising and Printed Material', 'Propaganda y material impreso'],
+            ['8587', '8500-8999', 'Electoral Registration and Legal Filings', 'Inscripción electoral y trámites legales'],
         ],
     ];
 
@@ -374,6 +385,14 @@ class BusinessTypes
             ['Tourism licenses and permits', 'Licencias y permisos de turismo', 'operating_expense', 'Professional and Administrative Services', 'Licenses and Permits Expense', 'Monthly or annual', false, '8591',
                 'Tourism operator licenses, park and site permits, registry fees and required insurance.'],
         ],
+        'political' => [
+            ['Events and assemblies', 'Eventos y asambleas', 'operating_expense', 'General Expenses', 'Events Expense', 'As incurred', true, '8585',
+                'Venue, sound, stage, chairs, transport and permits for assemblies, rallies and community activities.'],
+            ['Campaign advertising and printed material', 'Propaganda y material impreso', 'operating_expense', 'Sales and Marketing Expenses', 'Campaign Advertising Expense', 'As incurred / recurring', true, '8586',
+                'Flyers, banners, flags, radio, TV and social media advertising.'],
+            ['Electoral registration and legal filings', 'Inscripción electoral y trámites legales', 'operating_expense', 'Professional and Administrative Services', 'Electoral Filings Expense', 'As incurred', false, '8587',
+                'Registration with the electoral authority, notary fees and required financial reports.'],
+        ],
     ];
 
     /** Regular monthly bills: [category, base amount, variation 0-1, day of the month]. */
@@ -466,6 +485,11 @@ class BusinessTypes
             ['Insurance', 450, 0, 15], ['Tourism licenses and permits', 150, 0, 16], ['Advertising', 900, 0.5, 20],
             ['Accounting services', 350, 0, 25], ['Credit card processing fees', 420, 0.4, 28], ['Bank fees', 35, 0.4, 28],
         ],
+        'political' => [
+            ['Office rent', 1500, 0, 1], ['Software subscriptions', 80, 0, 3], ['Internet and telecommunications', 90, 0, 5],
+            ['Events and assemblies', 900, 0.6, 10], ['Utilities', 220, 0.3, 12], ['Campaign advertising and printed material', 700, 0.6, 15],
+            ['Office supplies', 100, 0.6, 18], ['Accounting services', 300, 0, 25], ['Bank fees', 25, 0.4, 28],
+        ],
     ];
 
     /** Accounting demo wording: [quarterly invoice, quarterly supplies purchase, supplies account code]. */
@@ -486,6 +510,7 @@ class BusinessTypes
         'factory' => ['Wholesale order of finished goods to a distributor (on credit)', 'Raw materials for the production run', '6031'],
         'tourism' => ['Group tour package invoice (on credit)', 'Entrance tickets and guides for a tour', '6068'],
         'school' => ['Term tuition invoice (on credit)', 'Textbooks and class materials for the term', '6064'],
+        'political' => ['Member dues and contributions pledged (on credit)', 'Flyers, banners and flags', '8586'],
     ];
 
     /** Types that share another type's accounts / categories / bills / journal wording. */

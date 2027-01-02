@@ -46,7 +46,7 @@ class OnePageTemplates
         'restaurant' => 'food', 'catering' => 'food',
         'salon' => 'beauty', 'barber' => 'beauty',
         'laundry' => 'cleaning',
-        'professional' => 'corporate', 'legal' => 'corporate', 'real_estate' => 'corporate', 'hospital' => 'corporate', 'school' => 'corporate',
+        'professional' => 'corporate', 'legal' => 'corporate', 'real_estate' => 'corporate', 'hospital' => 'corporate', 'school' => 'corporate', 'political' => 'corporate',
     ];
 
     /** Default section order per template. */
